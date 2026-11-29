@@ -895,7 +895,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "repo": {"type": "string", "description": "Repository root path (required unless session workspace registered)."},
                 "ops": {
                     "type": "array",
-                    "description": "List of probe objects: {op: outline|list_files|regex_search|file_slice|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|raw_recall|doc_page, ...}.",
+                    "description": "List of probe objects: {op: outline|ui_map|list_files|regex_search|file_slice|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|raw_recall|doc_page, ...}.",
                     "items": {"type": "object"},
                 },
                 "conversation_id": {"type": "string"},
@@ -1751,6 +1751,62 @@ class StreamableMcpServer:
                     pass
             res = _call_outline_file(target)
             return {"index": idx, "op": "outline", "rel_path": rel, "speculative_hit": False, **res}
+
+        if op_name == "ui_map":
+            target, rel = _confine_path(repo, str(spec.get("path") or ""))
+            if not target.is_file():
+                raise FileNotFoundError(f"File not found: {rel}")
+            query_str = str(spec.get("query") or spec.get("pattern") or "").strip()
+            q_rx = re.compile(query_str, re.IGNORECASE) if query_str else None
+            max_items = max(10, min(120, int(spec.get("max_items") or 60)))
+            fn_rx = re.compile(
+                r"^(?:export\s+)?(?:async\s+)?(?:function\s+([A-Za-z_$][A-Za-z0-9_$]*)|"
+                r"(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>|"
+                r"class\s+([A-Za-z_$][A-Za-z0-9_$]*))"
+            )
+            css_rx = re.compile(r"^\s*([.#@][A-Za-z0-9_.-][^{/\r\n]{1,70})\s*\{")
+            dom_rx = re.compile(r"""(?:id|data-tab|data-panel|data-section|data-view)=["']([A-Za-z0-9_.:-]{2,64})["']""")
+            banner_rx = re.compile(r"^\s*(?://|/\*)\s*[-=*#]{3,}\s*(.{3,80})")
+            functions: list[dict[str, Any]] = []
+            css_blocks: list[dict[str, Any]] = []
+            dom_landmarks: list[dict[str, Any]] = []
+            banners: list[dict[str, Any]] = []
+            total_lines = 0
+            with target.open("r", encoding="utf-8", errors="replace", newline=None) as fh:
+                for lno, raw_line in enumerate(fh, start=1):
+                    total_lines = lno
+                    s = raw_line.strip()
+                    if not s:
+                        continue
+                    if q_rx is not None and not q_rx.search(s):
+                        continue
+                    mb = banner_rx.match(raw_line)
+                    if mb and len(banners) < max_items:
+                        banners.append({"line": lno, "label": mb.group(1).strip(" -*=/")[:80]})
+                    mf = fn_rx.match(s)
+                    if mf and len(functions) < max_items:
+                        name = mf.group(1) or mf.group(2) or mf.group(3)
+                        functions.append({"line": lno, "name": name, "sig": s[:110]})
+                    mc = css_rx.match(raw_line)
+                    if mc and len(css_blocks) < max_items:
+                        css_blocks.append({"line": lno, "selector": mc.group(1).strip()[:72]})
+                    if len(dom_landmarks) < max_items and ("id=" in s or "data-" in s):
+                        for md in dom_rx.finditer(s):
+                            dom_landmarks.append({"line": lno, "attr": md.group(0)[:72]})
+                            if len(dom_landmarks) >= max_items:
+                                break
+            return {
+                "index": idx,
+                "op": "ui_map",
+                "ok": True,
+                "path": rel,
+                "total_lines": total_lines,
+                "query": query_str or None,
+                "banners": banners[:25],
+                "functions": functions[:40],
+                "css_blocks": css_blocks[:35],
+                "dom_landmarks": dom_landmarks[:40],
+            }
 
         if op_name == "list_files":
             base, rel_base = _confine_path(repo, str(spec.get("path") or "."))

@@ -288,6 +288,31 @@ class PureChimeraSubstrateTests(unittest.TestCase):
         self.assertEqual(res["gem_tokens_used"], 0)
         self.assertIn("compute_quota_weight", res["factsheet"])
 
+    def test_ui_map_monolith_surgeon(self) -> None:
+        (self.repo / "src" / "monolith-ui.js").write_text(
+            "\n".join([
+                "// === MONITOR PANEL ===",
+                ".monitor-card { border-radius: 12px; }",
+                "function renderMonitorPanel(state) {",
+                '  return `<section id="monitor-summary" data-tab="overview">ok</section>`;',
+                "}",
+                "// === QUOTA CHART ===",
+                "const renderQuotaChart = (rows) => `<div id=\"quota-chart\"></div>`;",
+                "",
+            ]),
+            encoding="utf-8",
+        )
+        res = self.mcp._tool_xray_batch({
+            "repo": str(self.repo),
+            "ops": [{"op": "ui_map", "path": "src/monolith-ui.js", "query": "monitor|quota"}],
+        })
+        self.assertTrue(res["ok"])
+        item = res["results"][0]
+        self.assertEqual(item["op"], "ui_map")
+        self.assertTrue(any(f["name"] == "renderMonitorPanel" for f in item["functions"]))
+        self.assertTrue(any("monitor-summary" in d["attr"] for d in item["dom_landmarks"]))
+        self.assertTrue(any(".monitor-card" in c["selector"] for c in item["css_blocks"]))
+
 
 if __name__ == "__main__":
     unittest.main()
