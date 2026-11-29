@@ -179,9 +179,10 @@ def test_hook_e2e_forwarding_and_latency(mock_hook_server: _MockHookServer) -> N
         ("pre_invocation", {"conversationId": "conv-1", "invocationNum": 2}),
         ("stop", {"conversationId": "conv-1", "terminationReason": "NO_TOOL_CALL", "continuationActive": False}),
     ]
+    pt_env = {"CHIMERA_HOOK_PASSTHROUGH": "1"}
     for ev, payload in events:
         raw_in = json.dumps(payload).encode("utf-8")
-        proc, _ = _run_hook(ev, raw_in, mock_hook_server.url)
+        proc, _ = _run_hook(ev, raw_in, mock_hook_server.url, extra_env=pt_env)
         assert proc.returncode == 0
         assert proc.stderr == b""
         out = json.loads(proc.stdout.decode("utf-8"))
@@ -201,7 +202,7 @@ def test_hook_e2e_forwarding_and_latency(mock_hook_server: _MockHookServer) -> N
     latencies_ms: list[float] = []
     probe_body = b'{"conversationId":"bench","invocationNum":1}'
     for _ in range(15):
-        proc, ms = _run_hook("pre_invocation", probe_body, mock_hook_server.url)
+        proc, ms = _run_hook("pre_invocation", probe_body, mock_hook_server.url, extra_env=pt_env)
         assert proc.returncode == 0
         assert json.loads(proc.stdout.decode("utf-8"))["ok"] is True
         latencies_ms.append(ms)
@@ -210,15 +211,35 @@ def test_hook_e2e_forwarding_and_latency(mock_hook_server: _MockHookServer) -> N
     assert p50_ms < 25.0, f"Expected < 25 ms e2e p50 latency, got {p50_ms:.2f} ms ({latencies_ms})"
 
 
+def test_hook_strict_protojson_strips_unknown_fields(mock_hook_server: _MockHookServer) -> None:
+    # Default mode (NO CHIMERA_HOOK_PASSTHROUGH): binary MUST strip unknown keys like `echo`, `ok`, `antibody_hints`!
+    proc_pre, _ = _run_hook("pre_tool_use", b'{"toolCall":{"name":"run_command"}}', mock_hook_server.url)
+    assert proc_pre.returncode == 0
+    out_pre = json.loads(proc_pre.stdout.decode("utf-8"))
+    assert set(out_pre.keys()).issubset({"decision", "reason", "permissionOverrides", "overwrite"})
+    assert out_pre["decision"] == "allow"
+    assert "echo" not in out_pre
+
+    proc_post, _ = _run_hook("post_tool_use", b'{"toolCall":{"name":"read_file"}}', mock_hook_server.url)
+    assert proc_post.returncode == 0
+    assert json.loads(proc_post.stdout.decode("utf-8")) == {}
+
+    proc_ss, _ = _run_hook("session_start", b'{"conversationId":"c1"}', mock_hook_server.url)
+    assert proc_ss.returncode == 0
+    out_ss = json.loads(proc_ss.stdout.decode("utf-8"))
+    assert list(out_ss.keys()) == ["injectSteps"]
+
+
 def test_hook_chunked_and_large_payload(mock_hook_server: _MockHookServer) -> None:
+    pt_env = {"CHIMERA_HOOK_PASSTHROUGH": "1"}
     mock_hook_server.mode = "chunked"
-    proc, _ = _run_hook("pre_invocation", b'{"a":1}', mock_hook_server.url)
+    proc, _ = _run_hook("pre_invocation", b'{"a":1}', mock_hook_server.url, extra_env=pt_env)
     assert proc.returncode == 0
     assert json.loads(proc.stdout.decode("utf-8")) == {"ok": True, "chunked": True, "event": "pre_invocation"}
 
     mock_hook_server.mode = "ok"
     big = json.dumps({"blob": "x" * 128_000}).encode("utf-8")
-    proc2, _ = _run_hook("post_tool_use", big, mock_hook_server.url)
+    proc2, _ = _run_hook("post_tool_use", big, mock_hook_server.url, extra_env=pt_env)
     assert proc2.returncode == 0
     out2 = json.loads(proc2.stdout.decode("utf-8"))
     assert len(out2["echo"]["blob"]) == 128_000
@@ -302,10 +323,14 @@ def test_plugin_bundle_schemas() -> None:
         assert handlers[0]["command"].endswith(arg_ev)
 
     # Grouped events with matcher
+    expected_matchers = {
+        "PreToolUse": "edit_file|write_file|run_command",
+        "PostToolUse": "edit_file|write_file|run_command|read_file|view_file",
+    }
     for grp_ev, arg_ev in (("PreToolUse", "pre_tool_use"), ("PostToolUse", "post_tool_use")):
         groups = spec[grp_ev]
         assert isinstance(groups, list) and len(groups) == 1
-        assert groups[0]["matcher"] == "edit_file|write_file|run_command"
+        assert groups[0]["matcher"] == expected_matchers[grp_ev]
         h = groups[0]["hooks"][0]
         assert h["type"] == "command"
         assert h["timeout"] == 5

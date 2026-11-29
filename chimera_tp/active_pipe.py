@@ -25,6 +25,7 @@ from .hyper_wire import (
     _disable_connreset,
     _family_for_ip,
 )
+from .listener_activation import bound_listener, service_reader_thread
 from .merkle_sync import DEFAULT_IGNORE_DIRS, DEFAULT_IGNORE_EXTS, ShadowMerkleIndex
 from .native import active_filter_lines
 from .telepathy import DomainDictionary, TelepathicCodec, TelepathicStore
@@ -563,21 +564,14 @@ class ActiveQueryServer:
         self.allowed_roots = [Path(p).resolve() for p in (allowed_roots or [])]
         self.telepathy_store = telepathy_store
         self._tele_codec = TelepathicCodec()
-        self._sock = socket.socket(_family_for_ip(bind_ip), socket.SOCK_DGRAM)
-        _disable_connreset(self._sock)
-        try:
-            self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
-            self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4 * 1024 * 1024)
-        except OSError:
-            pass
-        self._sock.bind((bind_ip, bind_port))
+        self._sock = bound_listener((bind_ip, bind_port), socket.SOCK_DGRAM, buffer_bytes=4 * 1024 * 1024)
         self._sock.settimeout(0.25)
         self.addr: tuple[str, int] = self._sock.getsockname()[:2]
         self._stop = threading.Event()
         self._lock = threading.Lock()
         self._fb_queues: dict[int, queue.Queue[bytes]] = {}
         self._next_stream = 1
-        self._thread = threading.Thread(target=self._serve_loop, daemon=True)
+        self._thread = service_reader_thread(self._serve_loop)
 
     def start(self) -> "ActiveQueryServer":
         self._thread.start()

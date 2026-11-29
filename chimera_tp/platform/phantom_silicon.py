@@ -147,9 +147,8 @@ def _copy_tree_fast(src: Path, dst: Path) -> tuple[bool, str]:
         if proc.returncode < 8:
             return True, f"robocopy_rc={proc.returncode}"
         return False, f"robocopy_failed_rc={proc.returncode}:{(proc.stderr or proc.stdout)[-200:]}"
-    if dst.exists():
-        shutil.rmtree(dst)
-    shutil.copytree(src, dst, symlinks=True)
+    # The caller has exclusively reserved a new destination.
+    shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True)
     return True, "shutil_copytree_ok"
 
 
@@ -186,7 +185,11 @@ def _sync_diff_tree(src: Path, dst: Path) -> tuple[bool, int, int, str]:
     copied_bytes = 0
     dst.mkdir(parents=True, exist_ok=True)
     src_r = src.resolve()
-    for dp, dns, fns in os.walk(src_r):
+
+    def report_walk_error(error: OSError) -> None:
+        raise error
+
+    for dp, dns, fns in os.walk(src_r, onerror=report_walk_error):
         rel_d = Path(dp).relative_to(src_r)
         (dst / rel_d).mkdir(parents=True, exist_ok=True)
         for fn in fns:
@@ -194,12 +197,14 @@ def _sync_diff_tree(src: Path, dst: Path) -> tuple[bool, int, int, str]:
             df = dst / rel_d / fn
             try:
                 sst = sf.stat()
-                if (not df.exists()) or df.stat().st_size != sst.st_size or int(df.stat().st_mtime) != int(sst.st_mtime):
+                dst_stat = df.stat() if df.exists() else None
+                if (dst_stat is None or dst_stat.st_size != sst.st_size
+                        or dst_stat.st_mtime_ns != sst.st_mtime_ns):
                     shutil.copy2(sf, df)
                     copied += 1
                     copied_bytes += int(sst.st_size)
-            except OSError:
-                continue
+            except OSError as exc:
+                return False, copied, copied_bytes, str(exc)
     return True, copied, copied_bytes, "python_diff_sync_ok"
 
 
@@ -218,6 +223,7 @@ class NvmeMirageEngine:
         min_nvme_free_gb: float = 35.0,
         max_total_tier_gb: float = 25.0,
         allow_same_volume: bool = False,
+        cloud_io_busy: Callable[[], bool] | None = None,
     ) -> None:
         self.ops_dir = Path(ops_dir) if ops_dir else (Path.home() / ".chimera")
         self.state_path = self.ops_dir / "nvme_mirage.json"
@@ -230,6 +236,8 @@ class NvmeMirageEngine:
         self.min_nvme_free_gb = float(min_nvme_free_gb)
         self.max_total_tier_gb = float(max_total_tier_gb)
         self.allow_same_volume = bool(allow_same_volume)
+        self.cloud_io_busy = cloud_io_busy
+        self._io_lock = threading.Lock()
         self._lock = threading.Lock()
         self._entries: dict[str, dict[str, Any]] = {}
         self._load_state()
@@ -244,14 +252,38 @@ class NvmeMirageEngine:
         except Exception:
             pass
 
-    def _save_state(self) -> None:
+    def _save_state(self) -> bool:
         try:
             self.state_path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.state_path.with_suffix(".tmp")
             tmp.write_text(json.dumps({"entries": self._entries}, indent=2), encoding="utf-8")
             os.replace(tmp, self.state_path)
-        except Exception:
-            pass
+            return True
+        except OSError:
+            return False
+
+    def _cloud_hold(self, *paths: Path) -> dict[str, Any] | None:
+        if self.cloud_io_busy is None or not self.cloud_io_busy():
+            return None
+        from .cloud_sync import endpoint_scope
+
+        for path in paths:
+            scope = endpoint_scope(path)
+            if scope != "local":
+                return {"ok": False, "deferred": True, "reason": "sync_dam",
+                        "scope": scope, "path": str(path)}
+        return None
+
+    def cloud_sync_status(self) -> dict[str, Any]:
+        from .cloud_sync import endpoint_scope
+
+        with self._lock:
+            entries = [dict(entry) for entry in self._entries.values()]
+        scopes = {entry["src"]: {name: endpoint_scope(Path(entry[name]))
+                                 for name in ("src", "nvme_target", "cold_target")}
+                  for entry in entries}
+        return {"endpoints": scopes,
+                "pending_count": sum(bool(e.get("writeback_pending")) for e in entries)}
 
     def _nvme_free_gb(self) -> float:
         probe = self.tier_root if self.tier_root.exists() else self.tier_root.anchor or str(self.tier_root.parent)
@@ -274,10 +306,12 @@ class NvmeMirageEngine:
         dry_run: bool = False,
     ) -> dict[str, Any]:
         """Atomically promote a hot HDD folder onto NVMe tier with zero path change (NTFS Junction)."""
+        with self._io_lock:
+            return self._promote_locked(Path(src_path), max_repo_gb, dry_run)
+
+    def _promote_locked(self, raw_p: Path, max_repo_gb: float, dry_run: bool) -> dict[str, Any]:
         t0 = time.perf_counter()
-        raw_p = Path(src_path)
-        if not raw_p.is_absolute():
-            raw_p = raw_p.resolve()
+        raw_p = raw_p.absolute()
         # Preserve final path without resolving through an existing junction
         src = raw_p.parent.resolve() / raw_p.name
         key = str(src).lower()
@@ -287,6 +321,9 @@ class NvmeMirageEngine:
         if not src.is_dir():
             return {"ok": False, "error": f"not_a_directory:{src}"}
 
+        held = self._cloud_hold(raw_p)
+        if held:
+            return {**held, "dry_run": dry_run}
         if is_junction_or_symlink(src):
             with self._lock:
                 existing = self._entries.get(key)
@@ -301,6 +338,14 @@ class NvmeMirageEngine:
         # Refuse promoting a folder already on the same drive as tier_root on Windows
         if os.name == "nt" and (not self.allow_same_volume) and src.drive.lower() == self.tier_root.drive.lower():
             return {"ok": False, "error": f"already_on_nvme_volume:{src.drive}"}
+
+        tier_id = self._safe_key(src)
+        nvme_target = self.tier_root / tier_id
+        cold_root = src.parent / ".chimera_cold_backing"
+        cold_target = cold_root / tier_id
+        held = self._cloud_hold(nvme_target, cold_target)
+        if held:
+            return {**held, "dry_run": dry_run}
 
         file_count, total_bytes, sample_hashes = _dir_stats(src, max_sample_hashes=12)
         size_gb = total_bytes / (1024.0 ** 3)
@@ -319,11 +364,6 @@ class NvmeMirageEngine:
                 "error": f"insufficient_nvme_free_gb:free={free_gb:.2f},need={size_gb:.2f},guard={self.min_nvme_free_gb}",
             }
 
-        tier_id = self._safe_key(src)
-        nvme_target = self.tier_root / tier_id
-        cold_root = src.parent / ".chimera_cold_backing"
-        cold_target = cold_root / tier_id
-
         if dry_run:
             return {
                 "ok": True,
@@ -339,8 +379,16 @@ class NvmeMirageEngine:
 
         with self._lock:
             self.tier_root.mkdir(parents=True, exist_ok=True)
-            # Step 1: Copy all data to NVMe tier first (original HDD directory untouched!)
-            ok_cp, cp_msg = _copy_tree_fast(src, nvme_target)
+            # Reserve a new directory before copying. An interrupted promotion may
+            # have left a hot copy that is newer than the source.
+            try:
+                nvme_target.mkdir()
+            except FileExistsError:
+                return {"ok": False, "error": "nvme_target_exists", "path": str(nvme_target)}
+            try:
+                ok_cp, cp_msg = _copy_tree_fast(src, nvme_target)
+            except (OSError, subprocess.SubprocessError) as exc:
+                ok_cp, cp_msg = False, str(exc)
             if not ok_cp:
                 shutil.rmtree(nvme_target, ignore_errors=True)
                 return {"ok": False, "error": f"copy_to_nvme_failed:{cp_msg}"}
@@ -410,44 +458,56 @@ class NvmeMirageEngine:
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
-    def sync_back(self, src_path: str | Path | None = None) -> dict[str, Any]:
-        """Differential write-back from NVMe tier -> HDD cold backing so both tiers stay consistent."""
+    def sync_back(self, src_path: str | Path | None = None, *, pending_only: bool = False) -> dict[str, Any]:
+        """Copy requested writes or leave a durable retry marker when the workstation is busy."""
         t0 = time.perf_counter()
         with self._lock:
-            if src_path is not None:
-                p = Path(src_path)
-                k = str((p.parent.resolve() / p.name) if not p.is_absolute() else p).lower()
-                items = [(k, dict(self._entries[k]))] if k in self._entries else []
+            if src_path is None:
+                keys = list(self._entries)
             else:
-                items = [(k, dict(v)) for k, v in self._entries.items()]
+                path = Path(src_path)
+                key = str(path.parent.resolve() / path.name).lower()
+                keys = [key] if key in self._entries else []
 
-        results: list[dict[str, Any]] = []
-        for k, ent in items:
-            nvme_p = Path(ent["nvme_target"])
-            cold_p = Path(ent["cold_target"])
-            if not nvme_p.is_dir():
-                results.append({"name": ent["name"], "ok": False, "error": "nvme_target_missing"})
-                continue
-            ok, changed, cbytes, msg = _sync_diff_tree(nvme_p, cold_p)
-            if ok:
+        results = []
+        for key in keys:
+            # Serialize the copy with final demotion. Status reads can proceed during a write-back.
+            with self._io_lock:
                 with self._lock:
-                    if k in self._entries:
-                        self._entries[k]["last_sync_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-                        self._entries[k]["sync_count"] = int(self._entries[k].get("sync_count", 0)) + 1
-                        self._save_state()
-            results.append({
-                "name": ent["name"],
-                "ok": ok,
-                "changed": changed,
-                "bytes": cbytes,
-                "detail": msg,
-            })
+                    entry = self._entries.get(key)
+                    if not entry or (pending_only and not entry.get("writeback_pending")):
+                        continue
+                results.append(self._write_back(key, entry))
         return {
-            "ok": all(r["ok"] for r in results),
-            "synced_count": len(results),
+            "ok": all(row["ok"] for row in results),
+            "synced_count": sum(row["ok"] for row in results),
+            "deferred_count": sum(bool(row.get("deferred")) for row in results),
             "results": results,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
+
+    def _write_back(self, key: str, entry: dict[str, Any]) -> dict[str, Any]:
+        hot, cold = Path(entry["nvme_target"]), Path(entry["cold_target"])
+        held = self._cloud_hold(Path(entry["src"]), hot, cold)
+        result = {"name": entry["name"]}
+        if held:
+            with self._lock:
+                self._entries[key]["writeback_pending"] = True
+                saved = self._save_state()
+            return {**result, **held, "retry_persisted": saved}
+        if not hot.is_dir():
+            return {**result, "ok": False, "error": "nvme_target_missing"}
+        try:
+            ok, changed, size, detail = _sync_diff_tree(hot, cold)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {**result, "ok": False, "error": str(exc)}
+        if ok:
+            with self._lock:
+                entry.pop("writeback_pending", None)
+                entry["last_sync_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+                entry["sync_count"] = int(entry.get("sync_count", 0)) + 1
+                self._save_state()
+        return {**result, "ok": ok, "changed": changed, "bytes": size, "detail": detail}
 
     def demote(self, src_path: str | Path) -> dict[str, Any]:
         """Losslessly reverse an NVMe Mirage junction back to a regular folder on the original drive."""
@@ -455,7 +515,7 @@ class NvmeMirageEngine:
         raw_p = Path(src_path)
         src = (raw_p.parent.resolve() / raw_p.name) if not raw_p.is_absolute() else (raw_p.parent.resolve() / raw_p.name)
         key = str(src).lower()
-        with self._lock:
+        with self._io_lock, self._lock:
             ent = self._entries.get(key)
             if not ent:
                 return {"ok": False, "error": f"not_in_mirage_registry:{src}"}
@@ -463,10 +523,17 @@ class NvmeMirageEngine:
             cold_p = Path(ent["cold_target"])
 
             # 1. Sync latest NVMe edits back to cold backing first!
-            if nvme_p.is_dir():
+            held = self._cloud_hold(src, nvme_p, cold_p)
+            if held:
+                return held
+            if not nvme_p.is_dir():
+                return {"ok": False, "error": "nvme_target_missing"}
+            try:
                 ok_s, _, _, msg = _sync_diff_tree(nvme_p, cold_p)
-                if not ok_s:
-                    return {"ok": False, "error": f"final_sync_failed:{msg}"}
+            except (OSError, subprocess.SubprocessError) as exc:
+                ok_s, msg = False, str(exc)
+            if not ok_s:
+                return {"ok": False, "error": f"final_sync_failed:{msg}"}
 
             # 2. Remove junction ONLY (never touches NVMe files)
             if is_junction_or_symlink(src):

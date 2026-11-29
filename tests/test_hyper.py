@@ -221,6 +221,37 @@ class TestChimeraHyperV1(unittest.TestCase):
             bridge.close()
             rx_lossy.close()
 
+    def test_rpc_restarted_clients_receive_their_own_response(self) -> None:
+        from contextlib import closing
+        from unittest.mock import patch
+
+        with closing(HedgedRpcServer([("127.0.0.1", 0)], handler=lambda b: b"reply:" + b).start()) as server:
+            # Match the old wire namespace and restart the request counter for each client.
+            with patch("chimera_tp.hyper_wire.os.urandom", return_value=bytes.fromhex("01000000000000")):
+                for message in (b"alpha", b"bravo"):
+                    with closing(HedgedRpcClient(server.addrs)) as client:
+                        self.assertEqual(client.call(message)[0], b"reply:" + message)
+
+    def test_rpc_retains_only_outstanding_requests(self) -> None:
+        from contextlib import closing
+
+        endpoints = [("127.0.0.1", 0), ("127.0.0.1", 0)]
+        with closing(HedgedRpcServer(endpoints, handler=bytes).start()) as server:
+            with closing(HedgedRpcClient(server.addrs)) as client:
+                for sequence in range(80):
+                    body = str(sequence).encode("ascii")
+                    self.assertEqual(client.call(body)[0], body)
+                time.sleep(.2)
+                with client._lock:
+                    self.assertEqual(client._replies, {})
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as silent:
+            silent.bind(("127.0.0.1", 0))
+            with closing(HedgedRpcClient([silent.getsockname()])) as client:
+                with self.assertRaises(TimeoutError):
+                    client.call(b"expires", timeout_s=.05)
+                with client._lock:
+                    self.assertEqual(client._replies, {})
+
     def test_hedged_multipath_racing_reduces_tail_latency(self) -> None:
         srv = HedgedRpcServer(
             [("127.0.0.1", 0), ("127.0.0.1", 0)],

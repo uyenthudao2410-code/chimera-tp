@@ -12,13 +12,13 @@ import socket
 import struct
 import threading
 import time
-import urllib.request
 import zlib
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any
 
 from .hyper_wire import _disable_connreset
+from .listener_activation import bound_listener, service_reader_thread
 from .native import chacha20_xor, lz4_compress, lz4_decompress
 from .nat_buster import (
     DEFAULT_STUN_SERVERS,
@@ -203,7 +203,10 @@ class _TunnelStream:
 class _TunnelEndpointMixin:
     """Shared multiplexed TCP<->UDP reliability & encryption engine for Phantom Server/Client."""
 
-    def _init_mux(self, direction_bit: int, use_fast_wire: bool = False) -> None:
+    def _init_mux(self, direction_bit: int, use_fast_wire: bool = False,
+                  peer_egress: tuple[int, int] | None = None) -> None:
+        self._peer_egress = peer_egress
+        self._parking = None
         self._dir_bit = direction_bit & 1
         self._use_fast_wire = bool(use_fast_wire)
         self._tx_counter = 0
@@ -213,6 +216,12 @@ class _TunnelEndpointMixin:
         self._bytes_rx = 0
         self._fec_sent = 0
         self._fec_recovered = 0
+
+    def _local_destination(self, advertised_port: int) -> tuple[str, int]:
+        # Only the receiver can select the scoped Egress listener.
+        if self._peer_egress is not None and self._peer_egress[0] == advertised_port:
+            return "127.0.0.1", self._peer_egress[1]
+        return "127.0.0.1", advertised_port
 
     @staticmethod
     def _fec_xor_pack(payloads: list[bytes]) -> bytes:
@@ -269,6 +278,10 @@ class _TunnelEndpointMixin:
         except OSError:
             pass
 
+    def _reader_done(self, stop_ev: threading.Event) -> bool:
+        gate = self._parking
+        return stop_ev.is_set() or (gate is not None and gate.requested and gate.at_boundary())
+
     def _pump_tcp_stream(
         self,
         stream: _TunnelStream,
@@ -281,7 +294,7 @@ class _TunnelEndpointMixin:
             pass
         stream.tcp_sock.settimeout(0.05)
         try:
-            while not stop_ev.is_set() and not stream.closed:
+            while not self._reader_done(stop_ev) and not stream.closed:
                 with self._mux_lock:
                     inflight = len(stream.tx_buffer)
                 if inflight > 32:
@@ -337,18 +350,22 @@ class _TunnelEndpointMixin:
                     if fec_pkt is not None:
                         self._send_encrypted(sock, addr, key, sid, fec_pkt, fast=stream.prefer_v9 or None)
         finally:
-            now_fin = time.perf_counter()
-            with self._mux_lock:
-                stream.tx_eof_local = True
-                fin_seq = stream.next_tx_seq
-                stream.tx_fin_seq = fin_seq
-                stream.tx_eof_at = now_fin
-                stream.last_fin_tx = now_fin
-                stream.last_activity = now_fin
-            sock, addr, key, sid = get_transport()
-            if sock is not None and addr is not None:
-                pkt = _pack_inner(_P_FIN, 0, stream.conn_id, fin_seq, 0, b"")
-                self._send_encrypted(sock, addr, key, sid, pkt, fast=stream.prefer_v9 or None)
+            if self._parking is None or not self._parking.retired:
+                self._finish_tcp_stream(stream, get_transport)
+
+    def _finish_tcp_stream(self, stream: _TunnelStream, get_transport: Any) -> None:
+        now_fin = time.perf_counter()
+        with self._mux_lock:
+            stream.tx_eof_local = True
+            fin_seq = stream.next_tx_seq
+            stream.tx_fin_seq = fin_seq
+            stream.tx_eof_at = now_fin
+            stream.last_fin_tx = now_fin
+            stream.last_activity = now_fin
+        sock, addr, key, sid = get_transport()
+        if sock is not None and addr is not None:
+            pkt = _pack_inner(_P_FIN, 0, stream.conn_id, fin_seq, 0, b"")
+            self._send_encrypted(sock, addr, key, sid, pkt, fast=stream.prefer_v9 or None)
 
     def _flush_rx_in_order(self, stream: _TunnelStream) -> None:
         while stream.rx_next_seq in stream.rx_chunks:
@@ -580,6 +597,7 @@ class _ServerSession:
     last_rx: float = field(default_factory=time.monotonic)
     conns: dict[int, _TunnelStream] = field(default_factory=dict)
     prefer_v9: bool = False
+    last_peer_counter: int = 0
 
 
 class PhantomTunnelServer(_TunnelEndpointMixin):
@@ -591,8 +609,13 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
         allowed_forward_ports: list[int] | None = None,
         reverse_forwards: dict[int, int] | None = None,
         reverse_listen_host: str = "127.0.0.1",
+        *,
+        shared_reverse_listeners: bool = False,
+        peer_egress: tuple[int, int] | None = None,
+        parking=None,
     ) -> None:
-        self._init_mux(direction_bit=0)
+        self._init_mux(direction_bit=0, peer_egress=peer_egress)
+        self._parking = parking
         self.fallback_port = int(fallback_port)
         self.allowed_forward_ports: set[int] = set(
             allowed_forward_ports if allowed_forward_ports is not None else [22, 8787, 9780, 12504]
@@ -601,6 +624,7 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
         self.reverse_listen_host = str(reverse_listen_host or "127.0.0.1")
         self._stop = threading.Event()
         self._sess_lock = threading.Lock()
+        self._reverse_ready = threading.Condition(self._sess_lock) if shared_reverse_listeners else None
         self._sessions: OrderedDict[int, _ServerSession] = OrderedDict()
         self._fallback_sock: socket.socket | None = None
         self._rev_srvs: list[tuple[int, int, socket.socket]] = []
@@ -609,34 +633,38 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
         self._threads: list[threading.Thread] = []
         self.fallback_addr: tuple[str, int] = ("0.0.0.0", self.fallback_port)
 
+    def _start_reader(self, target, *args) -> threading.Thread:
+        if self._parking is not None:
+            args = (target, *args)
+            target = self._parking.run
+        thread = service_reader_thread(target, *args)
+        thread.start()
+        return thread
+
+    def _start_pump(self, sess: _ServerSession, stream: _TunnelStream) -> None:
+        def transport():
+            return sess.sock or self._fallback_sock, sess.peer_udp, sess.key, sess.session_id
+
+        self._start_reader(self._pump_tcp_stream, stream, transport, self._stop)
+
     def start(self) -> "PhantomTunnelServer":
         if self.fallback_port >= 0:
-            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            _disable_connreset(s)
-            try:
-                s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
-                s.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4 * 1024 * 1024)
-            except OSError:
-                pass
-            s.bind(("0.0.0.0", self.fallback_port))
+            s = bound_listener(("0.0.0.0", self.fallback_port), socket.SOCK_DGRAM,
+                               buffer_bytes=4 * 1024 * 1024)
             s.setblocking(False)
             self._fallback_sock = s
             self.fallback_addr = (str(s.getsockname()[0]), int(s.getsockname()[1]))
             self.fallback_port = self.fallback_addr[1]
-            t_fb = threading.Thread(target=self._fallback_loop, daemon=True)
-            t_fb.start()
+            t_fb = self._start_reader(self._fallback_loop)
             self._threads.append(t_fb)
         for loc_p, rem_p in self.reverse_forwards.items():
-            srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            srv.bind((self.reverse_listen_host, int(loc_p)))
+            srv = bound_listener((self.reverse_listen_host, int(loc_p)), socket.SOCK_STREAM, reuse=True)
             srv.listen(32)
             srv.settimeout(0.25)
             actual_p = int(srv.getsockname()[1])
             self.reverse_bound_ports[int(rem_p)] = actual_p
             self._rev_srvs.append((actual_p, int(rem_p), srv))
-            t_rev = threading.Thread(target=self._reverse_accept_loop, args=(srv, int(rem_p)), daemon=True)
-            t_rev.start()
+            t_rev = self._start_reader(self._reverse_accept_loop, srv, int(rem_p))
             self._threads.append(t_rev)
         return self
 
@@ -654,8 +682,30 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                     return sock, s.peer_udp, s.key, s.session_id, s
         return None, None, b"", 0, None
 
+    def _remember_peer(self, sess: _ServerSession, address: tuple[str, int]) -> None:
+        ready = self._reverse_ready
+        if ready is not None and sess.peer_udp is None:
+            with ready:
+                sess.peer_udp = address
+                ready.notify_all()
+        else:
+            sess.peer_udp = address
+
+    def _has_reverse_peer_locked(self) -> bool:
+        return any(s.peer_udp is not None and (s.sock is not None or self._fallback_sock is not None)
+                   for s in self._sessions.values())
+
     def _reverse_accept_loop(self, srv: socket.socket, remote_port: int) -> None:
-        while not self._stop.is_set():
+        while not self._reader_done(self._stop):
+            ready = self._reverse_ready
+            if ready is not None:
+                # Leave the kernel queue to the generation that can serve the peer.
+                with ready:
+                    if not ready.wait_for(lambda: self._stop.is_set() or self._has_reverse_peer_locked(),
+                                          timeout=0.25 if self._parking is not None else None):
+                        continue
+                if self._stop.is_set():
+                    return
             try:
                 cli, _ = srv.accept()
             except socket.timeout:
@@ -693,13 +743,14 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                 _pack_inner(_P_OPEN, 0, cid, 0, remote_port),
                 fast=bool(sess.prefer_v9),
             )
-            threading.Thread(
-                target=self._pump_tcp_stream,
-                args=(stream, lambda s_obj=sess: (s_obj.sock or self._fallback_sock, s_obj.peer_udp, s_obj.key, s_obj.session_id), self._stop),
-                daemon=True,
-            ).start()
+            self._start_pump(sess, stream)
 
     def accept_offer(self, offer: dict[str, Any]) -> dict[str, Any]:
+        if self._parking is not None:
+            return self._parking.offer(self._accept_offer, offer)
+        return self._accept_offer(offer)
+
+    def _accept_offer(self, offer: dict[str, Any]) -> dict[str, Any]:
         token = str(offer.get("token", "")).strip().lower()
         if len(token) != 16:
             raise ValueError("Invalid token")
@@ -759,12 +810,7 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
             self._sessions.move_to_end(sid)
 
         ports = _build_spray_ports(peer_port, peer_delta, spray_count, local_test_mode=local_tm)
-        th = threading.Thread(
-            target=self._run_direct_session,
-            args=(sess, peer_ip, ports, punch_timeout),
-            daemon=True,
-        )
-        th.start()
+        th = self._start_reader(self._run_direct_session, sess, peer_ip, ports, punch_timeout)
         self._threads.append(th)
 
         return {
@@ -799,13 +845,20 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
         src: tuple[str, int],
         inner: bytes,
         prefer_v9: bool = False,
+        peer_nonce: bytes | None = None,
     ) -> None:
         parsed = _unpack_inner(inner)
         if parsed is None:
             return
         ptype, flags, conn_id, seq, aux, body = parsed
+        if self._parking is not None and peer_nonce is not None:
+            counter = int.from_bytes(peer_nonce, "big")
+            if counter >> 63:
+                with self._mux_lock:
+                    sess.last_peer_counter = max(sess.last_peer_counter, counter & ((1 << 63) - 1))
         sess.last_rx = time.monotonic()
-        sess.peer_udp = src
+        if sess.peer_udp != src:
+            self._remember_peer(sess, src)
         if prefer_v9:
             sess.prefer_v9 = True
         use_fast = sess.prefer_v9
@@ -829,7 +882,7 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
             tcp_s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             try:
                 tcp_s.settimeout(4.0)
-                tcp_s.connect(("127.0.0.1", target_port))
+                tcp_s.connect(self._local_destination(target_port))
             except OSError:
                 tcp_s.close()
                 self._send_encrypted(sock, src, sess.key, sess.session_id, _pack_inner(_P_CLOSE, 0, conn_id, 0), fast=use_fast)
@@ -838,11 +891,7 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
             with self._mux_lock:
                 sess.conns[conn_id] = stream
             self._send_encrypted(sock, src, sess.key, sess.session_id, _pack_inner(_P_ACK, 0, conn_id, 0), fast=use_fast)
-            threading.Thread(
-                target=self._pump_tcp_stream,
-                args=(stream, lambda: (sess.sock or self._fallback_sock, sess.peer_udp, sess.key, sess.session_id), self._stop),
-                daemon=True,
-            ).start()
+            self._start_pump(sess, stream)
             return
 
         with self._mux_lock:
@@ -872,7 +921,7 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
 
         try:
             # Phase 1: Birthday-Paradox hole-punch until first encrypted frame OR CHNP1
-            while not self._stop.is_set() and not sess.punched and time.monotonic() < punch_deadline:
+            while not sess.punched and time.monotonic() < punch_deadline and not self._reader_done(self._stop):
                 if idx < n_ports * 2:
                     batch_end = min(idx + 32, n_ports * 2)
                     while idx < batch_end:
@@ -892,7 +941,7 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                     src_addr = (src[0], int(src[1]))
                     if len(pkt) >= 13 and pkt[:5] in (_MAGIC_PUNCH, _MAGIC_ACK) and pkt[5:13] == sess.token_bytes:
                         sess.punched = True
-                        sess.peer_udp = src_addr
+                        self._remember_peer(sess, src_addr)
                         sess.last_rx = time.monotonic()
                         for _ in range(3):
                             try:
@@ -903,8 +952,8 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                     dec = open_any_packet(sess.key, pkt)
                     if dec is not None and dec[0] == sess.session_id:
                         sess.punched = True
-                        sess.peer_udp = src_addr
-                        self._dispatch_inner_server(sess, sock, src_addr, dec[2], prefer_v9=(pkt[:4] == _ENV_MAGIC_V9))
+                        self._remember_peer(sess, src_addr)
+                        self._dispatch_inner_server(sess, sock, src_addr, dec[2], pkt[:4] == _ENV_MAGIC_V9, dec[1])
                         break
 
             if not sess.punched:
@@ -917,7 +966,7 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                 return
 
             # Phase 2: Persistent keepalive & encrypted multiplexing loop on punched socket
-            while not self._stop.is_set() and sess.sock is sock:
+            while not self._reader_done(self._stop) and sess.sock is sock:
                 if (time.monotonic() - sess.last_rx) > 120.0 and not sess.conns:
                     break
                 has_conns = bool(sess.conns)
@@ -940,11 +989,11 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                             continue
                         dec = open_any_packet(sess.key, pkt)
                         if dec is not None and dec[0] == sess.session_id:
-                            self._dispatch_inner_server(sess, sock, src_addr, dec[2], prefer_v9=(pkt[:4] == _ENV_MAGIC_V9))
+                            self._dispatch_inner_server(sess, sock, src_addr, dec[2], pkt[:4] == _ENV_MAGIC_V9, dec[1])
                 if sess.conns and sess.peer_udp is not None:
                     self._retransmit_pending(sess.conns, sock, sess.peer_udp, sess.key, sess.session_id)
         finally:
-            if sess.sock is sock:
+            if sess.sock is sock and (self._parking is None or not self._parking.retired):
                 with self._sess_lock:
                     self._close_session_obj(sess)
                     self._sessions.pop(sess.session_id, None)
@@ -953,7 +1002,7 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
         sock = self._fallback_sock
         if sock is None:
             return
-        while not self._stop.is_set():
+        while not self._reader_done(self._stop):
             has_fb = False
             with self._sess_lock:
                 has_fb = any(s.sock is None and bool(s.conns) for s in self._sessions.values())
@@ -978,7 +1027,8 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                         continue
                     dec = open_any_packet(sess.key, pkt)
                     if dec is not None:
-                        self._dispatch_inner_server(sess, sock, (src[0], int(src[1])), dec[2], prefer_v9=(magic == _ENV_MAGIC_V9))
+                        self._dispatch_inner_server(sess, sock, (src[0], int(src[1])), dec[2],
+                                                    magic == _ENV_MAGIC_V9, dec[1])
             now_m = time.monotonic()
             with self._sess_lock:
                 stale_sids = [
@@ -1015,7 +1065,12 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
         }
 
     def close(self) -> None:
+        if self._parking is not None:
+            self._parking.close()
         self._stop.set()
+        if self._reverse_ready is not None:
+            with self._reverse_ready:
+                self._reverse_ready.notify_all()
         for _, _, srv in self._rev_srvs:
             try:
                 srv.close()
@@ -1052,8 +1107,10 @@ class PhantomTunnelClient(_TunnelEndpointMixin):
         reconnect_cooldown_s: float = 10.0,
         auto_reconnect: bool = True,
         fallback_upgrade_interval_s: float = 15.0,
+        *,
+        peer_egress: tuple[int, int] | None = None,
     ) -> None:
-        self._init_mux(direction_bit=1, use_fast_wire=use_fast_wire)
+        self._init_mux(direction_bit=1, use_fast_wire=use_fast_wire, peer_egress=peer_egress)
         self.peer_http_base = peer_http_base.rstrip("/")
         self.peer_udp_ip = peer_udp_ip
         self.peer_fallback_port = int(peer_fallback_port)
@@ -1166,6 +1223,8 @@ class PhantomTunnelClient(_TunnelEndpointMixin):
         timeout_s: float = 3.5,
         preserve_on_fallback_fail: bool = False,
     ) -> dict[str, Any]:
+        import urllib.request
+
         with self._conn_lock:
             t0 = time.perf_counter()
             ltm = self.local_test_mode if local_test_mode is None else bool(local_test_mode)
@@ -1437,7 +1496,7 @@ class PhantomTunnelClient(_TunnelEndpointMixin):
                         tcp_s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                         try:
                             tcp_s.settimeout(2.0)
-                            tcp_s.connect(("127.0.0.1", target_port))
+                            tcp_s.connect(self._local_destination(target_port))
                         except OSError:
                             tcp_s.close()
                             self._send_encrypted(sock, addr, key, sid, _pack_inner(_P_CLOSE, 0, conn_id, 0))

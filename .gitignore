@@ -35,3 +35,8 @@ chimera.manifest.json
 /bin/
 tasks/live_daemon_soak_*.jsonl
 tasks/live_daemon_soak_*.json
+*.bak-authority-*
+tasks/*.zip
+tasks/*.pdf
+tasks/*.patch
+tasks/windows_reader_*/

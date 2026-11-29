@@ -710,24 +710,31 @@ class VgpuParetoGateway:
             "elapsed_ms": ms,
         }
 
-    def status(self) -> dict[str, Any]:
+    def routing_status(self) -> dict[str, Any]:
+        """Return the load and capacity used by the heartbeat without initializing CUDA."""
         elig = self.evaluate_gpu_eligibility()
         workers = self.list_remote_workers()
-        with self._lock:
-            st = dict(self._stats)
-            cache_len = len(self._embed_cache)
         return {
             "ok": True,
             "node": self.node_name,
             "gpu_ready": elig["gpu_ready"],
             "reason": elig["reason"],
             "gpu": elig["gpu"],
-            "ptx_jit": self.ptx.probe(),
+            "governor_mode": elig["governor_mode"],
             "colab_workers": workers,
             "colab_online": sum(1 for w in workers if w.get("online")),
             "colab_cli": self._colab_cli_info(),
+        }
+
+    def status(self) -> dict[str, Any]:
+        summary = self.routing_status()
+        with self._lock:
+            stats = dict(self._stats)
+            cache_len = len(self._embed_cache)
+        return {
+            **summary,
+            "ptx_jit": self.ptx.probe(),
             "backends": probe_gpu_backends(),
-            "governor_mode": elig["governor_mode"],
             "embed_cache_entries": cache_len,
-            "stats": st,
+            "stats": stats,
         }

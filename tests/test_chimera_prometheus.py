@@ -4,6 +4,7 @@ from __future__ import annotations
 import http.server
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -419,8 +420,16 @@ class TestChimeraPrometheus(unittest.TestCase):
         repo_root = Path(__file__).resolve().parents[1]
         if os.name == "nt":
             bin_path = repo_root / "native" / "chimera_core" / "target" / "release" / "chimera_spine.exe"
+        elif sys.platform.startswith("linux"):
+            compiler = shutil.which("cc")
+            if compiler is None:
+                self.skipTest("C compiler unavailable for the Linux native spine test")
+            bin_path = self.root / "chimera_spine"
+            src = repo_root / "native" / "chimera_core" / "c_linux" / "chimera_spine.c"
+            subprocess.run([compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                            "-pthread", "-o", str(bin_path), str(src)], check=True, timeout=20)
         else:
-            bin_path = repo_root / "native" / "chimera_core" / "c_linux" / "chimera_spine"
+            self.skipTest("Native spine requires Windows or Linux")
         if not bin_path.is_file():
             self.skipTest(f"Native micronucleus binary not built at {bin_path}")
 
@@ -441,6 +450,11 @@ class TestChimeraPrometheus(unittest.TestCase):
             "        b = json.dumps({'ok': True, 'organ': 'ephemeral_python', 'path': self.path}).encode()\n"
             "        self.send_response(200); self.send_header('Content-Type','application/json')\n"
             "        self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)\n"
+            "    def do_POST(self):\n"
+            "        data = self.rfile.read(int(self.headers['Content-Length']))\n"
+            "        b = json.dumps(json.loads(data)).encode()\n"
+            "        self.send_response(200); self.send_header('Content-Length', str(len(b)))\n"
+            "        self.end_headers(); self.wfile.write(b)\n"
             "    def log_message(self, *a): pass\n"
             "http.server.HTTPServer(('127.0.0.1', port), H).serve_forever()\n",
             encoding="utf-8",
@@ -458,8 +472,8 @@ class TestChimeraPrometheus(unittest.TestCase):
                 "--nixl-path", str(nixl_file),
                 "--organ-cmd", sys.executable, str(organ_script), str(organ_port),
             ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             creationflags=cf,
         )
         try:
@@ -510,6 +524,16 @@ class TestChimeraPrometheus(unittest.TestCase):
             _, h_slept = _http_json(f"http://127.0.0.1:{spine_port}/healthz")
             self.assertEqual(h_slept["python_organ_state"], "sleeping_0_bytes")
             self.assertGreaterEqual(h_slept["organ_sleeps"], 1)
+
+            if sys.platform.startswith("linux"):
+                status, discovery = _http_json(f"http://127.0.0.1:{spine_port}/.well-known/chimera.json")
+                self.assertEqual(status, 200)
+                self.assertEqual(discovery["organ"], "ephemeral_python")
+                self.assertEqual(discovery["path"], "/.well-known/chimera.json")
+                payload = {"text": "fixture " * 10_000}
+                status, echoed = _http_json(f"http://127.0.0.1:{spine_port}/echo", method="POST", body=payload)
+                self.assertEqual(status, 200)
+                self.assertEqual(echoed, payload)
         finally:
             try:
                 _http_json(f"http://127.0.0.1:{spine_port}/v1/spine/shutdown", method="POST", body={}, timeout=1.5)

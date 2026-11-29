@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import secrets
+import tempfile
 import threading
 import time
 from datetime import datetime
@@ -23,10 +24,12 @@ class FlightRecorderBlackBox:
         sample_fn: Callable[[], dict[str, Any]],
         max_frames: int = 360,
         interval_s: float = 0.5,
+        on_activity: Callable[[str, bool, int], None] | None = None,
     ) -> None:
         self.out_dir = Path(out_dir)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         self.sample_fn = sample_fn
+        self._on_activity = on_activity
         self.max_frames = int(max_frames)
         self.interval_s = max(0.1, float(interval_s))
         self._lock = threading.Lock()
@@ -70,19 +73,35 @@ class FlightRecorderBlackBox:
         self.record_once()
         with self._lock:
             frames = list(self._ring)[-max(1, int(window_frames)) :]
+        now = datetime.now().astimezone()
+        prefix = now.strftime("blackbox_%Y%m%d_%H%M%S_%f_")
+        pending = tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=self.out_dir,
+            prefix=prefix, suffix=".tmp", delete=False,
+        )
+        staged = Path(pending.name)
+        fpath = staged.with_suffix(".json")
+        try:
+            with pending:
+                json.dump({
+                    "id": fpath.name,
+                    "frozen_at": now.isoformat(timespec="seconds"),
+                    "reason": str(reason),
+                    "app": str(app),
+                    "frame_count": len(frames),
+                    "frames": frames,
+                }, pending, indent=2, ensure_ascii=False)
+            os.replace(staged, fpath)
+        finally:
+            staged.unlink(missing_ok=True)
+        with self._lock:
             self._freezes += 1
-        ts = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
-        fname = f"blackbox_{ts}_{self._freezes}.json"
-        fpath = self.out_dir / fname
-        payload = {
-            "id": fname,
-            "frozen_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-            "reason": str(reason),
-            "app": str(app),
-            "frame_count": len(frames),
-            "frames": frames,
-        }
-        fpath.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        usable_frames = sum("error" not in frame for frame in frames)
+        if self._on_activity is not None and usable_frames:
+            try:
+                self._on_activity("blackbox.freeze", True, usable_frames)
+            except Exception:
+                pass  # The caller can still retrieve the snapshot if telemetry is unavailable.
         # Prune oldest snapshots > 25
         for old in sorted(self.out_dir.glob("blackbox_*.json"))[:-25]:
             try:
@@ -91,7 +110,7 @@ class FlightRecorderBlackBox:
                 pass
         return {
             "ok": True,
-            "id": fname,
+            "id": fpath.name,
             "path": str(fpath),
             "frame_count": len(frames),
             "reason": reason,

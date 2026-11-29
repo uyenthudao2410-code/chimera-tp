@@ -836,6 +836,19 @@ class AutobiographicalSoul:
         }
         return _sha256_hex(_canonical_json(unsigned)) == capsule["capsule_sha256"]
 
+    def encode_rvq_6b(self, text: str) -> dict[str, Any]:
+        """Compress a 10K-bit (1,280 B) Soul memory/scar concept to a 6-byte VSA-RVQ code (213.3x)."""
+        from ..ncm.vsa_rvq import VsaResidualQuantizer
+
+        rvq = getattr(self, "_ncm_rvq", None)
+        if rvq is None:
+            rvq = VsaResidualQuantizer()
+            self._ncm_rvq = rvq
+        enc = rvq.encode_text(str(text or ""))
+        out = dict(enc)
+        out.pop("code_6b", None)
+        return out
+
     def status(self) -> dict[str, Any]:
         lineage = self.verify_lineage()
         capsule = self.export_capsule(max_tokens=self.DEFAULT_MAX_TOKENS)

@@ -9,6 +9,24 @@ from chimera_tp.platform.vgpu_gateway import VgpuParetoGateway
 
 
 class CpuBenchmarkTests(unittest.TestCase):
+    def test_routing_status_does_not_probe_ptx_until_requested(self):
+        gateway = VgpuParetoGateway("heartbeat", role="server")
+        eligibility = {"gpu_ready": True, "reason": "ready", "gpu": {"present": True}, "governor_mode": "idle"}
+        with (
+            patch.object(gateway, "evaluate_gpu_eligibility", return_value=eligibility),
+            patch.object(gateway.ptx, "probe", return_value={"available": True}) as ptx,
+            patch("chimera_tp.platform.vgpu_gateway.probe_gpu_backends", return_value={}) as backends,
+        ):
+            heartbeat = gateway.routing_status()
+            self.assertTrue(heartbeat["gpu_ready"])
+            ptx.assert_not_called()
+            backends.assert_not_called()
+            detail = gateway.status()
+            self.assertTrue(detail["ptx_jit"]["available"])
+            self.assertEqual(detail["gpu"], heartbeat["gpu"])
+            ptx.assert_called_once()
+            backends.assert_called_once()
+
     def test_fallback_preserves_pairwise_and_generated_dot_products(self):
         gateway = VgpuParetoGateway("cpu-test", role="server")
         with patch.object(gateway, "evaluate_gpu_eligibility", return_value={"gpu_ready": False, "reason": "test"}):

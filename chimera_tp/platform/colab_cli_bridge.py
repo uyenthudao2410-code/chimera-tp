@@ -15,7 +15,7 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 ALLOWED_PROFILES: tuple[str, ...] = ("CPU", "CPU_HIGH_MEM", "T4", "L4", "A100", "G4", "H100")
@@ -236,12 +236,14 @@ class ColabCliBridge:
         peer_base_resolver: Any = None,
         idle_ttl_s: float = 180.0,
         reaper_interval_s: float = 5.0,
+        on_activity: Callable[[str, bool, int], None] | None = None,
     ) -> None:
         self.state_dir = Path(state_dir)
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.sessions_config_path = self.state_dir / "chimera_colab_sessions.json"
         self._colab_bin_override = colab_bin
         self.peer_base_resolver = peer_base_resolver
+        self._on_activity = on_activity
         self._lock = threading.Lock()
         self._session_locks: dict[str, threading.Lock] = {}
         self._status_cache: tuple[float, dict[str, Any]] | None = None
@@ -265,6 +267,30 @@ class ColabCliBridge:
             "default_gpu_profile": "T4",
         }
         self._load_policy()
+
+    def _observe_gpu_work(self, result: dict[str, Any]) -> None:
+        """Record completed work on CUDA from the runner's result, independent of the requested profile."""
+        if self._on_activity is None or result.get("ok") is not True or result.get("device") != "cuda":
+            return
+        hardware = result.get("hw")
+        name = result.get("gpu_name")
+        if not isinstance(hardware, dict) or hardware.get("has_gpu") is not True:
+            return
+        if not isinstance(name, str) or not name.strip() or name == "cpu-only" or hardware.get("gpu_name") != name:
+            return
+        kind = result.get("task_kind")
+        if kind == "cuda_matmul":
+            amount = result.get("n")
+        elif kind == "cuda_embed":
+            amount = result.get("count")
+        else:
+            return
+        if type(amount) is int and amount > 0:
+            try:
+                self._on_activity(f"vgpu.colab_{kind}", True, amount)
+            except Exception:
+                # The ledger must not turn completed, billable work into a client retry.
+                pass
 
     def _load_policy(self) -> None:
         try:
@@ -743,6 +769,7 @@ class ColabCliBridge:
                 st_stop = self.stop_session(sess)
                 stopped = bool(st_stop.get("ok"))
 
+        self._observe_gpu_work(parsed)
         return {
             "ok": bool(parsed.get("ok")),
             "session": sess,
@@ -880,6 +907,7 @@ class ColabCliBridge:
                     st_stop = self.stop_session(sess)
                     stopped = bool(st_stop.get("ok"))
 
+            self._observe_gpu_work(parsed)
             return {
                 "ok": bool(parsed.get("ok")),
                 "autonomous": True,

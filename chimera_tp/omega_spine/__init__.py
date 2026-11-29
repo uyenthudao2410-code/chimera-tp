@@ -64,7 +64,15 @@ except Exception:
 try:
     from . import hook_router as _hook_router
 
-    for _name in ("HookRouter", "handle_hook_event", "get_hook_router"):
+    for _name in (
+        "HookRouter",
+        "OmegaSpineRuntime",
+        "SpeculativeCache",
+        "ANTIGRAVITY_PROTOJSON_FIELDS",
+        "project_antigravity_wire",
+        "handle_hook_event",
+        "get_hook_router",
+    ):
         if hasattr(_hook_router, _name):
             globals()[_name] = getattr(_hook_router, _name)
             __all__.append(_name)
@@ -77,6 +85,44 @@ try:
     for _name in ("ReleaseConductor", "context_hygiene_audit", "default_releases_root"):
         if hasattr(_release_conductor, _name):
             globals()[_name] = getattr(_release_conductor, _name)
+            __all__.append(_name)
+except Exception:
+    pass
+
+try:
+    from . import mnemosyne_cortex as _mnemosyne_cortex
+
+    for _name in (
+        "MnemosyneCortex",
+        "get_mnemosyne_cortex",
+        "TIER_SOVEREIGN_VETO",
+        "TIER_ARCHITECTURAL_DECISION",
+        "TIER_PROVEN_DEAD_END",
+        "TIER_CAUSAL_CHAIN",
+        "TIER_EPISODIC_TRACE",
+    ):
+        if hasattr(_mnemosyne_cortex, _name):
+            globals()[_name] = getattr(_mnemosyne_cortex, _name)
+            __all__.append(_name)
+except Exception:
+    pass
+
+try:
+    from . import guard_evolver as _guard_evolver
+
+    for _name in ("GuardEvolver", "get_guard_evolver"):
+        if hasattr(_guard_evolver, _name):
+            globals()[_name] = getattr(_guard_evolver, _name)
+            __all__.append(_name)
+except Exception:
+    pass
+
+try:
+    from . import hyper_synapse as _hyper_synapse
+
+    for _name in ("HyperSynapseEngine", "compute_thermal_posture"):
+        if hasattr(_hyper_synapse, _name):
+            globals()[_name] = getattr(_hyper_synapse, _name)
             __all__.append(_name)
 except Exception:
     pass

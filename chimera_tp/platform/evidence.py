@@ -17,6 +17,13 @@ _TRAFFIC = {
     "pulse.publish": ("pulse", "sequence"),
     "pulse.relay": ("pulse.relay", "sequence"),
     "egress.forward": ("egress_membrane", "http_status"),
+    "egress.connect": ("egress_membrane", "tunnel_status"),
+    "vgpu.colab_cuda_matmul": ("vgpu_pareto", "matrix_order"),
+    "vgpu.colab_cuda_embed": ("vgpu_pareto", "embeddings"),
+    "browser.session": ("browser_grid", "http_status"),
+    "blackbox.freeze": ("blackbox", "saved_frames"),
+    "hyperdesk.batch_priority": ("hyper_desk", "cpu_class_demotions"),
+    "prometheus.ghost_ingest": ("prometheus", "ingested_files"),
     "agent.xray_batch": ("agent_hyper_bus", "operations"),
 }
 
@@ -154,7 +161,7 @@ class EvidenceLedger:
             cap, field = _TRAFFIC[operation]
             if type(success) is not bool or type(value) is not int or value < 1:
                 raise ValueError("invalid traffic observation")
-            if field == "http_status" and (not 100 <= value <= 599 or success != (200 <= value < 300)):
+            if field in ("http_status", "tunnel_status") and (not 100 <= value <= 599 or success != (200 <= value < 300)):
                 raise ValueError("HTTP observation disagrees with the final response")
             with self._lock:
                 now = time.time()

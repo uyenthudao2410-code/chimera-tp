@@ -22,6 +22,7 @@ from .hyper_wire import (
     _disable_connreset,
     _family_for_ip,
 )
+from .listener_activation import bound_listener, service_reader_thread
 from .merkle_sync import sanitize_workspace_id, unpack_merkle_patch
 from .native import WormholeChannel, cpu_caps, has_native
 
@@ -69,13 +70,11 @@ class BeamServer:
         self.codec = DnaCodec()
         self.est_loss = est_loss
 
-        self._ctrl_sock = socket.socket(_family_for_ip(bind_ip), socket.SOCK_DGRAM)
-        _disable_connreset(self._ctrl_sock)
-        self._ctrl_sock.bind((bind_ip, bind_port))
+        self._ctrl_sock = bound_listener((bind_ip, bind_port), socket.SOCK_DGRAM)
         self._ctrl_sock.settimeout(0.25)
         self.ctrl_addr: tuple[str, int] = self._ctrl_sock.getsockname()[:2]
 
-        self._rx = HyperWireReceiver(bind_ip=bind_ip, bind_port=0).start()
+        self._rx = HyperWireReceiver(bind_ip=self.ctrl_addr[0], bind_port=0, activation_name="beam-data").start()
         self.data_addr: tuple[str, int] = self._rx.addr
 
         self._stop = threading.Event()
@@ -86,8 +85,8 @@ class BeamServer:
         self._sketch_fb_queues: dict[int, queue.Queue[bytes]] = {}
         self._completed: list[dict[str, Any]] = []
         self._cv = threading.Condition(self._lock)
-        self._ctrl_thread = threading.Thread(target=self._ctrl_loop, daemon=True)
-        self._worker_thread = threading.Thread(target=self._rx_wait_loop, daemon=True)
+        self._ctrl_thread = service_reader_thread(self._ctrl_loop)
+        self._worker_thread = service_reader_thread(self._rx_wait_loop)
         self._current_stream = 1
 
     def start(self) -> "BeamServer":

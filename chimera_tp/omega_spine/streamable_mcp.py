@@ -12,7 +12,6 @@ from __future__ import annotations
 import collections
 import fnmatch
 import hashlib
-import inspect
 import json
 import os
 import re
@@ -25,7 +24,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .. import __version__
-from .iron_cage import IronCage, compute_workspace_fingerprint, get_iron_cage
+from .iron_cage import IronCage, compute_workspace_fingerprint, get_iron_cage, resolve_console_python
 from .precog_tournament import PrecogVerifier, ShadowTournament, syntax_gate_content
 
 MCP_PROTOCOL_VERSION = "2025-03-26"
@@ -104,6 +103,114 @@ def _resolve_safe_repo(repo: str | None, fallback_cwd: str | None = None) -> Pat
         return p
     except ImportError:
         return _fallback_resolve_safe_repo(repo, fallback_cwd=fallback_cwd)
+
+
+_SVHOME_REPO_MIRRORS: tuple[tuple[str, str], ...] = (
+    ("e:/dev/chimera-tp", "/home/svhome/DEV/chimera-tp"),
+    ("e:/dev/chung/.ch-relay/local-relay", "/home/svhome/DEV/Tqouta/local-relay"),
+)
+
+
+def _current_win_commit_pct() -> float:
+    """Read current Windows OS Commit percentage via stdlib ctypes (+0 B boot RSS)."""
+    if os.name != "nt":
+        return 0.0
+    try:
+        import ctypes
+
+        class _MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_uint32),
+                ("dwMemoryLoad", ctypes.c_uint32),
+                ("ullTotalPhys", ctypes.c_uint64),
+                ("ullAvailPhys", ctypes.c_uint64),
+                ("ullTotalPageFile", ctypes.c_uint64),
+                ("ullAvailPageFile", ctypes.c_uint64),
+                ("ullTotalVirtual", ctypes.c_uint64),
+                ("ullAvailVirtual", ctypes.c_uint64),
+                ("ullAvailExtendedVirtual", ctypes.c_uint64),
+            ]
+
+        ms = _MEMORYSTATUSEX()
+        ms.dwLength = ctypes.sizeof(ms)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(ms)) and ms.ullTotalPageFile > 0:
+            used = ms.ullTotalPageFile - ms.ullAvailPageFile
+            return round((100.0 * used) / ms.ullTotalPageFile, 2)
+    except Exception:
+        pass
+    return 0.0
+
+
+def _resolve_svhome_mirror(repo: Path, explicit_remote: str = "") -> str | None:
+    cand = str(explicit_remote or "").strip()
+    if cand:
+        if cand.startswith("/home/svhome/") and ".." not in cand and not any(c in cand for c in ";|&$`\n\r"):
+            return cand
+        return None
+    norm = str(repo.resolve()).replace("\\", "/").rstrip("/").lower()
+    for win_prefix, linux_dir in _SVHOME_REPO_MIRRORS:
+        if norm == win_prefix:
+            return linux_dir
+    return None
+
+
+def _run_svhome_exile_verify(
+    remote_dir: str,
+    exec_cmd: list[str] | str,
+    runner: str,
+    timeout_s: float,
+) -> dict[str, Any] | None:
+    """Execute a portable verify command on svhome over PHANTOM/SSH alias (returns None if unreachable)."""
+    import shlex
+    import subprocess as _sp
+
+    if isinstance(exec_cmd, list):
+        argv = list(exec_cmd)
+        if argv and argv[0].lower().endswith(("python.exe", "pythonw.exe", "python", "python3")):
+            argv[0] = "python3"
+        remote_cmd = " ".join(shlex.quote(str(a)) for a in argv)
+    else:
+        remote_cmd = str(exec_cmd).strip()
+        if not remote_cmd:
+            return None
+
+    full_remote = f"cd {shlex.quote(remote_dir)} && {remote_cmd}"
+    ssh_exe = shutil.which("ssh")
+    if not ssh_exe:
+        return None
+    flags = getattr(_sp, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    try:
+        proc = _sp.run(
+            [ssh_exe, "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "svhome", full_remote],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=max(5.0, float(timeout_s)),
+            creationflags=flags,
+        )
+        # SSH transport failure (255) -> fall back transparently to local Iron Cage
+        if proc.returncode == 255 and not proc.stdout.strip():
+            return None
+        return {
+            "ok": proc.returncode == 0,
+            "exit_code": int(proc.returncode),
+            "timed_out": False,
+            "stdout": proc.stdout or "",
+            "stderr": proc.stderr or "",
+            "conhost_avoided": True,
+        }
+    except _sp.TimeoutExpired as exc:
+        return {
+            "ok": False,
+            "exit_code": 124,
+            "timed_out": True,
+            "stdout": str(exc.stdout or ""),
+            "stderr": f"svhome_exile_timeout_after_{timeout_s}s",
+            "conhost_avoided": True,
+        }
+    except OSError:
+        return None
 
 
 def _fallback_outline_file(path: Path) -> dict[str, Any]:
@@ -217,21 +324,7 @@ def _fallback_surgical_bundle(repo: Path, symbol: str, max_bytes: int = 8192) ->
 def _call_surgical_bundle(repo: Path, symbol: str, *, hops: int = 2, max_bytes: int = 8192) -> dict[str, Any]:
     try:
         from .csharp_xray import surgical_bundle
-        sig = inspect.signature(surgical_bundle)
-        if "hops" in sig.parameters:
-            res = surgical_bundle(repo, symbol, hops=hops, max_bytes=max_bytes)
-        else:
-            res = surgical_bundle(repo, symbol, max_bytes=max_bytes)
-        if isinstance(res, dict) and hops != 2 and "callgraph" not in res:
-            try:
-                from .csharp_xray import callgraph_slice
-                cg = callgraph_slice(repo, symbol, hops=hops)
-                if isinstance(cg, dict) and len(json.dumps(res, ensure_ascii=False)) < max_bytes:
-                    res = dict(res)
-                    res.setdefault("hops", hops)
-            except Exception:
-                pass
-        return res
+        return surgical_bundle(repo, symbol, hops=hops, max_bytes=max_bytes)
     except ImportError:
         return _fallback_surgical_bundle(repo, symbol, max_bytes=max_bytes)
 
@@ -844,6 +937,13 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "agent_id": {"type": "string"},
                 "conversation_id": {"type": "string"},
                 "dry_run": {"type": "boolean", "default": False},
+                "auto_verify": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Immediately run chimera_commit_verify on patched files and return patch + verification in one MCP turn.",
+                },
+                "verify_cmd": {"type": "string", "description": "Optional custom verification command when auto_verify=true."},
+                "verify_timeout_s": {"type": "number", "default": 60},
             },
             "required": ["edits"],
         },
@@ -900,6 +1000,17 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                         "raw_arena",
                         "swarm_watchdog",
                         "shell_guard_status",
+                        "mnemosyne_genesis",
+                        "mnemosyne_record",
+                        "mnemosyne_excavate",
+                        "guard_cycle",
+                        "exocortex_status",
+                        "run_pipeline",
+                        "codex_scout",
+                        "codex_fix",
+                        "auto_scout",
+                        "verify_shadow",
+                        "synapse_status",
                     ],
                 },
                 "repo": {"type": "string"},
@@ -923,6 +1034,33 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "promote": {"type": "boolean"},
                 "timeout_s": {"type": "number"},
                 "sweep": {"type": "boolean"},
+                "tier": {"type": "string"},
+                "content": {"type": "string"},
+                "rationale": {"type": "string"},
+                "file_path": {"type": "string"},
+                "symbol_sha256": {"type": "string"},
+                "source": {"type": "string"},
+                "pinned": {"type": "boolean"},
+                "supersedes_id": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "max_chars": {"type": "integer"},
+                "brain_dir": {"type": "string"},
+                "legacy_chimera_dir": {"type": "string"},
+                "tquota_requests": {"type": "array", "items": {"type": "object"}},
+                "codex_endpoint": {"type": "string"},
+                "use_codex_arena": {"type": "boolean"},
+                "steps": {"type": "array", "items": {"type": "object"}},
+                "on_fail": {"type": "string"},
+                "max_result_bytes": {"type": "integer"},
+                "task": {"type": "string"},
+                "symbols": {"type": "array", "items": {"type": "string"}},
+                "relay_url": {"type": "string"},
+                "target_model": {"type": "string"},
+                "tquota_admin_url": {"type": "string"},
+                "error_log": {"type": "string"},
+                "changed_files": {"type": "array", "items": {"type": "string"}},
+                "min_files": {"type": "integer"},
+                "min_log_chars": {"type": "integer"},
             },
             "required": ["action"],
         },
@@ -1030,7 +1168,8 @@ def _repo_tree_preview(repo_root: Path, max_entries: int = 40) -> list[str]:
 
 def _sha256_file(path: Path) -> str:
     try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
     except OSError:
         return ""
 
@@ -1065,11 +1204,13 @@ class StreamableMcpServer:
         cortex: Any = None,
         hive: OmegaHiveStore | None = None,
         sessions: OmegaSessionRegistry | None = None,
+        on_activity: Callable[[str, bool, int], None] | None = None,
     ) -> None:
         self.iron_cage = iron_cage or get_iron_cage()
         self.precog = precog or PrecogVerifier(iron_cage=self.iron_cage)
         self.tournament = tournament or ShadowTournament(iron_cage=self.iron_cage)
         self._cortex = cortex
+        self._on_activity = on_activity
         self.hive = hive or OmegaHiveStore()
         self.sessions = sessions or OmegaSessionRegistry()
         self._lock = threading.Lock()
@@ -1381,6 +1522,12 @@ class StreamableMcpServer:
                     out.append(self._run_xray_op(repo, op_name, op_obj, idx))
                 except Exception as exc:
                     out.append({"index": idx, "op": op_name, "ok": False, "error": str(exc)})
+            if self._on_activity is not None:
+                try:
+                    self._on_activity("agent.xray_batch", all(row.get("ok") is True for row in out), len(out))
+                except Exception:
+                    # A telemetry failure must not replay the completed batch.
+                    pass
             return out
 
         results, mode = self.iron_cage.singleflight.run_or_join(sf_key, _exec_batch, bypass_cache=bypass)
@@ -1399,8 +1546,24 @@ class StreamableMcpServer:
             target, rel = _confine_path(repo, str(spec.get("path") or ""))
             if not target.is_file():
                 raise FileNotFoundError(f"File not found: {rel}")
+            # SINGULARITY Pha 2.1: Speculative Cache sub-1ms fast-path (SHA256-verified!)
+            rt = getattr(self, "_runtime_ref", None)
+            spec_cache = getattr(rt, "speculative_cache", None) if rt is not None else None
+            if spec_cache is not None:
+                try:
+                    cached = spec_cache.get(spec_cache.make_file_key(repo, rel))
+                    if isinstance(cached, dict) and isinstance(cached.get("outline"), dict):
+                        cur_sha = _sha256_file(target)
+                        if cur_sha and cur_sha == cached.get("file_sha256"):
+                            hooks = getattr(rt, "hooks", None)
+                            if hooks is not None and hasattr(hooks, "_lock") and hasattr(hooks, "_stats"):
+                                with hooks._lock:
+                                    hooks._stats["speculative_hits"] = int(hooks._stats.get("speculative_hits", 0)) + 1
+                            return {"index": idx, "op": "outline", "rel_path": rel, "speculative_hit": True, **cached["outline"]}
+                except Exception:
+                    pass
             res = _call_outline_file(target)
-            return {"index": idx, "op": "outline", "rel_path": rel, **res}
+            return {"index": idx, "op": "outline", "rel_path": rel, "speculative_hit": False, **res}
 
         if op_name == "list_files":
             base, rel_base = _confine_path(repo, str(spec.get("path") or "."))
@@ -1457,18 +1620,18 @@ class StreamableMcpServer:
                             scan_files.append(fp)
             for fp in scan_files:
                 files_scanned += 1
+                rel: str | None = None
                 try:
-                    raw = fp.read_text(encoding="utf-8", errors="replace")
+                    with fp.open("r", encoding="utf-8", errors="replace", newline=None) as fh:
+                        for lno, line in enumerate(fh, start=1):
+                            if rx.search(line):
+                                if rel is None:
+                                    rel = fp.relative_to(repo).as_posix()
+                                hits.append({"file": rel, "line": lno, "text": line.strip()[:220]})
+                                if len(hits) >= max_hits:
+                                    break
                 except OSError:
                     continue
-                if not rx.search(raw):
-                    continue
-                rel = fp.relative_to(repo).as_posix()
-                for lno, line in enumerate(raw.splitlines(), start=1):
-                    if rx.search(line):
-                        hits.append({"file": rel, "line": lno, "text": line.strip()[:220]})
-                        if len(hits) >= max_hits:
-                            break
                 if len(hits) >= max_hits:
                     break
             return {
@@ -1487,9 +1650,14 @@ class StreamableMcpServer:
                 raise FileNotFoundError(f"File not found: {rel}")
             start = max(1, int(spec.get("start_line") or 1))
             end = max(start, int(spec.get("end_line") or (start + 119)))
-            lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
-            end_clamped = min(len(lines), end)
-            sliced = lines[start - 1: end_clamped]
+            sliced: list[str] = []
+            total_lines = 0
+            with target.open("r", encoding="utf-8", errors="replace", newline=None) as fh:
+                for lno, raw_line in enumerate(fh, start=1):
+                    total_lines = lno
+                    if start <= lno <= end:
+                        sliced.append(raw_line.rstrip("\r\n"))
+            end_clamped = min(total_lines, end)
             return {
                 "index": idx,
                 "op": "file_slice",
@@ -1497,7 +1665,7 @@ class StreamableMcpServer:
                 "path": rel,
                 "start_line": start,
                 "end_line": end_clamped,
-                "total_lines": len(lines),
+                "total_lines": total_lines,
                 "content": "\n".join(sliced),
             }
 
@@ -1563,6 +1731,26 @@ class StreamableMcpServer:
         hops = max(1, min(4, int(args.get("hops") or 2)))
         max_bytes = max(512, min(65536, int(args.get("max_bytes") or 8192)))
 
+        # SINGULARITY Pha 2.1: Speculative Cache sub-1ms fast-path for EAGLE pre-warmed symbols
+        rt = getattr(self, "_runtime_ref", None)
+        spec_cache = getattr(rt, "speculative_cache", None) if rt is not None else None
+        if spec_cache is not None and hops <= 2:
+            try:
+                cached = spec_cache.get(spec_cache.make_symbol_key(repo, symbol))
+                if isinstance(cached, dict) and isinstance(cached.get("bundle"), dict) and cached["bundle"].get("ok"):
+                    out_spec = dict(cached["bundle"])
+                    out_spec["repo"] = str(repo).replace("\\", "/")
+                    out_spec["speculative_hit"] = True
+                    out_spec["singleflight_hit"] = True
+                    out_spec["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+                    hooks = getattr(rt, "hooks", None)
+                    if hooks is not None and hasattr(hooks, "_lock") and hasattr(hooks, "_stats"):
+                        with hooks._lock:
+                            hooks._stats["speculative_hits"] = int(hooks._stats.get("speculative_hits", 0)) + 1
+                    return out_spec
+            except Exception:
+                pass
+
         fp = compute_workspace_fingerprint(repo)
         sf_key = self.iron_cage.singleflight.make_key(repo, f"surgical_bundle:{symbol}:{hops}:{max_bytes}", fp)
         bundle, mode = self.iron_cage.singleflight.run_or_join(
@@ -1572,6 +1760,7 @@ class StreamableMcpServer:
         out = dict(bundle) if isinstance(bundle, dict) else {"ok": True, "data": bundle}
         out.setdefault("ok", True)
         out["repo"] = str(repo).replace("\\", "/")
+        out["speculative_hit"] = False
         out["singleflight_hit"] = mode != "executed"
         out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
         return out
@@ -1701,6 +1890,7 @@ class StreamableMcpServer:
             }
 
         touched_rels = sorted(rel_map.values())
+        nrepo = str(repo).replace("\\", "/")
         self.iron_cage.singleflight.invalidate()
         self.hive.record_mutation(
             agent_id=agent_id,
@@ -1709,17 +1899,48 @@ class StreamableMcpServer:
             kind="atomic_patch",
             detail=f"{len(touched_rels)} file(s)",
         )
+        mn_exo = self._get_mnemosyne()
+        rt_patch = getattr(self, "_runtime_ref", None)
+        spec_cache_patch = getattr(rt_patch, "speculative_cache", None) if rt_patch is not None else None
         for rel in touched_rels:
             self.sessions.record_touched_file(cid, rel)
+            if spec_cache_patch is not None:
+                try:
+                    spec_cache_patch.invalidate_file(repo, rel)
+                except Exception:
+                    pass
+            if mn_exo is not None and rel in sha_out:
+                try:
+                    mn_exo.mark_stale_for_file(nrepo, rel, sha_out[rel])
+                except Exception:
+                    pass
 
-        return {
+        out_patch: dict[str, Any] = {
             "ok": True,
-            "repo": str(repo).replace("\\", "/"),
+            "repo": nrepo,
             "written": touched_rels,
             "sha256": sha_out,
             "rolled_back": False,
-            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
+        if bool(args.get("auto_verify", False)):
+            verify_args: dict[str, Any] = {
+                "repo": nrepo,
+                "changed_files": touched_rels,
+                "conversation_id": cid,
+                "timeout_s": args.get("verify_timeout_s") or 60.0,
+                "force": bool(args.get("verify_force", False)),
+            }
+            if args.get("verify_cmd"):
+                verify_args["cmd"] = str(args["verify_cmd"])
+            verify_res = self._tool_commit_verify(verify_args)
+            out_patch["auto_verified"] = True
+            out_patch["patch_ok"] = True
+            out_patch["verify_ok"] = bool(verify_res.get("ok"))
+            out_patch["verification"] = verify_res
+            out_patch["ok"] = bool(verify_res.get("ok"))
+
+        out_patch["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        return out_patch
 
     def _tool_commit_verify(self, args: dict[str, Any]) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -1740,7 +1961,7 @@ class StreamableMcpServer:
             git_st = _fast_git_summary(repo, self.iron_cage, include_status=True)
             changed_files = list(git_st.get("modified") or [])[:32]
 
-        custom_cmd = args.get("cmd")
+        custom_cmd = args.get("cmd") or args.get("command")
 
         # Compute deterministic BLAKE2s digest across git HEAD + changed file bytes + matching test bytes + cmd
         # (intentionally excludes root dir mtime so test runners creating .pytest_cache/TestResults don't poison cache)
@@ -1760,7 +1981,9 @@ class StreamableMcpServer:
             h.update(f"|{rel}:".encode("utf-8", errors="replace"))
             if fp.is_file():
                 try:
-                    h.update(fp.read_bytes())
+                    with fp.open("rb") as stream:
+                        while block := stream.read(64 * 1024):
+                            h.update(block)
                 except OSError:
                     h.update(b"<err>")
             else:
@@ -1771,18 +1994,27 @@ class StreamableMcpServer:
             with self._lock:
                 cached = self._verify_cache.get(digest)
                 if cached is not None:
-                    self._verify_cache.move_to_end(digest)
-                    self._stats["verify_cache_hits"] += 1
-                    res = dict(cached)
-                    res["cache_hit"] = True
-                    res["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
-                    return res
+                    cached_timed_out = bool(cached.get("timed_out")) or int(cached.get("exit_code", 0) or 0) == 124
+                    cached_shorter_fail = (
+                        not bool(cached.get("ok"))
+                        and float(cached.get("timeout_s") or 0.0) > 0.0
+                        and float(cached.get("timeout_s") or 0.0) < float(timeout_s)
+                    )
+                    if cached_timed_out or cached_shorter_fail:
+                        self._verify_cache.pop(digest, None)
+                    else:
+                        self._verify_cache.move_to_end(digest)
+                        self._stats["verify_cache_hits"] += 1
+                        res = dict(cached)
+                        res["cache_hit"] = True
+                        res["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+                        return res
 
         # Fast in-RAM syntax gate first
         syntax_errors: list[dict[str, Any]] = []
         for rel in changed_files:
             fp = repo / rel
-            if fp.is_file():
+            if fp.suffix.lower() in {".cs", ".py", ".json", ".toml", ".js", ".mjs", ".cjs"} and fp.is_file():
                 gate = syntax_gate_content(fp.read_text(encoding="utf-8", errors="replace"), rel, iron_cage=self.iron_cage)
                 if not gate["ok"]:
                     syntax_errors.extend(gate["diagnostics"])
@@ -1844,11 +2076,12 @@ class StreamableMcpServer:
                     py_tests = [p.relative_to(repo).as_posix() for p in sorted((repo / "tests").glob("test_*.py"))[:6]]
                 if py_tests:
                     import importlib.util as _ilu
+                    py_exe = resolve_console_python(sys.executable)
                     if _ilu.find_spec("pytest") is not None:
-                        exec_cmd = [sys.executable, "-m", "pytest", "-q", *sorted(set(py_tests))]
+                        exec_cmd = [py_exe, "-m", "pytest", "-q", *sorted(set(py_tests))]
                         runner = "pytest"
                     else:
-                        exec_cmd = [sys.executable, "-m", "unittest", *sorted(set(py_tests))]
+                        exec_cmd = [py_exe, "-m", "unittest", *sorted(set(py_tests))]
                         runner = "unittest"
             elif has_js and shutil.which("node"):
                 js_tests = [
@@ -1873,17 +2106,41 @@ class StreamableMcpServer:
                 "exit_code": 0,
                 "stdout": "syntax_gate_passed (no matching test runner)",
                 "stderr": "",
+                "execution_node": "local",
+                "offload_reason": "syntax_only",
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
         else:
-            run_res = self.iron_cage.spawn_caged(
-                exec_cmd,
-                cwd=repo,
-                timeout_s=timeout_s,
-                use_singleflight=True,
-                fingerprint=digest,
-                bypass_cache=force,
-            )
+            offload_mode = str(args.get("offload") or "auto").strip().lower()
+            remote_repo_arg = str(args.get("remote_repo") or "").strip()
+            win_commit_pct = _current_win_commit_pct()
+            execution_node = "local"
+            offload_reason = "local_iron_cage"
+            run_res: dict[str, Any] | None = None
+
+            if os.name == "nt" and offload_mode in ("svhome", "auto"):
+                mirror_dir = _resolve_svhome_mirror(repo, remote_repo_arg)
+                commit_trigger = win_commit_pct >= 71.0 and runner in ("pytest", "unittest", "node_test")
+                if mirror_dir and (offload_mode == "svhome" or commit_trigger):
+                    exile_res = _run_svhome_exile_verify(mirror_dir, exec_cmd, runner, timeout_s)
+                    if exile_res is not None:
+                        run_res = exile_res
+                        execution_node = "svhome"
+                        offload_reason = "explicit_svhome" if offload_mode == "svhome" else f"auto_win_commit_{win_commit_pct:.1f}pct"
+                    else:
+                        offload_reason = "svhome_unavailable_fallback_local"
+
+            if run_res is None:
+                run_res = self.iron_cage.spawn_caged(
+                    exec_cmd,
+                    cwd=repo,
+                    timeout_s=timeout_s,
+                    use_singleflight=True,
+                    fingerprint=digest,
+                    bypass_cache=force,
+                )
+            raw_out = str(run_res.get("stdout") or "")
+            raw_err = str(run_res.get("stderr") or "")
             out = {
                 "ok": bool(run_res.get("ok")),
                 "repo": nrepo,
@@ -1895,11 +2152,108 @@ class StreamableMcpServer:
                 "syntax_errors": [],
                 "exit_code": int(run_res.get("exit_code", -1)),
                 "timed_out": bool(run_res.get("timed_out", False)),
-                "stdout": (run_res.get("stdout") or "")[-4000:],
-                "stderr": (run_res.get("stderr") or "")[-2000:],
+                "timeout_s": float(timeout_s),
+                "stdout": raw_out[-4000:],
+                "stderr": raw_err[-2000:],
                 "conhost_avoided": bool(run_res.get("conhost_avoided", False)),
+                "execution_node": execution_node,
+                "offload_reason": offload_reason,
+                "win_commit_pct": win_commit_pct,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
+            # PROMETHEUS-ZERO Wave 1.3 + OVERDRIVE Package A2: Auto-Distill on >4 KB failures.
+            # Default path is 100% local zero-network AST distillation (0 Google tokens, 0 Codex tokens,
+            # 0 remote 499 aborts). Only invoke remote Codex verify_shadow when shadow_relay_url or
+            # use_remote_codex_shadow=True is explicitly requested.
+            if not out["ok"] and bool(args.get("auto_shadow", True)):
+                combined_log = f"{raw_out}\n{raw_err}".strip()
+                if len(combined_log) > 4000:
+                    explicit_remote = bool(str(args.get("shadow_relay_url") or "").strip()) or bool(
+                        args.get("use_remote_codex_shadow", False)
+                    )
+                    if explicit_remote:
+                        try:
+                            rt = getattr(self, "_runtime_ref", None)
+                            hs = getattr(rt, "hyper_synapse", None) if rt is not None else None
+                            if hs is None:
+                                hs = getattr(self, "_hyper_synapse_local", None)
+                                if hs is None:
+                                    from .hyper_synapse import HyperSynapseEngine
+                                    hs = HyperSynapseEngine(mcp_server=self, runtime_ref=rt)
+                                    self._hyper_synapse_local = hs
+                            shadow = hs.verify_shadow(
+                                repo,
+                                combined_log,
+                                changed_files=changed_files,
+                                min_log_chars=4000,
+                                relay_url=str(args.get("shadow_relay_url") or "") or None,
+                                tquota_admin_url=str(args.get("shadow_tquota_admin_url") or "") or None,
+                                timeout_s=float(args.get("shadow_timeout_s") or 12.0),
+                                conversation_id=cid,
+                            )
+                            if isinstance(shadow, dict) and shadow.get("ok"):
+                                out["codex_root_cause"] = str(shadow.get("diagnosis") or "")[:1536]
+                                out["shadow_offloaded"] = bool(shadow.get("offloaded_to_codex"))
+                                out["shadow_compression_ratio"] = shadow.get("compression_ratio")
+                                out["shadow_google_tokens_used"] = int(shadow.get("google_tokens_used") or 0)
+                        except Exception:
+                            pass
+                    else:
+                        try:
+                            rt = getattr(self, "_runtime_ref", None)
+                            pz = getattr(rt, "prometheus_zero", None) if rt is not None else None
+                            if pz is None:
+                                pz = getattr(self, "_prometheus_zero_local", None)
+                                if pz is None:
+                                    from .prometheus_zero import PrometheusZeroEngine
+                                    pz = PrometheusZeroEngine(mcp_server=self, runtime_ref=rt)
+                                    self._prometheus_zero_local = pz
+                            dist = pz.distill_failure_log(repo, combined_log, max_chars=1400)
+                            if isinstance(dist, dict) and dist.get("ok"):
+                                out["local_root_cause"] = str(dist.get("distilled") or "")[:1536]
+                                out["codex_root_cause"] = out["local_root_cause"]
+                                out["shadow_offloaded"] = False
+                                out["shadow_local_distilled"] = True
+                                out["shadow_compression_ratio"] = dist.get("compression_ratio")
+                                out["shadow_google_tokens_used"] = 0
+                                out["shadow_codex_tokens_used"] = 0
+                        except Exception:
+                            pass
+
+        # OMEGA-FABRIC Phase 3A: Auto-harvest verified passing episodes into Cerebellum JSONL (0 LLM, PII-scrubbed)
+        if (
+            out.get("ok")
+            and not out.get("cache_hit")
+            and runner != "syntax_only"
+            and changed_files
+            and bool(args.get("auto_harvest", True))
+        ):
+            try:
+                rt = getattr(self, "_runtime_ref", None)
+                pz = getattr(rt, "prometheus_zero", None) if rt is not None else None
+                if pz is None:
+                    pz = getattr(self, "_prometheus_zero_local", None)
+                    if pz is None:
+                        from .prometheus_zero import PrometheusZeroEngine
+                        pz = PrometheusZeroEngine(mcp_server=self, runtime_ref=rt)
+                        self._prometheus_zero_local = pz
+                note = str(args.get("task_note") or f"commit_verify:{runner}:{','.join(changed_files[:4])}")
+                hv = pz.harvest_verified_trajectory(
+                    repo,
+                    prompt_or_error=note,
+                    winning_action={
+                        "type": "commit_verify_pass",
+                        "runner": runner,
+                        "execution_node": out.get("execution_node", "local"),
+                        "changed_files": changed_files[:16],
+                        "blake2s": digest,
+                    },
+                    verify_cmd=str(exec_cmd or ""),
+                    passed=True,
+                )
+                out["cerebellum_harvested"] = bool(hv.get("stored") or hv.get("duplicate"))
+            except Exception:
+                pass
 
         self.cortex.record_tool_outcome(
             cid,
@@ -1910,11 +2264,17 @@ class StreamableMcpServer:
             error="" if out["ok"] else (out.get("stderr") or out.get("stdout") or "verify_failed")[:240],
         )
 
-        with self._lock:
-            self._verify_cache[digest] = dict(out)
-            self._verify_cache.move_to_end(digest)
-            while len(self._verify_cache) > 64:
-                self._verify_cache.popitem(last=False)
+        # Never poison verify cache with timed-out runs (exit_code=124 / timed_out=True)
+        is_timed_out = bool(out.get("timed_out")) or int(out.get("exit_code", 0) or 0) == 124
+        if not is_timed_out:
+            with self._lock:
+                self._verify_cache[digest] = dict(out)
+                self._verify_cache.move_to_end(digest)
+                while len(self._verify_cache) > 64:
+                    self._verify_cache.popitem(last=False)
+        else:
+            with self._lock:
+                self._verify_cache.pop(digest, None)
         return out
 
     def _tool_hive_cortex(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -2090,10 +2450,335 @@ class StreamableMcpServer:
             act_norm = "status" if action == "prometheus_status" else action
             return prom.dispatch(act_norm, **{k: v for k, v in args.items() if k != "action"})
 
+        if action == "mnemosyne_genesis":
+            mn_exo = self._get_mnemosyne()
+            if mn_exo is None:
+                return {"ok": False, "error": "mnemosyne_cortex_unavailable"}
+            raw_repo = str(args.get("repo") or "").strip()
+            if not raw_repo:
+                cid = str(args.get("conversation_id") or "").strip() or None
+                raw_repo = self.sessions.get_workspace(cid) or ""
+            max_chars = max(128, min(16000, int(args.get("max_chars") or 2400)))
+            return mn_exo.build_genesis_capsule(raw_repo, max_chars=max_chars)
+
+        if action == "mnemosyne_record":
+            mn_exo = self._get_mnemosyne()
+            if mn_exo is None:
+                return {"ok": False, "error": "mnemosyne_cortex_unavailable"}
+            tier = str(args.get("tier") or "").strip()
+            content = str(args.get("content") or "").strip()
+            if not tier or not content:
+                raise ValueError("mnemosyne_record requires `tier` and `content`")
+            raw_repo = str(args.get("repo") or "").strip()
+            if not raw_repo:
+                cid = str(args.get("conversation_id") or "").strip() or None
+                raw_repo = self.sessions.get_workspace(cid) or ""
+            return mn_exo.record_memory(
+                tier,
+                raw_repo,
+                content,
+                rationale=str(args.get("rationale") or ""),
+                file_path=str(args.get("file_path") or args.get("rel_path") or ""),
+                symbol=str(args.get("symbol") or ""),
+                symbol_sha256=str(args.get("symbol_sha256") or args.get("file_sha256") or ""),
+                source=str(args.get("source") or "mcp"),
+                pinned=args.get("pinned"),
+                supersedes_id=args.get("supersedes_id"),
+                tags=list(args["tags"]) if isinstance(args.get("tags"), list) else None,
+            )
+
+        if action == "mnemosyne_excavate":
+            mn_exo = self._get_mnemosyne()
+            if mn_exo is None:
+                return {"ok": False, "error": "mnemosyne_cortex_unavailable"}
+            brain_dir = str(args.get("brain_dir") or "").strip()
+            if not brain_dir:
+                try:
+                    from .hook_router import discover_default_brain_dir
+                    brain_dir = discover_default_brain_dir()
+                except Exception:
+                    brain_dir = ""
+            if not brain_dir:
+                raise ValueError("mnemosyne_excavate requires `brain_dir`")
+            legacy_dir = args.get("legacy_chimera_dir")
+            if legacy_dir is None:
+                legacy_dir = str(Path.home() / ".chimera")
+            return mn_exo.excavate_transcripts(
+                brain_dir,
+                legacy_chimera_dir=legacy_dir or None,
+                limit=max(1, min(1000, int(args.get("limit") or 200))),
+            )
+
+        if action == "guard_cycle":
+            gd = self._get_guard()
+            if gd is None:
+                return {"ok": False, "error": "guard_evolver_unavailable"}
+            rt = getattr(self, "_runtime_ref", None)
+            omega_st = (
+                args.get("omega_status")
+                if isinstance(args.get("omega_status"), dict)
+                else (rt.exocortex_status() if (rt is not None and hasattr(rt, "exocortex_status")) else self.status())
+            )
+            tquota_reqs = args.get("tquota_requests") if isinstance(args.get("tquota_requests"), list) else []
+            return gd.run_shadow_cycle(
+                tquota_reqs,
+                omega_st,
+                codex_endpoint=args.get("codex_endpoint") or None,
+                use_codex_arena=bool(args.get("use_codex_arena", False)),
+            )
+
+        if action == "exocortex_status":
+            rt = getattr(self, "_runtime_ref", None)
+            if rt is not None and hasattr(rt, "exocortex_status"):
+                return rt.exocortex_status()
+            mn_exo = self._get_mnemosyne()
+            gd = self._get_guard()
+            return {
+                "ok": True,
+                "akashic": self.cortex.status(),
+                "mnemosyne": mn_exo.status() if mn_exo is not None else {"ok": False, "available": False},
+                "guard": gd.status() if gd is not None else {"ok": False, "available": False},
+                "mcp": self.status(),
+                "hive": self.hive.status(),
+                "precog": self.precog.status(),
+                "sessions": self.sessions.status(),
+            }
+
+        if action in ("run_pipeline", "codex_scout", "codex_fix", "auto_scout", "verify_shadow", "synapse_status"):
+            rt = getattr(self, "_runtime_ref", None)
+            hs = getattr(rt, "hyper_synapse", None) if rt is not None else None
+            if hs is None:
+                hs = getattr(self, "_hyper_synapse_local", None)
+                if hs is None:
+                    from .hyper_synapse import HyperSynapseEngine
+                    hs = HyperSynapseEngine(mcp_server=self, runtime_ref=rt)
+                    self._hyper_synapse_local = hs
+            if action == "synapse_status":
+                return hs.thermal_status(
+                    tquota_admin_url=str(args.get("tquota_admin_url") or "").strip() or None,
+                )
+            if action == "run_pipeline":
+                repo = self._resolve_repo_for_call(args)
+                return hs.run_pipeline(
+                    repo,
+                    list(args.get("steps") or []),
+                    conversation_id=str(args.get("conversation_id") or ""),
+                    agent_id=str(args.get("agent_id") or "hyper-synapse"),
+                    max_result_bytes=int(args.get("max_result_bytes") or 2560),
+                    on_fail=str(args.get("on_fail") or "stop"),
+                )
+            if action == "auto_scout":
+                repo = self._resolve_repo_for_call(args)
+                return hs.auto_scout(
+                    repo,
+                    list(args.get("files") or []),
+                    str(args.get("task") or args.get("query") or ""),
+                    symbols=list(args.get("symbols") or []),
+                    min_files=int(args.get("min_files") or 4),
+                    relay_url=str(args.get("relay_url") or args.get("codex_endpoint") or "").strip() or None,
+                    tquota_admin_url=str(args.get("tquota_admin_url") or "").strip() or None,
+                    target_model=str(args.get("target_model") or "gpt-6-luna"),
+                    timeout_s=float(args.get("timeout_s") or 20.0),
+                    conversation_id=str(args.get("conversation_id") or ""),
+                )
+            if action == "verify_shadow":
+                repo = self._resolve_repo_for_call(args)
+                return hs.verify_shadow(
+                    repo,
+                    str(args.get("error_log") or args.get("content") or ""),
+                    changed_files=list(args.get("changed_files") or args.get("files") or []),
+                    min_log_chars=int(args.get("min_log_chars") or 4000),
+                    relay_url=str(args.get("relay_url") or args.get("codex_endpoint") or "").strip() or None,
+                    tquota_admin_url=str(args.get("tquota_admin_url") or "").strip() or None,
+                    target_model=str(args.get("target_model") or "gpt-6-luna"),
+                    timeout_s=float(args.get("timeout_s") or 20.0),
+                    conversation_id=str(args.get("conversation_id") or ""),
+                )
+            repo = self._resolve_repo_for_call(args)
+            mode = "fix" if action == "codex_fix" else "scout"
+            return hs.codex_hand(
+                repo,
+                str(args.get("task") or args.get("query") or ""),
+                mode=mode,
+                files=list(args.get("files") or []),
+                symbols=list(args.get("symbols") or []),
+                relay_url=str(args.get("relay_url") or args.get("codex_endpoint") or "").strip() or None,
+                target_model=str(args.get("target_model") or "gpt-6-luna"),
+                timeout_s=float(args.get("timeout_s") or 20.0),
+                conversation_id=str(args.get("conversation_id") or ""),
+            )
+
+        if action in (
+            "hologram_pack",
+            "distill_log",
+            "precog_bundle",
+            "superposition_run",
+            "draft_gate",
+            "cerebellum_harvest",
+            "cerebellum_status",
+            "prometheus_zero_status",
+            "darwin_evolve",
+            "darwin_status",
+        ):
+            rt = getattr(self, "_runtime_ref", None)
+            if action in ("darwin_evolve", "darwin_status"):
+                dw = getattr(rt, "darwin", None) if rt is not None else None
+                if dw is None:
+                    dw = getattr(self, "_darwin_local", None)
+                    if dw is None:
+                        from .darwin_evolver import ChimeraDarwinEvolver
+                        dw = ChimeraDarwinEvolver(mnemosyne=self._get_mnemosyne())
+                        self._darwin_local = dw
+                if action == "darwin_status":
+                    return dw.status()
+                return dw.evolve_cycle(
+                    observed_metrics=args.get("observed_metrics") if isinstance(args.get("observed_metrics"), dict) else None,
+                    tquota_admin_url=str(args.get("tquota_admin_url") or "").strip() or None,
+                    push_policy=bool(args.get("push_policy", True)),
+                )
+            pz = getattr(rt, "prometheus_zero", None) if rt is not None else None
+            if pz is None:
+                pz = getattr(self, "_prometheus_zero_local", None)
+                if pz is None:
+                    from .prometheus_zero import PrometheusZeroEngine
+                    pz = PrometheusZeroEngine(mcp_server=self, runtime_ref=rt)
+                    self._prometheus_zero_local = pz
+            if action == "prometheus_zero_status":
+                return pz.status()
+            if action == "cerebellum_status":
+                return pz.cerebellum_status()
+            repo = self._resolve_repo_for_call(args)
+            if action == "hologram_pack":
+                return pz.build_hologram_turn0_pack(
+                    repo,
+                    str(args.get("prompt") or args.get("query") or ""),
+                    max_chars=int(args.get("max_chars") or 2400),
+                    max_files=int(args.get("max_files") or 4),
+                )
+            if action == "distill_log":
+                return pz.distill_failure_log(
+                    repo,
+                    str(args.get("error_log") or args.get("log") or ""),
+                    max_chars=int(args.get("max_chars") or 1400),
+                    traceback_lines=int(args.get("traceback_lines") or 16),
+                )
+            if action == "precog_bundle":
+                return pz.build_precog_bundle(
+                    repo,
+                    list(args.get("paths") or args.get("files") or []),
+                    symbols=list(args.get("symbols") or []),
+                    max_chars=int(args.get("max_chars") or 1200),
+                )
+            if action == "superposition_run":
+                return pz.run_superposition_tournament(
+                    repo,
+                    list(args.get("candidates") or []),
+                    args.get("verify_cmd") or args.get("cmd") or "",
+                    timeout_s=float(args.get("timeout_s") or 45.0),
+                    auto_commit=bool(args.get("auto_commit", True)),
+                    task_note=str(args.get("task_note") or ""),
+                )
+            if action == "draft_gate":
+                return pz.evaluate_draft_proposal(
+                    repo,
+                    list(args.get("draft_edits") or args.get("edits") or []),
+                    args.get("verify_cmd") or args.get("cmd") or "",
+                    prompt_or_error=str(args.get("prompt") or args.get("task_note") or ""),
+                    timeout_s=float(args.get("timeout_s") or 45.0),
+                    auto_commit=bool(args.get("auto_commit", True)),
+                    proposer=str(args.get("proposer") or "cerebellum-draft-svhome"),
+                )
+            return pz.harvest_verified_trajectory(
+                repo,
+                str(args.get("prompt") or args.get("error") or ""),
+                dict(args.get("action_payload") or args.get("winning_action") or {}),
+                verify_cmd=str(args.get("verify_cmd") or ""),
+                passed=bool(args.get("passed", True)),
+            )
+
+        if action in (
+            "singularity_status",
+            "crystal_publish",
+            "crystal_recall",
+            "eagle_materialize",
+            "eagle_pop",
+            "cerebellum_presolve",
+            "reflex_audit",
+        ):
+            rt = getattr(self, "_runtime_ref", None)
+            sz = getattr(rt, "singularity_zero", None) if rt is not None else None
+            if sz is None:
+                sz = getattr(self, "_singularity_zero_local", None)
+                if sz is None:
+                    from .singularity_zero import SingularityZeroEngine
+                    sz = SingularityZeroEngine(mcp_server=self, runtime_ref=rt)
+                    self._singularity_zero_local = sz
+            if action == "singularity_status":
+                return sz.status()
+            repo = self._resolve_repo_for_call(args)
+            if action == "reflex_audit":
+                return sz.reflex_audit(repo)
+            if action == "crystal_publish":
+                return sz.publish_crystal(
+                    repo,
+                    session_id=str(args.get("session_id") or ""),
+                    crystal_text=str(args.get("crystal_text") or args.get("text") or ""),
+                    files=list(args.get("files") or []),
+                    symbols=list(args.get("symbols") or []),
+                )
+            if action == "crystal_recall":
+                return sz.recall_crystal(
+                    repo,
+                    exclude_session_id=str(args.get("exclude_session_id") or args.get("session_id") or ""),
+                )
+            if action == "eagle_materialize":
+                return sz.materialize_eagle_stash(
+                    repo,
+                    str(args.get("session_id") or "default"),
+                    list(args.get("paths") or args.get("files") or []),
+                    symbols=list(args.get("symbols") or []),
+                    max_chars=int(args.get("max_chars") or 1100),
+                )
+            if action == "eagle_pop":
+                return sz.pop_eagle_stash(repo, str(args.get("session_id") or "default"))
+            return sz.cerebellum_presolve(
+                repo,
+                str(args.get("task") or args.get("prompt") or args.get("query") or ""),
+                paths=list(args.get("paths") or args.get("files") or []),
+                error_log=str(args.get("error_log") or ""),
+                tier1_url=str(args.get("tier1_url") or "").strip() or None,
+                model=str(args.get("model") or "").strip() or None,
+                max_chars=int(args.get("max_chars") or 1800),
+                timeout_s=float(args.get("timeout_s") or 8.0),
+            )
+
         raise ValueError(f"Unsupported hive_cortex action: {action}")
 
     def attach_runtime(self, runtime: Any) -> None:
         self._runtime_ref = runtime
+
+    def _get_mnemosyne(self) -> Any | None:
+        rt = getattr(self, "_runtime_ref", None)
+        if rt is not None and hasattr(rt, "mnemosyne"):
+            return rt.mnemosyne
+        try:
+            from .mnemosyne_cortex import get_mnemosyne_cortex
+            return get_mnemosyne_cortex()
+        except Exception:
+            return None
+
+    def _get_guard(self) -> Any | None:
+        rt = getattr(self, "_runtime_ref", None)
+        if rt is not None and hasattr(rt, "guard"):
+            return rt.guard
+        mn = self._get_mnemosyne()
+        if mn is None:
+            return None
+        try:
+            from .guard_evolver import GuardEvolver
+            return GuardEvolver(mn, akashic=self.cortex)
+        except Exception:
+            return None
 
     def _get_release_conductor(self) -> Any:
         rt = getattr(self, "_runtime_ref", None)

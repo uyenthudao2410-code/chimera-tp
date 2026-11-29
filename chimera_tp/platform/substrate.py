@@ -114,11 +114,13 @@ class PlatformSubstrate:
         self.blackbox = FlightRecorderBlackBox(
             out_dir=Path(daemon.ops_dir) / "blackbox",
             sample_fn=self._sample_frame,
+            on_activity=self._observe_activity,
             max_frames=240,
             interval_s=1.0,
         )
         self.colab = ColabCliBridge(
             state_dir=Path(daemon.ops_dir) / "colab",
+            on_activity=self.evidence.activity_observer("colab", synthetic=self.ephemeral),
             peer_base_resolver=(
                 daemon.active_edge_peer_base
                 if (not self.ephemeral and daemon.config.peer_ipv4)
@@ -151,6 +153,7 @@ class PlatformSubstrate:
         )
         self.ghost = GhostBubbleEngine(work_root=Path(daemon.ops_dir) / "ghost_bubbles")
         self.hyper_desk = HyperDeskEngine(
+            on_activity=self._observe_activity,
             ops_dir=Path(daemon.ops_dir),
             host_governor=getattr(daemon, "host_governor", None),
             pulse_bus=self.pulse,
@@ -230,6 +233,7 @@ class PlatformSubstrate:
         self._pulse_cache_val: dict[str, Any] | None = None
         self._agent_bus: Any = None
         self._prometheus: Any = None
+        self._ncm: Any = None
 
         self._cart_cfg_path = Path(daemon.ops_dir) / "cartridges.json"
         self._cartridge_enabled: dict[str, bool] = {
@@ -251,9 +255,21 @@ class PlatformSubstrate:
             "agent_hyper_bus": True,
             "bios": True,
             "prometheus": True,
+            "ncm": True,
         }
         self._load_cartridge_config()
         self._beacon_paths: list[Path] = []
+
+    @property
+    def ncm(self) -> Any:
+        if self._ncm is None:
+            from .ncm.engine import ChimeraNcmEngine, get_default_ncm
+
+            if self.ephemeral:
+                self._ncm = ChimeraNcmEngine()
+            else:
+                self._ncm = get_default_ncm()
+        return self._ncm
 
     @property
     def prometheus(self) -> Any:
@@ -378,8 +394,14 @@ class PlatformSubstrate:
                 metrics={"listen_port": int(self.egress.addr[1]), "startup_self_check": True},
             )
 
-    def start(self) -> "PlatformSubstrate":
-        self.egress.start()
+    def start(self, *, managed_http=None) -> "PlatformSubstrate":
+        origins = getattr(self.daemon.config, "phantom_peer_egress_origins", None)
+        scope = None
+        if origins is not None:
+            from .peer_egress_scope import PeerEgressScope
+
+            scope = PeerEgressScope(origins, self.daemon.http_addr[1])
+        self.egress.start(peer_scope=scope, managed_http=managed_http)
         self.colab.start_autonomous(ephemeral=self.ephemeral)
         if not self.ephemeral:
             self.blackbox.start()
@@ -579,7 +601,7 @@ class PlatformSubstrate:
             "vgpu_pareto": {
                 "status": "active" if self._cartridge_enabled["vgpu_pareto"] else "disabled",
                 "endpoint": f"{anchor}/v1/openai/v1/embeddings",
-                "gpu_ready": self.vgpu.status().get("gpu_ready", False),
+                "gpu_ready": self.vgpu.evaluate_gpu_eligibility()["gpu_ready"],
                 "description": "NVIDIA GTX 1650 sharing with HostYieldGovernor auto-yield, Pareto router & OpenAI-compat embeddings",
             },
             "immortal_jobs": {
@@ -590,7 +612,7 @@ class PlatformSubstrate:
             "browser_grid": {
                 "status": "active" if self._cartridge_enabled["browser_grid"] else "disabled",
                 "endpoint": f"{anchor}/v1/browser/session",
-                "binary_found": self.browser.status().get("binary_found", False),
+                "binary_found": self.browser.binary_found,
                 "description": "Zero-RAM lazy shared Chromium CDP multiplexer with zero-media blocking & idle auto-reap",
             },
             "zygote_canary": {
@@ -659,6 +681,20 @@ class PlatformSubstrate:
                 "lazy_loaded": self._prometheus is None,
                 "description": "CHIMERA-PROMETHEUS Empirical Axioms, Sovereign Epoch Arbiter, Galileo Science, PHANTOM-RPC Oracle, Ghost Pool & Native Micronucleus (0 B boot RSS)",
             },
+            "ncm": {
+                "status": (
+                    ("active" if self._ncm is not None else "lazy_ready")
+                    if self._cartridge_enabled.get("ncm", True)
+                    else "disabled"
+                ),
+                "endpoint": f"{anchor}/v1/ncm/status",
+                "abi_endpoint": f"{anchor}/v1/ncm/abi",
+                "dispatch_endpoint": f"{anchor}/v1/ncm/dispatch",
+                "pyramid_endpoint": f"{anchor}/v1/ncm/pyramid",
+                "lazy_loaded": self._ncm is None,
+                "subsystems_count": 7,
+                "description": "CHIMERA-NCM (Waves 1-3): Pyramid-Context, Concept-Precog, 6B VSA-RVQ, PH-NCM Concept-Wire, Macro-NCM Swarm, Friston Adaptive-NCM & Out-of-Process Artillery (0 B boot RSS)",
+            },
         }
         for cname, cinfo in cartridges.items():
             en = True if cname == "connect" else bool(self._cartridge_enabled.get(cname, True))
@@ -722,7 +758,7 @@ class PlatformSubstrate:
         self._pulse_beat += 1
         apps = self.merged_apps()
         eg = self.egress.stats()
-        vg = self.vgpu.status()
+        vg = self.vgpu.routing_status()
         gpu = vg.get("gpu") or {}
         ccli = vg.get("colab_cli") or {}
         cauto = ccli.get("autonomous") or {}
@@ -1341,6 +1377,29 @@ class PlatformSubstrate:
                 return 200, pr.dispatch("spine_status")
             return 404, {"ok": False, "error": f"unknown_prometheus_route:{path}"}
 
+        # --- CHIMERA-NCM (Next-Concept Modeling Waves 1-3, 0 B boot RSS) GET routes ---
+        if path == "/v1/ncm" or path.startswith("/v1/ncm/"):
+            if not self._cartridge_enabled.get("ncm", True):
+                return 503, {"error": "cartridge_disabled:ncm"}
+            nc = self.ncm
+            if path in ("/v1/ncm", "/v1/ncm/status"):
+                return 200, nc.status()
+            if path == "/v1/ncm/abi":
+                return 200, nc.open_abi_manifest(anchor_url=self.anchor_url)
+            if path == "/v1/ncm/pyramid":
+                repo_q = (qs.get("repo") or ["."])[0]
+                lvl_q = int((qs.get("max_level") or ["1"])[0])
+                maxf_q = int((qs.get("max_files") or ["20"])[0])
+                sub_q = (qs.get("subdir") or [""])[0]
+                return 200, nc.dispatch("pyramid_survey", repo=repo_q, max_level=lvl_q, max_files=maxf_q, subdir=sub_q)
+            if path == "/v1/ncm/macro-swarm":
+                return 200, nc.dispatch("macro_swarm_status")
+            if path == "/v1/ncm/adaptive":
+                return 200, nc.adaptive.status()
+            if path == "/v1/ncm/artillery":
+                return 200, nc.dispatch("artillery_status")
+            return 404, {"ok": False, "error": f"unknown_ncm_route:{path}"}
+
         # --- v20 CHIMERA-COSMOS GET routes ---
         if path == "/v1/cosmos/status":
             return 200, self.cosmos.status()
@@ -1777,13 +1836,19 @@ class PlatformSubstrate:
             if not self._cartridge_enabled.get("browser_grid", True):
                 return 503, {"error": "cartridge_disabled:browser_grid"}
             try:
-                return 200, self.browser.acquire_session(
+                result = self.browser.acquire_session(
                     app=str(body.get("app") or headers.get("X-Chimera-App") or "external"),
                     zero_media=bool(body.get("zero_media", True)),
                     ttl_s=float(body.get("ttl_s") or 120.0),
                 )
+                status = 200
             except Exception as exc:
-                return 503, {"error": str(exc)}
+                status, result = 503, {"error": str(exc)}
+            try:
+                self._observe_activity("browser.session", status == 200, status)
+            except OSError:
+                pass
+            return status, result
 
         if path == "/v1/browser/close":
             return 200, self.browser.release_session(
@@ -2632,10 +2697,40 @@ class PlatformSubstrate:
                 act_p = str(body.get("action") or "status").strip().lower()
                 res_p = pr.dispatch(act_p, **{k: v for k, v in body.items() if k != "action"})
             elif path in route_map:
-                res_p = pr.dispatch(route_map[path], **body)
+                act_p = route_map[path]
+                res_p = pr.dispatch(act_p, **body)
             else:
                 return 404, {"ok": False, "error": f"unknown_prometheus_route:{path}"}
+            if act_p == "ghost_ingest" and res_p.get("ok") and res_p["ingested"] > 0:
+                try:
+                    self._observe_activity("prometheus.ghost_ingest", True, res_p["ingested"])
+                except Exception:
+                    pass  # A telemetry failure must preserve the completed ingest response.
             return (200 if res_p.get("ok") else 400), res_p
+
+        # --- CHIMERA-NCM POST routes ---
+        if path.startswith("/v1/ncm/"):
+            if not self._cartridge_enabled.get("ncm", True):
+                return 503, {"error": "cartridge_disabled:ncm"}
+            nc = self.ncm
+            ncm_map = {
+                "/v1/ncm/pyramid": "pyramid_survey",
+                "/v1/ncm/pyramid/zoom": "pyramid_zoom",
+                "/v1/ncm/precog": "precog_speculate",
+                "/v1/ncm/vsa-rvq": "rvq_encode",
+                "/v1/ncm/concept-wire": "wire_simulate",
+                "/v1/ncm/macro-swarm": "macro_swarm_ab",
+                "/v1/ncm/adaptive": "adaptive_ab",
+                "/v1/ncm/artillery": "artillery_plan",
+            }
+            if path == "/v1/ncm/dispatch":
+                act_n = str(body.get("action") or "status").strip().lower()
+                res_n = nc.dispatch(act_n, **{k: v for k, v in body.items() if k != "action"})
+            elif path in ncm_map:
+                res_n = nc.dispatch(ncm_map[path], **body)
+            else:
+                return 404, {"ok": False, "error": f"unknown_ncm_route:{path}"}
+            return (200 if res_n.get("ok") else 400), res_n
 
         # --- v20 CHIMERA-COSMOS POST routes ---
         if path.startswith("/v1/cosmos/"):
@@ -2963,34 +3058,38 @@ class PlatformSubstrate:
         app_sub = hostname[: -len(".chimera.local")].strip(".")
         if not app_sub:
             return None
-        apps = self.registry.list_apps()
-        target = next((a for a in apps if a.get("app") == app_sub or a.get("domain") == hostname), None)
-        if target is None or int(target.get("port") or 0) <= 0:
+        def find_target(apps):
+            return next((a for a in apps if a.get("app") == app_sub or a.get("domain") == hostname), None)
+
+        hop_header = "X-Chimera-Vhost-Hop"
+        from_peer = any(name.lower() == hop_header.lower() for name in headers)
+        can_forward = not from_peer and not self.ephemeral and bool(self.daemon.config.peer_ipv4)
+        local = find_target(self.registry.list_apps())
+        port = int((local or {}).get("port") or 0)
+        if not port and not (can_forward and find_target(self.merged_apps())):
             return 404, "application/json", json.dumps({"error": f"unknown_chimera_domain:{hostname}"}).encode("utf-8")
 
-        port = int(target["port"])
+        import http.client
         import urllib.error
         import urllib.request
 
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         fwd_headers = {
-            k: v
-            for k, v in headers.items()
-            if k.lower() not in ("host", "connection", "content-length", "transfer-encoding", "x-chimera-peer-auth")
+            k: v for k, v in headers.items()
+            if k.lower() not in ("host", "connection", "content-length", "transfer-encoding",
+                                 "x-chimera-peer-auth", "x-chimera-vhost-hop")
         }
         fwd_headers["X-Forwarded-Host"] = host_hdr
-
-        # Try local 127.0.0.1:<port> first; if refused and peer exists, forward through peer :9780 with same Host!
-        attempts: list[tuple[str, dict[str, str]]] = [(f"http://127.0.0.1:{port}{raw_path}", dict(fwd_headers))]
-        if (not self.ephemeral) and self.daemon.config.peer_ipv4:
+        attempts: list[tuple[str, dict[str, str]]] = []
+        if port:
+            attempts.append((f"http://127.0.0.1:{port}{raw_path}", fwd_headers))
+        if can_forward:
             try:
                 pbase = self.daemon.active_edge_peer_base().rstrip("/")
-                if pbase:
-                    ph = dict(fwd_headers)
-                    ph["Host"] = hostname
-                    attempts.append((f"{pbase}{raw_path}", ph))
-            except Exception:
-                pass
+            except (OSError, ValueError, RuntimeError):
+                pbase = ""
+            if pbase:
+                attempts.append((f"{pbase}{raw_path}", {**fwd_headers, "Host": hostname, hop_header: "1"}))
 
         last_err = ""
         for url, hdrs in attempts:
@@ -3005,10 +3104,15 @@ class PlatformSubstrate:
                     ct = r.headers.get("Content-Type", "application/octet-stream")
                     return r.status, ct, r.read()
             except urllib.error.HTTPError as e:
-                ct = e.headers.get("Content-Type", "application/octet-stream") if e.headers else "application/json"
-                return e.code, ct, e.read()
-            except Exception as exc:
+                with e:
+                    ct = e.headers.get("Content-Type", "application/octet-stream") if e.headers else "application/json"
+                    return e.code, ct, e.read()
+            except (OSError, http.client.HTTPException, ValueError) as exc:
                 last_err = str(exc)
+                # A write may be retried on a peer only after a refusal to
+                # connect. The local app may already have processed it otherwise.
+                if method not in ("GET", "HEAD") and not isinstance(getattr(exc, "reason", exc), ConnectionRefusedError):
+                    break
         return 502, "application/json", json.dumps({"error": f"chimera_local_proxy_failed:{hostname}:{last_err}"}).encode("utf-8")
 
     def _resolve_peer_egress_proxy(self) -> str | None:

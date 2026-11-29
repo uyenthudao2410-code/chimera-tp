@@ -1,0 +1,477 @@
+{
+  "schema": "chimera.capacity.acceptance.v2",
+  "verified_at_utc": "2026-11-27 16:09:25 UTC",
+  "status": "partial_acceptance",
+  "full_capacity_verified": false,
+  "prior_receipt": {
+    "file": "tasks/capacity_activation_20261127.json",
+    "sha256": "f1b15eb1b744d5dd8f4368bb3b9d8ca1a1eaa58d5167f245556f54a609f53a6e"
+  },
+  "production": {
+    "epoch": "capacity_97a3ac342785",
+    "python_distribution": "18.0.0",
+    "py_modules": 150,
+    "tree_sha256": "97a3ac34278595a9f3b41c0ccf01baf828b72273cca46f369c22feb007b57bf8",
+    "windows": {
+      "task": "ChimeraHyperDashboard",
+      "working_directory": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_97a3ac342785",
+      "pid": 24484,
+      "peak_rss_mib": 76.11328125,
+      "rss_mib_at_probe": 26.08,
+      "linked_apps": {
+        "lavitak": false,
+        "office-dashboard": true,
+        "radar": false,
+        "tqouta": true,
+        "workbuddy2api-hub": true
+      }
+    },
+    "linux": {
+      "service": "chimera-hyper-daemon.service",
+      "working_directory": "/home/svhome/.local/share/chimera/releases/capacity_97a3ac342785",
+      "pid": 149308,
+      "peak_rss_mib": 60.2890625,
+      "rss_mib_at_probe": 56.67,
+      "linked_apps": {
+        "dgnl-web": true,
+        "m365-hub": true,
+        "radar": true,
+        "thu-vien-phap-ly-reader": true,
+        "tqouta": true
+      },
+      "fixed_listeners": {
+        "tcp": [
+          9780,
+          9781,
+          9790,
+          9792,
+          12551
+        ],
+        "tcp6": [],
+        "udp": [
+          9700,
+          9702,
+          9704,
+          9705,
+          9706,
+          9710
+        ],
+        "udp6": [
+          9703,
+          9707
+        ]
+      },
+      "personal_processes": {
+        "chatgpt": 13,
+        "codex": 1
+      }
+    },
+    "changes": [
+      "chimera_tp/omega_spine/csharp_xray.py",
+      "chimera_tp/omega_spine/hook_router.py",
+      "chimera_tp/omega_spine/streamable_mcp.py",
+      "chimera_tp/platform/evidence.py",
+      "chimera_tp/platform/substrate.py",
+      "chimera_tp/platform/vgpu_gateway.py"
+    ],
+    "previous_epoch": "capacity_9c7f13e1cdad",
+    "rollback": {
+      "windows_task_root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_9c7f13e1cdad",
+      "procedure_windows": "Stop the named task, wait for its process to exit and ports 9780 and 9781 to clear, restore the previous working directory on the existing action, start and verify the previous beacon.",
+      "linux_override": "/home/svhome/.config/systemd/user/chimera-hyper-daemon.service.d/zzzzzzz-capacity-observability-20261127.conf",
+      "procedure_linux": "Move this override outside the user unit directory, reload the user systemd manager, restart chimera-hyper-daemon.service and verify the prior beacon and fixed listeners.",
+      "cartridges_independent_of_release": true
+    }
+  },
+  "transport": {
+    "mode": "PHANTOM_5MS_DIRECT",
+    "direct_rtt_ms": 6.19,
+    "connected": true,
+    "windows_anchor_virtual_hosts_and_print": {
+      "dgnl-web": {
+        "status": 200,
+        "bytes": 5000,
+        "ms": 223
+      },
+      "m365-hub": {
+        "status": 200,
+        "bytes": 2025,
+        "ms": 41
+      },
+      "thu-vien-phap-ly-reader": {
+        "status": 200,
+        "bytes": 5000,
+        "ms": 62
+      },
+      "radar": {
+        "status": 200,
+        "bytes": 38,
+        "ms": 2079
+      },
+      "office-dashboard-direct": {
+        "status": 200,
+        "body": true
+      },
+      "office-dashboard-egress": {
+        "status": 200,
+        "body": true
+      }
+    },
+    "linux_linked_online": 5,
+    "windows_linked_online": 3
+  },
+  "windows_commit_and_workspace": {
+    "monitor": {
+      "utc": "2026-11-27T16:01:12.139016+00:00",
+      "pid": 24484,
+      "samples": 25,
+      "span_seconds": 120,
+      "commit_pct": [
+        66.958,
+        68.135
+      ],
+      "rss_mib": [
+        21.2,
+        45.71
+      ],
+      "lifetime_peak_mib": 76.11
+    },
+    "linux_monitor": {
+      "rss_mib": [
+        53.53,
+        53.81
+      ],
+      "lifetime_peak_mib": 60.29,
+      "span_seconds": 90
+    },
+    "previous_windows_daemon_peak_mib": 81.03125,
+    "symbol_queries": [
+      {
+        "symbol": "apply_sync_dam",
+        "hops": 1,
+        "ok": true,
+        "found": 1,
+        "ms": 301,
+        "cache": false
+      },
+      {
+        "symbol": "set_cartridge",
+        "hops": 1,
+        "ok": true,
+        "found": 1,
+        "ms": 70.49,
+        "cache": false
+      },
+      {
+        "symbol": "PlatformSubstrate",
+        "hops": 2,
+        "ok": true,
+        "found": 1,
+        "ms": 134.81,
+        "cache": false
+      },
+      {
+        "symbol": "_tool_bootstrap",
+        "hops": 1,
+        "ok": true,
+        "found": 1,
+        "ms": 108.2,
+        "cache": false
+      },
+      {
+        "symbol": "ChimeraDaemon",
+        "hops": 2,
+        "ok": true,
+        "found": 1,
+        "ms": 185.81,
+        "cache": false
+      },
+      {
+        "symbol": "start_autonomous",
+        "hops": 2,
+        "ok": true,
+        "found": 1,
+        "ms": 108.37,
+        "cache": false
+      }
+    ],
+    "large_file_sha256": {
+      "before": {
+        "size": 50331648,
+        "before_mib": [
+          30.059,
+          30.059
+        ],
+        "after_mib": [
+          30.137,
+          78.133
+        ],
+        "digest": "dd3e5d8ff490678599d36f2c49f7ab607621c0bd4a9764f49896055277137ff7",
+        "ms": 53.1
+      },
+      "after": {
+        "size": 50331648,
+        "before_mib": [
+          31.727,
+          38.285
+        ],
+        "after_mib": [
+          32.004,
+          38.285
+        ],
+        "digest": "dd3e5d8ff490678599d36f2c49f7ab607621c0bd4a9764f49896055277137ff7",
+        "ms": 46.6
+      }
+    },
+    "interpretation": "Commit is a host counter. The isolated SHA-256 comparison covers one 48 MiB file. The on-service symbol queries and production process peak are separate measurements."
+  },
+  "chromium": {
+    "canonical_revision": 3604,
+    "playwright_version": "1.65.2",
+    "guarded_workdir": "/mnt/chimera-dev/.chimera-jobs-1000",
+    "limits": {
+      "cpu.max": "100000 100000",
+      "memory.high": "429494272",
+      "memory.max": "536870912",
+      "memory.swap.max": "0",
+      "pids.max": "128"
+    },
+    "two_page_probe": {
+      "attempt_id": "a36bdd0891d3429f96a9a251dade7434",
+      "route": "phantom_ssh",
+      "log": "V:\\shadows\\exec_logs\\exec_1795794851_735a45.log",
+      "log_sha256": "73f49e32dac26586b6f69264789673acf49496bc5e8222a08a0921888d950bc9",
+      "ms": 4875,
+      "peak_guest_bytes": 318156800,
+      "peak_tasks": 128,
+      "worst_anchor_p95_ms": 76.69979287311435
+    },
+    "retained_pdf_on_current_release": {
+      "file": "tasks/capacity_browser_97a3ac342785.pdf",
+      "pages": 1,
+      "bytes": 13506,
+      "sha256": "e76284ae15e4fe58448870eee72a6b79abe0661682d2e215b12b867f3214da80",
+      "text_checks": [
+        "CHIMERA on svhome",
+        "13 sockets"
+      ],
+      "job_receipt": "V:\\shadows\\exec_logs\\exec_1795795697_94f5f8.log",
+      "receiver": "svhome",
+      "browser": "Chrome/158.0.8127.36",
+      "sandbox": [
+        "Layer 1 Sandbox\tNamespace",
+        "Seccomp-BPF sandbox\tYes",
+        "Seccomp-BPF sandbox supports TSYNC\tYes",
+        "You are adequately sandboxed."
+      ],
+      "after": 0,
+      "running_after": false,
+      "visited": 2,
+      "attempt_id": "520894bd0e174eda94294c5787c81fa1",
+      "route": "phantom_ssh",
+      "log_sha256": "0ca8fb4127c4fbddee4337768b9026b5868ddb18e1c8297188f453adf8c449df",
+      "elapsed_ms": 4797,
+      "guest_slice_peak_bytes": 319528960,
+      "worst_anchor_p95_ms": 75.20625786855817
+    },
+    "previous_retained_pdf": "tasks/capacity_browser_guarded_20261127.pdf",
+    "session_after": 0
+  },
+  "tquota": {
+    "connected": true,
+    "dispatched": 14,
+    "received_in_chimera_process": 3,
+    "batches": 3,
+    "hits": 0
+  },
+  "cartridge_review": {
+    "ghost_bubble": {
+      "windows": {
+        "node": "win-desktop",
+        "hours_without_entries": 31.46,
+        "open_before": 0,
+        "enabled_before": true,
+        "enabled_after": false,
+        "stored": false,
+        "disabled_response": 503,
+        "sample_count": 0
+      },
+      "linux": {
+        "node": "svhome",
+        "hours_without_entries": 31.47,
+        "open_before": 0,
+        "enabled_before": true,
+        "enabled_after": false,
+        "stored": false,
+        "disabled_response": 503,
+        "sample_count": 0
+      },
+      "re_enable": {
+        "method": "POST",
+        "path": "/v1/cartridges",
+        "payload": {
+          "name": "ghost_bubble",
+          "enabled": true
+        },
+        "scope": "per node"
+      }
+    },
+    "prometheus": "The previous zero-count beacon missed successful GhostReadRing ingests. The current release records the number of files in each successful nonempty batch at the receiver.",
+    "vault_sql": {
+      "windows_registered_databases": 2,
+      "linux_registered_databases": 2
+    },
+    "zygote_canary": "No running helpers on either node at inspection. The shared zygote remains available on demand to existing consumers."
+  },
+  "native_wave3": {
+    "production_mode": "python",
+    "candidate_mode": "C11 inherited listeners then exec Python",
+    "stage": "shadow",
+    "soak_24h_started": false,
+    "rust_windows_promoted": false,
+    "log": "V:\\shadows\\exec_logs\\exec_1795795382_e3bdc8.log",
+    "log_sha256": "0092952c3f2a3cc3407ee06a4583eb817748373a7ae5b37245c349b7e609b294",
+    "base_release": "capacity_97a3ac342785",
+    "guarded_route": "phantom_ssh",
+    "order": [
+      "python",
+      "native",
+      "native",
+      "python"
+    ],
+    "rows": [
+      {
+        "mode": "python",
+        "idle_kib": 43380,
+        "median_active_kib": 43512,
+        "first_ms": 6.37,
+        "p95_ms": 31.74,
+        "warm_median_ms": 3.045,
+        "warm_p95_ms": 31.74,
+        "requests": 15
+      },
+      {
+        "mode": "native",
+        "idle_kib": 1872,
+        "median_active_kib": 43792,
+        "first_ms": 671.15,
+        "p95_ms": 671.15,
+        "warm_median_ms": 2.7199999999999998,
+        "warm_p95_ms": 28.58,
+        "requests": 15
+      },
+      {
+        "mode": "native",
+        "idle_kib": 1880,
+        "median_active_kib": 43764,
+        "first_ms": 848.69,
+        "p95_ms": 848.69,
+        "warm_median_ms": 2.755,
+        "warm_p95_ms": 49.12,
+        "requests": 15
+      },
+      {
+        "mode": "python",
+        "idle_kib": 43532,
+        "median_active_kib": 43668,
+        "first_ms": 6.34,
+        "p95_ms": 28.47,
+        "warm_median_ms": 2.745,
+        "warm_p95_ms": 28.47,
+        "requests": 15
+      }
+    ],
+    "rationale": "After the first request the C process becomes the Python daemon. The four paired-fixture runs found no reduction in serving RSS, with first response ranging from 671.15 to 848.69 ms for C11 versus 6.34 to 6.37 ms for Python."
+  },
+  "radar_memory": {
+    "production_smaps": {
+      "at": "2026-11-27T15:58:32.145141+00:00",
+      "pid": 4164938,
+      "rss_kib": 692556,
+      "private_dirty_kib": 674872,
+      "swap_kib": 170228,
+      "aligned_arena_layouts": 18,
+      "arena_rss_kib": 401156,
+      "arena_dirty_kib": 401156,
+      "arena_swap_kib": 164668,
+      "file_database_mappings": 0
+    },
+    "isolated_readonly_overview_queries": {
+      "state": "completed",
+      "route": "phantom_ssh",
+      "db": 39747584,
+      "base": 27952,
+      "max": 37012,
+      "min_closed": 30520,
+      "max_closed": 30784,
+      "payload": 201856,
+      "passes": 5,
+      "log": "V:\\shadows\\exec_logs\\exec_1795795286_e0e976.log",
+      "log_sha256": "634d9ed0288cee02b1327c3d0fd2ea7cc733adba96a0799c4894bbdcddb948e2"
+    },
+    "finding": "Eighteen 64 MiB-aligned mappings account for 401156 KiB of private dirty RSS. Five read-only replays of the overview storage calls in an isolated worker did not reproduce this footprint. Allocation sites and the reclaimable share in the live process remain unverified."
+  },
+  "outstanding": {
+    "websk": {
+      "linked_as": "lavitak",
+      "backend": "127.0.0.1:8780",
+      "observed": "ConnectionRefusedError",
+      "previous_start_result": "Automatic approval review rejected the background server launch.",
+      "requires": "Start the backend using the operator's trusted launcher, then verify direct health, egress and virtual host."
+    },
+    "codex_hooks": {
+      "authority": "Codex app-server hooks/list",
+      "hooks": [
+        {
+          "eventName": "preToolUse",
+          "enabled": true,
+          "trustStatus": "untrusted",
+          "source": "user"
+        },
+        {
+          "eventName": "postToolUse",
+          "enabled": true,
+          "trustStatus": "untrusted",
+          "source": "user"
+        }
+      ],
+      "operator_action": "Review and approve both Chimera hook definitions in /hooks."
+    },
+    "sync_dam": {
+      "profile": "aether",
+      "sync_dam_active": false,
+      "soft_priority_shield_active_in_previous_receipt": true,
+      "configured_onedrive_root": "E:/DRIVE/OneDrive - Stargroup",
+      "development_root": "E:/DEV",
+      "resolved_cad_root": "C:/.chimera_nvme_tier/Autocad_f45dd7ab",
+      "observed_onedrive_cad_scan": false
+    },
+    "native": "Full-service native operation and 24-hour qualification are pending.",
+    "radar": "The high RSS is localized to anonymous memory. A production allocation profile has not been captured."
+  },
+  "tests": {
+    "windows": {
+      "passed": 36,
+      "subtests_passed": 10,
+      "cache_hit": false,
+      "fingerprint": "97152f25b8cd2947630843164fc2d6ed"
+    },
+    "linux": {
+      "run": 36,
+      "skipped": 2,
+      "passed": 34,
+      "route": "phantom_ssh",
+      "log": "V:\\shadows\\exec_logs\\exec_1795794622_581510.log",
+      "log_sha256": "857fc5833d05a303918e7609148af44bea3754c6ab8b9f48eaebdaa6ae0bd89f"
+    },
+    "files": [
+      "tests/test_omega_spine_csharp_akashic.py",
+      "tests/test_omega_spine_mcp_hooks.py",
+      "tests/test_cuda_worker.py",
+      "tests/test_peer_virtual_hosts.py",
+      "tests/test_browser_scope.py",
+      "tests/test_browser_grid_lifecycle.py",
+      "tests/test_evidence_traffic.py"
+    ]
+  }
+}

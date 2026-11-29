@@ -1,0 +1,689 @@
+{
+  "schema": 1,
+  "recorded_through_utc": "2026-11-28T02:31:02.485683+00:00",
+  "full_capacity_verified": false,
+  "previous": {
+    "file": "tasks/capacity_acceptance_streaming_live_0e68ab726544.json",
+    "sha256": "1a633a146954cbb6883544367e4019a6ef88dc62d9a88f3e30296efce5ef578e"
+  },
+  "workspace": {
+    "head": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+    "python_distribution": "18.0.0",
+    "files": {
+      "native/chimera_core/c_linux/chimera_spine.c": "59670fffa8c6086f136d93470435813ab727ca0c7a8c026c699ebfa8c74b6ff7",
+      "native/chimera_core/c_linux/phantom_idle.c": "fd6aade622d1874c6798a84ce614a707f9bba6fbe9fc826dc721c4ed888cad22",
+      "native/chimera_core/c_linux/phantom_idle.h": "9fcb44a07f6dab39579bb43de8400cb1dd668d45684fc10b8620db807f6199ba",
+      "tests/test_linux_spine_idle.py": "5d26f1b81acb4955b87fb6ba3a58248e2e0dc60187de992d8e45f7d3020af903",
+      "tests/test_linux_spine_streams.py": "97348fcd531a7e490623092d106c4867ac5e9ec3be1e0035981e462c8d81d078",
+      "scripts/measure_native_idle_session.py": "1bea50e84876409f95d4d1d3ef557b1c019385918d2fed14d4e7ea0e5ca0d020",
+      "chimera_tp/platform/peer_egress_scope.py": "fa49c96112a2fb07d600bacd1ea97f8e7a14852fc91869de32f8ce21282342e6",
+      "chimera_tp/platform/egress_membrane.py": "8e20d8520be797197fc7c32cbf25fc4d05b85f7655a682212783756b856b0498",
+      "chimera_tp/platform/client.py": "5a1cd0423b51adfb92b2346201c5d14f7ab1a8a1e12556986a588d33b5bd3985",
+      "chimera_tp/phantom_tunnel.py": "9194797f526991c7a161905a1bcacede0e1637506dc0fb8372b8f2577248c7a4",
+      "chimera_tp/dashboard.py": "87b834c77cfd723d91d247cb802894e752ef7094f16e9714900bdc5b03bd1686",
+      "chimera_tp/platform/substrate.py": "4c0e45105c72100fba20535eb12dbf123384f5b04ffe5235466220a76542bcc4",
+      "tests/test_peer_egress_scope.py": "ffc895bf6a0f642cb9c4bd66edcfd2fbc37df5fd5da70af6e8dc42148ee2c104",
+      "tests/test_sdk_phantom_egress.py": "15360a25b32a9d05569032a98644f3040e4fa09ba6e3399ee2cef94858106360"
+    }
+  },
+  "production": {
+    "win_phantom": {
+      "utc": "2026-11-28T02:29:44.118400+00:00",
+      "source": "C:/Users/Admin/AppData/Local/chimera/releases/streaming_8c63a41d31e82c18",
+      "pid": 72808,
+      "peak": 79859712,
+      "rss": 29200384,
+      "node": "win-desktop",
+      "status_keys": [
+        "client",
+        "server"
+      ],
+      "client": {
+        "connected": true,
+        "mode": "PHANTOM_5MS_DIRECT",
+        "direct_rtt_ms": 5.42,
+        "active_conns": 2,
+        "punches_ok": 2,
+        "reconnect_count": 1,
+        "pong_stale": false,
+        "last_pong_age_s": 8
+      },
+      "server": {
+        "bytes_tx": 0,
+        "bytes_rx": 0
+      },
+      "sessions": [],
+      "cartridges": []
+    },
+    "windows_commit": {
+      "utc": "2026-11-28T02:27:42.399739+00:00",
+      "status": 200,
+      "win": {
+        "source": "C:/Users/Admin/AppData/Local/chimera/releases/streaming_8c63a41d31e82c18",
+        "pid": 72808,
+        "rss": 35459072,
+        "peak": 79859712,
+        "commit_bytes": 34601738240,
+        "limit_bytes": 49226440704
+      },
+      "version": "18.0.0",
+      "apps": {
+        "total": 5,
+        "online": 3,
+        "linked": 5
+      },
+      "evidence": {
+        "verified": 1,
+        "unverified": 18,
+        "violated": 0,
+        "disabled": 1
+      }
+    },
+    "linux_phantom": {
+      "utc": "2026-11-28T02:30:11.786506+00:00",
+      "source": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d",
+      "pid": 255171,
+      "peak": 70275072,
+      "rss": 64831488,
+      "node": "svhome",
+      "status_keys": [
+        "client",
+        "server"
+      ],
+      "client": {},
+      "server": {
+        "bytes_tx": 21312261,
+        "bytes_rx": 18760417
+      },
+      "sessions": [
+        {
+          "punched": true,
+          "direct": null,
+          "conns": 2,
+          "last_rx_age_s": null,
+          "prefer_v9": null
+        }
+      ],
+      "cartridges": []
+    }
+  },
+  "peer_sdk": {
+    "production_switched": false,
+    "archive_name": "peer-scope-c75a899372a656fa.zip",
+    "archive_bytes": 5921,
+    "archive_sha256": "901a8d4f12e01a5361af866a51b6eef0f4150e618aa1ebbaa6e7eca8fff70ab3",
+    "stages": {
+      "windows": [
+        "streaming_8c63a41d31e82c18",
+        "peer_scope_30827b180efa6a6c"
+      ],
+      "linux": [
+        "streaming_f91340b4c977c63d",
+        "peer_scope_bc6f6200c001bd99"
+      ],
+      "hashes_match_across_nodes": true,
+      "files": {
+        "chimera_tp/autopilot.py": {
+          "live": "27e49e7c71aee817ae6df8b07a9f1df3bc671995be11af7e6089b8d981f9fc0d",
+          "staged": "7681f0fb45c83efed323a95b03dd468fbd8067fcbb9af3585183a660b34dd5e0"
+        },
+        "chimera_tp/dashboard.py": {
+          "live": "b14847a21b9cb90a067aced24f9914b252e6824d2ac2d8cf0641c4beae7e2f19",
+          "staged": "d8109679b6ae4b0eead0f0bfd7b95edaf1e2d9228c766e356ed32b51b4a3ff8c"
+        },
+        "chimera_tp/phantom_tunnel.py": {
+          "live": "384f187fe32f3293780dff124b4dc692bdf0338ff183b32b3a974c8b2079a56b",
+          "staged": "9194797f526991c7a161905a1bcacede0e1637506dc0fb8372b8f2577248c7a4"
+        },
+        "chimera_tp/platform/client.py": {
+          "live": "59b913a081cc34427a31187f1361141f02e6d1a144fa968b2b09b283ef8c89fb",
+          "staged": "5a1cd0423b51adfb92b2346201c5d14f7ab1a8a1e12556986a588d33b5bd3985"
+        },
+        "chimera_tp/platform/client_peer_egress.py": {
+          "live": null,
+          "staged": "926372ab592ea704f97345f7634e70a9c0cbd9cc688b0d58866a696cbe15c6ce"
+        },
+        "chimera_tp/platform/egress_membrane.py": {
+          "live": "3c64cab0489404114ba1b58c66e1141d6406c0ef26cee53813f967ecce8c89a2",
+          "staged": "3793b16a5c82bd8800193279ccee2686d436583765e9f1f93520c7a12048f01d"
+        },
+        "chimera_tp/platform/peer_egress_scope.py": {
+          "live": null,
+          "staged": "fa49c96112a2fb07d600bacd1ea97f8e7a14852fc91869de32f8ce21282342e6"
+        },
+        "chimera_tp/platform/substrate.py": {
+          "live": "c718db9b52a9cb0add8cf56ee28c97b91d34ec3abcc0db80e36111e63087c5bb",
+          "staged": "dbc41765bf20bc8787b0f3f4794683aadc23a0f6254ab03f2984871cd8861515"
+        }
+      }
+    },
+    "tests": {
+      "exit_code": 0,
+      "result": "26 passed, 18 subtests passed in 8.94s"
+    },
+    "ab": [
+      {
+        "node": "win-desktop",
+        "utc": "2026-11-28T02:03:57.291838+00:00",
+        "runs": [
+          {
+            "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\streaming_8c63a41d31e82c18",
+            "pid": 87544,
+            "apps": {
+              "lavitak": {},
+              "office-dashboard": {
+                "status": 200
+              }
+            },
+            "restricted": {},
+            "peak_bytes": 39440384,
+            "exit": 0
+          },
+          {
+            "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\peer_scope_30827b180efa6a6c",
+            "pid": 70888,
+            "apps": {
+              "lavitak": {},
+              "office-dashboard": {
+                "status": 200
+              }
+            },
+            "restricted": {
+              "print-admin": 403,
+              "mutating-discovery": 403,
+              "unregistered": 403,
+              "tunnel-print-admin": 403
+            },
+            "peak_bytes": 48156672,
+            "exit": 0
+          },
+          {
+            "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\peer_scope_30827b180efa6a6c",
+            "pid": 9500,
+            "apps": {
+              "lavitak": {},
+              "office-dashboard": {
+                "status": 200
+              }
+            },
+            "restricted": {
+              "print-admin": 403,
+              "mutating-discovery": 403,
+              "unregistered": 403,
+              "tunnel-print-admin": 403
+            },
+            "peak_bytes": 47984640,
+            "exit": 0
+          },
+          {
+            "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\streaming_8c63a41d31e82c18",
+            "pid": 38296,
+            "apps": {
+              "lavitak": {},
+              "office-dashboard": {
+                "status": 200
+              }
+            },
+            "restricted": {},
+            "peak_bytes": 39419904,
+            "exit": 0
+          }
+        ]
+      },
+      {
+        "node": "svhome",
+        "utc": "2026-11-28T02:03:50.701490+00:00",
+        "runs": [
+          {
+            "root": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d",
+            "pid": 259123,
+            "apps": {
+              "dgnl-web": {
+                "status": 200,
+                "bytes": 365567,
+                "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+              },
+              "m365-hub": {
+                "status": 200,
+                "bytes": 2025,
+                "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+              },
+              "thu-vien-phap-ly-reader": {
+                "status": 200,
+                "bytes": 9691,
+                "sha256": "85927c20a21a8837a5b95087c708a4d5715b73a8e18cfb33744582049f39154f"
+              }
+            },
+            "restricted": {},
+            "peak_bytes": 40742912,
+            "exit": 0
+          },
+          {
+            "root": "/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99",
+            "pid": 259161,
+            "apps": {
+              "dgnl-web": {
+                "status": 200,
+                "bytes": 365567,
+                "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+              },
+              "m365-hub": {
+                "status": 200,
+                "bytes": 2025,
+                "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+              },
+              "thu-vien-phap-ly-reader": {
+                "status": 200,
+                "bytes": 9691,
+                "sha256": "85927c20a21a8837a5b95087c708a4d5715b73a8e18cfb33744582049f39154f"
+              }
+            },
+            "restricted": {
+              "print-admin": 403,
+              "mutating-discovery": 403,
+              "unregistered": 403,
+              "tunnel-print-admin": 403
+            },
+            "peak_bytes": 53305344,
+            "exit": 0
+          },
+          {
+            "root": "/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99",
+            "pid": 259197,
+            "apps": {
+              "dgnl-web": {
+                "status": 200,
+                "bytes": 365567,
+                "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+              },
+              "m365-hub": {
+                "status": 200,
+                "bytes": 2025,
+                "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+              },
+              "thu-vien-phap-ly-reader": {
+                "status": 200,
+                "bytes": 9691,
+                "sha256": "85927c20a21a8837a5b95087c708a4d5715b73a8e18cfb33744582049f39154f"
+              }
+            },
+            "restricted": {
+              "print-admin": 403,
+              "mutating-discovery": 403,
+              "unregistered": 403,
+              "tunnel-print-admin": 403
+            },
+            "peak_bytes": 53235712,
+            "exit": 0
+          },
+          {
+            "root": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d",
+            "pid": 259234,
+            "apps": {
+              "dgnl-web": {
+                "status": 200,
+                "bytes": 365567,
+                "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+              },
+              "m365-hub": {
+                "status": 200,
+                "bytes": 2025,
+                "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+              },
+              "thu-vien-phap-ly-reader": {
+                "status": 200,
+                "bytes": 9691,
+                "sha256": "85927c20a21a8837a5b95087c708a4d5715b73a8e18cfb33744582049f39154f"
+              }
+            },
+            "restricted": {},
+            "peak_bytes": 40644608,
+            "exit": 0
+          }
+        ]
+      }
+    ]
+  },
+  "linux_native": {
+    "production_switched": false,
+    "soak_started": false,
+    "linux_tests": {
+      "ok": true,
+      "attempt_id": "623d4fca15bd4670b284ec444bfaecd6",
+      "ssh_route": "phantom_ssh",
+      "snapshot": "fc5b75c9bea49fce2ac72d30c4f47f40ec690567bbc4c08d3179bf8376b23e4e",
+      "exit_code": 0,
+      "state": "completed",
+      "error": null,
+      "platform_result": {
+        "platform": "Linux-7.0.0-42-generic-x86_64-with-glibc2.43",
+        "cc": "15.2.0",
+        "python": "3.14.4",
+        "openssl": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)",
+        "binary": "b630b1599003c2a03a8bc4813ad64c09d60d6c6cc18648e4f604dcf147def801",
+        "tests": 12,
+        "errors": 0,
+        "failures": 0,
+        "skip": 0
+      }
+    },
+    "trials": [
+      {
+        "build": {
+          "attempt_id": "d8fde5d22ef840eaa71575b3063f0135",
+          "route": "phantom_ssh",
+          "snapshot": "d36f1216c50dec01691eaaf53bf1d0dac1e18e102fbf7364897770214175e848",
+          "exit_code": 0,
+          "sha256": "b630b1599003c2a03a8bc4813ad64c09d60d6c6cc18648e4f604dcf147def801",
+          "compile": [
+            "cc",
+            "-std=c11",
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pthread",
+            "-DCHIMERA_PHANTOM_IDLE",
+            "-I",
+            "/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include",
+            "-I",
+            "/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include/x86_64-linux-gnu",
+            "chimera_spine.c",
+            "phantom_idle.c",
+            "-l:libcrypto.so.3",
+            "-o",
+            "spine"
+          ],
+          "bytes": 46976
+        },
+        "cold_python": false,
+        "fixture": {
+          "port": 49806,
+          "native": 260757,
+          "reader": 260756,
+          "reader_before": {
+            "State": "T",
+            "VmHWM": "17876",
+            "VmRSS": "17876",
+            "Threads": "1"
+          }
+        },
+        "sample": {
+          "native": {
+            "State": "S",
+            "VmHWM": "6564",
+            "VmRSS": "6564",
+            "Threads": "1"
+          },
+          "reader": {
+            "State": "T",
+            "VmHWM": "17876",
+            "VmRSS": "17876",
+            "Threads": "1"
+          },
+          "native_children": []
+        },
+        "transport_address_type": "tailscale",
+        "rtt_ms": [
+          96.563,
+          100.687,
+          101.262,
+          96.707,
+          96.754,
+          97.643,
+          102.049,
+          104.576,
+          100.163,
+          98.105,
+          97.048,
+          96.674
+        ],
+        "baseline_rtt_ms": [
+          96.755,
+          98.392,
+          100.195,
+          98.653,
+          96.956,
+          96.685,
+          96.54,
+          97.265,
+          99.529,
+          97.509,
+          97.724,
+          99.515
+        ],
+        "native_median_ms": 97.874,
+        "python_median_ms": 97.6165,
+        "keepalives": {
+          "PH5E": 6,
+          "PH9N": 6
+        },
+        "handoff": {
+          "native_exit": 75,
+          "handed_back": {
+            "bytes": 644,
+            "sha256": "afadb937f8b9828e457cd9d1ae1bc52cb6fa2b06797538c1247b003342d79d39"
+          },
+          "python": {
+            "State": "S",
+            "VmHWM": "27040",
+            "VmRSS": "27040",
+            "Threads": "1"
+          },
+          "reader_exit": 0,
+          "wire_root": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d"
+        }
+      },
+      {
+        "build": {
+          "attempt_id": "fa88fcc4e91c42b2a61bcf8cd927634b",
+          "route": "phantom_ssh",
+          "snapshot": "a8e1517007a9b732c27738d14d99f247b758c5ecc3428c78dccb173c8eb629cd",
+          "exit_code": 0,
+          "sha256": "b630b1599003c2a03a8bc4813ad64c09d60d6c6cc18648e4f604dcf147def801",
+          "compile": [
+            "cc",
+            "-std=c11",
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pthread",
+            "-DCHIMERA_PHANTOM_IDLE",
+            "-I",
+            "/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include",
+            "-I",
+            "/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include/x86_64-linux-gnu",
+            "chimera_spine.c",
+            "phantom_idle.c",
+            "-l:libcrypto.so.3",
+            "-o",
+            "spine"
+          ],
+          "bytes": 46976
+        },
+        "cold_python": true,
+        "fixture": {
+          "port": 44660,
+          "native": 261806,
+          "reader": null,
+          "reader_before": null
+        },
+        "sample": {
+          "native": {
+            "State": "S",
+            "VmHWM": "6508",
+            "VmRSS": "6508",
+            "Threads": "1"
+          },
+          "reader": null,
+          "supervisor_children": [
+            261806
+          ],
+          "native_children": []
+        },
+        "transport_address_type": "tailscale",
+        "rtt_ms": [
+          102.204,
+          99.655,
+          98.802,
+          98.359,
+          98.415,
+          103.274,
+          99.589,
+          100.035,
+          101.531,
+          108.723,
+          98.324,
+          100.214
+        ],
+        "baseline_rtt_ms": [
+          98.654,
+          98.43,
+          97.607,
+          100.866,
+          98.582,
+          98.615,
+          99.693,
+          105.247,
+          99.608,
+          97.865,
+          102.712,
+          185.858
+        ],
+        "native_median_ms": 99.845,
+        "python_median_ms": 99.131,
+        "keepalives": {
+          "PH5E": 6,
+          "PH9N": 6
+        },
+        "handoff": {
+          "native_exit": 75,
+          "handed_back": {
+            "bytes": 644,
+            "sha256": "4a142c45d1f1408547780c88d9ce6a7758162851c626594f1fd93e74686090b4"
+          },
+          "python": {
+            "State": "S",
+            "VmHWM": "27044",
+            "VmRSS": "27044",
+            "Threads": "1"
+          },
+          "reader_pid": 261810,
+          "reader_exit": 0,
+          "wire_root": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d"
+        }
+      }
+    ]
+  },
+  "radar": {
+    "worker": {
+      "ok": true,
+      "state": "completed",
+      "attempt_id": "badc49f553734ac3a3a4e243af37c5da",
+      "snapshot": "028892ee7c978e9b1b37e0d7a909293eab23a8362ce562f94eb7854d670e11db",
+      "ssh_route": "phantom_ssh",
+      "exit_code": 0,
+      "error": null,
+      "reason": null,
+      "worker": {
+        "utc": "2026-11-28T02:26:30.479641+00:00",
+        "pid": 262538,
+        "mode": "isolated_projection",
+        "python": "3.14.4",
+        "source_sha256": "401c0bcbb7df484e420f7c3118c4b2310dd6da82ae6ee5c6824e9a8de14ccc35",
+        "db_bytes": 41799680,
+        "kind": "job",
+        "sort": "score",
+        "limit": 200,
+        "before": {
+          "utc": "2026-11-28T02:26:30.484093+00:00",
+          "traced_bytes": 0,
+          "VmHWM": 24899584,
+          "VmRSS": 24899584
+        },
+        "after": {
+          "utc": "2026-11-28T02:26:30.633562+00:00",
+          "rows": 200,
+          "payload_bytes": 983739,
+          "traced_bytes": 5552253,
+          "VmHWM": 43507712,
+          "VmRSS": 43507712
+        },
+        "after_release": {
+          "current_and_peak_traced_bytes": [
+            2346429,
+            12420078
+          ],
+          "VmHWM": 43282432,
+          "VmRSS": 42487808
+        },
+        "top_growth": [
+          {
+            "source": "job_radar/storage.py",
+            "line": 809,
+            "bytes_diff": 1612920,
+            "count_diff": 3526
+          },
+          {
+            "source": "<frozen importlib._bootstrap_external>",
+            "line": 511,
+            "bytes_diff": 1100202,
+            "count_diff": 9151
+          },
+          {
+            "source": "inspect_store.py",
+            "line": 35,
+            "bytes_diff": 984020,
+            "count_diff": 4
+          },
+          {
+            "source": "<frozen importlib._bootstrap>",
+            "line": 491,
+            "bytes_diff": 443410,
+            "count_diff": 5126
+          },
+          {
+            "source": "decoder.py",
+            "line": 361,
+            "bytes_diff": 372923,
+            "count_diff": 6400
+          },
+          {
+            "source": "job_radar/storage.py",
+            "line": 617,
+            "bytes_diff": 166400,
+            "count_diff": 400
+          },
+          {
+            "source": "enum.py",
+            "line": 1875,
+            "bytes_diff": 52632,
+            "count_diff": 306
+          },
+          {
+            "source": "enum.py",
+            "line": 487,
+            "bytes_diff": 37442,
+            "count_diff": 118
+          }
+        ],
+        "traced_service_pid": null
+      }
+    },
+    "production": {
+      "utc": "2026-11-28T02:24:14.059494+00:00",
+      "systemd_user_unit": "radar-dashboard.service",
+      "pid": 4164938,
+      "rss_kib": 1149284,
+      "hwm_kib": 1220932,
+      "threads": 12,
+      "anonymous_mapping_rss_kib": 1029248,
+      "mapping_sample_utc": "2026-11-28T02:31:02.485683+00:00",
+      "tracemalloc_snapshots": 0,
+      "service_restarted": false
+    },
+    "database_access": "SQLite URI mode=ro plus PRAGMA query_only=ON. One dashboard query for up to 200 jobs followed by aggregate counts and serialization. The read-only process terminated after sampling.",
+    "interpretation": "The second snapshot retained 5552253 bytes in the diagnostic worker. This request alone did not reproduce the serving PID footprint. The tracemalloc peak includes diagnostic work and Python imports."
+  }
+}

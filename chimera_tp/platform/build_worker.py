@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -25,13 +26,66 @@ ARTIFACT_LIMIT = 4 * 1024 * 1024
 STREAM_LIMITS = (12000, 4000)
 
 
-def guard_policy(require_io_cap, requested=None):
+def _scratch_for(request, state_root, *, custom_root=False):
+    """Keep receipts in the existing store, but stage snapshots on the mounted dev disk."""
+    if not request.get("snapshot"):
+        return Path(request["remote_cwd"]).resolve(strict=True)
+    if custom_root:
+        return state_root
+
+    mount = Path("/mnt/chimera-dev")
+    if not mount.is_mount():
+        return state_root
+    info = mount.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, os.getuid()) or info.st_mode & 0o022:
+        raise ValueError("unsafe_build_mount")
+    scratch = mount / f".chimera-jobs-{os.getuid()}"
+    scratch.mkdir(mode=0o700, exist_ok=True)
+    info = scratch.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError("unsafe_build_scratch")
+    return scratch
+
+
+def guard_policy(require_io_cap, requested=None, *, disk=None):
     if requested is not None and not isinstance(requested, dict):
         raise ValueError("invalid_peer_guard_request")
-    policy = {**(requested or {}), "disk_path": str(Path.home())}
+    policy = {**(requested or {}), "disk_path": str(disk or Path.home())}
     if require_io_cap:
         policy["require_io_cap"] = True
     return policy
+
+
+def _browser_driver_dir():
+    """Only the receiver's provisioned transient service has this runtime directory."""
+    if not sys.platform.startswith("linux"):
+        return None
+    root = Path(f"/run/user/{os.getuid()}/snap.chromium/chimera-peer-guest")
+    if os.environ.get("RUNTIME_DIRECTORY") != str(root):
+        return None
+    info = root.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError("guest_browser_runtime_unsafe")
+    return root
+
+
+def _browser_driver_env(env, directory):
+    """Keep the Python Playwright driver small without changing Node builds or the user's browser."""
+    if directory is None or env.get("PLAYWRIGHT_NODEJS_PATH"):
+        return env
+    shim = """#!/bin/sh
+set -eu
+case "${1-}" in
+    /*/driver/package/cli.js) node="${1%/package/cli.js}/node" ;;
+    *) echo "Unexpected Python Playwright driver layout" >&2; exit 64 ;;
+esac
+export UV_THREADPOOL_SIZE=1
+exec "$node" --v8-pool-size=1 "$@"
+"""
+    with tempfile.NamedTemporaryFile(dir=directory, prefix="playwright-node-", delete=False) as output:
+        output.write(shim.encode("ascii"))
+        os.fchmod(output.fileno(), 0o700)
+    return {**env, "PLAYWRIGHT_NODEJS_PATH": output.name, "XDG_RUNTIME_DIR": f"/run/user/{os.getuid()}"}
 
 
 def _tail(stream, limit, result, slot):
@@ -154,7 +208,11 @@ def coordinate(archive, require_io):
 
     def launch():
         try:
-            requested = guard_policy(require_io, request.get("admission_policy"))
+            state_root = Path.home() / ".chimera" / "guarded-builds"
+            # The admission probe needs an existing path even on the first job.
+            state_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+            scratch = _scratch_for(request, state_root)
+            requested = guard_policy(require_io, request.get("admission_policy"), disk=scratch)
             policy = launch_policy(DEFAULT_ROOT, requested)
             if policy["require_io_cap"]:
                 from .peer_guard import assess
@@ -192,6 +250,7 @@ def receive(request, wire, *, root=None):
 
     if request.get("protocol") != PROTOCOL:
         raise ValueError("incompatible_build_protocol")
+    custom_root = root is not None
     root = (root or Path.home() / ".chimera" / "guarded-builds").resolve()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     timeout = float(request["timeout_s"])
@@ -207,6 +266,7 @@ def receive(request, wire, *, root=None):
     if reuse and (not digest or not isinstance(environment_id, str) or not environment_id.strip()):
         raise ValueError("repeatable_build_requires_snapshot_and_environment_id")
     job_env = os.environ.copy()
+    browser_driver_dir = _browser_driver_dir()
     agent_version = request["worker_version"]
     target = platform.node()
     executable = Path(sys.executable).resolve()
@@ -216,7 +276,7 @@ def receive(request, wire, *, root=None):
         # Run repeatable commands with a stable environment. The caller pins other
         # tool/dependency versions and external inputs with environment_id.
         names_to_keep = {"PATH", "HOME", "USER", "LANG", "TZ", "SHELL", "TMPDIR",
-                         "VIRTUAL_ENV", "JAVA_HOME", "CARGO_HOME", "RUSTUP_HOME"}
+                         "VIRTUAL_ENV", "JAVA_HOME", "CARGO_HOME", "RUSTUP_HOME", "PLAYWRIGHT_NODEJS_PATH"}
         job_env = {k: v for k, v in job_env.items() if k in names_to_keep or k.startswith("LC_")}
         semantic_env = job_env
     else:
@@ -225,7 +285,7 @@ def receive(request, wire, *, root=None):
                                              request.get("scope"), cmd, interpreter, environment_id,
                                              snapshots.sha(snapshots.canonical(semantic_env)), names,
                                              bool(request.get("require_io_limit")),
-                                             request.get("admission_policy", {}), timeout]))
+                                             request.get("admission_policy", {}), timeout, bool(browser_driver_dir)]))
     admitted_at = time.monotonic()
 
     def perform():
@@ -245,10 +305,14 @@ def receive(request, wire, *, root=None):
 
         try:
             # Policy belongs to the peer. Senders may request a stronger I/O bound.
-            policy = guard_policy(request.get("require_io_limit"), request.get("admission_policy"))
+            scratch = _scratch_for(request, root, custom_root=custom_root)
+            policy = guard_policy(request.get("require_io_limit"), request.get("admission_policy"), disk=scratch)
             with reserve(DEFAULT_ROOT, policy) as admission:
                 advance("workspace_ms")
-                with tempfile.TemporaryDirectory(prefix="job-", dir=root) as raw:
+                # Existing-workspace requests run in the supplied directory and
+                # need no writes there just to establish a temporary envelope.
+                staging = scratch if digest else root
+                with tempfile.TemporaryDirectory(prefix="job-", dir=staging) as raw:
                     directory = Path(raw).resolve()
                     if digest:
                         existing = None if request.get("sync_workspace") else Path(request["remote_cwd"])
@@ -261,7 +325,8 @@ def receive(request, wire, *, root=None):
                         return recheck_running(DEFAULT_ROOT, admission["effective_policy"])
 
                     advance("command_ms")
-                    result = _run(cmd, where, timeout, env=job_env, monitor=monitor, repeatable=reuse)
+                    result = _run(cmd, where, timeout, env=_browser_driver_env(job_env, browser_driver_dir),
+                                  monitor=monitor, repeatable=reuse)
                     advance("outputs_ms")
                     receipt.update(result, admission=admission, remote_cwd=str(where))
                     if result["ok"]:

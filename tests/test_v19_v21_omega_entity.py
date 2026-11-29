@@ -67,6 +67,17 @@ class TestV19ToV21OmegaEntity(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read().decode("utf-8"))
 
+    def test_cosmos_status_uses_gpu_telemetry_without_starting_cuda(self) -> None:
+        gateway = self.daemon.platform.vgpu
+        with patch.object(gateway, "gpu_telemetry", return_value={"temp_c": 76.0, "util_pct": 42.0}) as telemetry:
+            with patch.object(gateway.ptx, "probe", side_effect=AssertionError("unexpected CUDA probe")) as probe:
+                status = self._get("/v1/cosmos/status")
+
+        self.assertTrue(status["ok"])
+        self.assertEqual(status["thermodynamic"]["gpu_temp_c"], 76.0)
+        telemetry.assert_called()
+        probe.assert_not_called()
+
     def test_01_v19_hyperdesk_all_7_breakthroughs_and_vram_swap(self) -> None:
         caps = self._get("/.well-known/chimera.json")
         self.assertEqual(caps["version"], __version__)
@@ -406,11 +417,21 @@ class TestV19ToV21OmegaEntity(unittest.TestCase):
 
         hd = self.daemon.platform.hyper_desk
         self.assertTrue(hd.aether_active)
-        with patch.object(hyper_desk, "_snapshot_processes", side_effect=AssertionError), patch.object(
-            hd, "_ensure_rust_engines", side_effect=AssertionError
-        ), patch.object(hd.thermostat, "set_mode", side_effect=AssertionError):
+        with ExitStack() as stack:
+            # Aether's soft batch shield inventories processes. The sync client
+            # must keep its CPU, I/O, affinity and suspend settings.
+            stack.enter_context(patch.object(hyper_desk, "_snapshot_processes", return_value=[
+                {"name": "onedrive", "pid": 987654, "ppid": 0, "ws_mb": 10, "priv_mb": 10}
+            ]))
+            for name in ("_win_set_priority", "_win_set_io_priority", "_win_set_affinity",
+                         "_win_set_eco_qos", "_win_suspend_resume", "_win_set_memory_priority"):
+                stack.enter_context(patch.object(hyper_desk, name, side_effect=AssertionError(name)))
+            stack.enter_context(patch.object(hd, "_ensure_rust_engines", side_effect=AssertionError))
+            stack.enter_context(patch.object(hd.thermostat, "set_mode", side_effect=AssertionError))
+            stack.enter_context(patch.object(hd, "_self_preserve_daemon_ram", return_value=None))
             tick = hd.autonomic_tick_once(force_patrol=True, force_orphan=True)
             self.assertEqual(tick["actions"], [])
+            self.assertFalse(tick["soft_shield"]["dry_run"])
             self.assertEqual(hd.apply_cryo()["working_set_trimmed"], 0)
             self.assertEqual(hd.collapse_hydra()["trimmed_procs"], 0)
             self.assertEqual(hd.apply_sync_dam()["suspended"], 0)

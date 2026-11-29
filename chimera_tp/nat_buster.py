@@ -10,7 +10,6 @@ import socket
 import struct
 import threading
 import time
-import urllib.request
 import json
 from collections import OrderedDict
 from typing import Any
@@ -426,6 +425,8 @@ def attempt_direct_punch(
     local_test_mode: bool = False,
 ) -> dict[str, Any]:
     """Attempt Birthday-Paradox P2P UDP hole-punching against peer over Tailscale control plane."""
+    import urllib.request
+
     t_all = time.perf_counter()
     num_sockets = max(8, min(320, int(num_sockets)))
     timeout_s = max(0.6, min(6.0, float(timeout_s)))

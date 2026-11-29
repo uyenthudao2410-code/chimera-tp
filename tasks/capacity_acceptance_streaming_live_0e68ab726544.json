@@ -1,0 +1,478 @@
+{
+  "schema": "chimera.capacity.acceptance.v1",
+  "observed_utc": "2026-11-28T01:59:27.729670+00:00",
+  "full_capacity_verified": false,
+  "previous_receipt": {
+    "path": "tasks/capacity_acceptance_hyperdesk_a425fcc2bb60.json",
+    "sha256": "c1b405dcad78e30c1d4a8a73a5299c4154216a5feb4fd8029b90188e33fa025d"
+  },
+  "package_version": "18.0.0",
+  "worktree_base": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+  "approved_change": "Stream HTTP replies through Egress. Switch one production host at a time with application verification, a strict 80 MiB peak limit, and an immediately available previous release.",
+  "payload": {
+    "archive_sha256": "0e68ab726544d02d461ecfd232cc214c9bbde009baff65a495de66ad79164f52",
+    "files": {
+      "chimera_tp/platform/egress_membrane.py": "3c64cab0489404114ba1b58c66e1141d6406c0ef26cee53813f967ecce8c89a2",
+      "chimera_tp/platform/egress_body.py": "62f011fc8320bce525316d0c2318225a269895d94c4e9e799b17332a6e73cc25"
+    }
+  },
+  "preparation": "Recreated both staged trees from the live preimages because the previously staged directories also differed in unrelated files. Compiled the two source files, hashed every release file except caches and the release manifest, and compared against the expected inventory.",
+  "preflight": {
+    "windows": {
+      "source": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_7fa4b7c97b1c",
+      "staged": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\streaming_8c63a41d31e82c18",
+      "baseline_full_sha256": "817e8adf4ec80486b10c12c405c7442c5f59adb1f524b5821f3f8802511d5786",
+      "full_tree_sha256": "8c63a41d31e82c184b8796c6086d27e10c1c33f57e2ab5dfff9411dbb678e659",
+      "tree_sha256": "ada454e6c829ad858fe80a1cf9e17ca0efb806b61fb04d0ab80a484e61806adf",
+      "code_paths": 174,
+      "diff": [
+        "chimera_tp/platform/egress_body.py",
+        "chimera_tp/platform/egress_membrane.py"
+      ]
+    },
+    "linux": {
+      "source": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+      "staged": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d",
+      "baseline_full_sha256": "17e1927d3cbcb60dc13833713d337ebc5b67af13334ab71a0e3095cb3a5cc455",
+      "full_tree_sha256": "f91340b4c977c63de923e02ce5c188df8e51702717be7feee5d698ec7832e9aa",
+      "tree_sha256": "49fade131363b3a8e6fc286f631b581f1aeacee1ce371ea2ff5fca46c0b27d29",
+      "code_paths": 169,
+      "diff": [
+        "chimera_tp/platform/egress_body.py",
+        "chimera_tp/platform/egress_membrane.py"
+      ]
+    },
+    "windows_shadow": {
+      "utc": "2026-11-28T01:34:32.454450+00:00",
+      "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\streaming_8c63a41d31e82c18",
+      "source_sha256": "3c64cab0489404114ba1b58c66e1141d6406c0ef26cee53813f967ecce8c89a2",
+      "version": "18.0.0",
+      "native_sha256": "63f378dce0a2e26b634886befc26811b1bec7bfebd4e558fe8ab7b5ea2e64933",
+      "ready_peak_bytes": 49696768,
+      "rows": [
+        {
+          "framing": "fixed",
+          "bytes": 33554432,
+          "sha256": "e09320c5b00b34bb704802136c599a95b3996332ba84d7c7f21112b6231b6bd0",
+          "first_body_ms": 19.964,
+          "elapsed_ms": 86.644,
+          "trial": 1,
+          "beacon_peak_bytes": 49696768,
+          "peak_bytes": 49696768
+        },
+        {
+          "framing": "chunked",
+          "bytes": 33554432,
+          "sha256": "e09320c5b00b34bb704802136c599a95b3996332ba84d7c7f21112b6231b6bd0",
+          "first_body_ms": 47.363,
+          "elapsed_ms": 96.95,
+          "trial": 1,
+          "beacon_peak_bytes": 49696768,
+          "peak_bytes": 49696768
+        }
+      ],
+      "child_exit": 0
+    },
+    "linux_shadow": {
+      "utc": "2026-11-28T01:35:00.188801+00:00",
+      "root": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d",
+      "source_sha256": "3c64cab0489404114ba1b58c66e1141d6406c0ef26cee53813f967ecce8c89a2",
+      "version": "18.0.0",
+      "native_sha256": "64e250008d7ed1884b1225607866179c1d38cb24deb62b6d3e343a0f895b53e2",
+      "ready_peak_bytes": 54517760,
+      "rows": [
+        {
+          "framing": "fixed",
+          "bytes": 33554432,
+          "sha256": "e09320c5b00b34bb704802136c599a95b3996332ba84d7c7f21112b6231b6bd0",
+          "first_body_ms": 2.28,
+          "elapsed_ms": 132.318,
+          "trial": 1,
+          "beacon_peak_bytes": 54673408,
+          "peak_bytes": 54669312
+        },
+        {
+          "framing": "chunked",
+          "bytes": 33554432,
+          "sha256": "e09320c5b00b34bb704802136c599a95b3996332ba84d7c7f21112b6231b6bd0",
+          "first_body_ms": 2.457,
+          "elapsed_ms": 136.992,
+          "trial": 1,
+          "beacon_peak_bytes": 54820864,
+          "peak_bytes": 54812672
+        }
+      ],
+      "child_exit": 0
+    }
+  },
+  "linux": {
+    "time": "2026-11-28T01:36:15.835216+00:00",
+    "unit": "chimera-hyper-daemon.service",
+    "baseline": {
+      "daemon": {
+        "pid": 252965,
+        "root": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+        "rss": 53637120,
+        "peak": 58007552
+      },
+      "apps": {
+        "dgnl-web": {
+          "http": 200,
+          "bytes": 365567,
+          "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+        },
+        "m365-hub": {
+          "http": 200,
+          "bytes": 2025,
+          "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+        },
+        "thu-vien-phap-ly-reader": {
+          "http": 200,
+          "bytes": 9564,
+          "sha256": "f19fb2998b57d7c7c7c39e7f008beb029aa00638aeaf2891925df04c8853b9e6"
+        }
+      },
+      "reverse_windows_pid": 48604,
+      "admissions": {
+        "12500": 0,
+        "12551": 0
+      }
+    },
+    "resources_before": {
+      "free_ram": 7658295296,
+      "disk_free": 16730570752,
+      "load1": 0.1435546875,
+      "cpu_temperature": 48
+    },
+    "preflight_admissions": [
+      {
+        "12500": 0,
+        "12551": 0
+      },
+      {
+        "12500": 0,
+        "12551": 0
+      },
+      {
+        "12500": 0,
+        "12551": 0
+      }
+    ],
+    "candidate": {
+      "daemon": {
+        "pid": 255171,
+        "root": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d",
+        "rss": 55382016,
+        "peak": 60358656
+      },
+      "apps": {
+        "dgnl-web": {
+          "http": 200,
+          "bytes": 365567,
+          "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+        },
+        "m365-hub": {
+          "http": 200,
+          "bytes": 2025,
+          "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+        },
+        "thu-vien-phap-ly-reader": {
+          "http": 200,
+          "bytes": 9564,
+          "sha256": "f19fb2998b57d7c7c7c39e7f008beb029aa00638aeaf2891925df04c8853b9e6"
+        }
+      },
+      "reverse_windows_pid": 48604,
+      "admissions": {
+        "12500": 0,
+        "12551": 0
+      }
+    },
+    "resources_after": {
+      "free_ram": 7587217408,
+      "disk_free": 16730570752,
+      "load1": 0.73193359375,
+      "cpu_temperature": 51
+    },
+    "state": "active",
+    "override": "~/.config/systemd/user/chimera-hyper-daemon.service.d/zzzzzzzzz-capacity-egress-streaming.conf",
+    "rollback_source": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+    "production_downloads": {
+      "utc": "2026-11-28T01:37:16.158485+00:00",
+      "rows": [
+        {
+          "framing": "fixed",
+          "bytes": 33554432,
+          "sha256": "e09320c5b00b34bb704802136c599a95b3996332ba84d7c7f21112b6231b6bd0",
+          "first_body_ms": 2.23,
+          "elapsed_ms": 116.563,
+          "daemon": 255171,
+          "peak": 60358656,
+          "kernel_peak": 60358656
+        },
+        {
+          "framing": "chunked",
+          "bytes": 33554432,
+          "sha256": "e09320c5b00b34bb704802136c599a95b3996332ba84d7c7f21112b6231b6bd0",
+          "first_body_ms": 2.076,
+          "elapsed_ms": 122.778,
+          "daemon": 255171,
+          "peak": 60358656,
+          "kernel_peak": 60358656
+        }
+      ]
+    },
+    "windows_via_phantom": {
+      "linux": {
+        "pid": 255171,
+        "root": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d",
+        "daemon_ram_mb": 53.29,
+        "daemon_rss_bytes": 55877632,
+        "daemon_peak_rss_bytes": 60358656,
+        "host_free_ram_gb": 7.1,
+        "host_total_ram_gb": 10.61,
+        "cpu_threads": 4,
+        "ram_budget_mb": 80,
+        "zero_weight_ok": true,
+        "peak_within_budget": true
+      },
+      "dgnl-web": {
+        "http": 200,
+        "bytes": 365567,
+        "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161",
+        "elapsed_ms": 132.5
+      },
+      "m365-hub": {
+        "http": 200,
+        "bytes": 2025,
+        "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337",
+        "elapsed_ms": 22.51
+      },
+      "thu-vien-phap-ly-reader": {
+        "http": 200,
+        "bytes": 9500,
+        "sha256": "f0f43462c346b120024f2e2318a6db2f078834d69b7dc23679c1db3634f610ab",
+        "elapsed_ms": 50.82
+      }
+    },
+    "exit": 0
+  },
+  "windows": {
+    "utc": "2026-11-28T01:48:46.995052+00:00",
+    "task": "ChimeraHyperDashboard",
+    "backup": "C:\\Users\\Admin\\AppData\\Local\\chimera\\maintenance\\streaming-0e68ab726544d02d-win-before.xml",
+    "backup_sha256": "d1d74d20d8efdc58ec3bf54717dfdd29f305ed6869c54cddac80e07eee4c1081",
+    "baseline": {
+      "daemon": {
+        "pid": 48604,
+        "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_7fa4b7c97b1c",
+        "rss": 22867968,
+        "peak": 70930432,
+        "kernel_peak": 70930432
+      },
+      "apps": {
+        "office-dashboard": {
+          "http": 200,
+          "health": {
+            "service": "office-dispatch-dashboard",
+            "ok": true
+          },
+          "leaf": "a4b56018648677aa4a0547b953b87bbbc99c01dfd39695cffd3957da03fecb84"
+        },
+        "lavitak": {
+          "origin": "connection_refused"
+        },
+        "dgnl-web": {
+          "http": 200,
+          "bytes": 365567,
+          "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+        },
+        "m365-hub": {
+          "http": 200,
+          "bytes": 2025,
+          "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+        },
+        "thu-vien-phap-ly-reader": {
+          "http": 200,
+          "bytes": 9785,
+          "sha256": "89dd99f9fbfc0dd94c452edafcb7d1f7c96801020059d02c7673cc2103fd1032"
+        }
+      },
+      "admission": {
+        "12500": 0,
+        "12550": 1
+      },
+      "peer_pid": 255171,
+      "peer_peak": 67317760,
+      "rtt_ms": 5.64
+    },
+    "preflight_admissions": [
+      {
+        "12500": 0,
+        "12550": 0
+      },
+      {
+        "12500": 0,
+        "12550": 0
+      },
+      {
+        "12500": 0,
+        "12550": 0
+      }
+    ],
+    "polls": 187,
+    "service_action": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\streaming_8c63a41d31e82c18",
+    "candidate": {
+      "daemon": {
+        "pid": 72808,
+        "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\streaming_8c63a41d31e82c18",
+        "rss": 34459648,
+        "peak": 53948416,
+        "kernel_peak": 53948416
+      },
+      "apps": {
+        "office-dashboard": {
+          "http": 200,
+          "health": {
+            "service": "office-dispatch-dashboard",
+            "ok": true
+          },
+          "leaf": "a4b56018648677aa4a0547b953b87bbbc99c01dfd39695cffd3957da03fecb84"
+        },
+        "lavitak": {
+          "origin": "connection_refused"
+        },
+        "dgnl-web": {
+          "http": 200,
+          "bytes": 365567,
+          "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+        },
+        "m365-hub": {
+          "http": 200,
+          "bytes": 2025,
+          "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+        },
+        "thu-vien-phap-ly-reader": {
+          "http": 200,
+          "bytes": 9785,
+          "sha256": "89dd99f9fbfc0dd94c452edafcb7d1f7c96801020059d02c7673cc2103fd1032"
+        }
+      },
+      "admission": {
+        "12500": 1,
+        "12550": 0
+      },
+      "peer_pid": 255171,
+      "peer_peak": 69746688,
+      "rtt_ms": 105.01
+    },
+    "downloads": [
+      {
+        "framing": "fixed",
+        "bytes": 33554432,
+        "sha256": "e09320c5b00b34bb704802136c599a95b3996332ba84d7c7f21112b6231b6bd0",
+        "first_body_ms": 22.5,
+        "elapsed_ms": 141.619,
+        "pid": 72808,
+        "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\streaming_8c63a41d31e82c18",
+        "rss": 41496576,
+        "peak": 53948416,
+        "kernel_peak": 53948416
+      },
+      {
+        "framing": "chunked",
+        "bytes": 33554432,
+        "sha256": "e09320c5b00b34bb704802136c599a95b3996332ba84d7c7f21112b6231b6bd0",
+        "first_body_ms": 2.864,
+        "elapsed_ms": 60.144,
+        "pid": 72808,
+        "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\streaming_8c63a41d31e82c18",
+        "rss": 41545728,
+        "peak": 53948416,
+        "kernel_peak": 53948416
+      }
+    ],
+    "end": {
+      "daemon": {
+        "pid": 72808,
+        "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\streaming_8c63a41d31e82c18",
+        "rss": 23552000,
+        "peak": 53948416,
+        "kernel_peak": 53948416
+      },
+      "apps": {
+        "office-dashboard": {
+          "http": 200,
+          "health": {
+            "service": "office-dispatch-dashboard",
+            "ok": true
+          },
+          "leaf": "a4b56018648677aa4a0547b953b87bbbc99c01dfd39695cffd3957da03fecb84"
+        },
+        "lavitak": {
+          "origin": "connection_refused"
+        },
+        "dgnl-web": {
+          "http": 200,
+          "bytes": 365567,
+          "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+        },
+        "m365-hub": {
+          "http": 200,
+          "bytes": 2025,
+          "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+        },
+        "thu-vien-phap-ly-reader": {
+          "http": 200,
+          "bytes": 9785,
+          "sha256": "89dd99f9fbfc0dd94c452edafcb7d1f7c96801020059d02c7673cc2103fd1032"
+        }
+      },
+      "admission": {
+        "12500": 1,
+        "12550": 0
+      },
+      "peer_pid": 255171,
+      "peer_peak": 69746688,
+      "rtt_ms": 105.01
+    },
+    "state": "active",
+    "exit": 0,
+    "early_fixture_errors": [
+      "Preflight helper name shadowed the HTTP module. The service action did not run.",
+      "TCP probe timeout was shorter than the native loopback refusal on Windows. The service action did not run."
+    ]
+  },
+  "scope": "Both active releases contain streaming only. The peer routing SDK, receiver-side scope, source-reader update and HyperDesk evidence changes are separate. The port used for Office print administration is bound to 127.0.0.1:8766.",
+  "fresh_observation": {
+    "utc": "2026-11-28T01:59:27.729670+00:00",
+    "win-desktop": {
+      "pid": 72808,
+      "path": "C:/Users/Admin/AppData/Local/chimera/releases/streaming_8c63a41d31e82c18",
+      "rss": 60973056,
+      "peak": 67547136,
+      "status": 200
+    },
+    "svhome": {
+      "pid": 255171,
+      "path": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d",
+      "rss": 64651264,
+      "peak": 69746688,
+      "status": 200
+    },
+    "phantom": {
+      "connected": true,
+      "mode": "PHANTOM_5MS_DIRECT",
+      "direct_rtt_ms": 11.58,
+      "pong_stale": false,
+      "reconnect_count": 1
+    }
+  },
+  "remaining": {
+    "native_resident_transport": false,
+    "linux_24h_native_soak_started": false,
+    "lavitak": "127.0.0.1:8780 refused the connection before and after the release.",
+    "windows_memory": "The previous Windows daemon reached 364367872 bytes. Peak figures for the new process begin at its restart.",
+    "radar_live_trace_snapshots": 0
+  }
+}

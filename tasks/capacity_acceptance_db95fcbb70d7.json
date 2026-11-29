@@ -1,0 +1,534 @@
+{
+  "schema": "chimera.capacity.acceptance.v4",
+  "status": "windows_memory_fix_deployed_goal_active",
+  "previous_receipt": {
+    "path": "tasks/capacity_acceptance_7fa4b7c97b1c.json",
+    "sha256": "135c8435397503358175c1fc29462cc223aaa94c7abbfd8cbe164c1bd3941eb3"
+  },
+  "version": "18.0.0",
+  "production": {
+    "windows": {
+      "release": {
+        "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_db95fcbb70d7",
+        "previous": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_7fa4b7c97b1c",
+        "tree_sha256": "db95fcbb70d759cb640298be0fe98550c94baf2c4bdb612e013be569431b1cb8",
+        "baseline_sha256": "7fa4b7c97b1caaf321792533080ca6d5d7c79b02c73f12446d0d6a2c542b9aca",
+        "all_files": 170,
+        "py_files": 151,
+        "observability_files": [
+          "chimera_tp/omega_spine/csharp_xray.py",
+          "tests/test_omega_spine_csharp_akashic.py"
+        ],
+        "verified": true
+      },
+      "acceptance": {
+        "outcome": "serving",
+        "previous_pid": 69696,
+        "serving": {
+          "pid": 65296,
+          "root": "C:/Users/Admin/AppData/Local/chimera/releases/capacity_db95fcbb70d7",
+          "version": "18.0.0",
+          "working_set_bytes": 44109824,
+          "peak_bytes": 44343296,
+          "mode": "PHANTOM_5MS_DIRECT",
+          "rtt_ms": 9.49
+        },
+        "acceptance": {
+          "ok": true,
+          "pid": 65296,
+          "records": [
+            {
+              "stage": "ready",
+              "rss_mib": 41.645,
+              "peak_mib": 42.289
+            },
+            {
+              "stage": "two_concurrent_queries",
+              "rss_mib": 63.047,
+              "peak_mib": 77.492
+            },
+            {
+              "stage": "FlightRecorderBlackBox.freeze",
+              "rss_mib": 48.879,
+              "peak_mib": 77.492
+            },
+            {
+              "stage": "apply_soft_batch_shield",
+              "rss_mib": 53.406,
+              "peak_mib": 77.492
+            },
+            {
+              "stage": "in_memory_syntax_and_regression",
+              "rss_mib": 60.867,
+              "peak_mib": 77.492
+            },
+            {
+              "stage": "serving_0",
+              "rss_mib": 60.746,
+              "peak_mib": 77.492
+            },
+            {
+              "stage": "serving_1",
+              "rss_mib": 62.27,
+              "peak_mib": 77.492
+            },
+            {
+              "stage": "serving_2",
+              "rss_mib": 22.168,
+              "peak_mib": 77.492
+            },
+            {
+              "stage": "serving_3",
+              "rss_mib": 22.492,
+              "peak_mib": 77.492
+            },
+            {
+              "stage": "serving_4",
+              "rss_mib": 34.309,
+              "peak_mib": 77.492
+            },
+            {
+              "stage": "serving_5",
+              "rss_mib": 49.984,
+              "peak_mib": 77.492
+            },
+            {
+              "stage": "serving_6",
+              "rss_mib": 19.449,
+              "peak_mib": 77.492
+            }
+          ],
+          "symbols": [
+            {
+              "symbol": "activity_observer",
+              "definitions": 1,
+              "ms": 533.04
+            },
+            {
+              "symbol": "ChimeraClient.fetch",
+              "definitions": 1,
+              "ms": 747.65
+            },
+            {
+              "symbol": "FlightRecorderBlackBox.freeze",
+              "definitions": 1,
+              "ms": 272.09
+            },
+            {
+              "symbol": "apply_soft_batch_shield",
+              "definitions": 1,
+              "ms": 274.76
+            }
+          ],
+          "verification": ".............                                                        [100%]\r\n13 passed, 4 subtests passed in 0.22s",
+          "rtt_ms": 5.43
+        }
+      },
+      "later_sample": {
+        "utc": "2026-11-27T17:51:16.883380+00:00",
+        "pid": 65296,
+        "release": "C:/Users/Admin/AppData/Local/chimera/releases/capacity_db95fcbb70d7",
+        "rss_mib": 21.957,
+        "peak_mib": 77.492,
+        "mode": "PHANTOM_5MS_DIRECT",
+        "rtt_ms": 4.89,
+        "commit_pct": 72.506,
+        "commit_total_bytes": 35692224512,
+        "commit_limit_bytes": 49226440704,
+        "blackbox": {
+          "path": "C:\\Users\\Admin\\.chimera_ops\\blackbox\\blackbox_20261128_005116_854757_07d5gink.json",
+          "sha256": "fcb8d53e102b090df61cd4631a86c4b640bcfe18c7389f703cd5162bcab70716",
+          "prior_samples": 1,
+          "samples": 2,
+          "frames": 60,
+          "frame_range": [
+            1795801817747,
+            1795801876854
+          ],
+          "evidence": "f5dc87add49f704311ef6cfa521073234eb89220803013bc367cc236752d18d3"
+        }
+      },
+      "preflight_rollback": {
+        "reason": "The isolated validation interpreter could not import psutil. The named task was restored, then the verifier was switched to the native Windows GetProcessMemoryInfo API and preflighted.",
+        "restored": {
+          "pid": 69696,
+          "root": "C:/Users/Admin/AppData/Local/chimera/releases/capacity_7fa4b7c97b1c",
+          "version": "18.0.0",
+          "working_set_bytes": 44568576,
+          "peak_bytes": 45682688,
+          "mode": "PHANTOM_5MS_DIRECT",
+          "rtt_ms": 10.35
+        }
+      },
+      "rollback": "Restore the ChimeraHyperDashboard action working directory to capacity_7fa4b7c97b1c after stopping the task and waiting for its PID and both listeners. Verify its working directory, Egress and PHANTOM."
+    },
+    "svhome": {
+      "release": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+      "pid": 166481,
+      "rollback_epoch": "capacity_97a3ac342785",
+      "verified_by_phantom": {
+        "attempt_id": "05e756712cd74aa1a1afe834fb9ca2fa",
+        "ssh_route": "phantom_ssh",
+        "exit_code": 0,
+        "elapsed_ms": 750,
+        "rows": [
+          {
+            "pid": 166481,
+            "snapshot_frames": 2,
+            "verified_source_files": 6,
+            "memory_kib": {
+              "VmHWM": 54984,
+              "VmRSS": 51288
+            }
+          }
+        ]
+      }
+    }
+  },
+  "changes": {
+    "chimera_tp/omega_spine/csharp_xray.py": "d43ff473eb912d592e7a17d3733461030949c93c49e02712c8c2c2fd6326c062",
+    "tests/test_omega_spine_csharp_akashic.py": "c906bfda8646cd18b88610e3d763e3a04a7784122d2188c38c71881f2a97d79b"
+  },
+  "shadow": {
+    "measurement": "Independent ephemeral daemon per arm, same source repository, two concurrent symbols via HTTP /mcp, two additional symbols, four syntax checks; ABBA order.",
+    "initial_candidate_on_http": [
+      {
+        "arm": "baseline",
+        "peak_mib": 83.395
+      },
+      {
+        "arm": "candidate",
+        "peak_mib": 80.602
+      }
+    ],
+    "final_ab": [
+      {
+        "arm": "baseline",
+        "cold_peak_mib": 83.387,
+        "peak_mib": 83.387,
+        "queries": [
+          {
+            "symbol": "activity_observer",
+            "ok": true,
+            "defs": 1,
+            "ms": 430.48
+          },
+          {
+            "symbol": "ChimeraClient.fetch",
+            "ok": true,
+            "defs": 1,
+            "ms": 560.94
+          },
+          {
+            "symbol": "FlightRecorderBlackBox.freeze",
+            "ok": true,
+            "defs": 1,
+            "ms": 241.47
+          },
+          {
+            "symbol": "apply_soft_batch_shield",
+            "ok": true,
+            "defs": 1,
+            "ms": 208.43
+          }
+        ]
+      },
+      {
+        "arm": "candidate",
+        "cold_peak_mib": 76.664,
+        "peak_mib": 76.664,
+        "queries": [
+          {
+            "symbol": "activity_observer",
+            "ok": true,
+            "defs": 1,
+            "ms": 504.6
+          },
+          {
+            "symbol": "ChimeraClient.fetch",
+            "ok": true,
+            "defs": 1,
+            "ms": 641.67
+          },
+          {
+            "symbol": "FlightRecorderBlackBox.freeze",
+            "ok": true,
+            "defs": 1,
+            "ms": 216.34
+          },
+          {
+            "symbol": "apply_soft_batch_shield",
+            "ok": true,
+            "defs": 1,
+            "ms": 229.7
+          }
+        ]
+      },
+      {
+        "arm": "candidate",
+        "cold_peak_mib": 75.793,
+        "peak_mib": 77.129,
+        "queries": [
+          {
+            "symbol": "activity_observer",
+            "ok": true,
+            "defs": 1,
+            "ms": 441.22
+          },
+          {
+            "symbol": "ChimeraClient.fetch",
+            "ok": true,
+            "defs": 1,
+            "ms": 619.35
+          },
+          {
+            "symbol": "FlightRecorderBlackBox.freeze",
+            "ok": true,
+            "defs": 1,
+            "ms": 242.33
+          },
+          {
+            "symbol": "apply_soft_batch_shield",
+            "ok": true,
+            "defs": 1,
+            "ms": 245.51
+          }
+        ]
+      },
+      {
+        "arm": "baseline",
+        "cold_peak_mib": 83.27,
+        "peak_mib": 83.27,
+        "queries": [
+          {
+            "symbol": "activity_observer",
+            "ok": true,
+            "defs": 1,
+            "ms": 537.96
+          },
+          {
+            "symbol": "ChimeraClient.fetch",
+            "ok": true,
+            "defs": 1,
+            "ms": 688.24
+          },
+          {
+            "symbol": "FlightRecorderBlackBox.freeze",
+            "ok": true,
+            "defs": 1,
+            "ms": 260.79
+          },
+          {
+            "symbol": "apply_soft_batch_shield",
+            "ok": true,
+            "defs": 1,
+            "ms": 301.31
+          }
+        ]
+      }
+    ],
+    "tests": {
+      "cmd": "python -m pytest -q tests/test_omega_spine_csharp_akashic.py tests/test_omega_spine_mcp_hooks.py tests/test_evidence_traffic.py tests/test_v16_platform_connect.py",
+      "exit_code": 0,
+      "stdout": "...............................                                 [100%]\r\n31 passed, 9 subtests passed in 23.66s"
+    }
+  },
+  "windows_browsers": {
+    "role_counts": [
+      {
+        "name": "chrome.exe",
+        "role": "crashpad-handler",
+        "headless_switch": false,
+        "count": 1
+      },
+      {
+        "name": "chrome.exe",
+        "role": "utility",
+        "headless_switch": false,
+        "count": 5
+      },
+      {
+        "name": "chrome.exe",
+        "role": "renderer",
+        "headless_switch": false,
+        "count": 22
+      },
+      {
+        "name": "chrome.exe",
+        "role": "gpu-process",
+        "headless_switch": false,
+        "count": 1
+      },
+      {
+        "name": "chrome.exe",
+        "role": "browser",
+        "headless_switch": false,
+        "count": 1
+      }
+    ],
+    "headless_roots": []
+  },
+  "native_feasibility": {
+    "status": "shadow_only",
+    "persistent_tcp": {
+      "duration_s": 20.06,
+      "daemon_pid": 166481,
+      "start_established": 21,
+      "end_established": 3,
+      "persistent": [
+        {
+          "local_port": 12551,
+          "remote_port": 60756,
+          "delta": {
+            "bytes_sent": 3333,
+            "bytes_received": 658,
+            "segs_out": 4,
+            "segs_in": 5
+          }
+        },
+        {
+          "local_port": 12551,
+          "remote_port": 47970,
+          "delta": {
+            "bytes_sent": 35684,
+            "bytes_received": 0,
+            "segs_out": 38,
+            "segs_in": 38
+          }
+        },
+        {
+          "local_port": 46946,
+          "remote_port": 12500,
+          "delta": {
+            "bytes_sent": 7017,
+            "bytes_received": 1032,
+            "segs_out": 14,
+            "segs_in": 10
+          }
+        }
+      ]
+    },
+    "reverse_listener_source": "chimera_tp/dashboard.py:3499",
+    "reason": "The reverse Tquota listener exchanged application bytes during the full observation. The C11 activation prototype execs Python on any first readable descriptor. Peak RAM savings at an idle listener do not carry over to this traffic. No native cutover or 24 h soak has started."
+  },
+  "vgpu": {
+    "safe_numeric_probe": {
+      "windows": {
+        "engine": "cpu_yield_fallback",
+        "dot": -1,
+        "n": 4,
+        "yield_reason": "work_first_user_active(prefer_colab)",
+        "total_ms": 0.015
+      },
+      "svhome": {
+        "engine": "cpu_yield_fallback",
+        "dot": -1,
+        "n": 4,
+        "yield_reason": "no_local_gpu",
+        "total_ms": 0.01
+      }
+    },
+    "before_any_cloud_test": {
+      "previous_recorded_cu": 2349.08,
+      "windows": {
+        "balance_cu": 389.1,
+        "active_assignments": 0,
+        "usage_rate_hr": 0,
+        "provider_status": 0,
+        "managed_sessions": 0,
+        "visible_session_count": 0,
+        "idle_ttl_s": 180,
+        "default_profile": "T4",
+        "warm_reuse": true,
+        "verified_utc": "2026-11-27T17:53:46.580615+00:00"
+      },
+      "svhome": {
+        "attempt_id": "566e924df6b24f12a15cbc4169411a37",
+        "ssh_route": "phantom_ssh",
+        "exit_code": 0,
+        "elapsed_ms": 3687,
+        "rows": [
+          {
+            "balance_cu": 389.1,
+            "active_assignments": 0,
+            "usage_rate_hr": 0,
+            "provider_status": 0,
+            "managed_sessions": 0,
+            "visible_session_count": 0,
+            "idle_ttl_s": 180,
+            "default_profile": "T4",
+            "warm_reuse": true,
+            "verified_utc": "2026-11-27T17:53:46.623989+00:00"
+          }
+        ]
+      },
+      "direct_cli_windows": {
+        "direct_cli": true,
+        "basename": "colab.EXE",
+        "exit": 0,
+        "readings": [
+          [
+            "Current balance",
+            [
+              "389.10"
+            ]
+          ],
+          [
+            "Usage rate",
+            [
+              "0.00"
+            ]
+          ],
+          [
+            "Active assignments",
+            [
+              "0"
+            ]
+          ]
+        ]
+      },
+      "direct_cli_svhome": {
+        "attempt_id": "33e56d0a267049b39feba4bbe5cea5e0",
+        "ssh_route": "phantom_ssh",
+        "exit_code": 0,
+        "elapsed_ms": 3234,
+        "rows": [
+          {
+            "direct_cli": true,
+            "basename": "colab",
+            "exit": 0,
+            "readings": [
+              [
+                "Current balance",
+                [
+                  "389.10"
+                ]
+              ],
+              [
+                "Usage rate",
+                [
+                  "0.00"
+                ]
+              ],
+              [
+                "Active assignments",
+                [
+                  "0"
+                ]
+              ]
+            ]
+          }
+        ]
+      },
+      "balance_difference_cu": 1959.98,
+      "attribution": "Unknown. No provider assignment was created by the checks above."
+    }
+  },
+  "pending": {
+    "hooks": "User trust of PreToolUse and PostToolUse through /hooks.",
+    "websk": "Registered. Local backend timed out. No Windows service or Scheduled Task matching webSK or lavitak was found. Automatic approval review blocked directly starting the application in the background.",
+    "colab": "No L4 execution or centralized ownership of every assignment proven.",
+    "radar_memory": "Retaining Python allocation site still unconfirmed.",
+    "total_saving": "The verified print pool gain is 2328.79 MiB. Overall causal recovery of the requested 3.5–4.2 GB remains unverified."
+  }
+}

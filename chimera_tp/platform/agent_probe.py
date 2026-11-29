@@ -1065,6 +1065,46 @@ class OmniProbeBatchEngine:
                 raw_p = str(spec.get("path") or "")
                 resolved = str(_safe_resolve(raw_p, base_dir)) if raw_p else ""
                 res = get_prometheus_core().dispatch("ghost_read", path=resolved)
+            elif op in ("pyramid_survey", "pyramid"):
+                from .ncm.engine import get_default_ncm
+                res = get_default_ncm().dispatch(
+                    "pyramid_survey",
+                    repo=str(spec.get("repo") or (str(base_dir) if base_dir else ".")),
+                    paths=spec.get("paths"),
+                    max_level=int(spec.get("max_level") if spec.get("max_level") is not None else 1),
+                    max_files=int(spec.get("max_files") or 20),
+                    subdir=str(spec.get("subdir") or ""),
+                )
+            elif op in ("pyramid_zoom", "zoom"):
+                from .ncm.engine import get_default_ncm
+                res = get_default_ncm().dispatch(
+                    "pyramid_zoom",
+                    repo=str(spec.get("repo") or (str(base_dir) if base_dir else ".")),
+                    targets=list(spec.get("targets") or []),
+                )
+            elif op in ("ncm_precog", "concept_precog"):
+                from .ncm.engine import get_default_ncm
+                res = get_default_ncm().dispatch(
+                    "precog_speculate",
+                    repo=str(spec.get("repo") or (str(base_dir) if base_dir else ".")),
+                    chunk=str(spec.get("chunk") or spec.get("text") or ""),
+                    top_k_files=int(spec.get("top_k_files") or 4),
+                    warm_pyramid=bool(spec.get("warm_pyramid", True)),
+                )
+            elif op in ("ncm_rvq", "vsa_rvq"):
+                from .ncm.engine import get_default_ncm
+                res = get_default_ncm().dispatch(
+                    "rvq_encode",
+                    text=str(spec.get("text") or ""),
+                    observe_surprise=bool(spec.get("observe_surprise", False)),
+                )
+            elif op == "ncm_dispatch":
+                from .ncm.engine import get_default_ncm
+                act_ncm = str(spec.get("action") or "status")
+                extra = {k: v for k, v in spec.items() if k not in ("op", "action")}
+                if "repo" not in extra and base_dir:
+                    extra["repo"] = str(base_dir)
+                res = get_default_ncm().dispatch(act_ncm, **extra)
             else:
                 res = {"ok": False, "error": f"unsupported_op:{op}"}
         except Exception as exc:

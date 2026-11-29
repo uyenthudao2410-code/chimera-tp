@@ -28,6 +28,24 @@ from typing import Any, Callable
 _IS_WIN = os.name == "nt"
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if _IS_WIN else 0
 
+
+def resolve_console_python(exe: str | os.PathLike[str] | None) -> str:
+    """On Windows, map `pythonw.exe` -> sibling `python.exe` so caged subprocesses
+    run with `CREATE_NO_WINDOW` (0 console flash) AND valid stdio handles (0 `[WinError 6]`).
+    """
+    raw = str(exe or "").strip()
+    if not raw or not _IS_WIN:
+        return raw
+    try:
+        p = Path(raw)
+        if p.name.lower() == "pythonw.exe":
+            sibling = p.with_name("python.exe")
+            if sibling.is_file():
+                return str(sibling)
+    except Exception:
+        pass
+    return raw
+
 # Win32 constants
 _PROCESS_TERMINATE = 0x0001
 _PROCESS_SET_QUOTA = 0x0100
@@ -340,7 +358,12 @@ class SingleflightCommandCache:
         try:
             res = fn()
             flight.result = res
-            self.put(key, res)
+            # Never poison singleflight TTL cache with transient timed-out executions
+            is_timeout = isinstance(res, dict) and (
+                bool(res.get("timed_out")) or int(res.get("exit_code", 0) or 0) == 124
+            )
+            if not is_timeout:
+                self.put(key, res)
             return copy.deepcopy(res), "executed"
         except BaseException as exc:
             flight.error = exc
@@ -697,6 +720,8 @@ class IronCage:
         t0 = time.perf_counter()
         use_shell = isinstance(cmd, str)
         popen_cmd: Any = cmd if use_shell else [str(x) for x in cmd]
+        if _IS_WIN and not use_shell and isinstance(popen_cmd, list) and popen_cmd:
+            popen_cmd[0] = resolve_console_python(popen_cmd[0])
         kwargs: dict[str, Any] = {
             "cwd": str(work_dir),
             "stdout": subprocess.PIPE,

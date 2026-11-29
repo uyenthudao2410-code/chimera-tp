@@ -1,0 +1,780 @@
+{
+  "schema": "chimera.capacity.acceptance.v4",
+  "status": "observability_deployed_on_both_nodes_full_capacity_open",
+  "recorded_utc": "2026-11-27 17:38:34 UTC",
+  "previous_receipt": {
+    "tasks/capacity_acceptance_b11d51495f4e.json": {
+      "sha256": "6dbe71e3dd953bdabc77f50952da24b6978d4317b451ec1215baa76a151050a4",
+      "bytes": 22089
+    }
+  },
+  "package_version": "18.0.0",
+  "production": {
+    "win_desktop": {
+      "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_7fa4b7c97b1c",
+      "previous": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_b11d51495f4e",
+      "tree_sha256": "7fa4b7c97b1caaf321792533080ca6d5d7c79b02c73f12446d0d6a2c542b9aca",
+      "baseline_sha256": "b11d51495f4eb28588b09b70e474c4c747d83d5cb0d817cee95205c529471ac6",
+      "all_files": 170,
+      "py_files": 151,
+      "observability_files": [
+        "tests/test_v16_platform_connect.py",
+        "tests/test_evidence_traffic.py",
+        "chimera_tp/platform/evidence.py",
+        "chimera_tp/platform/substrate.py",
+        "chimera_tp/platform/client.py",
+        "chimera_tp/platform/flight_recorder.py"
+      ],
+      "verified": true,
+      "switch": {
+        "outcome": "serving",
+        "previous_pid": 70620,
+        "serving": {
+          "pid": 75304,
+          "root": "C:/Users/Admin/AppData/Local/chimera/releases/capacity_7fa4b7c97b1c",
+          "version": "18.0.0",
+          "working_set_bytes": 47955968,
+          "peak_bytes": 54333440,
+          "mode": "PHANTOM_5MS_DIRECT",
+          "rtt_ms": 5.78
+        },
+        "blackbox": {
+          "path": "C:\\Users\\Admin\\.chimera_ops\\blackbox\\blackbox_20261128_003408_358727_u_41k10s.json",
+          "sha256": "8516fe1160c8ead37f24782faaa95e1ad2c303eaf51d6e059ddc1554f9f0df2c",
+          "frames": 3,
+          "prior_samples": 0,
+          "evidence": {
+            "enabled": true,
+            "verification_status": "verified",
+            "last_verified_at": "2026-11-28T00:34:08.361235+07:00",
+            "last_observed_at": "2026-11-28T00:34:08.361235+07:00",
+            "evidence_source": "runtime_traffic",
+            "previous_process": false,
+            "execution_node": "win-desktop",
+            "fallback_mode": null,
+            "sample_count": 1,
+            "expires_at": "2026-11-28T00:39:08.361235+07:00",
+            "stale": false,
+            "metrics": {
+              "operation": "blackbox.freeze",
+              "successful": true,
+              "saved_frames": 3
+            },
+            "receipt_id": "3bb2d3e2dfac7bed1bac423f29e91aa1fbd7a40b88fb29da64d89fbf61fdb1b6"
+          }
+        }
+      },
+      "sdk": {
+        "utc": "2026-11-27T17:34:30.613711+00:00",
+        "route": [
+          {
+            "status": 200,
+            "via": "direct_fallback",
+            "membrane": "BYPASS",
+            "elapsed_ms": 89.97,
+            "json_health": true
+          },
+          {
+            "status": 200,
+            "via": "chimera_egress",
+            "membrane": "CONNECT",
+            "elapsed_ms": 95.76,
+            "json_health": true
+          }
+        ],
+        "counters": [
+          {
+            "requests_total": 0,
+            "connect_tunnels": 0
+          },
+          {
+            "requests_total": 0,
+            "connect_tunnels": 0
+          },
+          {
+            "requests_total": 1,
+            "connect_tunnels": 1
+          }
+        ],
+        "ca_sha256": "714eff68ce47b491002be1c84f9ed423cb4e3b6de8cb9a8a04fba9bf1395458c"
+      },
+      "controls": {
+        "runs_before": 17,
+        "runs_after": 18,
+        "autonomic": true,
+        "soft_shield": {
+          "ok": true,
+          "dry_run": false,
+          "mode": "soft_priority_no_turbo_kill",
+          "affinity_untouched": true,
+          "eco_qos_untouched": true,
+          "gateways_spared": 34,
+          "batch_demoted": 0,
+          "vips_promoted": 0
+        },
+        "sync_dam": {
+          "ok": true,
+          "profile": "aether",
+          "scope": "mirage_io_endpoints",
+          "enabled": true,
+          "interactive_hold": true,
+          "dry_run": false,
+          "throttled": 0,
+          "suspended": 0,
+          "endpoints": {
+            "E:\\DEV\\makefun_entries": {
+              "src": "local",
+              "nvme_target": "local",
+              "cold_target": "local"
+            },
+            "E:\\DEV\\Autocad": {
+              "src": "local",
+              "nvme_target": "local",
+              "cold_target": "local"
+            },
+            "E:\\DEV\\bounties": {
+              "src": "local",
+              "nvme_target": "local",
+              "cold_target": "local"
+            }
+          },
+          "pending_count": 0,
+          "retry_running": false
+        }
+      }
+    },
+    "svhome": {
+      "root": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+      "previous": "/home/svhome/.local/share/chimera/releases/capacity_97a3ac342785",
+      "tree_sha256": "c9ff66b0c94c3955fae549b6621f62526445f758ada7961d9b785ae00399b2fb",
+      "baseline_sha256": "f453c1f2ebc73abf3ca27d4be605744077f45b7befb2ea6e7abb5d9887acb0fe",
+      "all_files": 164,
+      "py_files": 150,
+      "observability_files": [
+        "tests/test_v16_platform_connect.py",
+        "tests/test_evidence_traffic.py",
+        "chimera_tp/platform/evidence.py",
+        "chimera_tp/platform/substrate.py",
+        "chimera_tp/platform/client.py",
+        "chimera_tp/platform/flight_recorder.py"
+      ],
+      "verified": true,
+      "switch": {
+        "outcome": "serving",
+        "previous_pid": 166116,
+        "serving": {
+          "pid": 166481,
+          "root": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+          "fixed": [
+            [
+              "tcp",
+              9780
+            ],
+            [
+              "tcp",
+              9781
+            ],
+            [
+              "tcp",
+              9790
+            ],
+            [
+              "tcp",
+              9792
+            ],
+            [
+              "tcp",
+              12551
+            ],
+            [
+              "udp",
+              9700
+            ],
+            [
+              "udp",
+              9702
+            ],
+            [
+              "udp",
+              9704
+            ],
+            [
+              "udp",
+              9705
+            ],
+            [
+              "udp",
+              9706
+            ],
+            [
+              "udp",
+              9710
+            ],
+            [
+              "udp6",
+              9703
+            ],
+            [
+              "udp6",
+              9707
+            ]
+          ],
+          "memory_kib": {
+            "VmHWM": 45776,
+            "VmRSS": 45776
+          }
+        },
+        "blackbox": {
+          "path": "/home/svhome/.chimera_ops/blackbox/blackbox_20261128_003234_253323_uidcxezl.json",
+          "sha256": "686e276b54ae557dde412ce0b1f79b6a0207068baa047e34968d6cb5a01d74cc",
+          "frames": 2,
+          "prior_samples": 0,
+          "evidence": {
+            "enabled": true,
+            "verification_status": "verified",
+            "last_verified_at": "2026-11-27T17:32:34.269974+00:00",
+            "last_observed_at": "2026-11-27T17:32:34.269974+00:00",
+            "evidence_source": "runtime_traffic",
+            "previous_process": false,
+            "execution_node": "svhome",
+            "fallback_mode": null,
+            "sample_count": 1,
+            "expires_at": "2026-11-27T17:37:34.269974+00:00",
+            "stale": false,
+            "metrics": {
+              "operation": "blackbox.freeze",
+              "successful": true,
+              "saved_frames": 2
+            },
+            "receipt_id": "6f2e11ebea15f5a412d18f318a9d992cfc4c9ff3d21a4c0c15dab6f65deb4365"
+          }
+        },
+        "egress": {
+          "status": 200,
+          "membrane": "MISS",
+          "bytes": 184
+        },
+        "dropin": "/home/svhome/.config/systemd/user/chimera-hyper-daemon.service.d/zzzzzzzz-capacity-evidence-20261128.conf"
+      },
+      "sdk_via_phantom": {
+        "ok": true,
+        "attempt_id": "3d157e6b34fe4ce896569b64df484901",
+        "state": "completed",
+        "ssh_route": "phantom_ssh",
+        "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-gsjgqvh8",
+        "elapsed_end_to_end_ms": 921,
+        "runtime_guard": {
+          "completed_samples": 0,
+          "worst_service_p95_ms": {}
+        },
+        "result": [
+          {
+            "root": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+            "rows": [
+              {
+                "status": 200,
+                "via": "direct_fallback",
+                "membrane": "BYPASS"
+              },
+              {
+                "status": 200,
+                "via": "chimera_egress",
+                "membrane": "MISS"
+              }
+            ],
+            "app_request_counts": [
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "cross_node_after_restart": {
+        "ok": true,
+        "attempt_id": "0568f3cf50984483b1daadc43b0ecdd6",
+        "state": "completed",
+        "ssh_route": "phantom_ssh",
+        "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-72a1h0b1",
+        "elapsed_end_to_end_ms": 781,
+        "runtime_guard": {
+          "completed_samples": 0,
+          "worst_service_p95_ms": {}
+        },
+        "result": [
+          {
+            "node_name": "svhome",
+            "version": "18.0.0",
+            "pid": 166481,
+            "runtime_source_dir": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c"
+          }
+        ]
+      },
+      "recovery": {
+        "initial_switch": "The verifier compared the beacon source directory to the package subdirectory. The service rolled back to the prior release and recovered its 13 fixed sockets. The corrected check compares both beacon and process working directory to the release root.",
+        "interrupted_first_probe": "remote_receipt_unavailable:Connection closed by 127.0.0.1 port 2222\r\n",
+        "rollback": "Move only zzzzzzzz-capacity-evidence-20261128.conf outside the *.conf set, reload the user systemd manager, restart chimera-hyper-daemon.service, and verify the previous working directory and sockets."
+      }
+    },
+    "windows_rollback": "The ChimeraHyperDashboard task can return to capacity_b11d51495f4e. Stop the named task, wait for its PID to exit and for both anchor listeners to close, restore only the original working directory, start and verify beacon, Egress and PHANTOM."
+  },
+  "source_files": {
+    "tests/test_v16_platform_connect.py": "a7a58e86dee3a97e54970b5cdd3a2a9473cc81d30aaa6c6af8761c3e1ad93ec4",
+    "tests/test_evidence_traffic.py": "6ed5b5804ad9fc19d126ce249bd7a3431965edecba421ca92a0b05705b3f19da",
+    "chimera_tp/platform/evidence.py": "c77cd5eb84710fa63884bde91091c4436467dcdb689e7124d0cd73abb4a11f24",
+    "chimera_tp/platform/substrate.py": "c718db9b52a9cb0add8cf56ee28c97b91d34ec3abcc0db80e36111e63087c5bb",
+    "chimera_tp/platform/client.py": "59b913a081cc34427a31187f1361141f02e6d1a144fa968b2b09b283ef8c89fb",
+    "chimera_tp/platform/flight_recorder.py": "8d213cfe074e49754215cd4abc47c9c60a5daa050c6358069a49a1850c2b0a32"
+  },
+  "verification": {
+    "windows": {
+      "command": "python -m pytest -q tests/test_evidence_traffic.py tests/test_v16_platform_connect.py",
+      "exit_code": 0,
+      "stdout": "............                                                        [100%]\r\n12 passed, 5 subtests passed in 16.29s"
+    },
+    "svhome": {
+      "ok": true,
+      "attempt_id": "3003b3cf23354721b519222da38cdd86",
+      "state": "completed",
+      "ssh_route": "phantom_ssh",
+      "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-ht2of2z0",
+      "elapsed_end_to_end_ms": 12156,
+      "runtime_guard": {
+        "completed_samples": 22,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 5.44761773198843
+        }
+      },
+      "result": [
+        {
+          "ran": 12,
+          "skipped": 0,
+          "failures": 0,
+          "errors": 0,
+          "ok": true
+        }
+      ]
+    },
+    "interrupted_on_ssd": {
+      "attempt": "493f826720b34ac3a9cf757824980cd9",
+      "error": "running_guard_io_pressure",
+      "recovery": "The same suite used a temporary tmpfs directory with the same resource guard."
+    }
+  },
+  "egress": {
+    "previous_working_release": {
+      "ok": true,
+      "attempt_id": "1a697a3be4df4a52994d5fc3f556c50d",
+      "state": "completed",
+      "ssh_route": "phantom_ssh",
+      "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-yif6audj",
+      "elapsed_end_to_end_ms": 1328,
+      "runtime_guard": {
+        "completed_samples": 1,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 2.620397135615349
+        }
+      },
+      "result": [
+        {
+          "utc": "2026-11-27T17:07:06.453426+00:00",
+          "node": "svhome",
+          "daemon_pid": 149308,
+          "release": "/home/svhome/.local/share/chimera/releases/capacity_97a3ac342785",
+          "apps": {
+            "dgnl-web": {
+              "path": "/api/health.json",
+              "port": 8091,
+              "status": 200,
+              "bytes": 184,
+              "sha256": "2f4467b619f4055cedd6fd8b653ced3718e645894c5b7f4b927c0b69170bab23",
+              "cache_control": null,
+              "membrane": "MISS"
+            },
+            "m365-hub": {
+              "path": "/",
+              "port": 8090,
+              "status": 200,
+              "bytes": 2025,
+              "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337",
+              "cache_control": null,
+              "membrane": "MISS"
+            },
+            "thu-vien-phap-ly-reader": {
+              "path": "/style.css",
+              "port": 18761,
+              "status": 200,
+              "bytes": 2798,
+              "sha256": "4602ba4659279b77d7c17ed1c5770a3f3ad22e30faa2e08463399d6a15d1d22f",
+              "cache_control": "no-store",
+              "membrane": "MISS"
+            }
+          },
+          "label": "capacity-egress-check",
+          "public_fixture": {
+            "simultaneous": [
+              "COALESCED",
+              "COALESCED",
+              "MISS"
+            ],
+            "replay": "HIT",
+            "upstream_gets": 1,
+            "dlp_status": 403,
+            "dlp_header": "BLOCKED",
+            "upstream_posts": 0
+          },
+          "per_app_delta": {
+            "requests": 8,
+            "hits": 3,
+            "bytes_saved": 144
+          },
+          "node_delta": {
+            "requests_total": 8,
+            "cache_hits": 1,
+            "coalesced_hits": 2,
+            "dlp_blocked": 1,
+            "bytes_saved": 144
+          },
+          "before": {
+            "requests_total": 1167,
+            "connect_tunnels": 1159
+          },
+          "blackbox": {
+            "buffered_frames": 240,
+            "path": "/home/svhome/.chimera_ops/blackbox/blackbox_20261128_000707_1.json",
+            "sha256": "974ab1a311e79cc744b8c1c1c6aa715cf53ef35c58c48620c6c65ffb1201f5ca",
+            "frames": 20,
+            "last_frame": {
+              "ts_ms": 1795799227007,
+              "apps_online": 5,
+              "egress_reqs": 1175,
+              "egress_hit_pct": 0.51
+            }
+          }
+        }
+      ]
+    },
+    "current_release": {
+      "ok": true,
+      "attempt_id": "be01a877766f48669f587e92951f98eb",
+      "state": "completed",
+      "ssh_route": "phantom_ssh",
+      "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-kyz9tmfw",
+      "elapsed_end_to_end_ms": 1391,
+      "runtime_guard": {
+        "completed_samples": 1,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 2.793374005705118
+        }
+      },
+      "result": [
+        {
+          "utc": "2026-11-27T17:35:43.695878+00:00",
+          "node": "svhome",
+          "daemon_pid": 166481,
+          "release": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+          "apps": {
+            "dgnl-web": {
+              "path": "/api/health.json",
+              "port": 8091,
+              "status": 200,
+              "bytes": 184,
+              "sha256": "2f4467b619f4055cedd6fd8b653ced3718e645894c5b7f4b927c0b69170bab23",
+              "cache_control": null,
+              "membrane": "MISS"
+            },
+            "m365-hub": {
+              "path": "/",
+              "port": 8090,
+              "status": 200,
+              "bytes": 2025,
+              "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337",
+              "cache_control": null,
+              "membrane": "MISS"
+            },
+            "thu-vien-phap-ly-reader": {
+              "path": "/style.css",
+              "port": 18761,
+              "status": 200,
+              "bytes": 2798,
+              "sha256": "4602ba4659279b77d7c17ed1c5770a3f3ad22e30faa2e08463399d6a15d1d22f",
+              "cache_control": "no-store",
+              "membrane": "MISS"
+            }
+          },
+          "label": "capacity-egress-check",
+          "public_fixture": {
+            "simultaneous": [
+              "COALESCED",
+              "COALESCED",
+              "MISS"
+            ],
+            "replay": "HIT",
+            "upstream_gets": 1,
+            "dlp_status": 403,
+            "dlp_header": "BLOCKED",
+            "upstream_posts": 0
+          },
+          "per_app_delta": {
+            "requests": 8,
+            "hits": 3,
+            "bytes_saved": 144
+          },
+          "node_delta": {
+            "requests_total": 8,
+            "cache_hits": 1,
+            "coalesced_hits": 2,
+            "dlp_blocked": 1,
+            "bytes_saved": 144
+          },
+          "before": {
+            "requests_total": 20,
+            "connect_tunnels": 18
+          },
+          "blackbox": {
+            "buffered_frames": 191
+          }
+        }
+      ]
+    }
+  },
+  "browser": {
+    "package_and_sandbox": {
+      "ok": true,
+      "attempt_id": "bf24f2a4d6394d0ea5e3f614f39d78e0",
+      "state": "completed",
+      "ssh_route": "phantom_ssh",
+      "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-gwb06grn",
+      "elapsed_end_to_end_ms": 4843,
+      "runtime_guard": {
+        "completed_samples": 7,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 75.14327811077237
+        }
+      },
+      "result": [
+        {
+          "playwright": "1.65.2",
+          "snap": "chromium  158.0.8127.36  3604  latest/stable  canonical**  -"
+        },
+        {
+          "node": "svhome",
+          "version": "158.0.8127.36",
+          "checks": {
+            "Seccomp-BPF sandbox": true,
+            "Seccomp-BPF sandbox supports TSYNC": true
+          },
+          "namespace": true,
+          "binary": "/snap/bin/chromium"
+        },
+        {
+          "pre": [
+            0,
+            false
+          ],
+          "after": [
+            0,
+            false
+          ]
+        }
+      ]
+    },
+    "post_switch": {
+      "ok": true,
+      "attempt_id": "df4a3c5ab47f4c569812d54a6a8687a4",
+      "state": "completed",
+      "ssh_route": "phantom_ssh",
+      "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-oachhvpr",
+      "elapsed_end_to_end_ms": 4734,
+      "runtime_guard": {
+        "completed_samples": 7,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 77.59679201990366
+        }
+      },
+      "result": [
+        {
+          "playwright": "1.65.2"
+        },
+        {
+          "node": "svhome",
+          "version": "158.0.8127.36",
+          "checks": {
+            "Seccomp-BPF sandbox": true,
+            "Seccomp-BPF sandbox supports TSYNC": true
+          },
+          "namespace": true,
+          "binary": "/snap/bin/chromium"
+        },
+        {
+          "pre": [
+            0,
+            false
+          ],
+          "after": [
+            0,
+            false
+          ]
+        }
+      ]
+    },
+    "retained_pdf": {
+      "tasks/capacity_browser_97a3ac342785.pdf": {
+        "sha256": "e76284ae15e4fe58448870eee72a6b79abe0661682d2e215b12b867f3214da80",
+        "bytes": 13506
+      }
+    }
+  },
+  "windows_previous_process": {
+    "utc": "2026-11-27T17:25:46.776195+00:00",
+    "commit_pct": 70.088,
+    "commit_gib": 32.132,
+    "limit_gib": 45.846,
+    "daemon_pid": 70620,
+    "daemon_mib": 51.57,
+    "daemon_peak_mib": 85.54,
+    "print_pids": [
+      32300
+    ],
+    "print_workers": 0,
+    "print_private_mib": 396.3,
+    "listening": {
+      "8463": 37656,
+      "8780": 11704,
+      "9780": 70620,
+      "9781": 70620,
+      "12500": 11704,
+      "12504": 67296
+    }
+  },
+  "snapshot_memory_candidate": {
+    "status": "validated_in_shadow",
+    "test_command": "python -m pytest -q tests/test_omega_spine_csharp_akashic.py",
+    "test_exit": 0,
+    "test_stdout": "............                                                           [100%]\r\n12 passed, 2 subtests passed in 0.31s",
+    "ab": [
+      {
+        "arm": "baseline",
+        "peak_mib": 80.582,
+        "cold_index_peak_mib": 80.582,
+        "source_files": 325,
+        "valid_definitions": [
+          [
+            "activity_observer",
+            1
+          ],
+          [
+            "ChimeraClient.fetch",
+            1
+          ],
+          [
+            "FlightRecorderBlackBox.freeze",
+            1
+          ],
+          [
+            "apply_soft_batch_shield",
+            1
+          ]
+        ]
+      },
+      {
+        "arm": "candidate",
+        "peak_mib": 79.23,
+        "cold_index_peak_mib": 73.352,
+        "source_files": 325,
+        "valid_definitions": [
+          [
+            "activity_observer",
+            1
+          ],
+          [
+            "ChimeraClient.fetch",
+            1
+          ],
+          [
+            "FlightRecorderBlackBox.freeze",
+            1
+          ],
+          [
+            "apply_soft_batch_shield",
+            1
+          ]
+        ]
+      },
+      {
+        "arm": "candidate",
+        "peak_mib": 79.117,
+        "cold_index_peak_mib": 73.359,
+        "source_files": 325,
+        "valid_definitions": [
+          [
+            "activity_observer",
+            1
+          ],
+          [
+            "ChimeraClient.fetch",
+            1
+          ],
+          [
+            "FlightRecorderBlackBox.freeze",
+            1
+          ],
+          [
+            "apply_soft_batch_shield",
+            1
+          ]
+        ]
+      },
+      {
+        "arm": "baseline",
+        "peak_mib": 80.438,
+        "cold_index_peak_mib": 80.438,
+        "source_files": 325,
+        "valid_definitions": [
+          [
+            "activity_observer",
+            1
+          ],
+          [
+            "ChimeraClient.fetch",
+            1
+          ],
+          [
+            "FlightRecorderBlackBox.freeze",
+            1
+          ],
+          [
+            "apply_soft_batch_shield",
+            1
+          ]
+        ]
+      }
+    ],
+    "runtime_source_sha256": "0de3fb7a3681502e872a82d02e33cb1d23134335052cd49c900d466b6925a0b8",
+    "test_sha256": "a0dc4a9da9dd20834e0c7929382a60607adced1e9785b1788f4d56e64fb66df8"
+  },
+  "open": {
+    "codex_hooks": [
+      {
+        "eventName": "preToolUse",
+        "enabled": true,
+        "trustStatus": "untrusted",
+        "source": "user",
+        "sourcePath": "C:\\Users\\Admin\\.codex\\hooks.json"
+      },
+      {
+        "eventName": "postToolUse",
+        "enabled": true,
+        "trustStatus": "untrusted",
+        "source": "user",
+        "sourcePath": "C:\\Users\\Admin\\.codex\\hooks.json"
+      }
+    ],
+    "websk": "Registered as lavitak. The loopback backend timed out and registry reported offline.",
+    "office_virtual_host": "AppRegistry and verified HTTPS work. The separate *.chimera.local route had returned 404.",
+    "native": "Shadow only. No C11 cutover and no 24 h soak. First traffic still execs Python.",
+    "colab": "No assignment proven through the shared pool. No cloud compute provisioned in this verification.",
+    "radar_memory": "Production allocation site unconfirmed. See preceding receipt for RSS, swap and staging replay.",
+    "global_recovery": "Print pool saving measured. Causal attribution of 3.5–4.2 GB of system Commit remains unproven."
+  }
+}

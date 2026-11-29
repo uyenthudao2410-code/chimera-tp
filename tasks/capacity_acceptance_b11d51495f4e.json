@@ -1,0 +1,798 @@
+{
+  "schema": "chimera.capacity.acceptance.v3",
+  "status": "partial_acceptance",
+  "verified_at_utc": "2026-11-27T16:58:26.941258+00:00",
+  "full_capacity_verified": false,
+  "previous_receipt": {
+    "path": "tasks/capacity_acceptance_aab92321cf69.json",
+    "sha256": "a33932d88d1e0a871ab5ebb0775c6aa361057ef448e41a2c7418819af662b830",
+    "note": "Historical samples and workspace hashes in that receipt refer to the preceding Windows release."
+  },
+  "nodes": {
+    "windows": {
+      "previous": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_aab92321cf69",
+      "target": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_b11d51495f4e",
+      "tree_sha256": "b11d51495f4eb28588b09b70e474c4c747d83d5cb0d817cee95205c529471ac6",
+      "count": 151,
+      "binary_matches": true,
+      "serving": {
+        "prior_pid": 75212,
+        "serving": {
+          "pid": 70620,
+          "root": "C:/Users/Admin/AppData/Local/chimera/releases/capacity_b11d51495f4e",
+          "rss_bytes": 48459776,
+          "peak_bytes": 54177792,
+          "dam": {
+            "ok": true,
+            "profile": "aether",
+            "scope": "mirage_io_endpoints",
+            "enabled": true,
+            "interactive_hold": false,
+            "dry_run": false,
+            "throttled": 0,
+            "suspended": 0,
+            "endpoints": {
+              "E:\\DEV\\makefun_entries": {
+                "src": "local",
+                "nvme_target": "local",
+                "cold_target": "local"
+              },
+              "E:\\DEV\\Autocad": {
+                "src": "local",
+                "nvme_target": "local",
+                "cold_target": "local"
+              },
+              "E:\\DEV\\bounties": {
+                "src": "local",
+                "nvme_target": "local",
+                "cold_target": "local"
+              }
+            },
+            "pending_count": 0,
+            "retry_running": false
+          },
+          "transport": "PHANTOM_5MS_DIRECT",
+          "rtt_ms": 5.98
+        },
+        "outcome": "serving"
+      },
+      "changed_from_previous": [
+        "chimera_tp/platform/phantom_silicon.py"
+      ],
+      "package_version": "18.0.0",
+      "source_sha256": [
+        {
+          "path": "chimera_tp/platform/phantom_silicon.py",
+          "sha256": "1d65a530f9b5711b4458ad69c64bcf5d5952b8253ae1b3b4dd830ba615d5f91a"
+        },
+        {
+          "path": "chimera_tp/platform/cloud_sync.py",
+          "sha256": "6089e14f272d8dd7217aa7837d5128b7ee5739837f7c8171899beac62a0f35b1"
+        }
+      ]
+    },
+    "svhome": {
+      "pid": 149308,
+      "root": "/home/svhome/.local/share/chimera/releases/capacity_97a3ac342785",
+      "version": "18.0.0",
+      "rss_mib": 59.4375,
+      "high_water_mib": 64.2734375
+    }
+  },
+  "operations": {
+    "windows_rollback": {
+      "working_directory": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_aab92321cf69",
+      "task": "ChimeraHyperDashboard",
+      "executable": "C:/Program Files/Python311/pythonw.exe",
+      "arguments": "-m chimera_tp daemon",
+      "method": "Stop only the named task, wait for its PID and ports 9780/9781 to be released, restore the working directory of its existing action, start the task, and verify the beacon, both listeners and PHANTOM direct mode."
+    },
+    "linux_service_restarted": false,
+    "personal_session_counts_last_observed": {
+      "chatgpt": 13,
+      "codex": 1
+    }
+  },
+  "resources": {
+    "windows_samples": [
+      {
+        "at": "2026-11-27T16:56:45.520729+00:00",
+        "pid": 70620,
+        "commit_pct": 67.251,
+        "commit_gib": 30.832,
+        "daemon_mib": 27.613,
+        "peak_mib": 51.668,
+        "rtt_ms": 8.3,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:56:50.518288+00:00",
+        "pid": 70620,
+        "commit_pct": 67.022,
+        "commit_gib": 30.727,
+        "daemon_mib": 29.746,
+        "peak_mib": 51.668,
+        "rtt_ms": 8.3,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:56:55.547217+00:00",
+        "pid": 70620,
+        "commit_pct": 66.838,
+        "commit_gib": 30.642,
+        "daemon_mib": 40.184,
+        "peak_mib": 51.668,
+        "rtt_ms": 7.84,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:57:00.496092+00:00",
+        "pid": 70620,
+        "commit_pct": 66.862,
+        "commit_gib": 30.653,
+        "daemon_mib": 24.18,
+        "peak_mib": 51.668,
+        "rtt_ms": 7.84,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:57:05.498795+00:00",
+        "pid": 70620,
+        "commit_pct": 67.085,
+        "commit_gib": 30.755,
+        "daemon_mib": 24.781,
+        "peak_mib": 51.668,
+        "rtt_ms": 6.96,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:57:10.520920+00:00",
+        "pid": 70620,
+        "commit_pct": 67.228,
+        "commit_gib": 30.821,
+        "daemon_mib": 25.785,
+        "peak_mib": 51.668,
+        "rtt_ms": 6.96,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:57:15.520443+00:00",
+        "pid": 70620,
+        "commit_pct": 67.233,
+        "commit_gib": 30.823,
+        "daemon_mib": 27.32,
+        "peak_mib": 51.668,
+        "rtt_ms": 4.75,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:57:20.525146+00:00",
+        "pid": 70620,
+        "commit_pct": 67.248,
+        "commit_gib": 30.83,
+        "daemon_mib": 27.32,
+        "peak_mib": 51.668,
+        "rtt_ms": 4.75,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:57:25.494845+00:00",
+        "pid": 70620,
+        "commit_pct": 67.756,
+        "commit_gib": 31.063,
+        "daemon_mib": 39.676,
+        "peak_mib": 51.668,
+        "rtt_ms": 5.47,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:57:30.521797+00:00",
+        "pid": 70620,
+        "commit_pct": 67.318,
+        "commit_gib": 30.862,
+        "daemon_mib": 25.129,
+        "peak_mib": 51.668,
+        "rtt_ms": 5.47,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:57:35.477751+00:00",
+        "pid": 70620,
+        "commit_pct": 67.243,
+        "commit_gib": 30.828,
+        "daemon_mib": 26.254,
+        "peak_mib": 51.668,
+        "rtt_ms": 5.65,
+        "direct": true
+      },
+      {
+        "at": "2026-11-27T16:57:40.504960+00:00",
+        "pid": 70620,
+        "commit_pct": 67.035,
+        "commit_gib": 30.733,
+        "daemon_mib": 26.922,
+        "peak_mib": 51.668,
+        "rtt_ms": 5.65,
+        "direct": true
+      }
+    ],
+    "commit_pct_range": [
+      66.838,
+      67.756
+    ],
+    "direct_rtt_ms_range": [
+      4.75,
+      8.3
+    ],
+    "daemon_high_water_mib": 51.668,
+    "print_processes": [
+      {
+        "owner": "office_print.py",
+        "pid": 32300,
+        "private_mib": 396.3,
+        "python_children": 0
+      },
+      {
+        "owner": "office_dashboard.py",
+        "pid": 37656,
+        "private_mib": 412.88,
+        "python_children": 0
+      }
+    ]
+  },
+  "sync_dam": {
+    "api": {
+      "ok": true,
+      "profile": "aether",
+      "scope": "mirage_io_endpoints",
+      "enabled": true,
+      "interactive_hold": false,
+      "dry_run": false,
+      "throttled": 0,
+      "suspended": 0,
+      "endpoints": {
+        "E:\\DEV\\makefun_entries": {
+          "src": "local",
+          "nvme_target": "local",
+          "cold_target": "local"
+        },
+        "E:\\DEV\\Autocad": {
+          "src": "local",
+          "nvme_target": "local",
+          "cold_target": "local"
+        },
+        "E:\\DEV\\bounties": {
+          "src": "local",
+          "nvme_target": "local",
+          "cold_target": "local"
+        }
+      },
+      "pending_count": 0,
+      "retry_running": false
+    },
+    "scope_tested": "Mirage promotion, differential write-back and demotion at the source, NVMe target and cold backing. CFAPI queries both sides of junctions. Tests cover unknown results, restart with a pending write, idle retry, final-copy failure, concurrent promotion and an occupied staging path.",
+    "windows_reference": [
+      {
+        "path": "E:\\DRIVE\\OneDrive - Stargroup",
+        "result": "0x00000000"
+      },
+      {
+        "path": "E:\\DEV",
+        "result": "0x80070186"
+      },
+      {
+        "path": "E:\\DEV\\chimera-tp",
+        "result": "0x80070186"
+      },
+      {
+        "path": "E:\\DEV\\makefun_entries",
+        "result": "0x80070186"
+      },
+      {
+        "path": "C:\\.chimera_nvme_tier\\makefun_entries_11383b56",
+        "result": "0x80070186"
+      },
+      {
+        "path": "E:\\DEV\\.chimera_cold_backing\\makefun_entries_11383b56",
+        "result": "0x80070186"
+      },
+      {
+        "path": "E:\\DEV\\Autocad",
+        "result": "0x80070186"
+      },
+      {
+        "path": "C:\\.chimera_nvme_tier\\Autocad_f45dd7ab",
+        "result": "0x80070186"
+      },
+      {
+        "path": "E:\\DEV\\.chimera_cold_backing\\Autocad_f45dd7ab",
+        "result": "0x80070186"
+      },
+      {
+        "path": "E:\\DEV\\bounties",
+        "result": "0x80070186"
+      },
+      {
+        "path": "C:\\.chimera_nvme_tier\\bounties_d646b19e",
+        "result": "0x80070186"
+      },
+      {
+        "path": "E:\\DEV\\.chimera_cold_backing\\bounties_d646b19e",
+        "result": "0x80070186"
+      }
+    ],
+    "external_sync_process_suspended": false
+  },
+  "tests": {
+    "windows": {
+      "command": "python -m pytest -q tests/test_cloud_sync_dam.py tests/test_v23_phantom_silicon.py tests/test_v19_v21_omega_entity.py -k \"CloudSyncDamTests or mirage_atomic or aether_leaves or background_trim_requires\"",
+      "output": "..s........                                                      [100%]\r\n10 passed, 1 skipped, 12 deselected, 8 subtests passed in 14.53s",
+      "exit_code": 0,
+      "checksum": "1a7faf4971b3d230ef04ead460ff8f97"
+    },
+    "staged_windows": "..s.....\n----------------------------------------------------------------------\nRan 8 tests in 0.574s\n\nOK (skipped=1)",
+    "linux": {
+      "ok": true,
+      "state": "completed",
+      "attempt_id": "98f7286efea14013827da1574106eb3d",
+      "exit_code": 0,
+      "ssh_route": "phantom_ssh",
+      "process_wall_ms": 9717.604,
+      "elapsed_end_to_end_ms": 10406,
+      "runtime_guard": {
+        "completed_samples": 18,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 4.712364636361599
+        }
+      },
+      "stderr": "s..........\n----------------------------------------------------------------------\nRan 11 tests in 8.846s\n\nOK (skipped=1)",
+      "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-dc9mrdjz"
+    }
+  },
+  "workloads": {
+    "browser": {
+      "ok": true,
+      "state": "completed",
+      "attempt_id": "76cd825752fd45da826d6070db0ca882",
+      "exit_code": 0,
+      "ssh_route": "phantom_ssh",
+      "process_wall_ms": 3720.671,
+      "elapsed_end_to_end_ms": 4375,
+      "runtime_guard": {
+        "completed_samples": 6,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 76.27615379169583
+        }
+      },
+      "stdout": [
+        {
+          "node": "svhome",
+          "version": "158.0.8127.36",
+          "checks": {
+            "Seccomp-BPF sandbox": true,
+            "Seccomp-BPF sandbox supports TSYNC": true
+          },
+          "namespace": true,
+          "binary": "/snap/bin/chromium"
+        },
+        {
+          "pre": [
+            0,
+            false
+          ],
+          "after": [
+            0,
+            false
+          ]
+        }
+      ],
+      "stderr": "",
+      "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-pglbr6pd"
+    },
+    "pdf_from_previous_run": {
+      "file": "tasks/capacity_browser_97a3ac342785.pdf",
+      "sha256": "e76284ae15e4fe58448870eee72a6b79abe0661682d2e215b12b867f3214da80"
+    },
+    "egress_connect_to_anchor": {
+      "dgnl-web": {
+        "status": 200,
+        "body_bytes_sampled": 4096,
+        "ms": 1480.7
+      },
+      "m365-hub": {
+        "status": 200,
+        "body_bytes_sampled": 2025,
+        "ms": 22
+      },
+      "thu-vien-phap-ly-reader": {
+        "status": 200,
+        "body_bytes_sampled": 4096,
+        "ms": 45.7
+      },
+      "radar": {
+        "status": 200,
+        "body_bytes_sampled": 38,
+        "ms": 2111.5
+      },
+      "lavitak": {
+        "status": 404,
+        "body_bytes_sampled": 57,
+        "ms": 2087.3
+      }
+    },
+    "office_tls": {
+      "host": "192.168.1.111",
+      "port": 8463,
+      "ca_sha256": "714eff68ce47b491002be1c84f9ed423cb4e3b6de8cb9a8a04fba9bf1395458c",
+      "checks": {
+        "direct": {
+          "status": 200,
+          "is_json": true,
+          "bytes": 52,
+          "tls_peer_checked": true
+        },
+        "egress": {
+          "status": 200,
+          "is_json": true,
+          "bytes": 52,
+          "tls_peer_checked": true
+        }
+      },
+      "latest_direct_and_egress": [
+        [
+          200,
+          52,
+          false
+        ],
+        [
+          200,
+          52,
+          true
+        ]
+      ]
+    },
+    "tquota_readback": {
+      "at": "2026-11-27T16:58:26.941258+00:00",
+      "sender_dispatched": 21,
+      "connected": true,
+      "receiver_files": 3,
+      "hits": 3,
+      "entries": 3,
+      "evidence": {
+        "verification_status": "verified",
+        "sample_count": 8,
+        "evidence_source": "runtime_traffic",
+        "last_verified_at": "2026-11-27T16:57:47.074965+00:00",
+        "last_observed_at": "2026-11-27T16:57:47.074965+00:00"
+      },
+      "reads": [
+        {
+          "file": "chimera_tp/platform/phantom_silicon.py",
+          "sha256": "1d65a530f9b5711b4458ad69c64bcf5d5952b8253ae1b3b4dd830ba615d5f91a",
+          "meta": {
+            "hit": true,
+            "tier": "ram",
+            "sha256": "1d65a530f9b5711b",
+            "raw_size": 58136
+          }
+        },
+        {
+          "file": "chimera_tp/platform/cloud_sync.py",
+          "sha256": "6089e14f272d8dd7217aa7837d5128b7ee5739837f7c8171899beac62a0f35b1",
+          "meta": {
+            "hit": true,
+            "tier": "ram",
+            "sha256": "6089e14f272d8dd7",
+            "raw_size": 1753
+          }
+        },
+        {
+          "file": "tests/test_cloud_sync_dam.py",
+          "sha256": "9fd88dd64e4519c61fbadddfbac84b508efc02c93ea738a21bcf9d187759f4bb",
+          "meta": {
+            "hit": true,
+            "tier": "ram",
+            "sha256": "9fd88dd64e4519c6",
+            "raw_size": 9905
+          }
+        }
+      ]
+    },
+    "colab": {
+      "available": true,
+      "balance_cu": 2349.08,
+      "active_assignments": 0
+    },
+    "soft_priority_batch_shield": {
+      "runs": 5,
+      "vips_promoted": 0,
+      "batch_demoted": 0,
+      "gateways_spared": 32,
+      "last_ms": 38.14
+    },
+    "old_relay_ports_still_listening": []
+  },
+  "radar": {
+    "service_pid": 4164938,
+    "samples_55s": {
+      "start": "2026-11-27T16:37:09.658485+00:00",
+      "pid": 4164938,
+      "elapsed": 55.037,
+      "rollup": [
+        {
+          "Rss": 758180,
+          "Pss_Anon": 740424,
+          "Private_Dirty": 740424,
+          "Swap": 134080
+        },
+        {
+          "Rss": 758180,
+          "Pss_Anon": 740424,
+          "Private_Dirty": 740424,
+          "Swap": 134080
+        },
+        {
+          "Rss": 758180,
+          "Pss_Anon": 740424,
+          "Private_Dirty": 740424,
+          "Swap": 134080
+        },
+        {
+          "Rss": 758180,
+          "Pss_Anon": 740424,
+          "Private_Dirty": 740424,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        }
+      ],
+      "per_thread_group_minor_major_cpu_ticks_new_tids": {
+        "radar-tier0-sni": [
+          8954,
+          0,
+          52,
+          1
+        ],
+        "radar-internet-": [
+          257,
+          0,
+          14,
+          0
+        ],
+        "python": [
+          0,
+          0,
+          2,
+          0
+        ],
+        "Thread-1 (_hear": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "radar-scheduler": [
+          0,
+          0,
+          5,
+          0
+        ],
+        "tquota-kv-warm": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "radar-sigterm-w": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "smaps": {
+      "at": "2026-11-27T16:48:43.129118+00:00",
+      "pid": 4164938,
+      "rss_kib": 801036,
+      "total_private_dirty_kib": 783280,
+      "swap_kib": 93996,
+      "anonymous_64mib_pairs": 18,
+      "pair_private_dirty_kib": 505460,
+      "pair_swap_kib": 88444,
+      "threads": 6
+    },
+    "read_only_storage_check": {
+      "ok": true,
+      "state": "completed",
+      "error": null,
+      "reason": null,
+      "attempt_id": "c0b991a04a21430287c4ebaa0eaea6dc",
+      "exit_code": 0,
+      "ssh_route": "phantom_ssh",
+      "elapsed_end_to_end_ms": 781,
+      "stdout": {
+        "sample_utc": "2026-11-27T16:53:03.950597+00:00",
+        "query_sha256": "a03f2f1ca0710a3a97eebd19b33c0cf324c41a2e2de7ac5b1641ad04f5f78e09",
+        "db_bytes": 39907328,
+        "base_rss_kib": 29296,
+        "py_peak_bytes": 142528,
+        "closed_rss_kib": 29616,
+        "trials": [
+          {
+            "groups": 0,
+            "ms": 1.47,
+            "minor_faults": 3,
+            "rss_kib": 29520
+          },
+          {
+            "groups": 0,
+            "ms": 0.03,
+            "minor_faults": 1,
+            "rss_kib": 29584
+          },
+          {
+            "groups": 0,
+            "ms": 0.03,
+            "minor_faults": 0,
+            "rss_kib": 29584
+          },
+          {
+            "groups": 0,
+            "ms": 0.03,
+            "minor_faults": 0,
+            "rss_kib": 29584
+          },
+          {
+            "groups": 0,
+            "ms": 0.03,
+            "minor_faults": 0,
+            "rss_kib": 29584
+          }
+        ]
+      },
+      "stderr": "",
+      "runtime_guard": {
+        "completed_samples": 0,
+        "worst_service_p95_ms": {}
+      }
+    },
+    "finding": "At 16:48 UTC the 18 anonymous 64-MiB-aligned heap-like regions accounted for 505460 KiB of private dirty memory. A scheduled feed thread produced 8954 minor faults over a different 55-second window. The observed storage query in isolation needed less than 30 MiB RSS. Retained allocation sites in the serving process remain unverified."
+  },
+  "unresolved": {
+    "websk": {
+      "app": "lavitak",
+      "port": 8780,
+      "local": "connection_refused",
+      "operator_step": "Use the trusted launcher. Automatic approval review rejected the earlier background launch."
+    },
+    "hooks": {
+      "authority": "local Codex app-server hooks/list",
+      "events": [
+        {
+          "eventName": "preToolUse",
+          "enabled": true,
+          "trustStatus": "untrusted",
+          "source": "user"
+        },
+        {
+          "eventName": "postToolUse",
+          "enabled": true,
+          "trustStatus": "untrusted",
+          "source": "user"
+        }
+      ],
+      "config_project_blocks_matching_makefun_entries": 0,
+      "operator_step": "Review and trust the two definitions in /hooks, then run a real PreToolUse/PostToolUse cycle."
+    },
+    "native_wave3": {
+      "candidate": "C11 --activate-listeners",
+      "linux_cutover": false,
+      "production_soak_start_utc": null,
+      "windows_rust_cutover": false,
+      "observed_production_liveness": {
+        "pid": 149308,
+        "rows": [
+          {
+            "at": "2026-11-27T16:57:25.980067+00:00",
+            "tcp_listeners": 5,
+            "udp": 11,
+            "established_excluding_port22": 7
+          },
+          {
+            "at": "2026-11-27T16:57:35.983596+00:00",
+            "tcp_listeners": 5,
+            "udp": 11,
+            "established_excluding_port22": 5
+          },
+          {
+            "at": "2026-11-27T16:57:45.988680+00:00",
+            "tcp_listeners": 5,
+            "udp": 11,
+            "established_excluding_port22": 2
+          },
+          {
+            "at": "2026-11-27T16:57:55.993733+00:00",
+            "tcp_listeners": 5,
+            "udp": 11,
+            "established_excluding_port22": 2
+          }
+        ],
+        "same_established_sockets_throughout": 2,
+        "port_22_excluded": true
+      },
+      "candidate_fixed_sockets_tested": 13,
+      "first_response_ms": {
+        "python": [
+          6.37,
+          6.34
+        ],
+        "native": [
+          671.15,
+          848.69
+        ]
+      },
+      "active_rss_kib": {
+        "python": [
+          43512,
+          43668
+        ],
+        "native": [
+          43792,
+          43764
+        ]
+      },
+      "prior_ab_log": {
+        "path": "V:/shadows/exec_logs/exec_1795795382_e3bdc8.log",
+        "sha256": "0092952c3f2a3cc3407ee06a4583eb817748373a7ae5b37245c349b7e609b294"
+      },
+      "finding": "The prototype waits in C11, then replaces itself with Python at the first readable listener. Continuous native service on a busy Linux peer has not been qualified."
+    }
+  }
+}

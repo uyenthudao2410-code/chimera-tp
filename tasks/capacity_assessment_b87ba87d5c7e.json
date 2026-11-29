@@ -1,0 +1,640 @@
+{
+  "schema": "chimera.capacity.status-report.v3",
+  "observed_through_utc": "2026-11-28T09:11:40.3386414Z",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "full_capacity_verified": false,
+  "method": "Read-only HTTP over both configured peer proxies, an IP-validated TLS health check, Windows PDH system Commit, operating-system peak working set on Windows and Linux /proc/<pid>/status.",
+  "evidence_sources": [
+    {
+      "file": "tasks/capacity_assessment_31dc76f7609e.json",
+      "sha256": "31dc76f7609ea39352b1c16f84684f94bcc656f26a4036a8b321aa9aad201134"
+    },
+    {
+      "file": "tasks/capacity_acceptance_native_udp_a235ba96793c.json",
+      "sha256": "a235ba96793c80d9ebb8e63518abf119b8ba270e33f3337f12b0c634c567597f"
+    }
+  ],
+  "summary": {
+    "priority_registry_entries": 5,
+    "priority_apps_http_200": 5,
+    "priority_apps_target": 5,
+    "peer_print_admin_http": [
+      403,
+      403
+    ],
+    "daemon_peak_rss_limit_exclusive_mib": 80,
+    "daemon_peaks_mib": {
+      "windows": 73.9375,
+      "svhome": 466.77
+    },
+    "daemon_peak_pass_count": 1,
+    "attribution_decimal_gb": 3.184374,
+    "target_reclaim_decimal_gb": [
+      3.5,
+      4.2
+    ],
+    "decimal_gb_short_of_minimum": 0.315626,
+    "system_commit_percent": {
+      "target_exclusive": 73,
+      "latest": 71.882,
+      "min": 71.882,
+      "max": 75.376,
+      "samples": 9,
+      "below_target": 6
+    },
+    "relay_ingress_passing_nodes": 0,
+    "cartridges_with_any_samples": [
+      "agent_hyper_bus",
+      "blackbox",
+      "browser_grid",
+      "connect",
+      "egress_membrane",
+      "immortal_jobs",
+      "prometheus",
+      "pulse"
+    ],
+    "cartridges_advertised": 18,
+    "automatic_share_of_all_eligible_daily_jobs": null,
+    "registered_share_of_historical_24_projects": null,
+    "observed_c11_production_hours": 0,
+    "required_linux_c11_hours": 24
+  },
+  "previous_workloads": {
+    "paired_websk_production_application_tests": [
+      {
+        "site": "local",
+        "exit": 0,
+        "tests_passed": 49,
+        "wall_seconds": 15.109,
+        "observed_windows_tree_cpu_seconds": 7.3125,
+        "peak_windows_tree_private_bytes": 61456384,
+        "observed_utc": "2026-11-27T23:08:27.004994+00:00"
+      },
+      {
+        "site": "peer",
+        "exit": 0,
+        "tests_passed": 49,
+        "wall_seconds": 28.438,
+        "observed_windows_tree_cpu_seconds": 4.7969,
+        "peak_windows_tree_private_bytes": 102416384,
+        "observed_utc": "2026-11-27T23:08:42.119429+00:00"
+      }
+    ],
+    "method": "One sequential pair. The same staged application and all 49 tests passed on each host. Windows CPU is sampled user plus kernel time for observed process identities. Short-lived children may be missed. Peak is the sampled sum of live Windows process private bytes. Polling interval 120 ms plus enumeration time. The two endpoint runs have different Python installations.",
+    "print_idle_timeout_and_pcl": {
+      "bytes": 9761,
+      "idle_timeout_seconds": 300
+    },
+    "batch_priority": "Windows test process changed from NORMAL (32), I/O priority 2, to BELOW_NORMAL (16384), I/O priority 1 at t=14.45s. Affinity was 0..11 in all 83 samples. Details in preceding receipt.",
+    "sync_dam": "Enabled. An actual OneDrive scan of the target has not yet been observed.",
+    "colab": {
+      "requested": "L4",
+      "allocated": "Tesla T4",
+      "matrix_size": 64,
+      "active_assignments_after": 0,
+      "verified_l4": false
+    },
+    "agent_hook_last_observation": {
+      "utc": "2026-11-27T23:16:59.769582+00:00",
+      "app_version": "26.1120.6357.0",
+      "method": "hooks/list",
+      "hooks": [
+        {
+          "eventName": "preToolUse",
+          "trustStatus": "untrusted",
+          "enabled": true,
+          "source": "user"
+        },
+        {
+          "eventName": "postToolUse",
+          "trustStatus": "untrusted",
+          "enabled": true,
+          "source": "user"
+        }
+      ],
+      "binary_sha256": "11149bf3c0e0c2610721f3924af2bdede8776814bfaad913148d9e4fbabbfd45",
+      "result_keys": [
+        "data"
+      ]
+    },
+    "native_private_scope": [
+      "idle HTTP admission and real durable jobs",
+      "scheduler and manual cycle exclusion",
+      "readiness on three HTTP ports, nine inherited UDP listeners and an established PHANTOM stream",
+      "normal activation and replacement after failed readiness"
+    ],
+    "udp_measurement_scope": "Two RPC endpoints answered genuine requests after selection. For the other seven UDP services the manager removed the private sentinel after inspecting kernel queues and before activation.",
+    "remaining_native_checks": [
+      "Before retiring the incumbent, verify in-flight Beam, query, Warp and multipart UDP work under real service traffic. The readiness tests only preserve kernel queues before the new generation is selected.",
+      "Qualify the native lifecycle through the actual service manager and compare representative application workloads before starting the Linux soak."
+    ]
+  },
+  "scope_notes": [
+    "The five application URLs are the operator-selected services. Windows registry entries include other apps.",
+    "Recorded cartridge samples include qualification traffic. The sender outbox and reusable-result cache cover only jobs submitted through their own entry points.",
+    "The memory-reclaim amount is attributable to previously measured production changes. Whole-machine Commit changes during this window cannot all be attributed to Chimera.",
+    "VmHWM is the Linux process lifetime maximum. A later reduction in current RSS does not reset it. The journal timestamps do not establish which request or allocation caused the peak.",
+    "The Tquota diagnostic phase window and its SLO ring have different sample sizes. Phase percentiles are not additive."
+  ],
+  "measurements": {
+    "live": {
+      "started_utc": "2026-11-28T09:08:57.946+00:00",
+      "control_route": "phantom_ssh",
+      "transport": {
+        "mode": "PHANTOM_5MS_DIRECT",
+        "connected": true,
+        "pong_stale": false,
+        "direct_rtt_ms": 5.5,
+        "reconnect_count": 1
+      },
+      "windows": {
+        "apps": {
+          "dgnl-web": {
+            "utc": "2026-11-28T09:08:58.198+00:00",
+            "url": "http://127.0.0.1:8091/",
+            "via_port": 9791,
+            "http": 200,
+            "bytes": 365567
+          },
+          "m365-hub": {
+            "utc": "2026-11-28T09:08:58.043+00:00",
+            "url": "http://127.0.0.1:8090/",
+            "via_port": 9791,
+            "http": 200,
+            "bytes": 2025
+          },
+          "thu-vien-phap-ly-reader": {
+            "utc": "2026-11-28T09:08:58.085+00:00",
+            "url": "http://127.0.0.1:18761/",
+            "via_port": 9791,
+            "http": 200,
+            "bytes": 9996
+          },
+          "print-admin": {
+            "utc": "2026-11-28T09:08:58.048+00:00",
+            "url": "http://127.0.0.1:8766/",
+            "via_port": 9791,
+            "http": 403,
+            "bytes": 516
+          }
+        },
+        "beacon": {
+          "utc": "2026-11-28T09:08:58.578+00:00",
+          "http": 200,
+          "node": "win-desktop",
+          "version": "18.0.0",
+          "pid": 32788,
+          "runtime": "C:/Users/Admin/AppData/Local/chimera/releases/peer_scope_30827b180efa6a6c",
+          "apps_summary": {
+            "total": 5,
+            "online": 4,
+            "linked": 5
+          },
+          "rss_mib": 24.15234375,
+          "peak_rss_mib": 73.9375,
+          "sample_counts": {
+            "connect": 99,
+            "egress_membrane": 148,
+            "pulse": 2037,
+            "hybrid_search": 0,
+            "blackbox": 3,
+            "diskless_secrets": 0,
+            "vgpu_pareto": 0,
+            "immortal_jobs": 2,
+            "browser_grid": 0,
+            "zygote_canary": 0,
+            "vault_sql": 0,
+            "ghost_bubble": 0,
+            "hyper_desk": 0,
+            "cosmos_entity": 0,
+            "omega_entity": 0,
+            "agent_hyper_bus": 1464,
+            "bios": 0,
+            "prometheus": 60
+          }
+        },
+        "relay": {
+          "utc": "2026-11-28T09:08:58.058+00:00",
+          "http": 200,
+          "pid": 48788,
+          "ingress": {
+            "status": "fail",
+            "targetP95Ms": 50,
+            "minSamples": 20,
+            "sampleCount": 216,
+            "totalCount": 216,
+            "p50Ms": 78.27,
+            "p95Ms": 138.71,
+            "p99Ms": 205.92
+          },
+          "diagnostic_window": {
+            "n": 50,
+            "p95_ms": {
+              "totalMs": 164.74,
+              "bodyReadParseMs": 6.32,
+              "payloadPrepMs": 74.94,
+              "dispatchPrepMs": 81.54,
+              "guardPersistMs": 10.93,
+              "admissionCommitMs": 26.17
+            }
+          }
+        },
+        "registrations": {
+          "total": 5,
+          "priority_present": [
+            "lavitak",
+            "office-dashboard"
+          ]
+        },
+        "guarded_builds": {
+          "pending_outbox": 0,
+          "reusable_results_finished_in_last_hour": 0
+        }
+      },
+      "svhome": {
+        "apps": {
+          "lavitak": {
+            "utc": "2026-11-28T09:08:58.585+00:00",
+            "url": "http://127.0.0.1:8780/api/health",
+            "via_port": 9792,
+            "http": 200,
+            "bytes": 279,
+            "service": "lavitak-engine",
+            "ok": true
+          },
+          "office-dashboard": {
+            "utc": "2026-11-28T09:08:58.505+00:00",
+            "via_port": 9792,
+            "http": 200,
+            "ok": true,
+            "service": "office-dispatch-dashboard",
+            "ip_and_ca_verified": true,
+            "leaf_sha256": "a4b56018648677aa4a0547b953b87bbbc99c01dfd39695cffd3957da03fecb84"
+          },
+          "print-admin": {
+            "utc": "2026-11-28T09:08:58.610+00:00",
+            "url": "http://127.0.0.1:8766/",
+            "via_port": 9792,
+            "http": 403,
+            "bytes": 391
+          }
+        },
+        "beacon": {
+          "utc": "2026-11-28T09:08:58.615+00:00",
+          "http": 200,
+          "node": "svhome",
+          "version": "18.0.0",
+          "pid": 309827,
+          "runtime": "/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99",
+          "apps_summary": {
+            "total": 5,
+            "online": 5,
+            "linked": 5
+          },
+          "rss_mib": 80.484375,
+          "peak_rss_mib": 466.76953125,
+          "sample_counts": {
+            "connect": 91,
+            "egress_membrane": 307,
+            "pulse": 268,
+            "hybrid_search": 0,
+            "blackbox": 2,
+            "diskless_secrets": 0,
+            "vgpu_pareto": 0,
+            "immortal_jobs": 0,
+            "browser_grid": 18,
+            "zygote_canary": 0,
+            "vault_sql": 0,
+            "ghost_bubble": 0,
+            "hyper_desk": 0,
+            "cosmos_entity": 0,
+            "omega_entity": 0,
+            "agent_hyper_bus": 13,
+            "bios": 0,
+            "prometheus": 0
+          }
+        },
+        "relay": {
+          "utc": "2026-11-28T09:08:58.622+00:00",
+          "http": 200,
+          "pid": 324691,
+          "ingress": {
+            "status": "fail",
+            "targetP95Ms": 50,
+            "minSamples": 20,
+            "sampleCount": 68,
+            "totalCount": 68,
+            "p50Ms": 194.77,
+            "p95Ms": 319.59,
+            "p99Ms": 376.09
+          },
+          "diagnostic_window": {
+            "n": 50,
+            "p95_ms": {
+              "totalMs": 275.51,
+              "bodyReadParseMs": 11.1,
+              "payloadPrepMs": 143.93,
+              "dispatchPrepMs": 141.82,
+              "guardPersistMs": 25.17,
+              "admissionCommitMs": 32.84
+            }
+          }
+        },
+        "resources": {
+          "utc": "2026-11-28T09:08:58.514+00:00",
+          "mem_available_mib": 7627.96484375,
+          "scratch_free_gb": 16.713723904,
+          "load1": 0.1875,
+          "radar_pid": 315629,
+          "radar_rss_mib": 611.39453125
+        },
+        "registrations": {
+          "total": 5,
+          "priority_present": [
+            "dgnl-web",
+            "m365-hub",
+            "thu-vien-phap-ly-reader"
+          ]
+        }
+      },
+      "through_utc": "2026-11-28T09:08:58.583+00:00"
+    },
+    "windows_commit_pdh": [
+      {
+        "utc": "2026-11-28T09:02:02.6026654Z",
+        "committed_bytes": 37104984064,
+        "limit_bytes": 49226440704,
+        "percent": 75.376
+      },
+      {
+        "utc": "2026-11-28T09:02:03.6070045Z",
+        "committed_bytes": 37094850560,
+        "limit_bytes": 49226440704,
+        "percent": 75.356
+      },
+      {
+        "utc": "2026-11-28T09:02:04.6122424Z",
+        "committed_bytes": 37095301120,
+        "limit_bytes": 49226440704,
+        "percent": 75.356
+      },
+      {
+        "utc": "2026-11-28T09:08:08.9437942Z",
+        "committed_bytes": 35670179840,
+        "limit_bytes": 49226440704,
+        "percent": 72.461
+      },
+      {
+        "utc": "2026-11-28T09:08:10.9688250Z",
+        "committed_bytes": 35623952384,
+        "limit_bytes": 49226440704,
+        "percent": 72.368
+      },
+      {
+        "utc": "2026-11-28T09:08:12.9773713Z",
+        "committed_bytes": 35644100608,
+        "limit_bytes": 49226440704,
+        "percent": 72.408
+      },
+      {
+        "utc": "2026-11-28T09:11:36.3243217Z",
+        "committed_bytes": 35424518144,
+        "limit_bytes": 49226440704,
+        "percent": 71.962
+      },
+      {
+        "utc": "2026-11-28T09:11:38.3243781Z",
+        "committed_bytes": 35391733760,
+        "limit_bytes": 49226440704,
+        "percent": 71.896
+      },
+      {
+        "utc": "2026-11-28T09:11:40.3386414Z",
+        "committed_bytes": 35384811520,
+        "limit_bytes": 49226440704,
+        "percent": 71.882
+      }
+    ],
+    "windows_os": {
+      "utc": "2026-11-28T09:09:20.7691561Z",
+      "pid": 32788,
+      "name": "pythonw",
+      "start": "2026-11-28T06:13:47.1803522Z",
+      "rss_mib": 21.3203125,
+      "peak_mib": 73.9375
+    },
+    "linux_os": {
+      "pid": 309827,
+      "samples_mib": [
+        {
+          "VmHWM": 466.77,
+          "VmRSS": 80.438,
+          "RssAnon": 63.668,
+          "RssFile": 16.742,
+          "RssShmem": 0.027,
+          "VmSwap": 0,
+          "time_utc": "2026-11-28T09:09:21.230+00:00",
+          "threads": 31,
+          "name": "python3",
+          "start_ticks": 256265814
+        },
+        {
+          "VmHWM": 466.77,
+          "VmRSS": 80.426,
+          "RssAnon": 63.656,
+          "RssFile": 16.742,
+          "RssShmem": 0.027,
+          "VmSwap": 0,
+          "time_utc": "2026-11-28T09:09:22.230+00:00",
+          "threads": 31,
+          "name": "python3",
+          "start_ticks": 256265814
+        },
+        {
+          "VmHWM": 466.77,
+          "VmRSS": 80.449,
+          "RssAnon": 63.68,
+          "RssFile": 16.742,
+          "RssShmem": 0.027,
+          "VmSwap": 0,
+          "time_utc": "2026-11-28T09:09:23.231+00:00",
+          "threads": 33,
+          "name": "python3",
+          "start_ticks": 256265814
+        }
+      ],
+      "smaps_rollup_mib": {
+        "Rss": 80.449,
+        "Pss": 66.628,
+        "Shared_Clean": 16.195,
+        "Private_Dirty": 63.707,
+        "Anonymous": 63.68,
+        "Swap": 0.039
+      }
+    },
+    "linux_followup": {
+      "utc": "2026-11-28T09:11:34.363+00:00",
+      "pid": 309827,
+      "process_mib": {
+        "VmHWM": 466.77,
+        "VmRSS": 77.504
+      },
+      "last_agent_bus": {
+        "observed": "2026-11-28T09:06:03.654575+00:00",
+        "tool": "agent.xray_batch",
+        "operations": 3
+      }
+    },
+    "linux_log": {
+      "queried_utc": [
+        "2026-11-28T09:00:00+00:00",
+        "2026-11-28T09:10:09.494041+00:00"
+      ],
+      "pid": 309827,
+      "systemd": {
+        "Id": "chimera-hyper-daemon.service",
+        "ActiveState": "active",
+        "MainPID": "309827",
+        "NRestarts": "0",
+        "ExecMainStartTimestamp": "Sat 2026-11-28 13:16:19 +07",
+        "MemoryCurrent": "1524371456",
+        "MemoryPeak": "1933496320",
+        "TasksCurrent": "30",
+        "StandardOutput": "journal",
+        "StandardError": "inherit"
+      },
+      "journal": {
+        "exit": 0,
+        "up_to": 500,
+        "found": 23,
+        "per_minute_utc": {
+          "09:06": 23
+        },
+        "by_priority": {
+          "6": 23
+        },
+        "keyword_counts": {
+          "traffic": 8
+        },
+        "memory_field_observations": []
+      },
+      "open_log_paths": []
+    },
+    "journal_frames": {
+      "journal_exit": 0,
+      "events": [
+        [
+          "2026-11-28T09:06:54.539+00:00",
+          "keywords",
+          [
+            "request",
+            "exception",
+            "exception occurred during processing"
+          ]
+        ],
+        [
+          "2026-11-28T09:06:54.540+00:00",
+          "keywords",
+          [
+            "traceback"
+          ]
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "frame",
+          "socketserver.py",
+          697,
+          "process_request_thread"
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "keywords",
+          [
+            "request"
+          ]
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "frame",
+          "socketserver.py",
+          362,
+          "finish_request"
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "keywords",
+          [
+            "request"
+          ]
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "frame",
+          "socketserver.py",
+          766,
+          "__init__"
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "frame",
+          "server.py",
+          498,
+          "handle"
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "keywords",
+          [
+            "request"
+          ]
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "frame",
+          "server.py",
+          464,
+          "handle_one_request"
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "keywords",
+          [
+            "request"
+          ]
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "frame",
+          "socket.py",
+          725,
+          "readinto"
+        ],
+        [
+          "2026-11-28T09:06:54.541+00:00",
+          "exception",
+          "ConnectionResetError"
+        ]
+      ],
+      "cgroup_stat_bytes": {
+        "anon": 63672320,
+        "file": 1458057216,
+        "kernel": 1802240,
+        "sock": 4096,
+        "shmem": 0,
+        "file_mapped": 372736
+      },
+      "hyperbus": {
+        "sample_count": 13,
+        "last_observed_at": "2026-11-28T09:06:03.654575+00:00",
+        "metric_keys": [
+          "operation",
+          "successful",
+          "operations"
+        ],
+        "selected_metrics": {
+          "operation": "agent.xray_batch"
+        }
+      }
+    }
+  }
+}

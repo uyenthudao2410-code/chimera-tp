@@ -10,14 +10,16 @@ import hashlib
 import http.server
 import json
 import os
+import sys
 import threading
+from contextlib import ExitStack, contextmanager
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import __version__
 from .active_pipe import (
@@ -40,6 +42,7 @@ from .autopilot import (
 )
 from .code_search import CodeSearchIndex
 from .drop_portal import DropPortalStore, pack_ai_context
+from .listener_activation import http_listener, service_reader_thread, verify_all_claimed
 from .native import v12_native_caps, v9_native_caps
 
 
@@ -148,6 +151,10 @@ from .warp import WarpServer
 from .universe_ui import UNIVERSE_DASHBOARD_HTML as _DASHBOARD_HTML, build_kolmogorov_packed_html
 
 
+if TYPE_CHECKING:
+    from .http_handoff import ManagedHttpListeners
+
+
 class _ThreadingControlServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
@@ -239,6 +246,7 @@ class ChimeraDaemon:
         self._v9_handoff: WorkspaceHandOffManager | None = None
 
         self._run_lock = threading.Lock()
+        self._scheduler_lock = threading.Lock()
         self._ephemeral_mode = int(self.config.beam_port) == 0 and int(self.config.query_port) == 0
         self._status_cache_lock = threading.Lock()
         self._status_cache_ts: float = 0.0
@@ -279,6 +287,7 @@ class ChimeraDaemon:
         self._phantom_srv: PhantomTunnelServer | None = None
         self._phantom_client: PhantomTunnelClient | None = None
         self._httpd: _ThreadingControlServer | None = None
+        self._http_acceptor: ManagedHttpListeners | None = None
         self._threads: list[threading.Thread] = []
         self.http_addr: tuple[str, int] = ("127.0.0.1", 0)
         self.platform = PlatformSubstrate(self)
@@ -295,6 +304,9 @@ class ChimeraDaemon:
                     self._omega_spine = OmegaSpineRuntime(
                         ops_dir=self.ops_dir,
                         ephemeral=self._ephemeral_mode,
+                        on_activity=self.platform.evidence.activity_observer(
+                            self.config.node_name, synthetic=self._ephemeral_mode
+                        ),
                     )
         return self._omega_spine
 
@@ -542,7 +554,34 @@ class ChimeraDaemon:
                 self._v9_handoff = WorkspaceHandOffManager(max_tasks=64)
             return self._v9_handoff
 
-    def start(self) -> "ChimeraDaemon":
+    def start(self, *, standby_http: bool = False, phantom_readers=None,
+              resume_phantom=None) -> "ChimeraDaemon":
+        """Start services, optionally holding an inherited HTTP anchor for a local manager."""
+        if phantom_readers is None:
+            if resume_phantom is not None:
+                raise ValueError("restoring a PHANTOM session requires a reader ownership barrier")
+            return self._start_services(standby_http, None, None)
+        if not (standby_http and self.config.role == "server"):
+            raise ValueError("managed PHANTOM readers require server-mode socket activation")
+        from .listener_activation import ServiceReaderStartup
+
+        startup = ServiceReaderStartup()
+        with startup.during_construction(), phantom_readers.freeze():
+            try:
+                return self._start_services(standby_http, phantom_readers, resume_phantom, startup=startup)
+            except BaseException:
+                # Let waiting threads exit without reading from the supervisor's sockets.
+                startup.decide(False)
+                phantom_readers.retire()
+                raise
+
+    def _start_services(self, standby_http, phantom_readers, resume_phantom, *, startup=None) -> "ChimeraDaemon":
+        host_b, port_b = self.config.dashboard_bind.rsplit(":", 1)
+        if standby_http:
+            managed = (sys.platform.startswith("linux") and os.environ.get("LISTEN_PID") == str(os.getpid())
+                       and os.environ.get("LISTEN_FDS") and 0 < int(port_b) <= 65535)
+            if not managed:
+                raise ValueError("HTTP standby requires service-manager activation on a fixed port")
         ephemeral_mode = int(self.config.beam_port) == 0 and int(self.config.query_port) == 0
 
         # 1) Start persistent BeamServer (supporting kind=3 Merkle patches)
@@ -611,13 +650,12 @@ class ChimeraDaemon:
                     except Exception:
                         break
 
-            th_imm = threading.Thread(target=_drain_immortal, daemon=True)
+            th_imm = service_reader_thread(_drain_immortal)
             th_imm.start()
             self._threads.append(th_imm)
 
         # 5) Start HTTP Control Cockpit
         daemon_ref = self
-        host_b, port_b = self.config.dashboard_bind.rsplit(":", 1)
         host_b = host_b.strip("[]") or "127.0.0.1"
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -785,6 +823,55 @@ class ChimeraDaemon:
                         st_p["has_blocking_errors"] = daemon_ref.omega_spine.precog.has_blocking_errors(cid, repo_q)
                         st_p["blocking_errors"] = daemon_ref.omega_spine.precog.get_blocking_errors(cid, repo_q)
                     self._send_json(200, st_p)
+                    return
+                if parsed.path == "/v1/omega/mnemosyne/status":
+                    mn = daemon_ref.omega_spine.mnemosyne
+                    if mn is None:
+                        self._send_json(503, {"ok": False, "error": "mnemosyne_cortex_unavailable"})
+                    else:
+                        self._send_json(200, mn.status())
+                    return
+                if parsed.path == "/v1/omega/mnemosyne/genesis":
+                    mn = daemon_ref.omega_spine.mnemosyne
+                    if mn is None:
+                        self._send_json(503, {"ok": False, "error": "mnemosyne_cortex_unavailable"})
+                    else:
+                        qs = urllib.parse.parse_qs(parsed.query)
+                        repo_q = (qs.get("repo") or [""])[0].strip()
+                        try:
+                            max_chars = max(128, min(16000, int((qs.get("max_chars") or ["2400"])[0])))
+                        except ValueError:
+                            max_chars = 2400
+                        self._send_json(200, mn.build_genesis_capsule(repo_q, max_chars=max_chars))
+                    return
+                if parsed.path == "/v1/omega/guard/status":
+                    gd = daemon_ref.omega_spine.guard
+                    if gd is None:
+                        self._send_json(503, {"ok": False, "error": "guard_evolver_unavailable"})
+                    else:
+                        self._send_json(200, gd.status())
+                    return
+                if parsed.path == "/v1/omega/exocortex/status":
+                    self._send_json(200, daemon_ref.omega_spine.exocortex_status())
+                    return
+                if parsed.path == "/v1/omega/synapse/status":
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    admin_u = (qs.get("tquota_admin_url") or [""])[0].strip() or None
+                    self._send_json(200, daemon_ref.omega_spine.hyper_synapse.thermal_status(tquota_admin_url=admin_u))
+                    return
+                if parsed.path == "/v1/omega/prometheus/status":
+                    self._send_json(200, daemon_ref.omega_spine.prometheus_zero.status())
+                    return
+                if parsed.path == "/v1/omega/singularity/status":
+                    self._send_json(200, daemon_ref.omega_spine.singularity_zero.status())
+                    return
+                if parsed.path == "/v1/omega/singularity/reflex":
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    repo_arg = (qs.get("repo") or [""])[0].strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                    self._send_json(200, daemon_ref.omega_spine.singularity_zero.reflex_audit(repo_arg))
+                    return
+                if parsed.path == "/v1/omega/darwin/status":
+                    self._send_json(200, daemon_ref.omega_spine.darwin.status())
                     return
                 if parsed.path == "/v1/omega/status":
                     plat_res = daemon_ref.platform.handle_get(parsed, self.headers)
@@ -1410,8 +1497,14 @@ class ChimeraDaemon:
                         return
                     self._send_json(code, resp_obj, extra_headers=hdrs)
                     return
-                if parsed.path.startswith("/v1/hook/"):
-                    event_name = parsed.path[len("/v1/hook/"):].strip("/")
+                if parsed.path.startswith("/v1/hook/") or parsed.path.startswith("/v1/omega/hooks/"):
+                    is_antigravity_wire = parsed.path.startswith("/v1/hook/")
+                    prefix = "/v1/hook/" if is_antigravity_wire else "/v1/omega/hooks/"
+                    event_name = parsed.path[len(prefix):].strip("/")
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    strict_wire = is_antigravity_wire and (qs.get("verbose", ["0"])[0] != "1")
+                    if not is_antigravity_wire and qs.get("strict", ["0"])[0] == "1":
+                        strict_wire = True
                     try:
                         raw_hk = self._read_body()
                         hk_body = json.loads(raw_hk.decode("utf-8")) if raw_hk.strip() else {}
@@ -1419,9 +1512,377 @@ class ChimeraDaemon:
                             hk_body = {}
                     except Exception:
                         hk_body = {}
-                    hk_res = daemon_ref.omega_spine.hooks.handle_event(event_name, hk_body)
+                    hk_res = daemon_ref.omega_spine.hooks.handle_event(
+                        event_name,
+                        hk_body,
+                        strict_wire=strict_wire,
+                    )
                     code = 404 if (isinstance(hk_res, dict) and str(hk_res.get("error", "")).startswith("unknown_hook_event:")) else 200
                     self._send_json(code, hk_res)
+                    return
+                if parsed.path == "/v1/omega/speculate":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or body.get("workspace") or body.get("cwd") or "").strip()
+                        if not repo_arg:
+                            cid_q = str(body.get("conversation_id") or body.get("conversationId") or "").strip() or None
+                            repo_arg = daemon_ref.omega_spine.sessions.get_workspace(cid_q) or ""
+                        paths_arg = body.get("paths")
+                        if paths_arg is None:
+                            paths_arg = body.get("files") or []
+                        syms_arg = body.get("symbols")
+                        if syms_arg is None:
+                            syms_arg = body.get("hints") or []
+                        res = daemon_ref.omega_spine.ingest_speculation(
+                            repo_arg,
+                            paths=list(paths_arg) if isinstance(paths_arg, list) else [],
+                            symbols=list(syms_arg) if isinstance(syms_arg, list) else [],
+                            sync=bool(body.get("sync", False)),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path in (
+                    "/v1/omega/mnemosyne/record",
+                    "/v1/omega/mnemosyne/excavate",
+                    "/v1/omega/mnemosyne/regret",
+                ):
+                    mn = daemon_ref.omega_spine.mnemosyne
+                    if mn is None:
+                        self._send_json(503, {"ok": False, "error": "mnemosyne_cortex_unavailable"})
+                        return
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        if parsed.path.endswith("/record"):
+                            tier = str(body.get("tier") or "").strip()
+                            repo_arg = str(body.get("repo") or "").strip()
+                            content = str(body.get("content") or "").strip()
+                            if not tier or not content:
+                                self._send_json(400, {"ok": False, "error": "tier and content are required"})
+                                return
+                            res = mn.record_memory(
+                                tier,
+                                repo_arg,
+                                content,
+                                rationale=str(body.get("rationale") or ""),
+                                file_path=str(body.get("file_path") or ""),
+                                symbol=str(body.get("symbol") or ""),
+                                symbol_sha256=str(body.get("symbol_sha256") or ""),
+                                source=str(body.get("source") or "http"),
+                                pinned=body.get("pinned"),
+                                supersedes_id=body.get("supersedes_id"),
+                                tags=list(body["tags"]) if isinstance(body.get("tags"), list) else None,
+                            )
+                        elif parsed.path.endswith("/excavate"):
+                            from .omega_spine.hook_router import discover_default_brain_dir
+
+                            brain_dir = str(body.get("brain_dir") or "").strip() or discover_default_brain_dir()
+                            if not brain_dir:
+                                self._send_json(400, {"ok": False, "error": "brain_dir is required"})
+                                return
+                            legacy_dir = body.get("legacy_chimera_dir")
+                            if legacy_dir is None:
+                                legacy_dir = str(Path.home() / ".chimera")
+                            res = mn.excavate_transcripts(
+                                brain_dir,
+                                legacy_chimera_dir=legacy_dir or None,
+                                limit=max(1, min(1000, int(body.get("limit") or 200))),
+                            )
+                        else:
+                            mem_id = str(body.get("memory_id") or "").strip()
+                            outcome = str(body.get("outcome") or "").strip()
+                            if not mem_id or not outcome:
+                                self._send_json(400, {"ok": False, "error": "memory_id and outcome are required"})
+                                return
+                            res = mn.record_memory_regret(
+                                mem_id,
+                                outcome,
+                                delta_score=float(body.get("delta_score") or 0.0),
+                                note=str(body.get("note") or ""),
+                            )
+                        self._send_json(200 if (not isinstance(res, dict) or res.get("ok", True)) else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/guard/cycle":
+                    gd = daemon_ref.omega_spine.guard
+                    if gd is None:
+                        self._send_json(503, {"ok": False, "error": "guard_evolver_unavailable"})
+                        return
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        tquota_reqs = body.get("tquota_requests") if isinstance(body.get("tquota_requests"), list) else []
+                        omega_st = (
+                            body.get("omega_status")
+                            if isinstance(body.get("omega_status"), dict)
+                            else daemon_ref.omega_spine.exocortex_status()
+                        )
+                        res = gd.run_shadow_cycle(
+                            tquota_reqs,
+                            omega_st,
+                            codex_endpoint=body.get("codex_endpoint") or None,
+                            use_codex_arena=bool(body.get("use_codex_arena", False)),
+                        )
+                        self._send_json(200 if (not isinstance(res, dict) or res.get("ok", True)) else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/synapse/pipeline":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip()
+                        if not repo_arg:
+                            cid_q = str(body.get("conversation_id") or "").strip() or None
+                            repo_arg = daemon_ref.omega_spine.sessions.get_workspace(cid_q) or ""
+                        res = daemon_ref.omega_spine.hyper_synapse.run_pipeline(
+                            repo_arg,
+                            list(body.get("steps") or []),
+                            conversation_id=str(body.get("conversation_id") or ""),
+                            agent_id=str(body.get("agent_id") or "hyper-synapse"),
+                            max_result_bytes=int(body.get("max_result_bytes") or 2560),
+                            on_fail=str(body.get("on_fail") or "stop"),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/synapse/codex_hand":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip()
+                        if not repo_arg:
+                            cid_q = str(body.get("conversation_id") or "").strip() or None
+                            repo_arg = daemon_ref.omega_spine.sessions.get_workspace(cid_q) or ""
+                        res = daemon_ref.omega_spine.hyper_synapse.codex_hand(
+                            repo_arg,
+                            str(body.get("task") or ""),
+                            mode=str(body.get("mode") or "scout"),
+                            files=list(body.get("files") or []),
+                            symbols=list(body.get("symbols") or []),
+                            relay_url=str(body.get("relay_url") or "").strip() or None,
+                            target_model=str(body.get("target_model") or "gpt-6-luna"),
+                            auth_token=str(body.get("auth_token") or ""),
+                            timeout_s=float(body.get("timeout_s") or 20.0),
+                            conversation_id=str(body.get("conversation_id") or ""),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/synapse/auto_scout":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip()
+                        if not repo_arg:
+                            cid_q = str(body.get("conversation_id") or "").strip() or None
+                            repo_arg = daemon_ref.omega_spine.sessions.get_workspace(cid_q) or ""
+                        res = daemon_ref.omega_spine.hyper_synapse.auto_scout(
+                            repo_arg,
+                            list(body.get("files") or []),
+                            str(body.get("task") or ""),
+                            symbols=list(body.get("symbols") or []),
+                            min_files=int(body.get("min_files") or 4),
+                            relay_url=str(body.get("relay_url") or "").strip() or None,
+                            tquota_admin_url=str(body.get("tquota_admin_url") or "").strip() or None,
+                            target_model=str(body.get("target_model") or "gpt-6-luna"),
+                            timeout_s=float(body.get("timeout_s") or 20.0),
+                            conversation_id=str(body.get("conversation_id") or ""),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/synapse/verify_shadow":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip()
+                        if not repo_arg:
+                            cid_q = str(body.get("conversation_id") or "").strip() or None
+                            repo_arg = daemon_ref.omega_spine.sessions.get_workspace(cid_q) or ""
+                        res = daemon_ref.omega_spine.hyper_synapse.verify_shadow(
+                            repo_arg,
+                            str(body.get("error_log") or body.get("content") or ""),
+                            changed_files=list(body.get("changed_files") or body.get("files") or []),
+                            min_log_chars=int(body.get("min_log_chars") or 4000),
+                            relay_url=str(body.get("relay_url") or "").strip() or None,
+                            tquota_admin_url=str(body.get("tquota_admin_url") or "").strip() or None,
+                            target_model=str(body.get("target_model") or "gpt-6-luna"),
+                            timeout_s=float(body.get("timeout_s") or 20.0),
+                            conversation_id=str(body.get("conversation_id") or ""),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/prometheus/distill":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                        res = daemon_ref.omega_spine.prometheus_zero.distill_failure_log(
+                            repo_arg, str(body.get("error_log") or body.get("log") or ""),
+                            max_chars=int(body.get("max_chars") or 1400),
+                            traceback_lines=int(body.get("traceback_lines") or 16),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/prometheus/precog":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                        res = daemon_ref.omega_spine.prometheus_zero.build_precog_bundle(
+                            repo_arg, list(body.get("paths") or body.get("files") or []),
+                            symbols=list(body.get("symbols") or []),
+                            max_chars=int(body.get("max_chars") or 1200),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/prometheus/hologram":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                        res = daemon_ref.omega_spine.prometheus_zero.build_hologram_turn0_pack(
+                            repo_arg, str(body.get("prompt") or body.get("query") or ""),
+                            max_chars=int(body.get("max_chars") or 2400),
+                            max_files=int(body.get("max_files") or 4),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/prometheus/superposition":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                        res = daemon_ref.omega_spine.prometheus_zero.run_superposition_tournament(
+                            repo_arg, list(body.get("candidates") or []),
+                            body.get("verify_cmd") or body.get("cmd") or "",
+                            timeout_s=float(body.get("timeout_s") or 45.0),
+                            auto_commit=bool(body.get("auto_commit", True)),
+                            task_note=str(body.get("task_note") or ""),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/singularity/crystal":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                        if str(body.get("action") or "").strip().lower() == "recall":
+                            res = daemon_ref.omega_spine.singularity_zero.recall_crystal(
+                                repo_arg, exclude_session_id=str(body.get("exclude_session_id") or body.get("session_id") or "")
+                            )
+                        else:
+                            res = daemon_ref.omega_spine.singularity_zero.publish_crystal(
+                                repo_arg,
+                                session_id=str(body.get("session_id") or ""),
+                                crystal_text=str(body.get("crystal_text") or body.get("text") or ""),
+                                files=list(body.get("files") or []),
+                                symbols=list(body.get("symbols") or []),
+                            )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/singularity/materialize":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                        if str(body.get("action") or "").strip().lower() == "pop":
+                            res = daemon_ref.omega_spine.singularity_zero.pop_eagle_stash(
+                                repo_arg, str(body.get("session_id") or "default")
+                            )
+                        else:
+                            res = daemon_ref.omega_spine.singularity_zero.materialize_eagle_stash(
+                                repo_arg,
+                                str(body.get("session_id") or "default"),
+                                list(body.get("paths") or body.get("files") or []),
+                                symbols=list(body.get("symbols") or []),
+                                max_chars=int(body.get("max_chars") or 1100),
+                            )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/singularity/presolve":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                        res = daemon_ref.omega_spine.singularity_zero.cerebellum_presolve(
+                            repo_arg,
+                            str(body.get("task") or body.get("prompt") or body.get("query") or ""),
+                            paths=list(body.get("paths") or body.get("files") or []),
+                            error_log=str(body.get("error_log") or ""),
+                            tier1_url=str(body.get("tier1_url") or "").strip() or None,
+                            model=str(body.get("model") or "").strip() or None,
+                            max_chars=int(body.get("max_chars") or 1800),
+                            timeout_s=float(body.get("timeout_s") or 8.0),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/darwin/evolve":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        res = daemon_ref.omega_spine.darwin.evolve_cycle(
+                            observed_metrics=body.get("observed_metrics") if isinstance(body.get("observed_metrics"), dict) else None,
+                            tquota_admin_url=str(body.get("tquota_admin_url") or "").strip() or None,
+                            push_policy=bool(body.get("push_policy", True)),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
                     return
                 if parsed.path == "/v1/omega/cage":
                     try:
@@ -2221,6 +2682,7 @@ class ChimeraDaemon:
                             daemon_ref._phantom_client = PhantomTunnelClient(
                                 peer_http_base=daemon_ref.peer_http_base(),
                                 peer_udp_ip=peer_ip,
+                                peer_egress=daemon_ref.platform.egress.peer_ingress,
                                 peer_fallback_port=int(daemon_ref.config.phantom_fallback_port),
                                 forwards={
                                     int(daemon_ref.config.phantom_ssh_port): 22,
@@ -3331,9 +3793,19 @@ class ChimeraDaemon:
             def log_message(self, *_args: object) -> None:
                 pass
 
-        self._httpd = _ThreadingControlServer((host_b, int(port_b)), Handler)
+        address = host_b, int(port_b)
+        if standby_http:
+            from .http_handoff import ManagedHttpListeners
+
+            self._http_acceptor = ManagedHttpListeners(phantom_readers, startup=startup)
+            self._httpd = self._http_acceptor.bind("anchor", _ThreadingControlServer, address, Handler)
+        else:
+            self._httpd = http_listener(_ThreadingControlServer, address, Handler)
         self.http_addr = self._httpd.server_address[:2]
-        self.platform.start()
+        if phantom_readers is None:
+            self.platform.start()
+        else:
+            self.platform.start(managed_http=self._http_acceptor)
 
         if int(self.config.warp_port) >= 0:
             self._warp_srv = WarpServer(
@@ -3360,7 +3832,17 @@ class ChimeraDaemon:
             fallback_port=fb_port,
             allowed_forward_ports=list(self.config.phantom_allowed_ports) + [int(self.http_addr[1]), egress_port],
             reverse_forwards=rev_fwds,
-        ).start()
+            shared_reverse_listeners=standby_http,
+            peer_egress=self.platform.egress.peer_ingress,
+            parking=phantom_readers,
+        )
+        if resume_phantom is not None:
+            # Restore before exposing the inherited anchor or admitting new offers.
+            from .phantom_parking import restore_session
+
+            record, sockets = resume_phantom
+            restore_session(self._phantom_srv, record, sockets, frozen=True)
+        self._phantom_srv.start()
 
         if bool(self.config.phantom_enabled) and self.config.role == "controller" and self.config.peer_ipv4:
             ph_forwards: dict[int, int] = {
@@ -3376,6 +3858,7 @@ class ChimeraDaemon:
             self._phantom_client = PhantomTunnelClient(
                 peer_http_base=self.peer_http_base(),
                 peer_udp_ip=self.config.peer_ipv4,
+                peer_egress=self.platform.egress.peer_ingress,
                 peer_fallback_port=int(self.config.phantom_fallback_port),
                 forwards=ph_forwards,
                 local_test_mode=False,
@@ -3412,11 +3895,14 @@ class ChimeraDaemon:
             ).start()
             self.config.edge_proxy_port = self._local_edge_proxy.addr[1]
 
-        t_http = threading.Thread(target=self._httpd.serve_forever, daemon=True)
-        t_sched = threading.Thread(target=self._scheduler_loop, daemon=True)
-        t_http.start()
+        verify_all_claimed()
+        if not standby_http:
+            t_http = threading.Thread(target=self._httpd.serve_forever, daemon=True)
+            t_http.start()
+            self._threads.append(t_http)
+        t_sched = service_reader_thread(self._scheduler_loop)
         t_sched.start()
-        self._threads.extend([t_http, t_sched])
+        self._threads.append(t_sched)
         self.trinity.refresh_async(ttl_s=0.0)
         gc.collect()
         zw = get_zero_weight_status()
@@ -3426,6 +3912,31 @@ class ChimeraDaemon:
             f"v9.0 Started on http://{self.http_addr[0]}:{self.http_addr[1]} | RAM={zw['daemon_ram_mb']}MB | Beam={self.config.beam_port} EdgeProxy={self.config.edge_proxy_port} PhantomFB={self._phantom_srv.fallback_port}",
         )
         return self
+
+    def set_http_accepting(self, accepting: bool) -> None:
+        """Enable or pause the HTTP listeners owned by this generation."""
+        if self._http_acceptor is None:
+            raise RuntimeError("daemon was started without a managed HTTP anchor")
+        self._http_acceptor.set_accepting(accepting)
+
+    @contextmanager
+    def pause_for_handoff(self):
+        """Hold HTTP admission, maintenance and durable jobs during a private ownership decision."""
+        from .phantom_parking import TransportBusy
+
+        if self._http_acceptor is None:
+            raise RuntimeError("daemon was started without managed HTTP listeners")
+        with self._http_acceptor.quiesce() as readers, ExitStack() as holds:
+            for lock, activity in ((self._scheduler_lock, "scheduler"), (self._run_lock, "maintenance cycle")):
+                if not lock.acquire(blocking=False):
+                    raise TransportBusy(f"the {activity} is active")
+                holds.callback(lock.release)
+            with self.platform.jobs.hold_if_idle():
+                try:
+                    yield
+                finally:
+                    if readers.retired:
+                        self._stop.set()
 
     def phantom_status(self) -> dict[str, Any]:
         return {
@@ -3480,6 +3991,8 @@ class ChimeraDaemon:
 
     def run_cycle(self, trigger: str = "manual") -> dict[str, Any]:
         with self._run_lock:
+            if self._stop.is_set():
+                raise RuntimeError("the daemon is stopping")
             res = run_daily_autopilot(
                 self.config, self.store, trigger=trigger, ops_dir=self.ops_dir
             )
@@ -3507,95 +4020,129 @@ class ChimeraDaemon:
             pass
 
     def _scheduler_loop(self) -> None:
-        if self.auto_seed_on_empty:
-            st = self.store.get_dashboard_state(limit=1)
-            if st["total_runs"] == 0 and not self._stop.wait(timeout=1.5):
-                try:
-                    self.run_cycle(trigger="startup_seed")
-                except Exception:
-                    pass
+        with self._scheduler_lock:
+            if self._stop.is_set():
+                return
+            if self.auto_seed_on_empty:
+                st = self.store.get_dashboard_state(limit=1)
+                if st["total_runs"] == 0 and not self._stop.wait(timeout=1.5):
+                    try:
+                        self.run_cycle(trigger="startup_seed")
+                    except Exception:
+                        pass
 
-        is_persistent = not self._ephemeral_mode
-        last_sentinel = 0.0
-        last_hippocampus = 0.0
-        if is_persistent and (self.config.role == "server" or self.config.search_roots):
-            try:
-                if self.config.search_roots:
-                    self.code_search.incremental_index([Path(p) for p in self.config.search_roots])
-                if self.config.role == "server":
-                    self.sentinel.scan(self.config, on_spike_callback=self._handle_sentinel_spike)
-                    last_sentinel = time.monotonic()
-                self.invalidate_status_cache()
-            except Exception as exc:
-                self.store.log_event("ERROR", "HYPEROS_INIT", str(exc))
+            is_persistent = not self._ephemeral_mode
+            last_sentinel = 0.0
+            last_hippocampus = 0.0
+            if is_persistent and (self.config.role == "server" or self.config.search_roots):
+                try:
+                    if self.config.search_roots:
+                        self.code_search.incremental_index([Path(p) for p in self.config.search_roots])
+                    if self.config.role == "server":
+                        self.sentinel.scan(self.config, on_spike_callback=self._handle_sentinel_spike)
+                        last_sentinel = time.monotonic()
+                    self.invalidate_status_cache()
+                except Exception as exc:
+                    self.store.log_event("ERROR", "HYPEROS_INIT", str(exc))
 
         sent_iv = max(60, int(getattr(self.config, "sentinel_interval_s", 300)))
         while not self._stop.wait(timeout=15.0):
+            with self._scheduler_lock:
+                if self._stop.is_set():
+                    return
+                try:
+                    now_m = time.monotonic()
+                    now_hm = datetime.now().astimezone().strftime("%H:%M")
+                    if now_hm >= self.config.daily_time and not self.store.has_daily_run_today():
+                        self.run_cycle(trigger="daemon_daily")
+                    if is_persistent:
+                        zw = get_zero_weight_status()
+                        ph = self.phantom_status()
+                        cli_st = ph.get("client") if isinstance(ph.get("client"), dict) else {}
+                        tr_snap = self.trinity.snapshot(refresh=False)
+                        self.overmind.flight_recorder.record_sample(
+                            {
+                                "daemon_ram_mb": zw.get("daemon_ram_mb"),
+                                "host_free_ram_gb": zw.get("host_free_ram_gb"),
+                                "phantom_mode": cli_st.get("mode", "SERVER" if not cli_st else "DISCONNECTED"),
+                                "phantom_rtt_ms": cli_st.get("direct_rtt_ms", 0.0),
+                                "tx_bytes": cli_st.get("tx_bytes", 0),
+                                "phantom_conns": cli_st.get("active_conns", 0),
+                                "tquota_gossip_errors": (tr_snap.get("tquota") or {}).get("gossip_errors", 0),
+                                "tquota_burn_pct_hr": (tr_snap.get("kill_switch") or {}).get("quota_burn_rate_pct_hr", 0.0),
+                            }
+                        )
+                        if last_hippocampus == 0.0 or (now_m - last_hippocampus) >= 600.0:
+                            last_hippocampus = now_m
+                            tq_url = str(getattr(self.config, "tquota_admin_url", "http://127.0.0.1:12504"))
+                            self.vsa_memory.ingest_tquota_thought_briefs(tq_url, limit=300)
+                            peer_base = self.active_edge_peer_base()
+                            if peer_base:
+                                _http_post_json(f"{peer_base}/api/overmind/state", self.overmind.crdt.snapshot(), timeout_s=1.5)
+                                try:
+                                    with urllib.request.urlopen(
+                                        urllib.request.Request(
+                                            f"http://127.0.0.1:{self.http_addr[1]}/api/vsa/sync-peer",
+                                            data=json.dumps({"peer_base": peer_base, "bidirectional": True}).encode("utf-8"),
+                                            headers={"Content-Type": "application/json"},
+                                            method="POST",
+                                        ),
+                                        timeout=4.0,
+                                    ) as _sr:
+                                        _sr.read(64)
+                                except Exception:
+                                    pass
+                            self._trim_daemon_memory(aggressive=False)
+                        if float(zw.get("daemon_ram_mb") or 0.0) >= 55.0:
+                            self._trim_daemon_memory(aggressive=float(zw.get("daemon_ram_mb") or 0.0) >= 65.0)
+                    if is_persistent and self.config.role == "server":
+                        if (now_m - last_sentinel) >= sent_iv:
+                            self.sentinel.scan(self.config, on_spike_callback=self._handle_sentinel_spike)
+                            last_sentinel = now_m
+                            self.invalidate_status_cache()
+                except Exception as exc:
+                    self.store.log_event("ERROR", "SCHEDULER", str(exc))
+
+    @staticmethod
+    def _trim_daemon_memory(*, aggressive: bool = False) -> None:
+        # Law 2 + Law 7: Trim loaded X-Ray caches without importing unloaded modules,
+        # then release unused allocator pages back to the OS on both Linux and Windows.
+        try:
+            xray_mod = sys.modules.get("chimera_tp.omega_spine.csharp_xray")
+            if xray_mod is not None and hasattr(xray_mod, "trim_xray_caches"):
+                xray_mod.trim_xray_caches(force=aggressive)
+        except Exception:
+            pass
+        gc.collect()
+        if os.name == "posix":
+            import ctypes
             try:
-                now_m = time.monotonic()
-                now_hm = datetime.now().astimezone().strftime("%H:%M")
-                if now_hm >= self.config.daily_time and not self.store.has_daily_run_today():
-                    self.run_cycle(trigger="daemon_daily")
-                if is_persistent:
-                    zw = get_zero_weight_status()
-                    ph = self.phantom_status()
-                    cli_st = ph.get("client") if isinstance(ph.get("client"), dict) else {}
-                    tr_snap = self.trinity.snapshot(refresh=False)
-                    self.overmind.flight_recorder.record_sample(
-                        {
-                            "daemon_ram_mb": zw.get("daemon_ram_mb"),
-                            "host_free_ram_gb": zw.get("host_free_ram_gb"),
-                            "phantom_mode": cli_st.get("mode", "SERVER" if not cli_st else "DISCONNECTED"),
-                            "phantom_rtt_ms": cli_st.get("direct_rtt_ms", 0.0),
-                            "tx_bytes": cli_st.get("tx_bytes", 0),
-                            "phantom_conns": cli_st.get("active_conns", 0),
-                            "tquota_gossip_errors": (tr_snap.get("tquota") or {}).get("gossip_errors", 0),
-                            "tquota_burn_pct_hr": (tr_snap.get("kill_switch") or {}).get("quota_burn_rate_pct_hr", 0.0),
-                        }
-                    )
-                    if last_hippocampus == 0.0 or (now_m - last_hippocampus) >= 600.0:
-                        last_hippocampus = now_m
-                        tq_url = str(getattr(self.config, "tquota_admin_url", "http://127.0.0.1:12504"))
-                        self.vsa_memory.ingest_tquota_thought_briefs(tq_url, limit=300)
-                        peer_base = self.active_edge_peer_base()
-                        if peer_base:
-                            _http_post_json(f"{peer_base}/api/overmind/state", self.overmind.crdt.snapshot(), timeout_s=1.5)
-                            try:
-                                with urllib.request.urlopen(
-                                    urllib.request.Request(
-                                        f"http://127.0.0.1:{self.http_addr[1]}/api/vsa/sync-peer",
-                                        data=json.dumps({"peer_base": peer_base, "bidirectional": True}).encode("utf-8"),
-                                        headers={"Content-Type": "application/json"},
-                                        method="POST",
-                                    ),
-                                    timeout=4.0,
-                                ) as _sr:
-                                    _sr.read(64)
-                            except Exception:
-                                pass
-                        gc.collect()
-                        if os.name == "posix":
-                            # After this ten-minute batch, let glibc return free
-                            # allocator pages to the OS. Other allocators can skip it.
-                            import ctypes
-                            try:
-                                trim = ctypes.CDLL(None).malloc_trim
-                            except (AttributeError, OSError):
-                                pass
-                            else:
-                                trim.argtypes = [ctypes.c_size_t]
-                                trim.restype = ctypes.c_int
-                                trim(0)
-                if is_persistent and self.config.role == "server":
-                    if (now_m - last_sentinel) >= sent_iv:
-                        self.sentinel.scan(self.config, on_spike_callback=self._handle_sentinel_spike)
-                        last_sentinel = now_m
-                        self.invalidate_status_cache()
-            except Exception as exc:
-                self.store.log_event("ERROR", "SCHEDULER", str(exc))
+                trim = ctypes.CDLL(None).malloc_trim
+            except (AttributeError, OSError):
+                pass
+            else:
+                trim.argtypes = [ctypes.c_size_t]
+                trim.restype = ctypes.c_int
+                trim(0)
+        elif os.name == "nt":
+            import ctypes
+            try:
+                k32 = ctypes.windll.kernel32
+                k32.GetCurrentProcess.restype = ctypes.c_void_p
+                hproc = k32.GetCurrentProcess()
+                empty_ws = getattr(k32, "K32EmptyWorkingSet", None)
+                if empty_ws is None:
+                    empty_ws = ctypes.windll.psapi.EmptyWorkingSet
+                empty_ws.argtypes = [ctypes.c_void_p]
+                empty_ws.restype = ctypes.c_int
+                empty_ws(hproc)
+            except Exception:
+                pass
 
     def close(self) -> None:
         self._stop.set()
+        if self._http_acceptor is not None:
+            self._http_acceptor.close()
         if self._omega_spine is not None:
             self._omega_spine.close()
         self.platform.close()
@@ -3607,7 +4154,8 @@ class ChimeraDaemon:
             self._local_edge_proxy.close()
         self.ghost_pty.close_all()
         if self._httpd is not None:
-            self._httpd.shutdown()
+            if self._http_acceptor is None:
+                self._httpd.shutdown()
             self._httpd.server_close()
         for srv in (
             self._warp_srv,

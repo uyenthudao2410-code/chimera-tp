@@ -1,0 +1,580 @@
+{
+  "schema": "chimera.capacity.shared-listeners.v1",
+  "recorded_through_utc": "2026-11-27T23:57:30.243875+00:00",
+  "status": "shadow",
+  "full_capacity_verified": false,
+  "previous": {
+    "path": "tasks/capacity_acceptance_aether_e9b03bd21b54.json",
+    "sha256": "fde6630f07abd1c93ead0c831ebd3e5ff7e4de58ce4e4d6d2f21a3ca07b39a1a"
+  },
+  "workspace": {
+    "branch": "codex/workstation-integration-20261127",
+    "head": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+    "version": "18.0.0",
+    "files": {
+      "native/chimera_core/c_linux/chimera_spine.c": {
+        "sha256": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+        "bytes": 30309
+      },
+      "scripts/measure_linux_phantom_handoff.py": {
+        "sha256": "a2a4bd7c8aed073d1c29ae7288b04d043a52439461d7c8586a884102540ec6f4",
+        "bytes": 19275
+      },
+      "scripts/measure_linux_shared_listeners.py": {
+        "sha256": "05c1e07d0465382f03acb6807eeb9578fe8228db49b135ba323e836cfa1931de",
+        "bytes": 10074
+      },
+      "tests/test_listener_activation.py": {
+        "sha256": "a73884c3e5da53b72abab8961e6adbd4c0c2f43724f63059c2e0ac882b7505ec",
+        "bytes": 14055
+      },
+      "tests/test_hyper.py": {
+        "sha256": "01f1276403b79fd3dbd44d59d3d5360109401f024c72403ecba79c195b066293",
+        "bytes": 19747
+      },
+      "chimera_tp/listener_activation.py": {
+        "sha256": "58544d86911384d06dd8385f8aa2a6b91947eb3cc7dd627ede71c8920ac7f05c",
+        "bytes": 8057
+      },
+      "chimera_tp/dashboard.py": {
+        "sha256": "487ce5d6a3f860bec562a7412a8a294fd04b9c1b4659d5b751c4ddde8b4fb7e4",
+        "bytes": 213170
+      },
+      "chimera_tp/phantom_tunnel.py": {
+        "sha256": "384f187fe32f3293780dff124b4dc692bdf0338ff183b32b3a974c8b2079a56b",
+        "bytes": 68220
+      },
+      "chimera_tp/hyper_wire.py": {
+        "sha256": "443da6d0208dc647738760decd8a1de28e524bcbe1371c86748d166d015cec8d",
+        "bytes": 64647
+      }
+    }
+  },
+  "scope": {
+    "nodes": "private loopback fixture on svhome using two generations and one set of fixed descriptors",
+    "kernel_ownership": "all five TCP and all eight fixed UDP sockets at native standby, warm overlap and retirement",
+    "functional_traffic": [
+      "PHANTOM direct forward application streams",
+      "reverse_http through the direct session",
+      "shared HTTP beacon and keep-alive",
+      "Egress GET to the shared anchor",
+      "IPv4 and IPv6 RPC"
+    ],
+    "untested_during_overlap": [
+      "established fallback UDP sessions",
+      "stateful Beam, Immortal, Warp, Query transfers",
+      "data through reverse_tquota and reverse_egress listeners",
+      "migration from the production unit without inherited descriptors",
+      "a native resident transport after the Python exec"
+    ]
+  },
+  "baseline": {
+    "timeout": {
+      "attempt": "eaa07e9abb974a96b71613d472405f8e",
+      "snapshot": "d845dfee9c1c265dee3f62ec2a5d46a9ffd451317197e4672e15cbe096c8c5c8",
+      "exit": 1,
+      "trace": "b-k782qtub/scripts/measure_linux_shared_listeners.py\", line 162, in measure_shared\n    if handoff.stop_process(old) != 0:\n       ~~~~~~~~~~~~~~~~~~~~^^^^^\n  File \"/mnt/chimera-dev/.chimera-jobs-1000/job-k782qtub/scripts/measure_linux_phantom_handoff.py\", line 42, in stop_process\n    return proc.wait(timeout=15)\n           ~~~~~~~~~^^^^^^^^^^^^\n  File \"/usr/lib/python3.14/subprocess.py\", line 1279, in wait\n    return self._wait(timeout=timeout)\n           ~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.14/subprocess.py\", line 2076, in _wait\n    raise TimeoutExpired(self.args, timeout)\nsubprocess.TimeoutExpired: Command '['/usr/bin/python3', '/mnt/chimera-dev/.chimera-jobs-1000/job-k782qtub/tests/test_listener_activation.py', 'control', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16']' timed out after 15 seconds\n"
+    },
+    "repeated": [
+      {
+        "attempt_id": "6568e2c6f8f9487f9b634a8b0e092092",
+        "snapshot": "8bea3f11c8f7627b31327b5bcc57fd8b6632fc5d07d6446dc04e2d0625b9acb8",
+        "exit": 1,
+        "guard": {
+          "completed_samples": 23,
+          "worst_service_p95_ms": {
+            "http://127.0.0.1:9780/.well-known/chimera.json": 120.41116924956441
+          }
+        },
+        "incumbent_exit": 0,
+        "streams": true,
+        "held": {
+          "old_before": {
+            "pid": 232326,
+            "matched": 13
+          },
+          "native_before": {
+            "pid": 232422,
+            "matched": 13
+          },
+          "old_overlap": {
+            "pid": 232326,
+            "matched": 13
+          },
+          "new_overlap": {
+            "pid": 232422,
+            "matched": 13
+          },
+          "survivor": {
+            "pid": 232422,
+            "matched": 13
+          }
+        },
+        "checks": [
+          {
+            "stage": "incumbent",
+            "reverse_http": [
+              12,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              1,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          },
+          {
+            "stage": "standby_without_session",
+            "reverse_http": [
+              5,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              0,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          },
+          {
+            "stage": "promoted_before_new_offer",
+            "reverse_http": [
+              5,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              0,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          },
+          {
+            "stage": "two_direct_sessions",
+            "reverse_http": [
+              12,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              1,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          },
+          {
+            "stage": "rollback",
+            "reverse_http": [
+              12,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              0,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          },
+          {
+            "stage": "retired_incumbent",
+            "reverse_http": [
+              12,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              0,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "attempt_id": "42a04de9ab1d4dde98363ae85b894186",
+        "snapshot": "8bea3f11c8f7627b31327b5bcc57fd8b6632fc5d07d6446dc04e2d0625b9acb8",
+        "exit": 1,
+        "guard": {
+          "completed_samples": 25,
+          "worst_service_p95_ms": {
+            "http://127.0.0.1:9780/.well-known/chimera.json": 53.74762695282698
+          }
+        },
+        "incumbent_exit": 0,
+        "streams": true,
+        "held": {
+          "old_before": {
+            "pid": 233228,
+            "matched": 13
+          },
+          "native_before": {
+            "pid": 233335,
+            "matched": 13
+          },
+          "old_overlap": {
+            "pid": 233228,
+            "matched": 13
+          },
+          "new_overlap": {
+            "pid": 233335,
+            "matched": 13
+          },
+          "survivor": {
+            "pid": 233335,
+            "matched": 13
+          }
+        },
+        "checks": [
+          {
+            "stage": "incumbent",
+            "reverse_http": [
+              12,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              1,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          },
+          {
+            "stage": "standby_without_session",
+            "reverse_http": [
+              5,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              0,
+              1
+            ],
+            "rpc6": [
+              1,
+              1
+            ]
+          },
+          {
+            "stage": "promoted_before_new_offer",
+            "reverse_http": [
+              5,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              0,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          },
+          {
+            "stage": "two_direct_sessions",
+            "reverse_http": [
+              12,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              0,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          },
+          {
+            "stage": "rollback",
+            "reverse_http": [
+              12,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              0,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          },
+          {
+            "stage": "retired_incumbent",
+            "reverse_http": [
+              12,
+              12
+            ],
+            "egress": [
+              1,
+              1
+            ],
+            "rpc4": [
+              0,
+              1
+            ],
+            "rpc6": [
+              0,
+              1
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "build": {
+    "command": "cc -std=c11 -O2 -Wall -Wextra -Werror -pthread native/chimera_core/c_linux/chimera_spine.c -o [private trial directory]/spine",
+    "exit": 0
+  },
+  "verification": {
+    "fixture_command": "python3 -B scripts/measure_linux_phantom_handoff.py --arm shared",
+    "final_trials": 3,
+    "passed_stage_checks": 270,
+    "linux_suite": {
+      "attempt": "4170b81f9e644b04ac6bee9530731552",
+      "snapshot": "c73efb5f33c6c6d9feb6ca78ec52e27cf901be86fadad58e724bc96ae2efcf3a",
+      "command": "env PYTHONPATH=.:tests python3 -B -m unittest -q test_listener_activation.ListenerActivationTest test_linux_spine_streams.NativeStreamTests test_v5_phantom.TestV5Phantom.test_phantom_aead_crypto_and_loopback_multiport_tunnel test_hyper.TestChimeraHyperV1.test_rpc_restarted_clients_receive_their_own_response test_hyper.TestChimeraHyperV1.test_rpc_retains_only_outstanding_requests test_hyper.TestChimeraHyperV1.test_hedged_multipath_racing_reduces_tail_latency test_v2_autopilot.TestChimeraV2Autopilot.test_dual_stack_hedged_rpc_and_active_query_server test_v15_trinity_cortex.TestV15TrinityCortex.test_05_reverse_phantom_bidirectional_loopback_and_vsa_peer_sync",
+      "route": "phantom_ssh",
+      "exit": 1,
+      "stderr": "======================================================================\nFAIL: test_05_reverse_phantom_bidirectional_loopback_and_vsa_peer_sync (test_v15_trinity_cortex.TestV15TrinityCortex.test_05_reverse_phantom_bidirectional_loopback_and_vsa_peer_sync)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/chimera-dev/.chimera-jobs-1000/job-xnvko41c/tests/test_v15_trinity_cortex.py\", line 225, in test_05_reverse_phantom_bidirectional_loopback_and_vsa_peer_sync\n    self.assertLess(len(gzip.compress(packed_html)), 16500)\n    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 17312 not less than 16500\n\n----------------------------------------------------------------------\nRan 15 tests in 18.190s\n\nFAILED (failures=1)\n",
+      "stdout": "{\"first\": \"udp\", \"captured\": 13, \"cold_kib\": 1888, \"active_kib\": 57020, \"first_response_ms\": 1318.4}\n{\"first\": \"egress\", \"captured\": 13, \"cold_kib\": 1888, \"active_kib\": 56848, \"first_response_ms\": 711.5}\n",
+      "guard": {
+        "completed_samples": 36,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 28.782199136912823
+        }
+      }
+    },
+    "windows_suite": {
+      "command": "python -B -m pytest -q tests/test_hyper.py::TestChimeraHyperV1::test_rpc_restarted_clients_receive_their_own_response tests/test_hyper.py::TestChimeraHyperV1::test_rpc_retains_only_outstanding_requests tests/test_sdk_phantom_egress.py",
+      "exit": 0,
+      "stdout": ".........                                                           [100%]\r\n9 passed, 5 subtests passed in 2.39s"
+    },
+    "interop": {
+      "installed_path": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_7fa4b7c97b1c\\chimera_tp\\hyper_wire.py",
+      "installed_sha256": "de3b9d6b7e050ee9633aaad26c2eef282226718b72e3569964ea2ed509d74608",
+      "candidate_sha256": "443da6d0208dc647738760decd8a1de28e524bcbe1371c86748d166d015cec8d",
+      "rows": [
+        {
+          "client": "installed",
+          "server": "candidate",
+          "successful": 16,
+          "requests": 16
+        },
+        {
+          "client": "candidate",
+          "server": "installed",
+          "successful": 16,
+          "requests": 16
+        }
+      ]
+    },
+    "quiescent_reply_count": {
+      "before": {
+        "calls": 80,
+        "quiescent_reply_entries": 62
+      },
+      "after": {
+        "calls": 80,
+        "quiescent_reply_entries": 0
+      }
+    }
+  },
+  "live": {
+    "beacons_and_apps": [
+      {
+        "name": "Windows beacon",
+        "port": 9780,
+        "status": 200,
+        "bytes": 12360,
+        "sha256": "2396ebb41c826601b513823a3601a089790368adaa7f8c8652288aab60c2496d",
+        "node": "win-desktop",
+        "pid": 41808,
+        "version": "18.0.0",
+        "zero_weight": {
+          "daemon_ram_mb": 25.35,
+          "daemon_rss_bytes": 26583040,
+          "daemon_peak_rss_bytes": 83042304,
+          "host_free_ram_gb": 11.94,
+          "host_total_ram_gb": 30.85,
+          "cpu_threads": 12,
+          "ram_budget_mb": 80,
+          "zero_weight_ok": true,
+          "peak_within_budget": true
+        }
+      },
+      {
+        "name": "Linux beacon",
+        "port": 9789,
+        "status": 200,
+        "bytes": 11806,
+        "sha256": "329e9c1342871dd0eb78b8bb85ad7b23eeb2b9e7ca714b4867fccc8ec7d03d4e",
+        "node": "svhome",
+        "pid": 185045,
+        "version": "18.0.0",
+        "zero_weight": {
+          "daemon_ram_mb": 70.52,
+          "daemon_rss_bytes": 73940992,
+          "daemon_peak_rss_bytes": 80371712,
+          "host_free_ram_gb": 7.05,
+          "host_total_ram_gb": 10.61,
+          "cpu_threads": 4,
+          "ram_budget_mb": 80,
+          "zero_weight_ok": true,
+          "peak_within_budget": true
+        }
+      },
+      {
+        "name": "transport",
+        "port": 9780,
+        "status": 200,
+        "bytes": 537,
+        "sha256": "5dab69710b31035230b116a3044174d351f63aaf7cf34bf212bf9f9d06532741",
+        "mode": "PHANTOM_5MS_DIRECT",
+        "direct_rtt_ms": 5.63,
+        "reconnect_count": 1,
+        "active_conns": 4,
+        "pong_stale": false
+      },
+      {
+        "name": "lavitak origin",
+        "port": 8780,
+        "error": "[WinError 10061] No connection could be made because the target machine actively refused it"
+      },
+      {
+        "name": "lavitak Egress",
+        "port": 9781,
+        "error": "timed out"
+      },
+      {
+        "name": "dgnl-web",
+        "port": 9791,
+        "status": 200,
+        "bytes": 365567,
+        "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+      },
+      {
+        "name": "m365-hub",
+        "port": 9791,
+        "status": 200,
+        "bytes": 2025,
+        "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+      },
+      {
+        "name": "thu-vien-phap-ly-reader",
+        "port": 9791,
+        "status": 200,
+        "bytes": 10173,
+        "sha256": "9689671b8a32213d2f21e711f2c3944a5077419367c274f226e657740e20114a"
+      },
+      {
+        "name": "office-dashboard",
+        "port": 9781,
+        "status": 200,
+        "bytes": 2659,
+        "sha256": "24d15f13240e3318188c51500d4b96be84301790eeca0d9040d4b0909a0c5e0e"
+      }
+    ],
+    "apps_checked_at": "2026-11-27T23:40:47.225291+00:00",
+    "commit": {
+      "utc": "2026-11-27T23:50:33.4091335+00:00",
+      "bytes": 31101513728,
+      "limit_bytes": 49226440704
+    },
+    "websk": {
+      "verified_processes": [],
+      "registered_tasks": [],
+      "registered_services": [],
+      "review": "blocked by policy"
+    },
+    "hooks": {
+      "utc": "2026-11-27T23:57:30.243875+00:00",
+      "hooks": [
+        {
+          "eventName": "preToolUse",
+          "trustStatus": "untrusted",
+          "enabled": true,
+          "source": "user"
+        },
+        {
+          "eventName": "postToolUse",
+          "trustStatus": "untrusted",
+          "enabled": true,
+          "source": "user"
+        }
+      ],
+      "result_keys": [
+        "data"
+      ],
+      "binary_sha256": "11149bf3c0e0c2610721f3924af2bdede8776814bfaad913148d9e4fbabbfd45"
+    }
+  },
+  "promotion": {
+    "deployed": false,
+    "soak_started": false,
+    "reason": "The C11 activator becomes the Python process on first traffic. Shared direct-session continuity passed. Native residency and the production socket cutover have no qualifying observation."
+  },
+  "trials": [
+    {"attempt":"4574d8d52fa7438c951b11c5c16097e4","snapshot":"c73efb5f33c6c6d9feb6ca78ec52e27cf901be86fadad58e724bc96ae2efcf3a","route":"phantom_ssh","guard":{"completed_samples":27,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":44.3835137411952}},"compiler":"cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0","python":"3.14.4","c_source_sha256":"412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83","binary_sha256":"b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530","workdir":"/mnt/chimera-dev/.chimera-jobs-1000/job-9msd6vs3","incumbent_exit":0,"shared_inodes":{"anchor":33823902,"egress":33823903,"reverse_http":33823904,"reverse_egress":33823905,"reverse_relay":33823906,"beam":33823907,"rpc4":33823908,"rpc6":33823909,"query":33823910,"warp":33823911,"imm4":33823912,"imm6":33823913,"fallback":33823914},"held":{"old_before":{"pid":235713,"matched":13},"native_before":{"pid":235814,"matched":13},"old_overlap":{"pid":235713,"matched":13},"new_overlap":{"pid":235814,"matched":13},"survivor":{"pid":235814,"matched":13}},"checked_stages":[{"stage":"incumbent","owner_pid":235713,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"standby_without_session","owner_pid":235713,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"promoted_before_new_offer","owner_pid":235814,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"two_direct_sessions","owner_pid":235814,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"rollback","owner_pid":235713,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"retired_incumbent","owner_pid":235814,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}}],"idle_native_kib":1888,"prewarm_ms":1300.537,"switch_ms":[2.92,2.424,2.566],"overlap_rss_kib":{"old":58168,"new":57856},"authentication":{"anonymous_offer":403,"anonymous_peer":403,"authenticated_peer":200},"received_bytes":[131072,131072],"received_sha256":["5ccb534d21ece6136ff867fb3c2dffdb5ee600e96ac07fe57eb39ffb0f6e9f3f","f6210357032656e7fe9cce5aced660055eee6fc501d2fdfcdd313aceab1ba013"],"reconnections":[0,0],"keepalive_preserved":true,"surviving_image":"/usr/bin/python3.14"},
+    {"attempt":"100e1c99d3d84a3e99a8313e3aa0662f","snapshot":"c73efb5f33c6c6d9feb6ca78ec52e27cf901be86fadad58e724bc96ae2efcf3a","route":"phantom_ssh","guard":{"completed_samples":52,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":40.704552084207535}},"compiler":"cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0","python":"3.14.4","c_source_sha256":"412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83","binary_sha256":"b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530","workdir":"/mnt/chimera-dev/.chimera-jobs-1000/job-s00owyio","incumbent_exit":0,"shared_inodes":{"anchor":33822631,"egress":33822632,"reverse_http":33822633,"reverse_egress":33822634,"reverse_relay":33822635,"beam":33822636,"rpc4":33822637,"rpc6":33822638,"query":33822639,"warp":33822640,"imm4":33822641,"imm6":33822642,"fallback":33822643},"held":{"old_before":{"pid":236402,"matched":13},"native_before":{"pid":236504,"matched":13},"old_overlap":{"pid":236402,"matched":13},"new_overlap":{"pid":236504,"matched":13},"survivor":{"pid":236504,"matched":13}},"checked_stages":[{"stage":"incumbent","owner_pid":236402,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"standby_without_session","owner_pid":236402,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"promoted_before_new_offer","owner_pid":236504,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"two_direct_sessions","owner_pid":236504,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"rollback","owner_pid":236402,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"retired_incumbent","owner_pid":236504,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}}],"idle_native_kib":1884,"prewarm_ms":1203.004,"switch_ms":[3.299,2.51,2.614],"overlap_rss_kib":{"old":57984,"new":57636},"authentication":{"anonymous_offer":403,"anonymous_peer":403,"authenticated_peer":200},"received_bytes":[131072,131072],"received_sha256":["5ccb534d21ece6136ff867fb3c2dffdb5ee600e96ac07fe57eb39ffb0f6e9f3f","f6210357032656e7fe9cce5aced660055eee6fc501d2fdfcdd313aceab1ba013"],"reconnections":[0,0],"keepalive_preserved":true,"surviving_image":"/usr/bin/python3.14"},
+    {"attempt":"100e1c99d3d84a3e99a8313e3aa0662f","snapshot":"c73efb5f33c6c6d9feb6ca78ec52e27cf901be86fadad58e724bc96ae2efcf3a","route":"phantom_ssh","guard":{"completed_samples":52,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":40.704552084207535}},"compiler":"cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0","python":"3.14.4","c_source_sha256":"412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83","binary_sha256":"b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530","workdir":"/mnt/chimera-dev/.chimera-jobs-1000/job-s00owyio","incumbent_exit":0,"shared_inodes":{"anchor":33825037,"egress":33825038,"reverse_http":33825039,"reverse_egress":33825040,"reverse_relay":33825041,"beam":33825042,"rpc4":33825043,"rpc6":33825044,"query":33825045,"warp":33825046,"imm4":33825047,"imm6":33825048,"fallback":33825049},"held":{"old_before":{"pid":236868,"matched":13},"native_before":{"pid":236969,"matched":13},"old_overlap":{"pid":236868,"matched":13},"new_overlap":{"pid":236969,"matched":13},"survivor":{"pid":236969,"matched":13}},"checked_stages":[{"stage":"incumbent","owner_pid":236868,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"standby_without_session","owner_pid":236868,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"promoted_before_new_offer","owner_pid":236969,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"two_direct_sessions","owner_pid":236969,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"rollback","owner_pid":236868,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}},{"stage":"retired_incumbent","owner_pid":236969,"counts":{"reverse_http":12,"egress":1,"rpc4":1,"rpc6":1}}],"idle_native_kib":1888,"prewarm_ms":1219.299,"switch_ms":[2.901,2.525,2.629],"overlap_rss_kib":{"old":57952,"new":57716},"authentication":{"anonymous_offer":403,"anonymous_peer":403,"authenticated_peer":200},"received_bytes":[131072,131072],"received_sha256":["5ccb534d21ece6136ff867fb3c2dffdb5ee600e96ac07fe57eb39ffb0f6e9f3f","f6210357032656e7fe9cce5aced660055eee6fc501d2fdfcdd313aceab1ba013"],"reconnections":[0,0],"keepalive_preserved":true,"surviving_image":"/usr/bin/python3.14"}
+  ]
+}

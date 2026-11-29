@@ -152,29 +152,52 @@ class AppRegistry:
         self._lock = threading.Lock()
         self._linked: dict[str, dict[str, Any]] = {}
         self._live: dict[str, dict[str, Any]] = {}
+        self._file_tag: tuple[int, int, int] | None = None
         self._load()
 
-    def _load(self) -> None:
+    @staticmethod
+    def _tag(st: os.stat_result) -> tuple[int, int, int]:
+        return st.st_ino, st.st_mtime_ns, st.st_size
+
+    def _load(self, *, for_write: bool = False) -> None:
         try:
-            if self.registry_path.is_file():
-                raw = json.loads(self.registry_path.read_text(encoding="utf-8"))
-                if isinstance(raw, dict):
-                    self._linked = {
-                        str(k): dict(v) for k, v in raw.items() if isinstance(v, dict)
-                    }
-        except Exception:
+            if self._tag(self.registry_path.stat()) == self._file_tag:
+                return
+            with self.registry_path.open(encoding="utf-8") as stream:
+                data = json.load(stream)
+                tag = self._tag(os.fstat(stream.fileno()))
+            if not isinstance(data, dict):
+                raise ValueError("invalid Chimera app registry")
+            self._linked = {k: v for k, v in data.items() if isinstance(v, dict)}
+            self._file_tag = tag
+        except FileNotFoundError:
             self._linked = {}
+            self._file_tag = None
+        except (OSError, ValueError):
+            # Keep the last valid view while reading. Never overwrite an unreadable file.
+            if for_write:
+                raise
+
+    def _writer_lock(self):
+        from .agent_workspace import file_lock
+
+        self.registry_path.parent.mkdir(parents=True, exist_ok=True)
+        return file_lock(self.registry_path.with_name(self.registry_path.name + ".lock"), wait=True)
 
     def _save_locked(self) -> None:
-        _atomic_write_text(
+        self._file_tag = None
+        if not _atomic_write_text(
             self.registry_path,
             json.dumps(self._linked, indent=2, ensure_ascii=False),
-        )
+        ):
+            self._load()
+            raise OSError(f"could not save app registry: {self.registry_path}")
 
     def link_entry(self, app_name: str, info: dict[str, Any]) -> dict[str, Any]:
         name = _sanitize_app_name(app_name)
         now = datetime.now().astimezone().isoformat(timespec="seconds")
-        with self._lock:
+        with self._lock, self._writer_lock():
+            self._load(for_write=True)
             prev = self._linked.get(name, {})
             merged = {
                 **prev,
@@ -193,11 +216,13 @@ class AppRegistry:
 
     def linked_entries(self) -> dict[str, dict[str, Any]]:
         with self._lock:
+            self._load()
             return {k: copy.deepcopy(v) for k, v in self._linked.items()}
 
     def unlink_entry(self, app_name: str) -> bool:
         name = _sanitize_app_name(app_name)
-        with self._lock:
+        with self._lock, self._writer_lock():
+            self._load(for_write=True)
             existed = name in self._linked
             self._linked.pop(name, None)
             self._live.pop(name, None)
@@ -235,6 +260,7 @@ class AppRegistry:
     def list_apps(self, stale_after_s: float = 180.0) -> list[dict[str, Any]]:
         now = time.time()
         with self._lock:
+            self._load()
             names = sorted(set(self._linked.keys()) | set(self._live.keys()))
             out: list[dict[str, Any]] = []
             for name in names:
@@ -271,6 +297,7 @@ class AppRegistry:
         except Exception:
             return None
         with self._lock:
+            self._load()
             for item in self._linked.values():
                 p = item.get("path")
                 if not p:

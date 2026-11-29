@@ -1,0 +1,453 @@
+{
+  "schema": "chimera.capacity.handoff.v1",
+  "recorded_utc": "2026-11-27T22:15:21.5471590Z",
+  "status": "shadow",
+  "full_capacity_verified": false,
+  "workspace": {
+    "branch": "codex/workstation-integration-20261127",
+    "head": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+    "package_version": "18.0.0",
+    "files": {
+      "scripts/measure_linux_phantom_handoff.py": {
+        "sha256": "82fa82cd394c0445400697229b7af47f9d0d3417fca476f232c82603aff3df4b",
+        "bytes": 18944
+      },
+      "tests/test_listener_activation.py": {
+        "sha256": "beaa2ba15707971c77c889710994e4da0fbd519b9c8f7b07870b03dd1568ed1d",
+        "bytes": 13742
+      },
+      "chimera_tp/dashboard.py": {
+        "sha256": "ff152f2f5a654c007eb4c53a27cf067aab022c584607794e0daaa6bc960de93b",
+        "bytes": 213118
+      },
+      "chimera_tp/listener_activation.py": {
+        "sha256": "96df61d90554f3bb27170d3569fd89d2096d03ce5eca200cd8967a30fe998567",
+        "bytes": 7828
+      }
+    }
+  },
+  "previous": ["tasks/capacity_acceptance_listener_d0020cea9d18.json", "tasks/capacity_acceptance_peer_60db79a08221.json", "tasks/capacity_acceptance_office_85fe088a2b3e.json", "tasks/capacity_acceptance_egress_0e68ab726544.json"],
+  "purpose_vi": "Giữ nguyên kết nối HTTP và PHANTOM qua thời điểm đổi chủ thể nhận kết nối ở cổng HTTP. Thử rollback, chờ ứng dụng đóng luồng, thu hồi tiến trình cũ rồi xác minh tiến trình kế nhiệm vẫn truyền dữ liệu.",
+  "fixture": {
+    "host": "svhome",
+    "route": "phantom_ssh",
+    "cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-fohh9oae",
+    "shared_fixed_listeners": ["anchor"],
+    "other_fixed_listeners_per_generation": 12,
+    "transport": "loopback PHANTOM_5MS_DIRECT",
+    "peer_auth_tests": ["POST /api/phantom/offer without credential", "GET /v1/apps/list from 127.0.0.2 without credential", "GET /v1/apps/list from 127.0.0.2 with fixture credential"],
+    "expected_auth_status": [403, 403, 200],
+    "auto_reconnect": false,
+    "separate_home_per_generation": true,
+    "production_ports_used_by_fixture": false,
+    "retirement_condition": "The held HTTP keep-alive was closed, both application halves completed FIN, the incumbent reported zero application streams on its private manager pipe, and its fixture client closed."
+  },
+  "build": {
+    "argv": ["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-pthread", "native/chimera_core/c_linux/chimera_spine.c", "-o", "[private trial directory]/spine"],
+    "compiler": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "python": "3.14.4",
+    "source_sha256": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+    "binary_sha256": "b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530",
+    "exit": 0
+  },
+  "linux_suites": {
+    "job": "17d6ab86b59c4309b91befb5574c9306",
+    "route": "phantom_ssh",
+    "snapshot": "176a860787ee870fe10669112171dea3ce7bfd8d5a5f65b5d70b55895a0e2cf9",
+    "exit": 0,
+    "runner": "unittest.TextTestRunner",
+    "names": ["test_listener_activation.ListenerActivationTest", "test_linux_spine_streams.NativeStreamTests", "test_v5_phantom.TestV5Phantom.test_phantom_aead_crypto_and_loopback_multiport_tunnel"],
+    "output": [
+      {
+        "first": "udp",
+        "captured": 13,
+        "cold_kib": 1888,
+        "active_kib": 57064,
+        "first_response_ms": 1337.8
+      },
+      {
+        "first": "egress",
+        "captured": 13,
+        "cold_kib": 1892,
+        "active_kib": 56844,
+        "first_response_ms": 717.6
+      },
+      {
+        "stage": "suites",
+        "tests_run": 10,
+        "skipped": 0,
+        "passed": true
+      },
+      {
+        "host": "svhome",
+        "image_sha256": "52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41",
+        "core_so_sha256": "64e250008d7ed1884b1225607866179c1d38cb24deb62b6d3e343a0f895b53e2",
+        "package": 155
+      }
+    ]
+  },
+  "windows_tests": {
+    "cmd": "python -m pytest -q tests/test_sdk_phantom_egress.py tests/test_v16_platform_connect.py::TestV16PlatformConnect::test_04_sdk_live_and_offline_fallback_link_init_autoload_and_mcp",
+    "exit": 0,
+    "stdout": "........                                                            [100%]\r\n8 passed, 5 subtests passed in 4.88s"
+  },
+  "combined_guarded_run": {
+    "job": "bb4b42aa2dd6414ca54e1b6e9b5b65b1",
+    "snapshot": "6e28519a94ca20a07d495d1ac7973053efd2dc7f968f073f32a79eb77ee3db2d",
+    "exit": -9,
+    "state": "interrupted",
+    "error": "running_guard_io_pressure",
+    "completed_stages": [
+      {
+        "first": "udp",
+        "captured": 13,
+        "cold_kib": 1888,
+        "active_kib": 57040,
+        "first_response_ms": 1183
+      },
+      {
+        "first": "egress",
+        "captured": 13,
+        "cold_kib": 1888,
+        "active_kib": 56916,
+        "first_response_ms": 711.9
+      },
+      {
+        "stage": "suites",
+        "tests_run": 10,
+        "skipped": 0,
+        "passed": true
+      },
+      {
+        "stage": "handoff",
+        "exit": 0,
+        "rows": [
+          {
+            "mode": "overlap_anchor_then_rollback",
+            "socket_inode": 33746691,
+            "pids": [214568, 214630, 214568, 214630],
+            "identities": [
+              {
+                "pid": 214568,
+                "beacon_ms": 5.656,
+                "auth": [403, 403, 200]
+              },
+              {
+                "pid": 214568,
+                "beacon_ms": 4.59,
+                "auth": [403, 403, 200]
+              },
+              {
+                "pid": 214630,
+                "beacon_ms": 2.297,
+                "auth": [403, 403, 200]
+              },
+              {
+                "pid": 214568,
+                "beacon_ms": 1.885,
+                "auth": [403, 403, 200]
+              },
+              {
+                "pid": 214630,
+                "beacon_ms": 3.261,
+                "auth": [403, 403, 200]
+              }
+            ],
+            "warmup_ms": 1290.705,
+            "pause_to_queued_response_ms": [3.347, 2.438, 2.341],
+            "bytes_expected_each": 131072,
+            "bytes_received": [131072, 131072],
+            "expected_sha256": "b21ba693135c64c495afc48dc91fd26da23d8ffb272283b03dc18b7f4fe743c4",
+            "received_sha256": ["b21ba693135c64c495afc48dc91fd26da23d8ffb272283b03dc18b7f4fe743c4", "b21ba693135c64c495afc48dc91fd26da23d8ffb272283b03dc18b7f4fe743c4"],
+            "reconnections": [0, 0],
+            "established_http_kept_original_socket": true,
+            "same_stream_complete": true,
+            "incumbent_exit": 0,
+            "incumbent_retired": true,
+            "rss_kib_while_both_serve": {
+              "old": 57668,
+              "new": 57532
+            },
+            "surviving_rss_kib": 57640,
+            "surviving_image": "/usr/bin/python3.14"
+          }
+        ]
+      },
+      {
+        "stage": "both",
+        "exit": 1,
+        "rows": [
+          {
+            "mode": "uninterrupted",
+            "old_pid": 214766,
+            "serving_pid": 214766,
+            "listening_descriptors": 13,
+            "old_auth": [403, 403, 200],
+            "serving_auth": [403, 403, 200],
+            "sessions_on_serving_pid": 1,
+            "has_original_session": true,
+            "old_socket_error": null,
+            "reconnections": 0,
+            "bytes_expected": 131072,
+            "bytes_received": 131072,
+            "expected_sha256": "b21ba693135c64c495afc48dc91fd26da23d8ffb272283b03dc18b7f4fe743c4",
+            "received_sha256": "b21ba693135c64c495afc48dc91fd26da23d8ffb272283b03dc18b7f4fe743c4",
+            "same_stream_complete": true,
+            "new_stream": null
+          },
+          {
+            "mode": "stop_then_activate",
+            "old_pid": 214852,
+            "serving_pid": 214921,
+            "listening_descriptors": 13,
+            "old_auth": [403, 403, 200],
+            "serving_auth": [403, 403, 200],
+            "sessions_on_serving_pid": 0,
+            "has_original_session": false,
+            "old_socket_error": "EOFError",
+            "reconnections": 0,
+            "bytes_expected": 131072,
+            "bytes_received": 65536,
+            "expected_sha256": "b21ba693135c64c495afc48dc91fd26da23d8ffb272283b03dc18b7f4fe743c4",
+            "received_sha256": "863f954c35340bbc9a80230129a36eb73dc16eccba8d926adc88cec50cac2243",
+            "same_stream_complete": false,
+            "new_stream": {
+              "bytes": 131072,
+              "sha256": "b21ba693135c64c495afc48dc91fd26da23d8ffb272283b03dc18b7f4fe743c4"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "independent_handoff_replay": {
+    "job": "fbb30db4ba1345dbab28a9c3d50c0ace",
+    "snapshot": "9631e95fd06d046e995080df6cca69076e3e2f89b5452f182c1a6ac92ccf5f96",
+    "exit": 0,
+    "rows": [
+      {
+        "mode": "overlap_anchor_then_rollback",
+        "socket_inode": 33748877,
+        "pids": [215431, 215509, 215431, 215509],
+        "identities": [
+          {
+            "pid": 215431,
+            "beacon_ms": 14.543,
+            "auth": [403, 403, 200]
+          },
+          {
+            "pid": 215431,
+            "beacon_ms": 2.34,
+            "auth": [403, 403, 200]
+          },
+          {
+            "pid": 215509,
+            "beacon_ms": 2.316,
+            "auth": [403, 403, 200]
+          },
+          {
+            "pid": 215431,
+            "beacon_ms": 2.66,
+            "auth": [403, 403, 200]
+          },
+          {
+            "pid": 215509,
+            "beacon_ms": 2.063,
+            "auth": [403, 403, 200]
+          }
+        ],
+        "warmup_ms": 1357.337,
+        "pause_to_queued_response_ms": [2.916, 3.38, 36.809],
+        "bytes_expected_each": 131072,
+        "bytes_received": [131072, 131072],
+        "expected_sha256": "b21ba693135c64c495afc48dc91fd26da23d8ffb272283b03dc18b7f4fe743c4",
+        "received_sha256": ["b21ba693135c64c495afc48dc91fd26da23d8ffb272283b03dc18b7f4fe743c4", "b21ba693135c64c495afc48dc91fd26da23d8ffb272283b03dc18b7f4fe743c4"],
+        "reconnections": [0, 0],
+        "established_http_kept_original_socket": true,
+        "same_stream_complete": true,
+        "incumbent_exit": 0,
+        "incumbent_retired": true,
+        "rss_kib_while_both_serve": {
+          "old": 57500,
+          "new": 57364
+        },
+        "surviving_rss_kib": 57472,
+        "surviving_image": "/usr/bin/python3.14"
+      }
+    ]
+  },
+  "live": {
+    "observation": {
+      "utc": "2026-11-27T22:14:52.489930+00:00",
+      "nodes": [
+        {
+          "name": "win-desktop",
+          "release": "C:/Users/Admin/AppData/Local/chimera/releases/capacity_7fa4b7c97b1c",
+          "pid": 41808,
+          "version": "18.0.0",
+          "zero_weight": {
+            "daemon_ram_mb": 20.94,
+            "daemon_rss_bytes": 21954560,
+            "daemon_peak_rss_bytes": 76902400,
+            "host_free_ram_gb": 11.53,
+            "host_total_ram_gb": 30.85,
+            "cpu_threads": 12,
+            "ram_budget_mb": 80,
+            "zero_weight_ok": true,
+            "peak_within_budget": true
+          },
+          "apps": {
+            "total": 5,
+            "online": 3,
+            "linked": 5
+          },
+          "evidence": {
+            "verified": 1,
+            "unverified": 18,
+            "violated": 0,
+            "disabled": 1
+          }
+        },
+        {
+          "name": "svhome",
+          "release": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+          "pid": 185045,
+          "version": "18.0.0",
+          "zero_weight": {
+            "daemon_ram_mb": 70.3,
+            "daemon_rss_bytes": 73715712,
+            "daemon_peak_rss_bytes": 80371712,
+            "host_free_ram_gb": 7.15,
+            "host_total_ram_gb": 10.61,
+            "cpu_threads": 4,
+            "ram_budget_mb": 80,
+            "zero_weight_ok": true,
+            "peak_within_budget": true
+          },
+          "apps": {
+            "total": 6,
+            "online": 5,
+            "linked": 5
+          },
+          "evidence": {
+            "verified": 1,
+            "unverified": 16,
+            "violated": 0,
+            "disabled": 1
+          }
+        }
+      ],
+      "transport": {
+        "mode": "PHANTOM_5MS_DIRECT",
+        "direct_rtt_ms": 5.74,
+        "active_conns": 2,
+        "reconnect_count": 1,
+        "pong_stale": false
+      },
+      "apps": [
+        {
+          "name": "dgnl-web",
+          "via_port": 9791,
+          "status": 200,
+          "bytes": 365567,
+          "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161",
+          "membrane": "MISS"
+        },
+        {
+          "name": "m365-hub",
+          "via_port": 9791,
+          "status": 200,
+          "bytes": 2025,
+          "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337",
+          "membrane": "MISS"
+        },
+        {
+          "name": "thu-vien-phap-ly-reader",
+          "via_port": 9791,
+          "status": 200,
+          "bytes": 9625,
+          "sha256": "56003e50ff08009251f78f3eac58931ddd07effe978679b59bd7824238fb0a5f",
+          "membrane": "MISS"
+        },
+        {
+          "name": "office-dashboard",
+          "via_port": 9781,
+          "status": 200,
+          "bytes": 2659,
+          "sha256": "24d15f13240e3318188c51500d4b96be84301790eeca0d9040d4b0909a0c5e0e",
+          "membrane": null,
+          "ca_sha256": "714eff68ce47b491002be1c84f9ed423cb4e3b6de8cb9a8a04fba9bf1395458c"
+        },
+        {
+          "name": "lavitak",
+          "via_port": 9781,
+          "status": 502,
+          "bytes": 121,
+          "sha256": "c7e1fd1ab9e51e44710b6a2d3217bc8336de44ffcce11bff610fa70c67767529",
+          "membrane": "MISS"
+        }
+      ]
+    },
+    "linux_unit": {
+      "pid": 185045,
+      "exe": "/usr/bin/python3.14",
+      "parent": "systemd",
+      "unit": {
+        "Id": "chimera-hyper-daemon.service",
+        "TriggeredBy": "",
+        "ActiveState": "active",
+        "FragmentPath": "/home/svhome/.config/systemd/user/chimera-hyper-daemon.service",
+        "Type": "simple",
+        "MainPID": "185045",
+        "exit": 0
+      },
+      "listening_sockets": 15,
+      "shared_with_parent": null,
+      "parent_read_errno": 13,
+      "hwm_kib": 78488
+    },
+    "installed_linux_source": {
+      "release": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+      "dashboard_sha256": "5865db2409ee09980f42cdb61168c26658bbe32ca161bd7e65e6173368bb912d",
+      "managed_http_api": false,
+      "listener_activation_module": true
+    },
+    "windows": {
+      "utc": "2026-11-27T22:15:21.5471590Z",
+      "windows_commit_pct": 63.909,
+      "websk_loopback": "No connection could be made because the target machine actively refused it. [::ffff:127.0.0.1]:8780",
+      "websk_port_owners": ["tailscaled"]
+    },
+    "printing": {
+      "dispatcher_pid": 58016,
+      "dashboard_pid": 72448,
+      "observation": {
+        "utc": "2026-11-27T22:13:48.8269630Z",
+        "committed_bytes": 31271960576,
+        "commit_limit": 49226440704,
+        "dispatcher_children": 0,
+        "dispatcher_alive": true,
+        "dashboard_alive": true
+      },
+      "attributed_production_reduction_mib": 3036.856,
+      "fixture_orphan_cleanup_mib": 788.914,
+      "minimum_requested_decimal_gb": 3.5
+    },
+    "previous_office_tls_default_store_error": "SSLCertVerificationError",
+    "agent_hyper_bus": {"node":"win-desktop","pid":41808,"as_of":"2026-11-27T22:18:56.8216323Z","verified":"verified","sample_count":802,"source":"runtime_traffic","last_operation":"agent.xray_batch","last_observed":"2026-11-28T05:17:37.333887+07:00"}
+  },
+  "activation": {
+    "linux_production_cutover": false,
+    "post_cutover_soak_start_utc": null,
+    "windows_native_cutover": false,
+    "serving_runtime": "/usr/bin/python3.14",
+    "gap_vi": "Phép thử đổi chủ một cổng HTTP. 12 listener cố định khác dùng cổng riêng cho mỗi thế hệ. Bản Python đang cài thiếu API giữ cổng chờ và systemd báo TriggeredBy trống. Việc duy trì phiên khi Python nghỉ cùng mức giảm khoảng 55 MiB trên production còn cần chứng minh.",
+    "parent_fd_inspection": "EACCES for /proc/<systemd-parent>/fd. Socket ownership by that parent was not inferred."
+  },
+  "pending_vi": ["Backend lavitak chưa nhận TCP trên 127.0.0.1:8780. Bộ xét duyệt tự động trước đó chặn lần khởi động nền.", "Hai hook Codex cần chủ tài khoản duyệt trong /hooks.", "SDK định tuyến peer, Egress streaming và cửa sổ tracemalloc RADAR đang chờ quyết định triển khai.", "Mức thu hồi Commit quy được cho vận hành là khoảng 3,18 GB. Lượt Colab được duyệt nhận Tesla T4 và đã đóng."],
+  "transition_times_ms": {
+    "count": 6,
+    "min": 2.341,
+    "max": 36.809
+  }
+}

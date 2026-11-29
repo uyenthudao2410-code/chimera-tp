@@ -336,6 +336,22 @@ class TestOmegaSpineMcpHooks(unittest.TestCase):
             base = f"http://127.0.0.1:{daemon.http_addr[1]}"
 
             try:
+                # Local Codex reports Bash as a flat tool and expects hookSpecificOutput.
+                probe = {"session_id": "codex-protocol-test", "cwd": str(repo),
+                         "tool_name": "Bash", "tool_input": {"command": "git --version"}}
+                def codex(event, payload):
+                    return _http_json(f"{base}/v1/hook/codex_{event}_tool_use",
+                                      method="POST", body=payload)[1]
+
+                self.assertEqual(codex("pre", probe), {})
+                result = {"exit_code": 0, "output": "git version fixture"}
+                codex("post", {**probe, "tool_response": result})
+                replay = codex("pre", probe)["hookSpecificOutput"]
+                self.assertEqual(replay["permissionDecision"], "deny")
+                self.assertIn(result["output"], replay["permissionDecisionReason"])
+                self.assertEqual(codex("pre", {**probe, "tool_input": {"command": "git --version && echo x"}}), {})
+                self.assertEqual(codex("pre", {**probe, "tool_input": {"command": "git --version", "tty": True}}), {})
+
                 # --- A) MCP Streamable HTTP 2025-03-26 ---
                 st_get, body_get, hdrs_get = _http_json(f"{base}/mcp", method="GET")
                 self.assertEqual(st_get, 405)

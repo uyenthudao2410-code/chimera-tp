@@ -896,7 +896,7 @@ class CosmosEntityEngine:
         gpu: dict[str, Any] = {}
         if self.substrate and hasattr(self.substrate, "vgpu"):
             try:
-                gpu = dict(self.substrate.vgpu.status().get("gpu") or {})
+                gpu = self.substrate.vgpu.gpu_telemetry()
             except Exception:
                 gpu = {}
         colab_cu = 0.0

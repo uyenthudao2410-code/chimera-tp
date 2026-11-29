@@ -124,6 +124,30 @@ class PlacementTests(unittest.TestCase):
                 self.assertEqual(retry["ssh_request_bytes"], 0)
                 self.assertEqual(retry["queue"], {"stored": True, "id": key})
 
+    def test_workstation_default_pins_fresh_and_preexisting_jobs_without_sending_on_alias(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(guarded_build.sys, "platform", "win32"):
+            root = Path(tmp)
+            src, outbox = root / "src", root / "outbox"
+            src.mkdir()
+            (src / "input.txt").write_text("owned build input")
+            with patch.object(work_admission, "peer_ssh_route", return_value=(["unused-ssh"], "ssh_alias")):
+                result = guarded_build.submit("test", cwd=src, reuse=True, environment_id="fixture",
+                                              state_dir=outbox)
+                self.assertEqual(result["ssh_request_bytes"], 0)
+                self.assertEqual(result["expected_ssh_route"], "phantom_ssh")
+                _, frozen, wire = build_queue.get(outbox, result["queue"]["id"])
+                self.assertEqual(frozen.pop("expected_ssh_route"), "phantom_ssh")
+                # A ticket that predates the default must keep its original ID and exact bytes on retry.
+                old = build_queue.put(outbox, "svhome", frozen, wire, "capacity")
+                replay = guarded_build.retry_queued(old["id"], state_dir=outbox)
+                self.assertEqual(replay["error"], "placement_ssh_route_changed")
+                self.assertEqual(replay["ssh_request_bytes"], 0)
+                self.assertEqual(replay["queue"]["id"], old["id"])
+            self.assertEqual(guarded_build._expected_route("svhome", "ssh_alias"), "ssh_alias")
+            self.assertIsNone(guarded_build._expected_route("another-host", None))
+        with patch.object(guarded_build.sys, "platform", "linux"):
+            self.assertIsNone(guarded_build._expected_route("svhome", None))
+
     def test_paired_count_order_and_wall_time_determine_choice(self):
         results = trials([200, 90, 85, 80, 400])
         self.assertEqual(placement._choose(results, 5)["selected"], "svhome")

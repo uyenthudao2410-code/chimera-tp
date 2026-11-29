@@ -1,0 +1,694 @@
+{
+  "schema": "chimera.capacity.acceptance.v1",
+  "recorded_utc": "2026-11-28 01:12:40 UTC",
+  "status": "partial",
+  "goal_completed": false,
+  "version": "18.0.0",
+  "branch": "codex/workstation-integration-20261127",
+  "worktree_base": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+  "previous": {
+    "path": "tasks/capacity_acceptance_surface_9e9a487e0583.json",
+    "sha256": "e340674b72086e0f862bcd44b58a6e71fc517fd1df1973160f2ab4425baaf9dd",
+    "bytes": 29871,
+    "parent_sha256": "c9752f379af2b4f8f2939241c414d3cf55e13bd3fbb72e9a02ea74be278498bc",
+    "verified_contents": {
+      "surface_jobs": 4,
+      "jpeg_frames": 12,
+      "commit_samples": 21,
+      "linux_tests": 18,
+      "linux_exit": 0
+    }
+  },
+  "files": {
+    "chimera_tp/omega_spine/source_blocks.py": {
+      "sha256": "d07fc9f19d1dfe65db364fd6cb1408c2353d0e38eed2e277e8ad2a4f6d2250da",
+      "bytes": 2676
+    },
+    "chimera_tp/omega_spine/csharp_xray.py": {
+      "sha256": "6f304130fc49956fdbc90a9de9f1aaa5902d07988fb62adb9fe1768f8031ec33",
+      "bytes": 110081
+    },
+    "tests/test_omega_spine_csharp_akashic.py": {
+      "sha256": "ed8aa15383f478ed5d1926b6547188475e61e7c8af801d050e1b3f7c566d7938",
+      "bytes": 38225
+    },
+    "scripts/measure_source_snapshot.py": {
+      "sha256": "2883c1b2f0e50df4702f58986c617e5a937cf9e6489af744a1f61afde1562e04",
+      "bytes": 7037
+    },
+    "native/chimera_core/c_linux/chimera_spine.c": {
+      "sha256": "c0b73c596259292068dad0923afdd7ed4c8f618e4eb569b74c0f7f953c06467a",
+      "bytes": 30901
+    },
+    "tests/test_linux_spine_streams.py": {
+      "sha256": "97348fcd531a7e490623092d106c4867ac5e9ec3be1e0035981e462c8d81d078",
+      "bytes": 12955
+    }
+  },
+  "production": {
+    "health": {
+      "utc": "2026-11-28T01:05:55.184051+00:00",
+      "rows": [
+        {
+          "name": "Windows beacon",
+          "status": 200,
+          "bytes": 12360,
+          "sha256": "ef74818e84384ebc209b3fe4282b7ccfaac1ff1af0cc135c455b700d233467be",
+          "node": "win-desktop",
+          "pid": 41808,
+          "source": "C:/Users/Admin/AppData/Local/chimera/releases/capacity_7fa4b7c97b1c",
+          "peak_bytes": 364367872
+        },
+        {
+          "name": "Linux beacon",
+          "status": 200,
+          "bytes": 11806,
+          "sha256": "0e703ff25cc2fccae3762f32920d4d36a909a6970fcf67420a589340ddc3b91d",
+          "node": "svhome",
+          "pid": 185045,
+          "source": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+          "peak_bytes": 80371712
+        },
+        {
+          "name": "phantom",
+          "status": 200,
+          "bytes": 538,
+          "sha256": "324c65dd478febc47def25e3f227b1fe825b0f7a711f068276fa2332618a5fa4",
+          "connected": true,
+          "pong_stale": false,
+          "reconnecting": false,
+          "mode": "PHANTOM_5MS_DIRECT",
+          "direct_rtt_ms": 10.85,
+          "active_conns": 4
+        },
+        {
+          "name": "dgnl-web",
+          "status": 200,
+          "bytes": 184,
+          "sha256": "2f4467b619f4055cedd6fd8b653ced3718e645894c5b7f4b927c0b69170bab23"
+        },
+        {
+          "name": "m365-hub",
+          "status": 200,
+          "bytes": 2025,
+          "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+        },
+        {
+          "name": "thu-vien-phap-ly-reader",
+          "status": 200,
+          "bytes": 2798,
+          "sha256": "4602ba4659279b77d7c17ed1c5770a3f3ad22e30faa2e08463399d6a15d1d22f"
+        },
+        {
+          "name": "office-dashboard",
+          "status": 200,
+          "bytes": 2659,
+          "sha256": "24d15f13240e3318188c51500d4b96be84301790eeca0d9040d4b0909a0c5e0e"
+        },
+        {
+          "name": "lavitak",
+          "error": "[WinError 10061] No connection could be made because the target machine actively refused it"
+        }
+      ]
+    },
+    "os_windows": {
+      "utc": "2026-11-28T01:05:52.4186310Z",
+      "branch": "codex/workstation-integration-20261127",
+      "head": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+      "pid": 41808,
+      "peak_ws": 364367872,
+      "rss": 26861568,
+      "private": 329441280,
+      "committed": 32568807424,
+      "limit": 49226440704
+    },
+    "system_commit_pct": 66.161,
+    "print": {
+      "utc": "2026-11-28T00:57:59.4301632Z",
+      "committed_bytes": 32420536320,
+      "commit_limit": 49226440704,
+      "print_tasks": [
+        {
+          "TaskName": "RicohMP3352_OfficeDispatch",
+          "State": 4
+        },
+        {
+          "TaskName": "RicohMP3352_PrintDashboard",
+          "State": 4
+        }
+      ],
+      "admin_listen": [
+        {
+          "LocalAddress": "127.0.0.1",
+          "LocalPort": 8766,
+          "OwningProcess": 72448
+        }
+      ],
+      "orphan_alive": []
+    },
+    "attributable_print_private_mib": 3036.856,
+    "print_receipt": "tasks/capacity_acceptance_office_85fe088a2b3e.json",
+    "hooks": {
+      "utc": "2026-11-28T01:04:34.503252+00:00",
+      "exe": "C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0\\app\\resources\\codex.exe",
+      "hooks": [
+        {
+          "eventName": "preToolUse",
+          "enabled": true,
+          "trustStatus": "untrusted",
+          "source": "user"
+        },
+        {
+          "eventName": "postToolUse",
+          "enabled": true,
+          "trustStatus": "untrusted",
+          "source": "user"
+        }
+      ]
+    }
+  },
+  "windows_reader": {
+    "incident": {
+      "utc": "2026-11-28T00:43:51.1157750Z",
+      "pid": 41808,
+      "wset": 63049728,
+      "peak_ws": 364367872,
+      "private": 328572928,
+      "beacon_peak": 364367872,
+      "beacon_rss": 62943232,
+      "source": "C:/Users/Admin/AppData/Local/chimera/releases/capacity_7fa4b7c97b1c"
+    },
+    "source_inventory": [
+      {
+        "repo": "chimera-tp",
+        "files": 351,
+        "bytes": 7196518,
+        "over_4_mib": 0
+      },
+      {
+        "repo": "radar_dashboard",
+        "files": 946,
+        "bytes": 821157556,
+        "over_4_mib": 46
+      }
+    ],
+    "code_comparison": {
+      "before": "64d906ee621d8a67672d2aa25299cdc9f537f3a4428689f08dc845760effcb38",
+      "after": "6f304130fc49956fdbc90a9de9f1aaa5902d07988fb62adb9fe1768f8031ec33",
+      "changed": [
+        "_SnapshotSources",
+        "_callgraph_slice_with_snapshot",
+        "_find_matching_tests",
+        "_find_related_types"
+      ],
+      "module_imports_equal": true
+    },
+    "production_activated": false,
+    "purpose": "Bound snapshot storage and avoid materializing unrelated large generated files. Matching large candidates may still require a full parser allocation.",
+    "test_command": "python -B -m pytest -q tests/test_omega_spine_csharp_akashic.py tests/test_hyper_synapse.py tests/test_omega_spine_mcp_hooks.py tests/test_agent_hyper_bus.py tests/test_sdk_phantom_egress.py tests/test_egress_download_streaming.py",
+    "test_summary": "48 passed, 9 subtests passed in 33.24s",
+    "test_exit": 0,
+    "diff_check_exit": 0,
+    "ab_command": "python -B scripts/measure_source_snapshot.py [--cached-snapshot] --reference <installed Windows release>",
+    "ab": {
+      "ordinary": {
+        "fixture": {
+          "files": 17,
+          "asset_bytes": 8389248,
+          "logical_source_bytes": 134228047,
+          "asset_sha256": "b2ae1bc7f1faa66731019ff03a41df67f3c80eef650240e13cdf17308159f375"
+        },
+        "interpreter": "3.11.7 (tags/v3.11.7:fa7a6f2, Dec  4 2023, 19:24:49) [MSC v.1937 64 bit (AMD64)]",
+        "baseline": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_7fa4b7c97b1c",
+        "candidate_sha256": {
+          "chimera_tp/omega_spine/csharp_xray.py": "6f304130fc49956fdbc90a9de9f1aaa5902d07988fb62adb9fe1768f8031ec33",
+          "chimera_tp/omega_spine/source_blocks.py": "d07fc9f19d1dfe65db364fd6cb1408c2353d0e38eed2e277e8ad2a4f6d2250da"
+        },
+        "measurements": [
+          {
+            "arm": "A",
+            "pid": 76904,
+            "peak_before": 51752960,
+            "peak_bytes": 182726656,
+            "beacon_peak_bytes": 182726656,
+            "seconds": 0.1749,
+            "exit": 0,
+            "callers": [
+              [
+                "read_sensor",
+                "thermal.py",
+                "4-5"
+              ]
+            ]
+          },
+          {
+            "arm": "B",
+            "pid": 56144,
+            "peak_before": 52146176,
+            "peak_bytes": 52146176,
+            "beacon_peak_bytes": 52146176,
+            "seconds": 0.3548,
+            "exit": 0,
+            "callers": [
+              [
+                "read_sensor",
+                "thermal.py",
+                "4-5"
+              ]
+            ]
+          },
+          {
+            "arm": "B",
+            "pid": 7044,
+            "peak_before": 51851264,
+            "peak_bytes": 51851264,
+            "beacon_peak_bytes": 51851264,
+            "seconds": 0.3591,
+            "exit": 0,
+            "callers": [
+              [
+                "read_sensor",
+                "thermal.py",
+                "4-5"
+              ]
+            ]
+          },
+          {
+            "arm": "A",
+            "pid": 65624,
+            "peak_before": 51982336,
+            "peak_bytes": 184139776,
+            "beacon_peak_bytes": 184139776,
+            "seconds": 0.2195,
+            "exit": 0,
+            "callers": [
+              [
+                "read_sensor",
+                "thermal.py",
+                "4-5"
+              ]
+            ]
+          }
+        ]
+      },
+      "cache_eligible": {
+        "fixture": {
+          "files": 168,
+          "asset_bytes": 8389248,
+          "logical_source_bytes": 134235451,
+          "asset_sha256": "b2ae1bc7f1faa66731019ff03a41df67f3c80eef650240e13cdf17308159f375"
+        },
+        "interpreter": "3.11.7 (tags/v3.11.7:fa7a6f2, Dec  4 2023, 19:24:49) [MSC v.1937 64 bit (AMD64)]",
+        "baseline": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_7fa4b7c97b1c",
+        "candidate_sha256": {
+          "chimera_tp/omega_spine/csharp_xray.py": "6f304130fc49956fdbc90a9de9f1aaa5902d07988fb62adb9fe1768f8031ec33",
+          "chimera_tp/omega_spine/source_blocks.py": "d07fc9f19d1dfe65db364fd6cb1408c2353d0e38eed2e277e8ad2a4f6d2250da"
+        },
+        "measurements": [
+          {
+            "arm": "A",
+            "pid": 69868,
+            "peak_before": 52203520,
+            "peak_bytes": 178016256,
+            "beacon_peak_bytes": 178016256,
+            "seconds": 5.5339,
+            "exit": 0,
+            "callers": [
+              [
+                "read_sensor",
+                "thermal.py",
+                "4-5"
+              ]
+            ]
+          },
+          {
+            "arm": "B",
+            "pid": 19744,
+            "peak_before": 51888128,
+            "peak_bytes": 51888128,
+            "beacon_peak_bytes": 51888128,
+            "seconds": 0.362,
+            "exit": 0,
+            "callers": [
+              [
+                "read_sensor",
+                "thermal.py",
+                "4-5"
+              ]
+            ]
+          },
+          {
+            "arm": "B",
+            "pid": 54220,
+            "peak_before": 51269632,
+            "peak_bytes": 51269632,
+            "beacon_peak_bytes": 51269632,
+            "seconds": 0.3466,
+            "exit": 0,
+            "callers": [
+              [
+                "read_sensor",
+                "thermal.py",
+                "4-5"
+              ]
+            ]
+          },
+          {
+            "arm": "A",
+            "pid": 63720,
+            "peak_before": 52203520,
+            "peak_bytes": 179109888,
+            "beacon_peak_bytes": 179109888,
+            "seconds": 5.8412,
+            "exit": 0,
+            "callers": [
+              [
+                "read_sensor",
+                "thermal.py",
+                "4-5"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "build": {
+      "backend": "setuptools.build_meta.build_wheel() in a private staging directory",
+      "initial_attempt": "System setuptools 65.5.0 lacked bdist_wheel (exit 1).",
+      "wheel": "chimera_tp-18.0.0-py3-none-any.whl",
+      "bytes": 1466201,
+      "sha256": "0ae4e259240fc28315edcf7b0e2fd17a7344afa89c30382324e7983099f1715f",
+      "setuptools": "84.2.1",
+      "python": "3.11.7",
+      "verified_files": [
+        "chimera_tp/omega_spine/csharp_xray.py",
+        "chimera_tp/omega_spine/source_blocks.py"
+      ],
+      "build_exit": 0,
+      "import_exit": 0
+    },
+    "deployable_package": {
+      "archive": "C:\\Users\\Admin\\AppData\\Local\\chimera\\maintenance\\reader-6f304130fc49.zip",
+      "sha256": "a63a4cc419883d5687f450030010de62a70930e26369730cf192e2f961507871",
+      "bytes": 48397,
+      "members": [
+        "candidate/chimera_tp/omega_spine/csharp_xray.py",
+        "candidate/chimera_tp/omega_spine/source_blocks.py",
+        "manifest.json",
+        "original/chimera_tp/omega_spine/csharp_xray.py"
+      ],
+      "preimage": {
+        "chimera_tp/omega_spine/csharp_xray.py": "64d906ee621d8a67672d2aa25299cdc9f537f3a4428689f08dc845760effcb38",
+        "chimera_tp/omega_spine/source_blocks.py": null
+      },
+      "candidate": {
+        "chimera_tp/omega_spine/csharp_xray.py": "6f304130fc49956fdbc90a9de9f1aaa5902d07988fb62adb9fe1768f8031ec33",
+        "chimera_tp/omega_spine/source_blocks.py": "d07fc9f19d1dfe65db364fd6cb1408c2353d0e38eed2e277e8ad2a4f6d2250da"
+      },
+      "deployed": false
+    }
+  },
+  "egress": {
+    "approved": "One machine at a time with rollback if apps regress or a candidate reaches 80 MiB.",
+    "streaming_archive_sha256": "0e68ab726544d02d461ecfd232cc214c9bbde009baff65a495de66ad79164f52",
+    "sdk_archive_sha256": "60db79a08221b4cb5940b7f8d03bab7de33f67957e059ffb86934e45f3c27453",
+    "staged": [
+      {
+        "path": "/home/svhome/.local/share/chimera/releases/capacity_f1b1e6be4198",
+        "rollback_path": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+        "tree_sha256": "f1b1e6be4198e2175fa00799116bbc453e835d583416a4408967d66347c53b84",
+        "baseline_sha256": "fc02f225ddf0f52851b9401158cafeea4451ff839054a5d02b42765c23b95f07",
+        "switched": false
+      },
+      {
+        "path": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_5e2288e777e5",
+        "rollback_path": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_7fa4b7c97b1c",
+        "tree_sha256": "5e2288e777e5c30136b0e07c4e76a90cd614b4edc5eab3eca0654ec36daebf10",
+        "baseline_sha256": "679753e8acdbd231cbc191b55d20d31a08c772ed734d274c28452bc7119ee77d",
+        "switched": false
+      }
+    ],
+    "task_backup": {
+      "backup": "C:\\Users\\Admin\\AppData\\Local\\chimera\\maintenance\\streaming-0e68ab726544d02d-win-before.xml",
+      "sha256": "d1d74d20d8efdc58ec3bf54717dfdd29f305ed6869c54cddac80e07eee4c1081",
+      "actionCount": 1,
+      "workingDirectory": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_7fa4b7c97b1c"
+    },
+    "windows_sdk_activated": false,
+    "linux_sdk_activated": false,
+    "streaming_activated": false,
+    "stream_samples": [
+      [
+        [
+          594,
+          218
+        ],
+        [
+          57779,
+          11838
+        ],
+        [
+          755608,
+          11413140
+        ],
+        [
+          2340721,
+          133635
+        ]
+      ],
+      [
+        [
+          594,
+          218
+        ],
+        [
+          57779,
+          11838
+        ],
+        [
+          755608,
+          11413140
+        ],
+        [
+          2340740,
+          133635
+        ]
+      ],
+      [
+        [
+          594,
+          218
+        ],
+        [
+          57779,
+          11838
+        ],
+        [
+          755608,
+          11413140
+        ],
+        [
+          2359188,
+          133635
+        ]
+      ],
+      [
+        [
+          594,
+          218
+        ],
+        [
+          60643,
+          12496
+        ],
+        [
+          755608,
+          11413140
+        ],
+        [
+          2359188,
+          133635
+        ]
+      ]
+    ],
+    "attempts": [
+      {
+        "utc": "2026-11-28T01:01:23.469429+00:00",
+        "state": "deferred",
+        "active": {
+          "12500": 5,
+          "12551": 5
+        }
+      },
+      {
+        "utc": "2026-11-28T01:01:43.115639+00:00",
+        "state": "deferred",
+        "active": {
+          "12500": 2,
+          "12551": 3
+        }
+      },
+      {
+        "utc": "2026-11-28T01:02:02.657208+00:00",
+        "state": "deferred",
+        "active": {
+          "12500": 1,
+          "12551": 1
+        }
+      },
+      {
+        "utc": "2026-11-28T01:02:22.288390+00:00",
+        "state": "deferred",
+        "active": {
+          "12500": 1,
+          "12551": 2
+        }
+      },
+      {
+        "utc": "2026-11-28T01:02:41.898700+00:00",
+        "state": "deferred",
+        "active": {
+          "12500": 1,
+          "12551": 1
+        }
+      },
+      {
+        "utc": "2026-11-28T01:03:01.518662+00:00",
+        "state": "deferred",
+        "active": {
+          "12500": 1,
+          "12551": 2
+        }
+      },
+      {
+        "utc": "2026-11-28T01:03:21.073881+00:00",
+        "state": "deferred",
+        "active": {
+          "12500": 1,
+          "12551": 2
+        }
+      }
+    ],
+    "last_attempt": {
+      "begin": {
+        "state": "deferred",
+        "reason": "Tquota has admitted requests",
+        "active": {
+          "12500": 1,
+          "12551": 1
+        },
+        "incumbent": {
+          "pid": 185045,
+          "release": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+          "peak_bytes": 80371712
+        },
+        "apps": {
+          "dgnl-web": 184,
+          "m365-hub": 2025,
+          "thu-vien-phap-ly-reader": 2798
+        }
+      },
+      "utc": "2026-11-28T01:11:05.543383+00:00",
+      "state": "deferred"
+    },
+    "reason": "Active admitted Tquota requests and application bytes on streams. A restart would interrupt an ongoing request.",
+    "peer_scope": "The new SDK can route arbitrary loopback destinations via peer Egress. Receiver-side scoping for the five named applications and read-only discovery is pending."
+  },
+  "radar": {
+    "n": 21,
+    "start": "2026-11-28T00:34:06.174043+00:00",
+    "end": "2026-11-28T00:44:06.174810+00:00",
+    "elapsed": 600,
+    "pid": 4164938,
+    "rangeRssKiB": [
+      1148032,
+      1148032
+    ],
+    "rangePrivateDirtyKiB": [
+      1072880,
+      1072880
+    ],
+    "threads": [
+      12,
+      12
+    ],
+    "fds": [
+      5,
+      5
+    ],
+    "unit": "radar-dashboard.service",
+    "read_only_unwinder": {
+      "read_only_unwinder": false,
+      "error": "RuntimeError",
+      "errno": null,
+      "message": "Failed to find the PyRuntime section in process 4164938 on Linux platform",
+      "pid": 4164938,
+      "ptrace_scope": "1"
+    },
+    "start_environment_tracemalloc": false,
+    "tracemalloc_snapshots": 0,
+    "live_service_restarted": false,
+    "reason": "The production scheduler and breakthrough_autopilot are both enabled. Kernel counters capture resident memory, not Python allocation sites."
+  },
+  "wave3": {
+    "attempt": "a4624989f33b4344825c4ea06fedc323",
+    "snapshot": "b70ee0f4eda3e17cf30f59e6710377ab787b4fcdd873a4e5a7136a5a973eea40",
+    "route": "phantom_ssh",
+    "exit": 0,
+    "worker": {
+      "cc": "15.2.0",
+      "flags": [
+        "-std=c11",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-pthread"
+      ],
+      "binary_sha256": "4ff998b90ad01c3d98eef36c1d08155291d4410a11f64650ab865dde47ef4156",
+      "sources": {
+        "native/chimera_core/c_linux/chimera_spine.c": "c0b73c596259292068dad0923afdd7ed4c8f618e4eb569b74c0f7f953c06467a",
+        "tests/test_linux_spine_streams.py": "97348fcd531a7e490623092d106c4867ac5e9ec3be1e0035981e462c8d81d078"
+      },
+      "test_exit": 0,
+      "tests": "----------------------------------------------------------------------\nRan 8 tests in 3.535s\n\nOK",
+      "exit": 0,
+      "http": 200,
+      "ready": {
+        "ok": true,
+        "event": "chimera_spine_ready",
+        "engine": "chimera-micronucleus-c11",
+        "pid": 249714,
+        "port": 45557,
+        "boot_rss_mib": 1.914
+      },
+      "health": {
+        "pid": 249714,
+        "port": 45557,
+        "rss_mib": 2.164,
+        "hwm_mib": 2.164,
+        "python_organ_state": "sleeping_0_bytes",
+        "organ_wakes": 0,
+        "requests_native": 1,
+        "requests_proxied": 0
+      }
+    },
+    "scope": "Isolated native health on loopback, including simultaneous ephemeral ports and malformed port rejection.",
+    "native_resident_phantom_verified": false,
+    "production_cutover": false,
+    "soak_started": false
+  },
+  "remaining": {
+    "lavitak": "127.0.0.1:8780 refused; previous automatic approval review blocked background Start-Process.",
+    "hooks": "preToolUse and postToolUse require operator trust.",
+    "windows_peak": "Production exceeded 80 MiB. New memory patch is staged.",
+    "print_goal_gb": [
+      3.5,
+      4.2
+    ],
+    "colab": "One paid trial already used, requested L4, received Tesla T4, closed.",
+    "keep_open_linux_chatgpt": true,
+    "tquota": "Earlier measured ingress p95 exceeded the requested limit.",
+    "native": "Native PHANTOM data plane and a 24h production soak remain outstanding."
+  }
+}

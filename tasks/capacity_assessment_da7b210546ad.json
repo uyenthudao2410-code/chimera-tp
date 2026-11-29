@@ -1,0 +1,352 @@
+{
+  "schema": "chimera.capacity.status-report.v1",
+  "observed_through_utc": "2026-11-28T06:59:43.057Z",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "full_capacity_verified": false,
+  "package_version": "18.0.0",
+  "direct_cross_node_http": {
+    "windows_to_linux": {
+      "utc": "2026-11-28T06:48:33.361Z",
+      "source": "win-desktop via the PHANTOM proxy on 9791",
+      "apps": {
+        "dgnl-web": {
+          "code": 200,
+          "bytes": 365567,
+          "ms": 1642
+        },
+        "m365-hub": {
+          "code": 200,
+          "bytes": 2025,
+          "ms": 27
+        },
+        "thu-vien-phap-ly-reader": {
+          "code": 200,
+          "bytes": 10407,
+          "ms": 36
+        }
+      },
+      "print_admin": {
+        "utc": "2026-11-28T06:58:33.427Z",
+        "code": 403,
+        "bytes": 516,
+        "ms": 21
+      }
+    },
+    "linux_to_windows": {
+      "at_utc": "2026-11-28T06:50:51.811542+00:00",
+      "source": "svhome via the PHANTOM proxy on 9792",
+      "apps": {
+        "lavitak": {
+          "http": 200,
+          "service": "lavitak-engine",
+          "chimera_online": true
+        },
+        "office-dashboard": {
+          "http": 200,
+          "service": "office-dispatch-dashboard",
+          "tls": "system validation plus office public CA and IP hostname check"
+        }
+      },
+      "print_admin_http": 403
+    },
+    "requested_apps_ok": 5,
+    "requested_apps_total": 5,
+    "ecosystem_wide_project_count_remeasured": false
+  },
+  "memory": {
+    "attributed_commit_reduction": {
+      "mib_attributed": 3036.856,
+      "decimal_gb": 3.184374,
+      "min_goal_gb": 3.5,
+      "additional_decimal_gb_to_minimum": 0.315626,
+      "source": "tasks/capacity_acceptance_suite_3994f7a54ac6.json",
+      "source_sha256": "9dd9ffd618e27e58fa94bd60544e2a4dc3a6db34ae5ab6a6025f664f41b69455"
+    },
+    "percent_of_minimum": 90.9821,
+    "target_decimal_gb": [
+      3.5,
+      4.2
+    ],
+    "early_win_snapshot": {
+      "utc": "2026-11-28T06:47:32.8883409Z",
+      "committed_bytes": 36080009216,
+      "limit_bytes": 49226440704,
+      "percent": 73.294
+    },
+    "recent_commit": {
+      "source": "Windows PDH Memory Committed Bytes / Commit Limit",
+      "goal_percent_strictly_below": 73,
+      "min_percent": 74.428,
+      "max_percent": 74.79,
+      "below_goal": 0,
+      "samples": [
+        {
+          "utc": "2026-11-28T06:57:29.4962727Z",
+          "committed": 36677832704,
+          "limit": 49226440704,
+          "percent": 74.508
+        },
+        {
+          "utc": "2026-11-28T06:57:32.5011698Z",
+          "committed": 36662489088,
+          "limit": 49226440704,
+          "percent": 74.477
+        },
+        {
+          "utc": "2026-11-28T06:57:35.5084619Z",
+          "committed": 36655251456,
+          "limit": 49226440704,
+          "percent": 74.463
+        },
+        {
+          "utc": "2026-11-28T06:57:38.5089650Z",
+          "committed": 36638236672,
+          "limit": 49226440704,
+          "percent": 74.428
+        },
+        {
+          "utc": "2026-11-28T06:57:41.5097037Z",
+          "committed": 36744695808,
+          "limit": 49226440704,
+          "percent": 74.644
+        },
+        {
+          "utc": "2026-11-28T06:57:44.5147985Z",
+          "committed": 36816576512,
+          "limit": 49226440704,
+          "percent": 74.79
+        },
+        {
+          "utc": "2026-11-28T06:57:47.5180792Z",
+          "committed": 36750897152,
+          "limit": 49226440704,
+          "percent": 74.657
+        },
+        {
+          "utc": "2026-11-28T06:57:50.5268171Z",
+          "committed": 36762341376,
+          "limit": 49226440704,
+          "percent": 74.68
+        }
+      ]
+    },
+    "print_workers": {
+      "utc": "2026-11-28T06:56:56.0703610Z",
+      "print_pid": 58016,
+      "dashboard_pid": 72448,
+      "direct_spawn_worker_pids": []
+    },
+    "linux_host": {
+      "utc": "2026-11-28T06:50:51.811542+00:00",
+      "load1": 0.41259765625,
+      "free_disk_gb": 16.71,
+      "ram_available_mib": 7987.3,
+      "radar_rss_mib": 289.6,
+      "radar_pid": 315629
+    }
+  },
+  "beacon": {
+    "utc": "2026-11-28T06:58:33.427Z",
+    "nodes": [
+      {
+        "node": "win-desktop",
+        "pid": 32788,
+        "started_at": "2026-11-28T13:13:47+07:00",
+        "package_version": "18.0.0",
+        "daemon_rss_mib": 19.68359375,
+        "daemon_peak_mib": 65.5703125,
+        "registry": {
+          "total": 5,
+          "online": 4,
+          "linked": 5
+        },
+        "cartridges": {
+          "n": 18,
+          "withSamples": [
+            "connect",
+            "egress_membrane",
+            "pulse",
+            "blackbox",
+            "immortal_jobs",
+            "agent_hyper_bus",
+            "prometheus"
+          ],
+          "verified": [
+            "pulse",
+            "agent_hyper_bus",
+            "prometheus"
+          ]
+        }
+      },
+      {
+        "node": "svhome",
+        "pid": 309827,
+        "started_at": "2026-11-28T13:16:20+07:00",
+        "package_version": "18.0.0",
+        "daemon_rss_mib": 57.296875,
+        "daemon_peak_mib": 62.5,
+        "registry": {
+          "total": 5,
+          "online": 5,
+          "linked": 5
+        },
+        "cartridges": {
+          "n": 18,
+          "withSamples": [
+            "connect",
+            "egress_membrane",
+            "pulse",
+            "blackbox",
+            "browser_grid",
+            "agent_hyper_bus"
+          ],
+          "verified": [
+            "pulse"
+          ]
+        }
+      }
+    ],
+    "unique_cartridges_with_samples": [
+      "agent_hyper_bus",
+      "blackbox",
+      "browser_grid",
+      "connect",
+      "egress_membrane",
+      "immortal_jobs",
+      "prometheus",
+      "pulse"
+    ],
+    "interpretation": "Counters include diagnostic use. The rate of everyday jobs dispatched using the substrate has not been established."
+  },
+  "agent_metrics": {
+    "windows_ghostring": {
+      "utc": "2026-11-28T06:59:29.646Z",
+      "http": 200,
+      "chimeraConnected": true,
+      "dispatched_this_process": 4,
+      "previous_observation": {
+        "utc": "2026-11-27T16:50:06.798807+00:00",
+        "dispatched": 15
+      }
+    },
+    "prism": {
+      "utc": "2026-11-28T06:59:43.057Z",
+      "cacheHitPct": 74.85,
+      "totalSavedTokens": 76806,
+      "turnsObserved": 13,
+      "engine": "chimera-prism-gemini",
+      "gatePass": false,
+      "sideQueriesShielded": 2
+    },
+    "agent_hook_trust": "last observed untrusted for two hooks. No new trust measurement in this report."
+  },
+  "tquota": {
+    "windows": {
+      "utc": "2026-11-28T06:58:33.427Z",
+      "pid": 54492,
+      "relayIngressMs": {
+        "status": "fail",
+        "targetP95Ms": 50,
+        "minSamples": 20,
+        "sampleCount": 53,
+        "totalCount": 53,
+        "p50Ms": 42.79,
+        "p95Ms": 169.92,
+        "p99Ms": 247.69
+      }
+    },
+    "linux": {
+      "utc": "2026-11-28T06:58:35.496733+00:00",
+      "pid": 318217,
+      "ingress": {
+        "status": "fail",
+        "targetP95Ms": 50,
+        "minSamples": 20,
+        "sampleCount": 25,
+        "totalCount": 25,
+        "p50Ms": 114.96,
+        "p95Ms": 249.83,
+        "p99Ms": 498.8
+      }
+    },
+    "private_windows_baseline": {
+      "runtime": "Node v24.19.0, Tquota 1.2.9-local",
+      "source_sha256_compared_with_live": 274,
+      "source_mismatches": [],
+      "command": "node --test --test-force-exit ingress.test.mjs",
+      "exit_code": 0,
+      "http_200": 24,
+      "mocked_upstreams": 24,
+      "summary": {
+        "count": 24,
+        "bytes": 2004710,
+        "upstreamBytes": 2015719,
+        "slo": {
+          "status": "fail",
+          "targetP95Ms": 50,
+          "minSamples": 20,
+          "sampleCount": 24,
+          "totalCount": 24,
+          "p50Ms": 74.61,
+          "p95Ms": 130.33,
+          "p99Ms": 396.53
+        },
+        "phases": {
+          "ingressCpuMs": 60.02,
+          "payloadPrepMs": 19.59,
+          "dispatchPrepMs": 107.74,
+          "bodyReadParseMs": 3.6
+        },
+        "deniedDials": 0
+      },
+      "phase_p95": {
+        "admissionCommitMs": 75.86,
+        "guardPersistMs": 2.7,
+        "bodyReadParseMs": 3.6,
+        "payloadPrepMs": 19.59
+      },
+      "payload": "Generated tabular text and synthetic tool history. One fixture shape, 24 unique final turns. Local fixture account and outbound mock.",
+      "cold_turn_relay_ingress_ms": 396.53,
+      "profile": "quota-saver fixture based on integration test p54",
+      "upstream_content_hashes_sha256": "3c9b396275c42accae378285b86c2391647f8733e265820cc4fe50fd548867b6",
+      "raw_results_path": "C:\\Users\\Admin\\AppData\\Local\\Temp\\chimera-ingress-eval-vnjGDL\\baseline-run.json",
+      "raw_results_sha256": "61cbb560c25f526a4c05f872b9f52c745ba5c450f8fd261954f5ff8187892d15",
+      "fixture_path": "C:\\Users\\Admin\\AppData\\Local\\Temp\\chimera-ingress-eval-vnjGDL\\ingress.test.mjs",
+      "fixture_sha256": "25dc21dcce5a6141f67f5d19a1fe53363ad059403a1069def396afbd53beef79"
+    }
+  },
+  "native": {
+    "private_daemon_restore": [
+      {
+        "rollback_trial": false,
+        "bulk_bytes": 131072,
+        "client_reconnects": 0,
+        "queued_bytes": 768
+      },
+      {
+        "rollback_trial": true,
+        "bulk_bytes": 131072,
+        "client_reconnects": 0,
+        "queued_bytes": 768
+      }
+    ],
+    "production_observation_hours": 0,
+    "required_linux_production_hours": 24,
+    "missing": [
+      "Qualify the native-to-Python wake latency on representative service traffic.",
+      "Integrate the service-manager lifecycle and check active work in each service before retiring Python."
+    ]
+  },
+  "remaining": {
+    "radar": "Two production allocation snapshots pending operator notice that outbound schedules are paused.",
+    "sync_dam": "Enabled. An actual OneDrive scan of the target has not yet been observed.",
+    "offload": "Build, tests and headless were observed. Fleet-wide automatic workload fraction has not been measured."
+  },
+  "prior_receipts": {
+    "build_test_and_print": "tasks/capacity_acceptance_suite_3994f7a54ac6.json",
+    "office": "tasks/capacity_acceptance_office_peer_fa8567c77ea8.json",
+    "native": "tasks/capacity_acceptance_full_daemon_bad50e1624dc.json",
+    "lavitak": "tasks/capacity_acceptance_lavitak_autostart_d4be7ec7fda4.json"
+  },
+  "production_rollout_performed_this_assessment": false
+}

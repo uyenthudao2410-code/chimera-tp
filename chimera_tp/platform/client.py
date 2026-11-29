@@ -67,6 +67,26 @@ def is_available(anchor_url: str | None = None) -> bool:
     return ok
 
 
+class _EgressRoute(urllib.request.BaseHandler):
+    """Record the transport used for the last response, including after redirects."""
+
+    via = "direct_fallback"
+    membrane = "BYPASS"
+
+    def http_response(self, request, response):
+        if getattr(request, "_tunnel_host", None):
+            # HTTPS response headers come from the origin inside the tunnel.
+            self.via, self.membrane = "chimera_egress", "CONNECT"
+        elif request.has_proxy():
+            self.via = "chimera_egress"
+            self.membrane = response.headers.get("X-Chimera-Membrane", "UNREPORTED")
+        else:
+            self.via, self.membrane = "direct_fallback", "BYPASS"
+        return response
+
+    https_response = http_response
+
+
 class ChimeraClient:
     """Unified drop-in client for CHIMERA-CONNECT with 100% graceful offline fallback."""
 
@@ -96,6 +116,15 @@ class ChimeraClient:
             or os.environ.get("CHIMERA_EGRESS_PROXY")
             or ""
         )
+        self._forwarded_peer = False
+        advertised_anchor = str(self.runtime.get("anchor_url") or "").rstrip("/")
+        if self.available and anchor_url and advertised_anchor and self.anchor_url != advertised_anchor:
+            from .client_peer_egress import forwarded_proxy
+
+            mapped = forwarded_proxy(self.anchor_url, self.runtime, discover_runtime_file())
+            if mapped is not None:
+                self._forwarded_peer = True
+                self.proxy_url = mapped
         self.token: str = str(self.runtime.get("boot_token") or os.environ.get("CHIMERA_TOKEN") or "")
 
         if self.available and auto_register:
@@ -184,29 +213,32 @@ class ChimeraClient:
             hdrs["X-Chimera-Bypass"] = "1"
         req = urllib.request.Request(url, data=data, headers=hdrs, method=method.upper())
         t0 = time.perf_counter()
-        if self.available and self.proxy_url:
+        route = _EgressRoute()
+        open_url = urllib.request.urlopen
+        proxy = self.proxy_url
+        handler = urllib.request.ProxyHandler
+        if self._forwarded_peer:
+            from .client_peer_egress import PeerProxyHandler, forwarded_proxy
+
+            proxy = forwarded_proxy(self.anchor_url, self.runtime, discover_runtime_file())
+            if not proxy:
+                raise ConnectionError("Egress for the selected PHANTOM peer is unavailable")
+            handler = PeerProxyHandler
+            self.proxy_url = proxy
+        if self.available and proxy:
             opener = urllib.request.build_opener(
-                urllib.request.ProxyHandler({"http": self.proxy_url, "https": self.proxy_url})
+                handler({"http": proxy, "https": proxy}), route,
             )
-            with opener.open(req, timeout=timeout or self.timeout_s) as r:
-                body = r.read()
-                return {
-                    "status": r.status,
-                    "body": body,
-                    "headers": dict(r.headers),
-                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-                    "via": "chimera_egress",
-                    "membrane": r.headers.get("X-Chimera-Membrane", "MISS"),
-                }
-        with urllib.request.urlopen(req, timeout=timeout or self.timeout_s) as r:
+            open_url = opener.open
+        with open_url(req, timeout=timeout or self.timeout_s) as r:
             body = r.read()
             return {
                 "status": r.status,
                 "body": body,
                 "headers": dict(r.headers),
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-                "via": "direct_fallback",
-                "membrane": "BYPASS",
+                "via": route.via,
+                "membrane": route.membrane,
             }
 
     def pulse_publish(self, topic: str, payload: Any, relay: bool = True) -> dict[str, Any]:
@@ -1637,6 +1669,43 @@ class ChimeraClient:
             "bundle": bundle,
             "auto_activated": False,
         }
+
+    # --- CHIMERA-NCM (Next-Concept Modeling Waves 1-3, zero-lock-in lazy client) ---
+
+    def _ncm_fallback_call(self, action: str, **kwargs: Any) -> dict[str, Any]:
+        from .ncm.engine import get_default_ncm
+
+        res = get_default_ncm().dispatch(action, **kwargs)
+        if isinstance(res, dict) and "via" not in res:
+            res = {**res, "via": "in_process_fallback"}
+        return res
+
+    def ncm_status(self) -> dict[str, Any]:
+        """Return CHIMERA-NCM Waves 1-3 status (lazy, 0 B boot RSS)."""
+        if self.available:
+            try:
+                return self._get_json("/v1/ncm/status")
+            except Exception:
+                pass
+        return self._ncm_fallback_call("status")
+
+    def ncm_abi(self) -> dict[str, Any]:
+        """Return CHIMERA-NCM Open ABI manifest."""
+        if self.available:
+            try:
+                return self._get_json("/v1/ncm/abi")
+            except Exception:
+                pass
+        return self._ncm_fallback_call("abi", anchor_url=self.anchor_url)
+
+    def ncm_dispatch(self, action: str, **kwargs: Any) -> dict[str, Any]:
+        """Dispatch any CHIMERA-NCM action (pyramid_survey, precog, rvq_encode, wire_simulate, macro_swarm_ab, adaptive_ab, artillery_plan)."""
+        if self.available:
+            try:
+                return self._post_json("/v1/ncm/dispatch", {"action": action, **kwargs})
+            except Exception:
+                pass
+        return self._ncm_fallback_call(action, **kwargs)
 
 
 def connect(

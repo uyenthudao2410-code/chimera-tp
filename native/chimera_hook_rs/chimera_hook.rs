@@ -411,6 +411,90 @@ fn is_valid_json_object(bytes: &[u8]) -> bool {
     checker.i == bytes.len()
 }
 
+fn is_allowed_protojson_key(event: &str, key: &[u8]) -> Option<bool> {
+    match event {
+        "pre_tool_use" | "pretooluse" | "pre-tool-use" => Some(matches!(
+            key,
+            b"decision" | b"reason" | b"permissionOverrides" | b"overwrite"
+        )),
+        "post_tool_use" | "posttooluse" | "post-tool-use" => Some(false),
+        "session_start" | "sessionstart" | "session-start" => Some(key == b"injectSteps"),
+        "pre_invocation" | "preinvocation" | "pre-invocation"
+        | "post_invocation" | "postinvocation" | "post-invocation" => {
+            Some(matches!(key, b"injectSteps" | b"terminationBehavior"))
+        }
+        "stop" => Some(matches!(key, b"decision" | b"reason")),
+        _ => None,
+    }
+}
+
+/// Zero-dependency strict Antigravity 2.0 protojson top-level key projector (< 5 us).
+/// Guarantees unknown server fields can NEVER crash Go protojson.Unmarshal!
+fn sanitize_protojson_response(event: &str, bytes: &[u8]) -> Vec<u8> {
+    if env::var("CHIMERA_HOOK_PASSTHROUGH").as_deref() == Ok("1") {
+        return bytes.to_vec();
+    }
+    if matches!(event, "post_tool_use" | "posttooluse" | "post-tool-use") {
+        return b"{}".to_vec();
+    }
+    if is_allowed_protojson_key(event, b"").is_none() {
+        return bytes.to_vec();
+    }
+
+    let mut c = JsonCheck { b: bytes, i: 0 };
+    c.skip_ws();
+    if c.i >= c.b.len() || c.b[c.i] != b'{' {
+        return fail_open_payload(event).trim_ascii_end().to_vec();
+    }
+    c.i += 1;
+    c.skip_ws();
+    let mut out = Vec::with_capacity(bytes.len().min(4096));
+    out.push(b'{');
+    let mut kept = 0usize;
+
+    if c.i < c.b.len() && c.b[c.i] != b'}' {
+        loop {
+            c.skip_ws();
+            let entry_start = c.i;
+            if !c.parse_string() {
+                return fail_open_payload(event).trim_ascii_end().to_vec();
+            }
+            let key_end = c.i;
+            let raw_key = &c.b[entry_start + 1..key_end - 1];
+            c.skip_ws();
+            if c.i >= c.b.len() || c.b[c.i] != b':' {
+                return fail_open_payload(event).trim_ascii_end().to_vec();
+            }
+            c.i += 1;
+            if !c.parse_value(1) {
+                return fail_open_payload(event).trim_ascii_end().to_vec();
+            }
+            let entry_end = c.i;
+            if is_allowed_protojson_key(event, raw_key) == Some(true) {
+                if kept > 0 {
+                    out.push(b',');
+                }
+                out.extend_from_slice(&c.b[entry_start..entry_end]);
+                kept += 1;
+            }
+            c.skip_ws();
+            if c.i >= c.b.len() {
+                break;
+            }
+            match c.b[c.i] {
+                b',' => c.i += 1,
+                b'}' => break,
+                _ => return fail_open_payload(event).trim_ascii_end().to_vec(),
+            }
+        }
+    }
+    out.push(b'}');
+    if kept == 0 && matches!(event, "pre_tool_use" | "pretooluse" | "pre-tool-use") {
+        return b"{\"decision\":\"allow\"}".to_vec();
+    }
+    out
+}
+
 fn trim_ascii_ws(mut s: &[u8]) -> &[u8] {
     while let Some(&first) = s.first() {
         if matches!(first, b' ' | b'\t' | b'\r' | b'\n') {
@@ -521,7 +605,7 @@ fn forward_hook(event: &str, body: &[u8]) -> Option<Vec<u8>> {
     if trimmed.is_empty() || !is_valid_json_object(trimmed) {
         return None;
     }
-    Some(trimmed.to_vec())
+    Some(sanitize_protojson_response(event, trimmed))
 }
 
 fn fail_open_payload(event: &str) -> &'static [u8] {

@@ -23,6 +23,9 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable
 
+from ..listener_activation import http_listener
+from .egress_body import StreamingResponse, read_response
+
 
 _DEFAULT_DNS_RESOLVERS: tuple[str, ...] = ("8.8.8.8", "1.1.1.1", "9.9.9.9")
 
@@ -515,6 +518,7 @@ class EgressMembraneProxy:
     ) -> None:
         self.listen_host = listen_host
         self.requested_port = int(listen_port)
+        self._via_name = f"chimera-{random.getrandbits(64):016x}"
         self.cassettes_dir = Path(cassettes_dir) if cassettes_dir else None
         if self.cassettes_dir:
             self.cassettes_dir.mkdir(parents=True, exist_ok=True)
@@ -588,11 +592,25 @@ class EgressMembraneProxy:
         self.dlp_allow_hosts: set[str] = {"127.0.0.1", "localhost", "::1", "api.github.com", "api.openai.com", "generativelanguage.googleapis.com"}
 
         self._httpd: _ProxyServer | None = None
+        self._peer_httpd: _ProxyServer | None = None
+        self._managed_http = None
         self._thread: threading.Thread | None = None
         self.addr: tuple[str, int] = (listen_host, 0)
 
-    def start(self) -> "EgressMembraneProxy":
+    @property
+    def peer_ingress(self) -> tuple[int, int] | None:
+        if self._peer_httpd is None:
+            return None
+        return self.addr[1], self._peer_httpd.server_port
+
+    def start(self, *, peer_scope=None, managed_http=None) -> "EgressMembraneProxy":
         proxy_ref = self
+        self._managed_http = managed_http
+
+        def bind(label, address, handler, *, name=None):
+            if managed_http is not None:
+                return managed_http.bind(label, _ProxyServer, address, handler, name=name)
+            return http_listener(_ProxyServer, address, handler, name=name)
 
         class Handler(http.server.BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -634,7 +652,7 @@ class EgressMembraneProxy:
         last_exc: Exception | None = None
         for p in candidates:
             try:
-                self._httpd = _ProxyServer((self.listen_host, int(p)), Handler)
+                self._httpd = bind("egress", (self.listen_host, int(p)), Handler)
                 self.addr = (self.listen_host, int(self._httpd.server_address[1]))
                 last_exc = None
                 break
@@ -643,17 +661,60 @@ class EgressMembraneProxy:
         if last_exc is not None or self._httpd is None:
             raise last_exc or RuntimeError("Failed to bind EgressMembraneProxy")
 
-        self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
-        self._thread.start()
+        if peer_scope is not None:
+            class ScopedHandler(Handler):
+                peer_restricted = True
+                timeout = 15.0
+
+                def _permitted(self, method: str) -> bool:
+                    if peer_scope.prepare(self, method):
+                        return True
+                    self.close_connection = True
+                    self.send_error(403, "Peer Egress destination or request is not permitted")
+                    return False
+
+                def _do_http(self, method: str) -> None:
+                    if self._permitted(method):
+                        super()._do_http(method)
+
+                def do_CONNECT(self) -> None:
+                    if self._permitted("CONNECT"):
+                        super().do_CONNECT()
+
+            try:
+                self._peer_httpd = bind("peer-egress", ("127.0.0.1", 0), ScopedHandler, name="peer-egress")
+                if managed_http is None:
+                    threading.Thread(target=self._peer_httpd.serve_forever,
+                                     name="chimera-peer-egress", daemon=True).start()
+            except BaseException:
+                if self._peer_httpd is not None:
+                    self._close_http_listener(self._peer_httpd, serving=False)
+                    self._peer_httpd = None
+                self._close_http_listener(self._httpd, serving=False)
+                self._httpd = None
+                raise
+
+        if managed_http is None:
+            self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
+            self._thread.start()
         return self
+
+    def _close_http_listener(self, server, *, serving: bool = True) -> None:
+        if self._managed_http is not None:
+            self._managed_http.detach(server)
+        elif serving:
+            server.shutdown()
+        server.server_close()
 
     def close(self) -> None:
         self._closed = True
         self._clear_standby_pool()
+        if self._peer_httpd is not None:
+            self._close_http_listener(self._peer_httpd)
+            self._peer_httpd = None
         if self._httpd is not None:
             try:
-                self._httpd.shutdown()
-                self._httpd.server_close()
+                self._close_http_listener(self._httpd)
             except Exception:
                 pass
             self._httpd = None
@@ -890,6 +951,8 @@ class EgressMembraneProxy:
         hmode = str(hemisphere_mode or "failover").strip().lower()
 
         raw_ips = self._dns.resolve(h, p)
+        if p == self.addr[1] and any(self._is_listener(ip, p) for ip in [h, *raw_ips]):
+            raise PermissionError("egress_listener_is_not_an_upstream")
         if require_public_ip:
             raw_ips = [ip for ip in raw_ips if self._is_global_ip(ip)]
             if not raw_ips:
@@ -1183,6 +1246,12 @@ class EgressMembraneProxy:
                             pass
         return self.default_ttl_s
 
+    @staticmethod
+    def _cassette_name(method: str, url: str) -> str:
+        ts = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S_%f")
+        digest = hashlib.blake2s(f"{method}:{url}:{ts}".encode("utf-8"), digest_size=4).hexdigest()
+        return f"cassette_{ts}_{digest}.json"
+
     def _record_cassette(
         self,
         app: str,
@@ -1193,12 +1262,13 @@ class EgressMembraneProxy:
         resp_headers: list[tuple[str, str]],
         body: bytes,
         error: str = "",
+        *,
+        name: str | None = None,
+        body_size: int | None = None,
     ) -> str | None:
         if self.cassettes_dir is None:
             return None
-        ts = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S_%f")
-        h = hashlib.blake2s(f"{method}:{url}:{ts}".encode("utf-8"), digest_size=4).hexdigest()
-        name = f"cassette_{ts}_{h}.json"
+        name = name or self._cassette_name(method, url)
         path = self.cassettes_dir / name
         safe_req_hdrs = {
             k: ("***" if k.lower() in ("authorization", "cookie", "x-api-key", "x-chimera-token") else v)
@@ -1214,7 +1284,7 @@ class EgressMembraneProxy:
             "status": status,
             "response_headers": resp_headers,
             "body_preview": body[:4096].decode("utf-8", errors="replace"),
-            "body_size": len(body),
+            "body_size": len(body) if body_size is None else body_size,
             "error": error,
         }
         try:
@@ -1274,7 +1344,10 @@ class EgressMembraneProxy:
         req_body: bytes,
         allow_retry: bool,
         timeout_s: float = 15.0,
-    ) -> tuple[int, list[tuple[str, str]], bytes, int]:
+        *,
+        cache_candidate: bool = True,
+        ttl_override: str | None = None,
+    ) -> tuple[int, list[tuple[str, str]], bytes | StreamingResponse, int]:
         parsed = urllib.parse.urlsplit(url)
         scheme = parsed.scheme.lower() or "http"
         host = parsed.hostname or ""
@@ -1346,8 +1419,12 @@ class EgressMembraneProxy:
                     conn = _HedgedHTTPConnection(host, port, timeout=timeout_s)
                 conn.request(method, path, body=req_body if req_body else None, headers=clean_headers)
                 resp = conn.getresponse()
-                body = resp.read()
                 hdrs = [(k, v) for k, v in resp.getheaders() if k.lower() not in _HOP_BY_HOP]
+                shareable = cache_candidate and 200 <= resp.status < 300 and self._parse_ttl(hdrs, ttl_override) > 0
+                limit = min(self.max_cache_bytes, max(1024 * 1024, self.max_cache_bytes // 4))
+                body = read_response(resp, conn, max(0, limit), shareable)
+                if isinstance(body, StreamingResponse):
+                    conn = None  # The downstream sender will close the upstream connection.
                 last_status, last_headers, last_body = resp.status, hdrs, body
                 if resp.status in (429, 502, 503, 504) and allow_retry and idx < attempts - 1:
                     ra = resp.getheader("Retry-After")
@@ -1363,6 +1440,8 @@ class EgressMembraneProxy:
                         if not math.isfinite(delay) or delay > 1.5:
                             return resp.status, hdrs, body, retries_used
                         delay = max(0.02, delay)
+                    if isinstance(body, StreamingResponse):
+                        body.close()
                     retries_used += 1
                     time.sleep(delay)
                     continue
@@ -1389,43 +1468,81 @@ class EgressMembraneProxy:
         handler: http.server.BaseHTTPRequestHandler,
         status: int,
         headers: list[tuple[str, str]],
-        body: bytes,
+        body: bytes | StreamingResponse,
         membrane_tag: str,
         elapsed_ms: float,
         retries: int = 0,
         cassette_id: str | None = None,
-    ) -> None:
-        handler.send_response(status)
-        has_cl = False
-        for k, v in headers:
-            kl = k.lower()
-            if kl in _HOP_BY_HOP:
-                continue
-            if kl == "content-length":
-                has_cl = True
-                handler.send_header("Content-Length", str(len(body)))
+    ) -> int | None:
+        stream = body if isinstance(body, StreamingResponse) else None
+        sent: int | None = None
+        try:
+            handler.close_connection = True
+            handler.send_response(status)
+            content_length = None
+            for key, value in headers:
+                if key.lower() == "content-length":
+                    if value.isascii() and value.isdigit():
+                        content_length = value
+                elif key.lower() not in _HOP_BY_HOP:
+                    handler.send_header(key, value)
+
+            has_body = handler.command != "HEAD" and status >= 200 and status not in (204, 304)
+            chunked = False
+            if has_body:
+                length = stream.length if stream is not None else len(body)
+                if length is not None:
+                    handler.send_header("Content-Length", str(length))
+                elif handler.request_version == "HTTP/1.1":
+                    handler.send_header("Transfer-Encoding", "chunked")
+                    chunked = True
+            elif content_length is not None and (handler.command == "HEAD" or status == 304) and status != 204:
+                handler.send_header("Content-Length", content_length)
+
+            handler.send_header("X-Chimera-Membrane", membrane_tag)
+            handler.send_header("X-Chimera-Elapsed-Ms", f"{elapsed_ms:.2f}")
+            if retries > 0:
+                handler.send_header("X-Chimera-Retries", str(retries))
+            if cassette_id:
+                handler.send_header("X-Chimera-Cassette", cassette_id)
+            handler.send_header("Connection", "close")
+            handler.end_headers()
+            if not has_body:
+                sent = 0
+            elif stream is not None:
+                sent = stream.write_to(handler.wfile, chunked=chunked, capture=bool(cassette_id))
             else:
-                handler.send_header(k, v)
-        if not has_cl:
-            handler.send_header("Content-Length", str(len(body)))
-        handler.send_header("X-Chimera-Membrane", membrane_tag)
-        handler.send_header("X-Chimera-Elapsed-Ms", f"{elapsed_ms:.2f}")
-        if retries > 0:
-            handler.send_header("X-Chimera-Retries", str(retries))
-        if cassette_id:
-            handler.send_header("X-Chimera-Cassette", cassette_id)
-        handler.send_header("Connection", "close")
-        handler.end_headers()
-        if handler.command != "HEAD":
-            handler.wfile.write(body)
-        # Only the upstream request owner observes a forward. Cache and singleflight
-        # followers can still serve clients when an upstream has stopped responding.
+                handler.wfile.write(body)
+                sent = len(body)
+        except (OSError, http.client.HTTPException):
+            # Once headers have gone downstream, a short transfer must end the connection.
+            handler.close_connection = True
+        finally:
+            if stream is not None:
+                stream.close()
         if (self.on_activity is not None and
                 membrane_tag.partition("+")[0] in {"MISS", "REVALIDATED", "BYPASS"}):
             try:
-                self.on_activity("egress.forward", 200 <= status < 300, status)
+                self.on_activity("egress.forward", sent is not None and 200 <= status < 300, status)
             except Exception:
                 pass
+        return sent
+
+    def _is_listener(self, host: str, port: int) -> bool:
+        bound_host, bound_port = self._httpd.server_address[:2] if self._httpd else self.addr
+        if not bound_port or port != bound_port:
+            return False
+        try:
+            bound = ipaddress.ip_address(bound_host)
+            name = host.strip("[]").lower().rstrip(".")
+            if name == "localhost":
+                return bound.is_loopback or bound.is_unspecified
+            address = ipaddress.ip_address(name)
+            address = getattr(address, "ipv4_mapped", None) or address
+            return (address == bound or address.is_unspecified
+                    or (bound.is_unspecified and address.is_loopback))
+        except ValueError:
+            return False
 
     def _handle_http(self, handler: http.server.BaseHTTPRequestHandler, method: str) -> None:
         t0 = time.perf_counter()
@@ -1445,14 +1562,32 @@ class EgressMembraneProxy:
                 )
                 return
 
+        try:
+            target = urllib.parse.urlsplit(url)
+            port = target.port or (443 if target.scheme == "https" else 80)
+        except ValueError:
+            handler.close_connection = True
+            self._send_reply(handler, 400, [], b"Invalid proxy destination", "ERROR", 0.0)
+            return
+        via = ", ".join(handler.headers.get_all("Via", []))
+        hops = [entry.strip().lower().split() for entry in via.split(",")]
+        if self._is_listener(target.hostname or "", port) or any(
+            len(hop) >= 2 and hop[1] == self._via_name for hop in hops
+        ):
+            handler.close_connection = True
+            self._send_reply(handler, 508, [], b"Proxy forwarding loop", "LOOP", 0.0)
+            return
+
         app = str(handler.headers.get("X-Chimera-App") or "external")
         bypass = str(handler.headers.get("X-Chimera-Bypass") or "").strip() in ("1", "true", "yes")
         force_record = str(handler.headers.get("X-Chimera-Record") or "").strip() in ("1", "true", "yes")
         ttl_override = handler.headers.get("X-Chimera-TTL")
         clen = int(handler.headers.get("Content-Length", "0") or 0)
         req_body = handler.rfile.read(clen) if clen > 0 else b""
-        req_headers = {k: v for k, v in handler.headers.items()}
-        sensitive = {"authorization", "proxy-authorization", "cookie", "x-api-key", "x-auth-token", "range"}
+        req_headers = {k: v for k, v in handler.headers.items() if k.lower() != "via"}
+        req_headers["Via"] = ", ".join(filter(None, (via, f"1.1 {self._via_name}")))
+        sensitive = {"authorization", "proxy-authorization", "cookie", "x-api-key", "x-auth-token",
+                     "x-chimera-peer-auth", "x-chimera-token", "range"}
         lowered = {k.lower(): v for k, v in req_headers.items()}
         request_policy = lowered.get("cache-control", "").lower()
         cacheable_method = (method in ("GET", "HEAD") and not bypass and not sensitive.intersection(lowered)
@@ -1492,10 +1627,14 @@ class EgressMembraneProxy:
 
         if bypass:
             self._bump(app, bypass_count=1)
-            st, hdrs, body, _ = self._upstream_fetch(method, url, req_headers, req_body, allow_retry=False)
+            st, hdrs, body, _ = self._upstream_fetch(
+                method, url, req_headers, req_body, allow_retry=False, cache_candidate=False
+            )
             ms = (time.perf_counter() - t0) * 1000.0
-            self._bump(app, bytes_served=len(body), miss_ms_sum=ms, miss_count=1)
-            self._send_reply(handler, st, hdrs, body, "BYPASS", ms)
+            sent = self._send_reply(handler, st, hdrs, body, "BYPASS", ms)
+            transferred = body.transferred if isinstance(body, StreamingResponse) else sent or 0
+            self._bump(app, bytes_served=transferred, miss_ms_sum=ms, miss_count=1,
+                       errors=int(sent is None))
             return
 
         # 1. Fast Membrane Cache lookup
@@ -1533,13 +1672,24 @@ class EgressMembraneProxy:
                 return
 
         # 3. Leader executes upstream fetch (with ETag conditional GET + 429/502 retry shield)
+        streaming: StreamingResponse | None = None
         try:
             fetch_hdrs = dict(req_headers)
             if cached_entry is not None and cached_entry.get("etag"):
                 fetch_hdrs["If-None-Match"] = str(cached_entry["etag"])
             st, hdrs, body, retries = self._upstream_fetch(
-                method, url, fetch_hdrs, req_body, allow_retry=(method in ("GET", "HEAD", "OPTIONS"))
+                method, url, fetch_hdrs, req_body, allow_retry=(method in ("GET", "HEAD", "OPTIONS")),
+                cache_candidate=cacheable_method, ttl_override=ttl_override,
             )
+            if isinstance(body, StreamingResponse):
+                streaming = body
+                # An in-progress socket cannot be replayed. Release this flight before the
+                # first write so an independent reader never waits behind a slow download.
+                if leader and sf_slot is not None:
+                    with self._sf_lock:
+                        if self._inflight.get(ckey) is sf_slot:
+                            self._inflight.pop(ckey)
+                    sf_slot["event"].set()
             membrane_tag = "MISS"
             if st == 304 and cached_entry is not None:
                 st = cached_entry["status"]
@@ -1550,7 +1700,7 @@ class EgressMembraneProxy:
                 if ttl_s > 0:
                     self._cache_put(ckey, st, hdrs, body, ttl_s)
                 self._bump(app, etag_revalidated=1, bytes_saved=len(body))
-            elif cacheable_method and 200 <= st < 300:
+            elif cacheable_method and streaming is None and 200 <= st < 300:
                 ttl_s = self._parse_ttl(hdrs, ttl_override)
                 if ttl_s > 0:
                     self._cache_put(ckey, st, hdrs, body, ttl_s)
@@ -1566,13 +1716,26 @@ class EgressMembraneProxy:
                 private_reply = any(k.lower() == "set-cookie" or
                                     (k.lower() == "cache-control" and any(x in v.lower() for x in ("private", "no-store")))
                                     for k, v in hdrs)
-                if not sensitive.intersection(lowered) and not private_reply:
-                    cid = self._record_cassette(app, method, url, req_headers, st, hdrs, body)
+                if (self.cassettes_dir is not None and not sensitive.intersection(lowered)
+                        and not private_reply and "no-store" not in request_policy):
+                    if streaming is None:
+                        cid = self._record_cassette(app, method, url, req_headers, st, hdrs, body)
+                    else:
+                        cid = self._cassette_name(method, url)
 
-            if sf_slot is not None and self._parse_ttl(hdrs, ttl_override) > 0 and 200 <= st < 300:
+            if (leader and sf_slot is not None and streaming is None
+                    and self._parse_ttl(hdrs, ttl_override) > 0 and 200 <= st < 300):
                 sf_slot["result"] = (st, hdrs, body, retries)
             ms = (time.perf_counter() - t0) * 1000.0
-            self._bump(app, bytes_served=len(body), miss_ms_sum=ms, miss_count=1)
+            sent = self._send_reply(handler, st, hdrs, body, membrane_tag, ms, retries=retries, cassette_id=cid)
+            ms = (time.perf_counter() - t0) * 1000.0
+            if streaming is not None and cid:
+                self._record_cassette(app, method, url, req_headers, st, hdrs, bytes(streaming.preview),
+                                      error="incomplete_transfer" if sent is None else "",
+                                      name=cid, body_size=streaming.transferred)
+            transferred = streaming.transferred if streaming is not None else sent or 0
+            self._bump(app, bytes_served=transferred, miss_ms_sum=ms, miss_count=1,
+                       errors=int(sent is None and st < 500 and st != 429))
             self._record_domain_ucb1(target_host, st, ms)
             if self.on_flow is not None:
                 try:
@@ -1581,15 +1744,16 @@ class EgressMembraneProxy:
                         app,
                         urllib.parse.urlsplit(url).hostname or "upstream",
                         f"EGRESS_{membrane_tag}",
-                        wire_bytes=len(body),
+                        wire_bytes=transferred,
                         elapsed_ms=ms,
                         detail=f"{method} {st} {url[:60]}",
-                        ok=(st < 500),
+                        ok=(sent is not None and st < 500),
                     )
                 except Exception:
                     pass
-            self._send_reply(handler, st, hdrs, body, membrane_tag, ms, retries=retries, cassette_id=cid)
         finally:
+            if streaming is not None:
+                streaming.close()
             if leader and sf_slot is not None:
                 sf_slot["event"].set()
                 with self._sf_lock:
@@ -1608,8 +1772,13 @@ class EgressMembraneProxy:
         sticky_mode = str(handler.headers.get("X-Chimera-Sticky-Mode") or "soft").strip().lower()
         hemisphere_mode = str(handler.headers.get("X-Chimera-Hemisphere") or "failover").strip().lower()
         self._bump(app, requests_total=1, connect_tunnels=1)
-        host, _, port_s = handler.path.partition(":")
-        port = int(port_s) if port_s.isdigit() else 443
+        peer_restricted = bool(getattr(handler, "peer_restricted", False))
+        if peer_restricted:
+            authority = urllib.parse.urlsplit("//" + handler.path)
+            host, port = authority.hostname, authority.port
+        else:
+            host, _, port_s = handler.path.partition(":")
+            port = int(port_s) if port_s.isdigit() else 443
         upstream: socket.socket | None = None
         peer_slot_acquired = False
         try:
@@ -1649,8 +1818,8 @@ class EgressMembraneProxy:
                 host,
                 port,
                 timeout_s=10.0,
-                allow_standby=not is_peer_hop,
-                allow_peer_failover=not is_peer_hop,
+                allow_standby=not (is_peer_hop or peer_restricted),
+                allow_peer_failover=not (is_peer_hop or peer_restricted),
                 sticky_key=sticky_key,
                 sticky_mode=sticky_mode,
                 hemisphere_mode=("failover" if is_peer_hop else hemisphere_mode),
@@ -1693,12 +1862,6 @@ class EgressMembraneProxy:
                     )
                 except Exception:
                     pass
-            if self.on_activity is not None:
-                try:
-                    self.on_activity("egress.connect", True, 200)
-                except Exception:
-                    pass
-
             handler.send_response(200, "Connection Established")
             handler.send_header("X-Chimera-Membrane", "TUNNEL")
             handler.send_header("X-Chimera-PoP", winner_ip)
@@ -1706,6 +1869,11 @@ class EgressMembraneProxy:
             handler.send_header("X-Chimera-PoP-Pin", pin_state)
             handler.send_header("X-Chimera-Connect-Ms", f"{connect_ms:.2f}")
             handler.end_headers()
+            if self.on_activity is not None:
+                try:
+                    self.on_activity("egress.connect", True, 200)
+                except Exception:
+                    pass
             client_sock = handler.connection
             _tune_tcp_socket(client_sock)
             _tune_tcp_socket(upstream)

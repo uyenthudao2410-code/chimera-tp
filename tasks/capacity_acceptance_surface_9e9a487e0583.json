@@ -1,0 +1,696 @@
+{
+  "schema": "chimera.capacity.surface.v1",
+  "recorded_through_utc": "2026-11-28T00:25:35.680381+00:00",
+  "full_capacity_verified": false,
+  "previous": {
+    "path": "tasks/capacity_acceptance_shared_443da6d0208d.json",
+    "sha256": "c9752f379af2b4f8f2939241c414d3cf55e13bd3fbb72e9a02ea74be278498bc"
+  },
+  "workspace": {
+    "branch": "codex/workstation-integration-20261127",
+    "base": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+    "distribution": "18.0.0",
+    "files": {
+      "scripts/test_remote_surface.py": {
+        "sha256": "09512851fb5cb1f3b11439f4558b1f1f524d9954ebf505ac96ee324da75ca881",
+        "bytes": 5763
+      },
+      "scripts/remote_surface_controller.py": {
+        "sha256": "4932b0ba5e37962d9491670a2775df331378178196c6baddcc9708ce59898790",
+        "bytes": 6961
+      },
+      "scripts/remote_surface_probe.py": {
+        "sha256": "a3f176718a213d93f39363da21a32239cf0f3c4417e543e79ce129e3a1df7db1",
+        "bytes": 5589
+      },
+      "scripts/build_packed_dashboard.py": {
+        "sha256": "775e3e08d99d84da2978fc718898ca615885cbcd60f7286d54c1f5e12f1fc6c5",
+        "bytes": 4264
+      },
+      "chimera_tp/universe_ui.py": {
+        "sha256": "e7a8ce66eab98a4af4ceaebf9f6243584df64a14ac55001f666d938e0d0ae5bd",
+        "bytes": 46064
+      },
+      "chimera_tp/_dashboard_deflate.py": {
+        "sha256": "9e9a487e0583cd134d8eb881b992083df90ca5aa80cdce6aa558bb33f7891407",
+        "bytes": 22763
+      },
+      "tests/test_remote_surface_placement.py": {
+        "sha256": "12df15b7b0987473388353ff4f64c0466551f494f051394cdcb4395ad71cf4fc",
+        "bytes": 4164
+      },
+      "tests/test_v13_cortex_ui.py": {
+        "sha256": "d19226dc0df5a5271f07dec4bef9c170d3f273f2a17f7883087b656b99516bda",
+        "bytes": 9519
+      },
+      "tests/test_v15_trinity_cortex.py": {
+        "sha256": "4031166444f97482a4ed14a2400a1c488341cccbebe5ae236a5faf7e7e2023a2",
+        "bytes": 29795
+      }
+    }
+  },
+  "surface": {
+    "command": "python -B scripts/test_remote_surface.py",
+    "host": "win-desktop",
+    "peer": "svhome",
+    "exit": 0,
+    "runs": 4,
+    "verified_jpegs": 12,
+    "validation": "640×360 JPEG, payload length, SHA-256 and center pixel in all three colors on Windows",
+    "clock": "Windows, immediately before request to completion of JPEG decode and center-pixel check on Windows",
+    "latency_ms": {
+      "min": 63.08,
+      "median": 165.415,
+      "max": 351.17
+    },
+    "baseline": "No paired direct-SSH comparison for this interactive path; no performance gain inferred."
+  },
+  "dashboard": {
+    "build": {
+      "command": "python -B scripts/build_packed_dashboard.py --esbuild 'E:/DEV/webSK/web/node_modules/@esbuild/win32-x64/esbuild.exe' --seven-zip 'C:/Program Files/7-Zip/7z.exe'",
+      "exit": 0,
+      "check_exit": 0,
+      "tools": {
+        "esbuild": "0.25.12",
+        "seven_zip": "25.01",
+        "esbuild_sha256": "cae1bbc86f4df800b01d99e28aea0a154b02243de6797e98f48a9b88a64a7be0",
+        "seven_zip_sha256": "4cd7d776c686427226a151789d2d61f0b2ed2c392148cc4e69c0238362fafecf",
+        "utc": "2026-11-28T00:18:26.1703538+00:00"
+      }
+    },
+    "wire": {
+      "source": "88864c8058fb293d07726b6add65d2649706fcce16d4a515f91628b95c3f7cbb",
+      "match": true,
+      "before": 17312,
+      "after": 16483,
+      "markers": [
+        1,
+        1
+      ],
+      "stale_uses_changed_source": true
+    },
+    "fallback": "Standalone and stale-template builds use stdlib raw DEFLATE. The packed wire budget was measured for the cache matching the shipped source.",
+    "chromium": {
+      "attempt_id": "bc05fb2523da408abdf442dd509c4511",
+      "snapshot": "6277326fbf829f10079ff679b0048f706feab7f46e5287372dd534dfe704d7f2",
+      "state": "completed",
+      "exit_code": 0,
+      "ssh_route": "phantom_ssh",
+      "stderr": "",
+      "error": null,
+      "guard_trip": null,
+      "runtime_guard": {
+        "completed_samples": 9,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 69.05068503692746
+        }
+      },
+      "result": {
+        "plain": {
+          "browser": "158.0.8127.36",
+          "state_ok": true,
+          "etag_ok": true,
+          "ids": 66,
+          "actions": 77,
+          "manifest": "1a03f797fa65b19fd305435eb82dcbea06756274fb0c9e6043d83c604ce6fd21",
+          "tactical": true,
+          "palette_opened_closed": true,
+          "errors": []
+        },
+        "packed": {
+          "browser": "158.0.8127.36",
+          "state_ok": true,
+          "etag_ok": true,
+          "ids": 66,
+          "actions": 77,
+          "manifest": "1a03f797fa65b19fd305435eb82dcbea06756274fb0c9e6043d83c604ce6fd21",
+          "tactical": true,
+          "palette_opened_closed": true,
+          "errors": []
+        },
+        "cleanup": {
+          "running": false,
+          "active_sessions": 0,
+          "launches": 1,
+          "binary": "/snap/bin/chromium"
+        }
+      }
+    },
+    "wheel": {
+      "attempt": "49d2bf973c524d2c868e1b3f1ded088d",
+      "snapshot": "c0aa76b928b9655d8fcd62d5a18bab3b9be8d62d458c4f021ae339e37e03ee85",
+      "route": "phantom_ssh",
+      "exit": 0,
+      "backend": "setuptools.build_meta.build_wheel",
+      "scope": "Python dashboard packaging fixture, temporary wheel installed by zipimport only",
+      "result": {
+        "wheel": "chimera_tp-18.0.0-py3-none-any.whl",
+        "sha256": "e26889ed385078f228dc6987118432bd9e2afe6606339f56810950deceb8769c",
+        "bytes": 1288123,
+        "members": {
+          "chimera_tp/_dashboard_deflate.py": "9e9a487e0583cd134d8eb881b992083df90ca5aa80cdce6aa558bb33f7891407",
+          "chimera_tp/universe_ui.py": "e7a8ce66eab98a4af4ceaebf9f6243584df64a14ac55001f666d938e0d0ae5bd"
+        },
+        "setuptools": "78.1.1",
+        "python": "3.14.4",
+        "import_probe": {
+          "version": "18.0.0",
+          "wire_bytes": 16483,
+          "zipimported": true
+        }
+      },
+      "failed_interpreter": "Playwright venv lacked setuptools; the system interpreter provided 78.1.1."
+    }
+  },
+  "tests": {
+    "windows": {
+      "command": "python -B -m pytest -q tests/test_v13_cortex_ui.py::TestV13CortexUI::test_prepacked_template_is_current_and_edited_sources_still_work tests/test_v13_cortex_ui.py::TestV13CortexUI::test_01_size_budgets_and_shader_precision tests/test_v15_trinity_cortex.py::TestV15TrinityCortex::test_packed_dashboard_wire_budget tests/test_remote_surface_placement.py tests/test_aether_hud_placement.py tests/test_browser_scope.py tests/test_browser_grid_lifecycle.py",
+      "exit": 0,
+      "summary": "...................                         [100%]\r\n19 passed, 29 subtests passed in 0.53s"
+    },
+    "linux": {
+      "command": "env TMPDIR=\"${RUNTIME_DIRECTORY:?missing runtime directory}\" PYTHONPATH=.:tests python3 -B -m unittest -q test_listener_activation.ListenerActivationTest test_linux_spine_streams.NativeStreamTests test_v5_phantom.TestV5Phantom.test_phantom_aead_crypto_and_loopback_multiport_tunnel test_hyper.TestChimeraHyperV1.test_rpc_restarted_clients_receive_their_own_response test_hyper.TestChimeraHyperV1.test_rpc_retains_only_outstanding_requests test_hyper.TestChimeraHyperV1.test_hedged_multipath_racing_reduces_tail_latency test_v2_autopilot.TestChimeraV2Autopilot.test_dual_stack_hedged_rpc_and_active_query_server test_v15_trinity_cortex.TestV15TrinityCortex.test_05_reverse_phantom_bidirectional_loopback_and_vsa_peer_sync test_v15_trinity_cortex.TestV15TrinityCortex.test_packed_dashboard_wire_budget test_v13_cortex_ui.TestV13CortexUI.test_01_size_budgets_and_shader_precision test_v13_cortex_ui.TestV13CortexUI.test_prepacked_template_is_current_and_edited_sources_still_work",
+      "attempt": "4d59afd157f04ed89091dc39ee706525",
+      "snapshot": "7c56e5b7adf502942cd3c608ee81e84770e13c5f5649f7a48d6488c2b17535a5",
+      "route": "phantom_ssh",
+      "exit": 0,
+      "summary": "----------------------------------------------------------------------\nRan 18 tests in 21.873s\n\nOK",
+      "detail": "{\"first\": \"udp\", \"captured\": 13, \"cold_kib\": 1888, \"active_kib\": 57072, \"first_response_ms\": 758.3}\n{\"first\": \"egress\", \"captured\": 13, \"cold_kib\": 1888, \"active_kib\": 56876, \"first_response_ms\": 777.3}",
+      "runtime_guard": {
+        "completed_samples": 43,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 7.426684722304344
+        }
+      }
+    },
+    "prior_guard": {
+      "id": "b501ab5d58ec4e16b9d2f285acb42141",
+      "status": "interrupted",
+      "trigger": "io_pressure",
+      "io_psi_avg10": 6.01,
+      "corrective_action": "Retry with temporary test files in the existing private RUNTIME_DIRECTORY; guards unchanged."
+    }
+  },
+  "production": {
+    "reverse_round_trip": {
+      "attempt_id": "246ebc5298e84a138fa4c93c9b7d5a77",
+      "target": "svhome",
+      "state": "completed",
+      "exit_code": 0,
+      "ssh_route": "phantom_ssh",
+      "stderr": "",
+      "error": null,
+      "guard_trip": null,
+      "observations": {
+        "utc": "2026-11-28T00:21:23.746467+00:00",
+        "source": "svhome",
+        "result": [
+          {
+            "name": "svhome_anchor",
+            "port": 9780,
+            "status": 200,
+            "pid": 185045,
+            "node": "svhome",
+            "version": "18.0.0",
+            "ok": true,
+            "service": null
+          },
+          {
+            "name": "reverse_anchor",
+            "port": 9790,
+            "status": 200,
+            "pid": 41808,
+            "node": "win-desktop",
+            "version": "18.0.0",
+            "ok": true,
+            "service": null
+          },
+          {
+            "name": "reverse_egress",
+            "port": 9792,
+            "status": 200,
+            "pid": 41808,
+            "node": "win-desktop",
+            "version": "18.0.0",
+            "ok": true,
+            "service": null
+          },
+          {
+            "name": "reverse_relay",
+            "port": 12551,
+            "status": 200,
+            "pid": 61352,
+            "node": null,
+            "version": "1.2.9-local",
+            "ok": true,
+            "service": "tquota"
+          }
+        ]
+      }
+    },
+    "apps": {
+      "at": "2026-11-28T00:22:31.987104+00:00",
+      "observations": [
+        {
+          "name": "Windows beacon",
+          "port": 9780,
+          "status": 200,
+          "bytes": 12359,
+          "sha256": "2d8b20d07c8456eb2d8af271cf5b22185598c15ed91e16a17b60c03dc814205c",
+          "node": "win-desktop",
+          "pid": 41808,
+          "version": "18.0.0",
+          "zero_weight": {
+            "daemon_ram_mb": 27.36,
+            "daemon_rss_bytes": 28692480,
+            "daemon_peak_rss_bytes": 83042304,
+            "host_free_ram_gb": 11.48,
+            "host_total_ram_gb": 30.85,
+            "cpu_threads": 12,
+            "ram_budget_mb": 80,
+            "zero_weight_ok": true,
+            "peak_within_budget": true
+          }
+        },
+        {
+          "name": "Linux beacon",
+          "port": 9789,
+          "status": 200,
+          "bytes": 11806,
+          "sha256": "6534ba31302b32b3a3b8d0c12736791e1ae49bc211e812e30a28c6476f8d571a",
+          "node": "svhome",
+          "pid": 185045,
+          "version": "18.0.0",
+          "zero_weight": {
+            "daemon_ram_mb": 70.73,
+            "daemon_rss_bytes": 74166272,
+            "daemon_peak_rss_bytes": 80371712,
+            "host_free_ram_gb": 7.14,
+            "host_total_ram_gb": 10.61,
+            "cpu_threads": 4,
+            "ram_budget_mb": 80,
+            "zero_weight_ok": true,
+            "peak_within_budget": true
+          }
+        },
+        {
+          "name": "transport",
+          "port": 9780,
+          "status": 200,
+          "bytes": 537,
+          "sha256": "e9aeb8b6955d10793334e6d989fd7a58fe9a1d8eca8007c9e4571531fca9f1bd",
+          "mode": "PHANTOM_5MS_DIRECT",
+          "direct_rtt_ms": 5.37,
+          "reconnect_count": 1,
+          "active_conns": 4,
+          "pong_stale": false
+        },
+        {
+          "name": "lavitak origin",
+          "port": 8780,
+          "error": "[WinError 10061] No connection could be made because the target machine actively refused it"
+        },
+        {
+          "name": "lavitak Egress",
+          "port": 9781,
+          "error": "timed out"
+        },
+        {
+          "name": "dgnl-web",
+          "port": 9791,
+          "status": 200,
+          "bytes": 365567,
+          "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+        },
+        {
+          "name": "m365-hub",
+          "port": 9791,
+          "status": 200,
+          "bytes": 2025,
+          "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+        },
+        {
+          "name": "thu-vien-phap-ly-reader",
+          "port": 9791,
+          "status": 200,
+          "bytes": 10320,
+          "sha256": "56e6656913d439b693c4a8d51b0036b92ce5d4f9827604154b3939b0146e85f5"
+        },
+        {
+          "name": "office-dashboard",
+          "port": 9781,
+          "status": 200,
+          "bytes": 2659,
+          "sha256": "24d15f13240e3318188c51500d4b96be84301790eeca0d9040d4b0909a0c5e0e"
+        }
+      ]
+    },
+    "host_commit": {
+      "start": "2026-11-28T00:24:35.613676+00:00",
+      "end": "2026-11-28T00:25:35.680381+00:00",
+      "interval_s": 3,
+      "percent_min": 62.73647727183847,
+      "percent_max": 63.20322038938694,
+      "under_73": 21,
+      "columns": [
+        "elapsed_s",
+        "committed_bytes",
+        "commit_limit",
+        "windows_[pid,rss,peak]",
+        "linux_[pid,rss,peak]"
+      ],
+      "attributed_print_private_mib": 3036.856,
+      "fixture_orphans_mib_excluded": 788.914
+    },
+    "print_tasks": {
+      "utc": "2026-11-28T00:25:24.9358361+00:00",
+      "tasks": [
+        {
+          "TaskName": "RicohMP3352_DocServer_Sync",
+          "State": 4
+        },
+        {
+          "TaskName": "RicohMP3352_OfficeDispatch",
+          "State": 4
+        },
+        {
+          "TaskName": "RicohMP3352_PrintDashboard",
+          "State": 4
+        },
+        {
+          "TaskName": "RicohMP3352_ScanFTP_Server",
+          "State": 4
+        },
+        {
+          "TaskName": "RicohMP3352_VerifiedBackup",
+          "State": 3
+        }
+      ],
+      "matching_processes": [
+        {
+          "ProcessId": 58016,
+          "ParentProcessId": 2336,
+          "Name": "pythonw.exe"
+        },
+        {
+          "ProcessId": 72448,
+          "ParentProcessId": 2336,
+          "Name": "pythonw.exe"
+        }
+      ],
+      "python_children": []
+    },
+    "capabilities": {
+      "utc": "2026-11-28T00:23:36.351866+00:00",
+      "columns": [
+        "enabled",
+        "sample_count",
+        "evidence_source",
+        "previous_process",
+        "stale"
+      ]
+    },
+    "hooks": {
+      "utc": "2026-11-27T23:57:30.243875+00:00",
+      "hooks": [
+        {
+          "eventName": "preToolUse",
+          "trustStatus": "untrusted",
+          "enabled": true,
+          "source": "user"
+        },
+        {
+          "eventName": "postToolUse",
+          "trustStatus": "untrusted",
+          "enabled": true,
+          "source": "user"
+        }
+      ],
+      "result_keys": [
+        "data"
+      ],
+      "binary_sha256": "11149bf3c0e0c2610721f3924af2bdede8776814bfaad913148d9e4fbabbfd45"
+    },
+    "tquota": {
+      "sample": {
+        "utc": "2026-11-28T00:20:31.064723+00:00",
+        "health": {
+          "status": 200,
+          "pid": 61352,
+          "slo_status": {
+            "overallStatus": "relay_degraded",
+            "relayStatus": "fail",
+            "upstreamStatus": "fail"
+          },
+          "relay": {
+            "relayIngressMs": {
+              "status": "fail",
+              "sampleCount": 557,
+              "p95Ms": 512.79,
+              "p99Ms": 620.5
+            },
+            "adminStatsMs": {
+              "status": "insufficient_samples",
+              "sampleCount": 1,
+              "p95Ms": 3273.21,
+              "p99Ms": 3273.21
+            },
+            "usageEnqueueMs": {
+              "status": "pass",
+              "sampleCount": 556,
+              "p95Ms": 49.85,
+              "p99Ms": 98.26
+            },
+            "eventLoopLagMs": {
+              "status": "pass",
+              "sampleCount": 2048,
+              "p95Ms": 45.42,
+              "p99Ms": 45.65
+            }
+          },
+          "upstream": {
+            "proxyTtftMs": {
+              "status": "fail",
+              "sampleCount": 556,
+              "p95Ms": 17464,
+              "p99Ms": 206916
+            },
+            "proxyDurationMs": {
+              "status": "fail",
+              "sampleCount": 556,
+              "p95Ms": 71663,
+              "p99Ms": 220793
+            },
+            "adminStatsMs": {
+              "status": "insufficient_samples",
+              "sampleCount": 1,
+              "p95Ms": 3273.21,
+              "p99Ms": 3273.21
+            },
+            "eventLoopLagMs": {
+              "status": "pass",
+              "sampleCount": 2048,
+              "p95Ms": 45.42,
+              "p99Ms": 45.65
+            }
+          },
+          "admission": {
+            "active": 1,
+            "paused": false,
+            "queued": null
+          }
+        },
+        "heap": {
+          "status": 200,
+          "memory_mib": {
+            "rss": 468.15,
+            "heapUsed": 221.15,
+            "heapTotal": 339.98,
+            "heapSizeLimit": 1216,
+            "external": 19.02,
+            "arrayBuffers": 10.59,
+            "mallocedMemory": 0.52,
+            "peakMallocedMemory": 34.58,
+            "oldSpaceUsed": 80.14,
+            "largeObjectSpaceUsed": 76.86,
+            "newSpaceUsed": 27.44
+          },
+          "stores": {
+            "detachedVault": {
+              "entries": 46,
+              "bytes": 861091,
+              "mb": 0.82,
+              "bytesSavedByCompression": 15176347,
+              "inflightCount": 1,
+              "turnAliasesCount": 55,
+              "harvestedReasoningEntries": 1,
+              "maxBytes": 33554432
+            },
+            "reasoningCache": {
+              "bytes": 0,
+              "mb": 0,
+              "callEntries": 0,
+              "reasoningEntries": 0,
+              "pendingBytes": 0,
+              "maxBytes": 33554432,
+              "maxPendingBytes": 8388608,
+              "maxObserveBytes": 16777216
+            },
+            "responseCache": {
+              "entries": 0,
+              "bytes": 0,
+              "mb": 0,
+              "maxBytes": 33554432
+            },
+            "sseReplayStore": {
+              "bytes": 0,
+              "mb": 0,
+              "bufferedBytes": 0,
+              "maxTotalBytes": 67108864
+            },
+            "shadowAnalysisByRequest": {
+              "entries": 111
+            },
+            "requestFootprints": {
+              "maxContexts": 256,
+              "maxItems": 256
+            },
+            "toolGenerationRetryGuard": {
+              "entries": 0,
+              "maxEntries": 256
+            },
+            "usageLogsCount": {
+              "entries": 300
+            },
+            "liveRequests": {
+              "maxEntries": 512
+            },
+            "statisticsCache": {
+              "entries": 1,
+              "bytes": 3002647
+            },
+            "adminStatsBreakdown": {},
+            "historyEpoch": {
+              "entries": 13,
+              "bytes": 1526233,
+              "maxEntries": 512,
+              "maxBytes": 8388608
+            },
+            "hiveMind": {
+              "quarantinedCount": 3
+            },
+            "ingressWorkerPool": {
+              "inlineCount": 0,
+              "offloadedCount": 7,
+              "gzipOffloadedCount": 0,
+              "gzipAsyncLibuvCount": 0,
+              "coldPrefixOffloadedCount": 7,
+              "offloadThresholdBytes": 65536
+            }
+          }
+        },
+        "ready": {
+          "status": 200,
+          "ready": true
+        }
+      },
+      "ingress_last_50": {
+        "utc": "2026-11-28T00:20:57.164067+00:00",
+        "recent_n": 50,
+        "parts_p95": {
+          "totalMs": 142.8,
+          "bodyReadParseMs": 5.34,
+          "payloadPrepMs": 85.16,
+          "guardKeyMs": 6.97,
+          "guardPersistMs": 13.3,
+          "accountSelectWaitMs": 1.69,
+          "dispatchPrepMs": 55.4,
+          "admissionCommitMs": 26.28,
+          "residualWallMs": 118.1,
+          "ingressCpuMs": 118.1,
+          "requestBytes": 2320246
+        },
+        "last": {
+          "at": 1795825245118,
+          "totalMs": 119.8,
+          "bodyReadParseMs": 4.69,
+          "payloadPrepMs": 69.67,
+          "guardKeyMs": 6.24,
+          "guardPersistMs": 9.14,
+          "accountSelectWaitMs": 1.15,
+          "dispatchPrepMs": 44.29,
+          "admissionCommitMs": 10.37,
+          "residualWallMs": 99.15,
+          "ingressCpuMs": 99.15,
+          "requestBytes": 2340103
+        },
+        "worst": {
+          "at": 1795824341946,
+          "totalMs": 286.05,
+          "bodyReadParseMs": 4.28,
+          "payloadPrepMs": 205.15,
+          "guardKeyMs": 4.64,
+          "guardPersistMs": 7.19,
+          "accountSelectWaitMs": 1.38,
+          "dispatchPrepMs": 75.24,
+          "admissionCommitMs": 46.99,
+          "residualWallMs": 230.49,
+          "ingressCpuMs": 230.49,
+          "requestBytes": 1672110
+        },
+        "ingress_target": 50
+      }
+    }
+  },
+  "pending": {
+    "wave3_native_resident": false,
+    "production_soak_started": false,
+    "applications_live": 4,
+    "applications_requested": 5,
+    "print_attributable_target_gb": [
+      3.5,
+      4.2
+    ],
+    "awaiting": [
+      "operator start of lavitak origin after background-start review blocked by policy",
+      "Codex UI trust for both user hooks",
+      "SDK peer-routing and streamed Egress rollout approval",
+      "separate decision for native resident PHANTOM implementation",
+      "10-minute radar_dashboard allocator tracing window"
+    ],
+    "colab": "One paid run completed, Tesla T4 allocated when L4 was requested, session closed."
+  },
+  "surface_job_records": [
+    {"peer":"svhome","browser":"158.0.8127.36","codec":"JPEG","frames":[{"bytes":2584,"ms":351.17,"sha256":"9d2182993b501978bc45d676b622fa9400b01565391f83d87367ca3c61fe88e0","remote_render_ms":313.14},{"bytes":2773,"ms":95.99,"sha256":"9e7d8f0f1f911f9cfd483f004569a8907797838eda2c5d236f153e362ab43e80","remote_render_ms":82.44},{"bytes":2736,"ms":112.46,"sha256":"05c654f3631d4735da2530d7be9324b4c5f060681463adf3eeade3fe3534db88","remote_render_ms":55.26}],"timing":"Windows request to verified decoded JPEG pixel","placement":{"attempt_id":"7720c977f1754e449ff56aa54b135b76","state":"completed","ssh_route":"phantom_ssh","exit_code":0,"remote_cwd":"/mnt/chimera-dev/.chimera-jobs-1000/job-wlvotv8c","snapshot":"ba2efc603a6558734939c2b2c4a6e164da9b371788e0029fc26da50140053282","runtime_guard":{"completed_samples":5,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":68.21832386776805}},"guard_trip":null,"grid_after":{"binary":"/snap/bin/chromium","running":false,"active_sessions":0,"launches":1}}},
+    {"peer":"svhome","browser":"158.0.8127.36","codec":"JPEG","frames":[{"bytes":2584,"ms":324.01,"sha256":"9d2182993b501978bc45d676b622fa9400b01565391f83d87367ca3c61fe88e0","remote_render_ms":300.83},{"bytes":2773,"ms":178.14,"sha256":"9e7d8f0f1f911f9cfd483f004569a8907797838eda2c5d236f153e362ab43e80","remote_render_ms":163.13},{"bytes":2736,"ms":63.08,"sha256":"05c654f3631d4735da2530d7be9324b4c5f060681463adf3eeade3fe3534db88","remote_render_ms":49.56}],"timing":"Windows request to verified decoded JPEG pixel","placement":{"attempt_id":"9360a7304135454f81bf4128d3eabc8e","state":"completed","ssh_route":"phantom_ssh","exit_code":0,"remote_cwd":"/mnt/chimera-dev/.chimera-jobs-1000/job-_2qw42an","snapshot":"ba2efc603a6558734939c2b2c4a6e164da9b371788e0029fc26da50140053282","runtime_guard":{"completed_samples":5,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":74.04037099331617}},"guard_trip":null,"grid_after":{"binary":"/snap/bin/chromium","running":false,"active_sessions":0,"launches":1}}},
+    {"peer":"svhome","browser":"158.0.8127.36","codec":"JPEG","frames":[{"bytes":2584,"ms":338.19,"sha256":"9d2182993b501978bc45d676b622fa9400b01565391f83d87367ca3c61fe88e0","remote_render_ms":309.25},{"bytes":2773,"ms":154.7,"sha256":"9e7d8f0f1f911f9cfd483f004569a8907797838eda2c5d236f153e362ab43e80","remote_render_ms":104.92},{"bytes":2736,"ms":100.95,"sha256":"05c654f3631d4735da2530d7be9324b4c5f060681463adf3eeade3fe3534db88","remote_render_ms":87.72}],"timing":"Windows request to verified decoded JPEG pixel","placement":{"attempt_id":"0418a8962d3a45ec8ea784b4f083da6e","state":"completed","ssh_route":"phantom_ssh","exit_code":0,"remote_cwd":"/mnt/chimera-dev/.chimera-jobs-1000/job-fqj3dw1l","snapshot":"ba2efc603a6558734939c2b2c4a6e164da9b371788e0029fc26da50140053282","runtime_guard":{"completed_samples":5,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":80.16418106853962}},"guard_trip":null,"grid_after":{"binary":"/snap/bin/chromium","running":false,"active_sessions":0,"launches":1}}},
+    {"peer":"svhome","browser":"158.0.8127.36","codec":"JPEG","frames":[{"bytes":2584,"ms":321.96,"sha256":"9d2182993b501978bc45d676b622fa9400b01565391f83d87367ca3c61fe88e0","remote_render_ms":291.09},{"bytes":2773,"ms":176.13,"sha256":"9e7d8f0f1f911f9cfd483f004569a8907797838eda2c5d236f153e362ab43e80","remote_render_ms":161.99},{"bytes":2736,"ms":108.25,"sha256":"05c654f3631d4735da2530d7be9324b4c5f060681463adf3eeade3fe3534db88","remote_render_ms":93.69}],"timing":"Windows request to verified decoded JPEG pixel","placement":{"attempt_id":"46e314a5ae224a5497dccd55275ce005","state":"completed","ssh_route":"phantom_ssh","exit_code":0,"remote_cwd":"/mnt/chimera-dev/.chimera-jobs-1000/job-bty_kcxw","snapshot":"ba2efc603a6558734939c2b2c4a6e164da9b371788e0029fc26da50140053282","runtime_guard":{"completed_samples":5,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":64.81926515698433}},"guard_trip":null,"grid_after":{"binary":"/snap/bin/chromium","running":false,"active_sessions":0,"launches":1}}}
+  ],
+  "commit_samples": [
+    [0.046,31112695808,49226440704,[41808,60665856,83042304],[185045,74153984,80371712]],
+    [3.062,30940631040,49226440704,[41808,60928000,83042304],[185045,74145792,80371712]],
+    [6.062,30938181632,49226440704,[41808,21622784,83042304],[185045,74145792,80371712]],
+    [9.062,30926299136,49226440704,[41808,23912448,83042304],[185045,74162176,80371712]],
+    [12.078,30905274368,49226440704,[41808,27914240,83042304],[185045,74166272,80371712]],
+    [15.046,30906183680,49226440704,[41808,28053504,83042304],[185045,74162176,80371712]],
+    [18.046,30898200576,49226440704,[41808,29184000,83042304],[185045,74952704,80371712]],
+    [21.046,30903779328,49226440704,[41808,29396992,83042304],[185045,74944512,80371712]],
+    [24.062,30882934784,49226440704,[41808,30011392,83042304],[185045,74899456,80371712]],
+    [27.046,30891716608,49226440704,[41808,30142464,83042304],[185045,74919936,80371712]],
+    [30.046,30949445632,49226440704,[41808,61005824,83042304],[185045,74932224,80371712]],
+    [33.078,31109898240,49226440704,[41808,61132800,83042304],[185045,74928128,80371712]],
+    [36.078,31083315200,49226440704,[41808,21536768,83042304],[185045,74866688,80371712]],
+    [39.046,31100633088,49226440704,[41808,27926528,83042304],[185045,74911744,80371712]],
+    [42.078,31091007488,49226440704,[41808,29380608,83042304],[185045,74907648,80371712]],
+    [45.046,31093682176,49226440704,[41808,30568448,83042304],[185045,74911744,80371712]],
+    [48.046,31008210944,49226440704,[41808,31064064,83042304],[185045,74858496,80371712]],
+    [51.046,31017484288,49226440704,[41808,32964608,83042304],[185045,74817536,80371712]],
+    [54.078,31021514752,49226440704,[41808,33193984,83042304],[185045,74186752,80371712]],
+    [57.031,31063179264,49226440704,[41808,33394688,83042304],[185045,74211328,80371712]],
+    [60.062,31009280000,49226440704,[41808,61722624,83042304],[185045,74162176,80371712]]
+  ],
+  "per_node_capabilities": {
+    "win-desktop": {"connect":[true,89,"recorded_receipt",false,true],"egress_membrane":[true,108,"runtime_traffic",false,false],"pulse":[true,1959,"runtime_traffic",false,false],"hybrid_search":[true,0,null,null,false],"blackbox":[true,3,"runtime_traffic",false,true],"diskless_secrets":[true,0,null,null,false],"vgpu_pareto":[true,0,null,null,false],"immortal_jobs":[true,2,"recorded_receipt",false,true],"browser_grid":[true,0,null,null,false],"zygote_canary":[true,0,null,null,false],"vault_sql":[true,0,null,null,false],"ghost_bubble":[false,0,null,null,false],"hyper_desk":[true,0,null,null,false],"cosmos_entity":[true,0,null,null,false],"omega_entity":[true,0,null,null,false],"agent_hyper_bus":[true,1015,"runtime_traffic",false,false],"bios":[true,0,null,null,false],"prometheus":[true,17,"runtime_traffic",false,true]},
+    "svhome": {"connect":[true,81,"recorded_receipt",false,true],"egress_membrane":[true,145,"runtime_traffic",false,false],"pulse":[true,192,"runtime_traffic",false,false],"hybrid_search":[true,0,null,null,false],"blackbox":[true,2,"runtime_traffic",false,true],"diskless_secrets":[true,0,null,null,false],"vgpu_pareto":[true,0,null,null,false],"immortal_jobs":[true,0,null,null,false],"browser_grid":[true,18,"runtime_traffic",true,true],"zygote_canary":[true,0,null,null,false],"vault_sql":[true,0,null,null,false],"ghost_bubble":[false,0,null,null,false],"hyper_desk":[true,0,null,null,false],"cosmos_entity":[true,0,null,null,false],"omega_entity":[true,0,null,null,false],"agent_hyper_bus":[true,12,"runtime_traffic",false,true],"bios":[true,0,null,null,false],"prometheus":[true,0,null,null,false]}
+  }
+}

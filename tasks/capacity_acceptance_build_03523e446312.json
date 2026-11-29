@@ -1,0 +1,635 @@
+{
+  "schema": "chimera.capacity.build-and-workstation.v1",
+  "observed_through_utc": "2026-11-27T22:56:28.521989+00:00",
+  "status": "partial",
+  "full_capacity_verified": false,
+  "base": {
+    "repo": "E:\\DEV\\chimera-tp",
+    "head": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+    "package_version": "18.0.0"
+  },
+  "previous": {
+    "path": "tasks/capacity_acceptance_handoff_82fa82cd394c.json",
+    "bytes": 16873,
+    "sha256": "c0e74ffaec2ac7f438b057717be38ecbdc702d1dae7d55afbcac028f3b9d217c"
+  },
+  "files": {
+    "chimera_tp/adapters/__init__.py": {
+      "bytes": 81,
+      "sha256": "2b15f07dfb05fe25a85baa95ede3efa57be052e60176df4944ec9ac1dfcfcb3f"
+    },
+    "chimera_tp/adapters/vite.py": {
+      "bytes": 7532,
+      "sha256": "fa1670e891c8de395c0edb06f1d0576fbfd01c444ebb3c74fd17f3fd606def73"
+    },
+    "chimera_tp/adapters/vite_worker.py": {
+      "bytes": 7353,
+      "sha256": "70cc45603aa10e84d0a48f933dd50b4ed89fd9174c94934f8992531dac343480"
+    },
+    "chimera_tp/adapters/vite_output.py": {
+      "bytes": 4898,
+      "sha256": "bb21f80976418ea9f3ecdfed9022cb26099651f10f68f358d87ae716a34c2966"
+    },
+    "chimera_tp/platform/guarded_build.py": {
+      "bytes": 18499,
+      "sha256": "9df31492d27b27b8feda7df0f124db5c8b3424cfead262320a3100c00684580b"
+    },
+    "scripts/verify_guarded_vite_build.py": {
+      "bytes": 804,
+      "sha256": "25d5b631e95981c02ff67e2b5ef1765efd9e5b4d52ae3348ebbcd426434953d0"
+    },
+    "tests/test_build_placement.py": {
+      "bytes": 13145,
+      "sha256": "533517ef9e4d1c8d4921044e26e12dd3395bee0c1ac28b384697f1acddc425c5"
+    },
+    "tests/test_vite_build_output.py": {
+      "bytes": 5690,
+      "sha256": "029214929e57453fcfb8ce125b12e50d5dd521a8b1ee0846c0e64a4684bfc1f2"
+    }
+  },
+  "consumer": {
+    "project": "E:\\DEV\\webSK",
+    "files": {
+      "web/package.json": {
+        "bytes": 579,
+        "sha256": "0028c26e5a8ea61c35f4efc69a79d3f1ff15588560438a90b41733da397e429f"
+      },
+      "web/scripts/build.mjs": {
+        "bytes": 2553,
+        "sha256": "03523e4463126922ddf77130af11f77032a045ce8ae9e1509e85045804553d81"
+      }
+    }
+  },
+  "npm_build": {
+    "command": "npm run build",
+    "site": "Windows -> svhome -> Windows",
+    "worker_toolchain": {
+      "node": "v24.22.2",
+      "npm": "11.19.1",
+      "vite": "6.4.6"
+    },
+    "admission": {
+      "job_memory_mib": 768,
+      "job_disk_mib": 512,
+      "runtime_seconds": 210
+    },
+    "clean_no_dist_and_no_node_modules": {
+      "project": "C:\\Users\\Admin\\AppData\\Local\\Temp\\chimera-vite-npm-o0o9xjrh",
+      "exit": 0,
+      "elapsed_ms": 34256.592,
+      "local_node_modules": false,
+      "source_dist_unchanged": true,
+      "files": 35,
+      "total_bytes": 37646163,
+      "returned_sha256": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+      "attempt_id": "841bbad7d4be454bb790ffde4555cb77",
+      "state": "completed",
+      "error": null,
+      "ssh_route": "phantom_ssh",
+      "snapshot": "251064c31dfa4c3bbbe184d35428ab6c17fef9554456055efb123e5aecfb50db",
+      "exit_code": 0,
+      "runtime_guard": {
+        "completed_samples": 28,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 37.16259961947799
+        }
+      },
+      "guard_trip": null,
+      "output": {
+        "files": 35,
+        "public_reused": 31,
+        "returned_files": 4,
+        "transfer_bytes": 990161,
+        "sha256": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+        "state": "installed"
+      },
+      "guest": [
+        {
+          "workspace": "/mnt/chimera-dev/.chimera-jobs-1000/job-ytzibzoc",
+          "inputs": 54,
+          "source_sha256": "f02145e003efb06ecc65a2047817d69a4aacf715ce87a8c5bd189c1edd399d66"
+        },
+        {
+          "node": "v24.22.2",
+          "npm": "11.19.1",
+          "cached_packages": 6
+        },
+        {
+          "command": [
+            "npm",
+            "ci",
+            "--ignore-scripts",
+            "--prefer-offline",
+            "--no-audit",
+            "--no-fund"
+          ],
+          "exit": 0,
+          "elapsed_ms": 5103.1
+        },
+        {
+          "command": [
+            "npm",
+            "run",
+            "build:local"
+          ],
+          "exit": 0,
+          "elapsed_ms": 9889.1
+        },
+        {
+          "output_sha256": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+          "files": 35,
+          "public_files": 31,
+          "bytes": 37646163,
+          "entry_assets": [
+            "assets/index-D7ULmv-h.js",
+            "assets/index-rt4fHgzY.css",
+            "assets/three-BcVYJvd7.js"
+          ]
+        }
+      ]
+    },
+    "project_entry_point": {
+      "cwd": "E:\\DEV\\webSK\\web",
+      "command": "npm run build",
+      "exit": 0,
+      "elapsed_ms": 36693.24,
+      "before_and_after_match": true,
+      "mtimes_match": true,
+      "attempt_id": "383cd359e8a24f3c88826767d8ffa08e",
+      "state": "completed",
+      "error": null,
+      "ssh_route": "phantom_ssh",
+      "snapshot": "251064c31dfa4c3bbbe184d35428ab6c17fef9554456055efb123e5aecfb50db",
+      "exit_code": 0,
+      "runtime_guard": {
+        "completed_samples": 33,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 50.68837804719806
+        }
+      },
+      "guard_trip": null,
+      "source_sha256": "f02145e003efb06ecc65a2047817d69a4aacf715ce87a8c5bd189c1edd399d66",
+      "output": {
+        "files": 35,
+        "public_reused": 31,
+        "returned_files": 4,
+        "transfer_bytes": 990161,
+        "sha256": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+        "state": "identical"
+      },
+      "guest": [
+        {
+          "workspace": "/mnt/chimera-dev/.chimera-jobs-1000/job-e9y38qro",
+          "inputs": 54,
+          "source_sha256": "f02145e003efb06ecc65a2047817d69a4aacf715ce87a8c5bd189c1edd399d66"
+        },
+        {
+          "node": "v24.22.2",
+          "npm": "11.19.1",
+          "cached_packages": 6
+        },
+        {
+          "command": [
+            "npm",
+            "ci",
+            "--ignore-scripts",
+            "--prefer-offline",
+            "--no-audit",
+            "--no-fund"
+          ],
+          "exit": 0,
+          "elapsed_ms": 7222.3
+        },
+        {
+          "command": [
+            "npm",
+            "run",
+            "build:local"
+          ],
+          "exit": 0,
+          "elapsed_ms": 9880.6
+        },
+        {
+          "output_sha256": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+          "files": 35,
+          "public_files": 31,
+          "bytes": 37646163,
+          "entry_assets": [
+            "assets/index-D7ULmv-h.js",
+            "assets/index-rt4fHgzY.css",
+            "assets/three-BcVYJvd7.js"
+          ]
+        }
+      ]
+    },
+    "protected_interruption": {
+      "project": "C:\\Users\\Admin\\AppData\\Local\\Temp\\chimera-vite-npm-lp15dnxh",
+      "exit": 75,
+      "elapsed_ms": 25224.314,
+      "local_node_modules": false,
+      "source_dist_unchanged": true,
+      "files": 0,
+      "total_bytes": 0,
+      "returned_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "attempt_id": "3af8ba56919344a0a44a0d830407a460",
+      "state": "interrupted",
+      "error": "running_guard_io_pressure",
+      "ssh_route": "phantom_ssh",
+      "snapshot": "251064c31dfa4c3bbbe184d35428ab6c17fef9554456055efb123e5aecfb50db",
+      "exit_code": -9,
+      "runtime_guard": {
+        "completed_samples": 10,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 39.42054882645607
+        }
+      },
+      "guard_trip": {
+        "accepted": false,
+        "decision": "defer",
+        "reason": "io_pressure",
+        "health": {
+          "health": {
+            "available_ram_mib": 6941.48046875,
+            "available_disk_mib": 15820.32421875,
+            "load1": 1.3544921875,
+            "temp_c": 60,
+            "psi_some_avg10": {
+              "cpu": 3.63,
+              "memory": 0,
+              "io": 6.31
+            },
+            "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/chimera-peer-guest.service",
+            "limits": {
+              "memory_high": 644243456,
+              "memory_max": 805306368,
+              "swap_max": 0,
+              "tasks_max": 128,
+              "cpu_quota_pct": 100,
+              "io_write_bps": null,
+              "io_devices": [
+                "7:1"
+              ]
+            },
+            "user_controllers": [
+              "cpu",
+              "io",
+              "memory",
+              "pids"
+            ],
+            "service_p95_ms": {
+              "http://127.0.0.1:9780/.well-known/chimera.json": 4.097126889973879
+            },
+            "samples_per_service": 5,
+            "sample_age_s": 0.022080903872847557,
+            "measured_at": 1795819539.2628913
+          }
+        }
+      },
+      "output": null,
+      "guest": [
+        {
+          "workspace": "/mnt/chimera-dev/.chimera-jobs-1000/job-vsgkben0",
+          "inputs": 54,
+          "source_sha256": "f02145e003efb06ecc65a2047817d69a4aacf715ce87a8c5bd189c1edd399d66"
+        },
+        {
+          "node": "v24.22.2",
+          "npm": "11.19.1",
+          "cached_packages": 6
+        }
+      ]
+    },
+    "fallback": {
+      "npm": "C:\\Program Files\\nodejs\\npm.cmd",
+      "node": "C:\\Program Files\\nodejs\\node.EXE",
+      "wrapper_sha256": "03523e4463126922ddf77130af11f77032a045ce8ae9e1509e85045804553d81",
+      "cases": [
+        {
+          "case": "offline",
+          "exit": 0,
+          "local_args": []
+        },
+        {
+          "case": "custom_args",
+          "exit": 0,
+          "local_args": [
+            "--mode",
+            "staging"
+          ]
+        },
+        {
+          "case": "pinned_offline",
+          "exit": 75,
+          "local_args": null
+        },
+        {
+          "case": "pinned_custom",
+          "exit": 75,
+          "local_args": null
+        }
+      ]
+    }
+  },
+  "code_checks": {
+    "cmd": "python -m pytest -q tests/test_build_placement.py tests/test_guarded_build.py tests/test_vite_build_output.py",
+    "exit_code": 0,
+    "cache_hit": false,
+    "stdout": "..............................                         [100%]\r\n30 passed, 18 subtests passed in 1.83s\r\n",
+    "elapsed_ms": 2472.59
+  },
+  "application_suite": {
+    "recorded_utc": "2026-11-27T22:55:30.391277+00:00",
+    "invocation": "python3 -I -B -m unittest discover -s tests",
+    "input_count": 60,
+    "input_bytes": 37694894,
+    "input_sha256": "afdac9070964de897842e0f4a5921dbc8d9caf4220d237528f8c1f9586029be1",
+    "ok": true,
+    "state": "completed",
+    "attempt_id": "96294a7f47bc4b16b9983c0d87752f91",
+    "exit_code": 0,
+    "ssh_route": "phantom_ssh",
+    "elapsed_end_to_end_ms": 41719,
+    "runtime_guard": {
+      "completed_samples": 26,
+      "worst_service_p95_ms": {
+        "http://127.0.0.1:9780/.well-known/chimera.json": 5.356389097869396
+      }
+    },
+    "guard_trip": null,
+    "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-h5vcdxwx",
+    "unittest": "Ran 49 tests in 13.465s\n\nOK",
+    "production_origin_used": false,
+    "raw_ct_or_live_databases_transferred": false,
+    "colab_paid_runs": 0
+  },
+  "browser_playwright": {
+    "basis": "Witnessed on the earlier run in this work session. The fixture and browser were temporary.",
+    "invocation": "python -B -m chimera_tp swarm \"/home/svhome/DEV/radar_dashboard/.venv/bin/python -I -B check.py\" --cwd <private-fixture> --timeout 60",
+    "attempt_id": "a26211e79fcb42e69da6876af37af6d6",
+    "ssh_route": "phantom_ssh",
+    "explicit_target_or_route": false,
+    "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-k42srd7k",
+    "exit_code": 0,
+    "playwright": "1.65.2",
+    "chromium": "158.0.8127.36",
+    "endpoints": {
+      "m365-hub": 200,
+      "thu-vien-phap-ly-reader": 200
+    },
+    "runtime_guard": {
+      "samples": 8,
+      "worst_service_p95_ms": 71.22
+    },
+    "active_sessions_after": 0,
+    "browser_running_after": false
+  },
+  "production": {
+    "beacons": {
+      "windows": {
+        "node_name": "win-desktop",
+        "pid": 41808,
+        "package_version": "18.0.0",
+        "started_at": "2026-11-28T02:27:34+07:00",
+        "browser": {
+          "running": false,
+          "active_sessions": 0,
+          "binary": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+          "launches": 0
+        },
+        "ws_peak_bytes": 83042304,
+        "ws_bytes": 28000256
+      },
+      "apps_linked": [
+        {
+          "app": "lavitak",
+          "port": 8780,
+          "online": false
+        },
+        {
+          "app": "office-dashboard",
+          "port": 8463,
+          "online": true
+        },
+        {
+          "app": "dgnl-web",
+          "port": 8091,
+          "online": true
+        },
+        {
+          "app": "m365-hub",
+          "port": 8090,
+          "online": true
+        },
+        {
+          "app": "thu-vien-phap-ly-reader",
+          "port": 18761,
+          "online": true
+        }
+      ],
+      "svhome": {
+        "node_name": "svhome",
+        "pid": 185045,
+        "package_version": "18.0.0",
+        "started_at": "2026-11-28T02:27:38+07:00",
+        "browser": {
+          "running": false,
+          "active_sessions": 0,
+          "binary": "/snap/bin/chromium",
+          "launches": 0
+        }
+      },
+      "utc": "2026-11-27T22:56:28.650940+00:00"
+    },
+    "apps": {
+      "utc": "2026-11-27T22:56:28.521989+00:00",
+      "apps": [
+        {
+          "app": "lavitak",
+          "proxy": 9781,
+          "status": 502,
+          "bytes": 121,
+          "cache": null
+        },
+        {
+          "app": "dgnl-web",
+          "proxy": 9791,
+          "status": 200,
+          "bytes": 184,
+          "cache": null
+        },
+        {
+          "app": "m365-hub",
+          "proxy": 9791,
+          "status": 200,
+          "bytes": 2025,
+          "cache": null
+        },
+        {
+          "app": "thu-vien-phap-ly-reader",
+          "proxy": 9791,
+          "status": 200,
+          "bytes": 2798,
+          "cache": null
+        },
+        {
+          "app": "office-dashboard",
+          "proxy": 9781,
+          "port": 8463,
+          "status": 200,
+          "ca": true,
+          "bytes": 2659
+        }
+      ]
+    },
+    "office_tls_origin": "192.168.1.111:8463",
+    "admin_loopback": "127.0.0.1:8766",
+    "windows_commit": {
+      "utc": "2026-11-27T22:46:01.5456945Z",
+      "committed_bytes": 30311972864,
+      "limit_bytes": 49226440704,
+      "pct": 61.577
+    },
+    "registered_websk_loopback_8780": false
+  },
+  "windows_autonomic": {
+    "live": [
+      {
+        "utc": "2026-11-27T22:47:13.307714+00:00"
+      },
+      {
+        "path": "/v1/hyperdesk/status",
+        "status": 200,
+        "fields": {
+          "soft_batch_shield": {
+            "runs": 792,
+            "vips_promoted": 0,
+            "batch_demoted": 0,
+            "gateways_spared": 31,
+            "last_ms": 43.37
+          },
+          "autonomic": {
+            "enabled": true
+          },
+          "sync_dam_passes": 198,
+          "sync_dam_active": false
+        }
+      },
+      {
+        "path": "/v1/hyperdesk/autonomic",
+        "status": 200,
+        "fields": {
+          "enabled": true,
+          "sync_dam": {
+            "ok": true,
+            "profile": "aether",
+            "scope": "mirage_io_endpoints",
+            "enabled": true,
+            "interactive_hold": false,
+            "dry_run": false,
+            "throttled": 0,
+            "suspended": 0,
+            "endpoints": {
+              "E:\\DEV\\makefun_entries": {
+                "src": "local",
+                "nvme_target": "local",
+                "cold_target": "local"
+              },
+              "E:\\DEV\\Autocad": {
+                "src": "local",
+                "nvme_target": "local",
+                "cold_target": "local"
+              },
+              "E:\\DEV\\bounties": {
+                "src": "local",
+                "nvme_target": "local",
+                "cold_target": "local"
+              }
+            },
+            "pending_count": 0,
+            "retry_running": false
+          },
+          "policy": {
+            "enabled": true,
+            "interactive_profile": "aether",
+            "sync_dam_release_s": 120,
+            "pwm_enabled": true,
+            "stasis_enabled": true
+          }
+        }
+      }
+    ],
+    "controlled_batch_process": {
+      "utc": "2026-11-27T22:56:07.706024+00:00",
+      "pid": 74108,
+      "child_exit": 0,
+      "hash_loops": "124",
+      "samples": 83,
+      "changes": [
+        {
+          "s": 0.02,
+          "priority": 32,
+          "io": 2,
+          "affinity": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "s": 14.45,
+          "priority": 16384,
+          "io": 1,
+          "affinity": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      ],
+      "before": {
+        "runs": 825,
+        "vips_promoted": 0,
+        "batch_demoted": 0,
+        "gateways_spared": 31,
+        "last_ms": 40.77
+      },
+      "after": {
+        "runs": 827,
+        "vips_promoted": 0,
+        "batch_demoted": 0,
+        "gateways_spared": 31,
+        "last_ms": 44.84
+      },
+      "observed_below_normal": true,
+      "affinity_constant": true,
+      "method": "Synthetic short-lived process, normal CPU priority at creation. Only the production autonomic timer operated on it. Values from GetPriorityClass and NtQueryInformationProcess(ProcessIoPriority)."
+    },
+    "attributed_print_private_commit_mib": 3036.856,
+    "retired_test_workers_private_mib_separate": 788.914
+  },
+  "open_vi": [
+    "Origin webSK trên 127.0.0.1:8780 chưa lắng nghe. Lượt thăm qua Egress trả 502.",
+    "Mức 3,5 GB thu hồi có quy nguyên nhân chưa được chứng minh.",
+    "Hook Codex còn chờ người dùng duyệt. SDK định tuyến peer, Egress streaming và cửa sổ truy vết RAM RADAR chưa triển khai.",
+    "Các kiểm thử giao diện in Windows hiện còn khởi chạy Chrome cục bộ.",
+    "Wave 3 chưa chuyển production. Đồng hồ theo dõi 24 giờ chưa chạy."
+  ]
+}

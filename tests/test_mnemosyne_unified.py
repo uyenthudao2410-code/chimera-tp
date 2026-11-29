@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -12,6 +13,7 @@ import unittest
 import urllib.request
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 from chimera_tp.autopilot import OpsConfig
 from chimera_tp.dashboard import ChimeraDaemon
@@ -184,6 +186,20 @@ class TestChimeraMnemosyneUnified(unittest.TestCase):
             finally:
                 mn.close()
 
+    def test_primer_reports_installed_packages_without_loading_them(self) -> None:
+        core = MnemosyneCore(ephemeral=True)
+        self.addCleanup(core.close)
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "pypdf.py").write_text("loaded = True\n", encoding="utf-8")
+            with patch.object(sys, "path", [folder]), patch.dict(sys.modules):
+                sys.modules.pop("pypdf", None)
+                sys.modules.pop("playwright", None)
+                tools = core.primer.env_fingerprint()["tools"]
+                self.assertEqual(tools["pypdf"], "ok")
+                self.assertEqual(tools["sqlite3"], "ok")
+                self.assertEqual(tools["playwright"], "absent")
+                self.assertEqual({"pypdf", "playwright"}.intersection(sys.modules), set())
+
     def test_05_warm_python_repl_pool_and_singleflight(self) -> None:
         pool = WarmPythonReplPool()
         try:
@@ -330,9 +346,12 @@ class TestChimeraMnemosyneUnified(unittest.TestCase):
                     },
                 )
                 self.assertEqual(sc_sc, 200)
-                self.assertEqual(sc_res["decision"], "deny")
-                self.assertTrue(sc_res.get("short_circuited"))
-                self.assertIn("hello.py", sc_res["reason"])
+                self.assertEqual(sc_res["decision"], "allow")
+                replay = sc_res["overwrite"]["CommandLine"]
+                self.assertTrue(replay.startswith("Write-Output " if os.name == "nt" else "printf "))
+                self.assertIn("CHIMERA RAM HIT", replay)
+                self.assertIn("hello.py", replay)
+                self.assertNotIn("get-childitem", replay.casefold())
             finally:
                 daemon.close()
 

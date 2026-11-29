@@ -212,8 +212,17 @@ def measure(root: Path, vsa_rows=0, *, daily=False):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "--service":
-        raise SystemExit(run_service(Path(sys.argv[2]), Path(sys.argv[3])))
+    if sys.argv[1:2] == ["--service"]:
+        service = argparse.ArgumentParser(description="Run the disposable daemon used by memory measurements.")
+        service.add_argument("--service", type=Path, nargs=2, metavar=("SOURCE", "OPS"), required=True)
+        service.add_argument("--site-dir", type=Path, action="append", default=[])
+        args = service.parse_args()
+        # The child uses -I -S. Make installed packages visible without executing startup hooks.
+        for directory in args.site_dir:
+            if not directory.is_dir():
+                service.error(f"package directory does not exist: {directory}")
+            sys.path.append(str(directory.resolve()))
+        raise SystemExit(run_service(*args.service))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)

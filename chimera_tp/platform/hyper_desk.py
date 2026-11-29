@@ -1228,6 +1228,7 @@ class HyperDeskEngine:
         colab_bridge: Any = None,
         peer_base_resolver: Callable[[], str] | None = None,
         on_flow: Callable[..., Any] | None = None,
+        on_activity: Callable[[str, bool, int], None] | None = None,
     ) -> None:
         self.ops_dir = Path(ops_dir) if ops_dir else None
         self.host_governor = host_governor
@@ -1237,9 +1238,10 @@ class HyperDeskEngine:
         self.colab_bridge = colab_bridge
         self.peer_base_resolver = peer_base_resolver
         self.on_flow = on_flow
+        self._on_activity = on_activity
 
         self.vram_swap = VramCompressedSwap(peer_base_resolver=peer_base_resolver)
-        self.mirage = NvmeMirageEngine(ops_dir=self.ops_dir)
+        self.mirage = NvmeMirageEngine(ops_dir=self.ops_dir, cloud_io_busy=self._hold_cloud_io)
         self.stasis = StasisPodManager(
             cmdlines_fn=_win_get_cmdlines_for_pids,
             suspend_fn=_win_suspend_resume,
@@ -1325,6 +1327,8 @@ class HyperDeskEngine:
         self._prev_cpu_io: dict[int, tuple[float, float, int]] = {}  # pid -> (mono_ts, cpu_s, io_bytes)
         self._wall_state: str = "IDLE_FULL"
         self._dam_engaged: bool = False
+        self._cloud_dam_state: dict[str, Any] = {}
+        self._cloud_retry: threading.Thread | None = None
         self._last_patrol_mono: float = 0.0
         self._last_orphan_mono: float = 0.0
         self._auto_ticks: int = 0
@@ -1901,11 +1905,45 @@ class HyperDeskEngine:
         }
 
     # --- 7. CHIMERA-SYNC-DAM ---
+    def _hold_cloud_io(self) -> bool:
+        if os.name != "nt" or not self.aether_active or not self._autonomic_policy["enabled"]:
+            return False
+        if self.host_governor is not None:
+            idle = self.host_governor.get_idle_seconds()
+        else:
+            from .work_admission import idle_seconds
+
+            idle = idle_seconds()
+        return idle is None or idle < float(self._autonomic_policy["sync_dam_release_s"])
+
+    def _aether_sync_dam(self, *, release: bool, dry_run: bool) -> dict[str, Any]:
+        enabled = os.name == "nt" and bool(self._autonomic_policy["enabled"])
+        holding = enabled and self._hold_cloud_io()
+        info = self.mirage.cloud_sync_status() if os.name == "nt" else {"endpoints": {}, "pending_count": 0}
+        result = {"ok": True, "profile": "aether", "scope": "mirage_io_endpoints",
+                  "enabled": enabled, "interactive_hold": holding, "dry_run": dry_run,
+                  "throttled": 0, "suspended": 0, **info}
+        if not dry_run:
+            with self._lock:
+                self._dam_engaged = holding and info["pending_count"] > 0
+                self._stats["sync_dam_passes"] += 1
+                self._stats["sync_dam_active"] = self._dam_engaged
+                if (enabled and not release and not holding and info["pending_count"]
+                        and not (self._cloud_retry and self._cloud_retry.is_alive())):
+                    self._cloud_retry = threading.Thread(
+                        target=self.mirage.sync_back, kwargs={"pending_only": True},
+                        name="chimera-mirage-idle-writeback", daemon=True,
+                    )
+                    self._cloud_retry.start()
+                result["retry_running"] = bool(self._cloud_retry and self._cloud_retry.is_alive())
+                self._cloud_dam_state = result
+        return result
+
     def apply_sync_dam(self, *, suspend: bool = False, release: bool = False, dry_run: bool = False) -> dict[str, Any]:
         """Throttle or pause OneDrive/Indexer I/O storms during active work; guaranteed release on idle/close."""
         t0 = time.perf_counter()
         if self.aether_active:
-            return {"ok": True, "profile": "aether", "dry_run": dry_run, "throttled": 0, "suspended": 0}
+            return self._aether_sync_dam(release=release, dry_run=dry_run)
         if release:
             thaw = self.thaw_all()
             procs = _snapshot_processes()
@@ -2179,6 +2217,7 @@ class HyperDeskEngine:
             shield_res: dict[str, Any] | None = None
             orphan_res: dict[str, Any] | None = None
             trim_res: dict[str, Any] | None = None
+            dam_res: dict[str, Any] | None = None
             if force_patrol or (now - last_shield) >= 15.0:
                 self._last_aether_shield_mono = now
                 ram_ev = self._self_preserve_daemon_ram()
@@ -2189,6 +2228,8 @@ class HyperDeskEngine:
                     self._stats["aether_soft_shield_ticks"] = int(self._stats.get("aether_soft_shield_ticks", 0)) + 1
             if force_orphan or (now - last_hyg) >= 60.0:
                 self._last_aether_hygiene_mono = now
+                if os.name == "nt":
+                    dam_res = self.apply_sync_dam(dry_run=dry_run)
                 orphan_res = self.reap_orphan_conhosts(dry_run=dry_run)
                 if orphan_res.get("reaped", 0) > 0:
                     aether_actions.append(
@@ -2217,6 +2258,7 @@ class HyperDeskEngine:
                 "eco_qos_untouched": True,
                 "foreground_pid": 0,
                 "soft_shield": shield_res,
+                "sync_dam": dam_res,
                 "orphan_conhosts": orphan_res,
                 "idle_ws_trim": trim_res,
                 "actions": aether_actions,
@@ -2654,6 +2696,7 @@ class HyperDeskEngine:
                 "mirage": self.mirage.status(),
                 "timer_res_ms": self._timer_res_ms,
                 "dam_engaged": self._dam_engaged,
+                "sync_dam": dict(self._cloud_dam_state),
                 "recent_focus_protected": len(self._family_last_focus_ts),
                 "cooldown_tracked_pids": len(self._pid_last_trimmed_ts),
                 "pinned_industrial_count": len(self._pinned_industrial_pids),
@@ -2805,6 +2848,7 @@ class HyperDeskEngine:
         promoted: list[dict[str, Any]] = []
         demoted: list[dict[str, Any]] = []
         spared_gateways = 0
+        confirmed_demotions = 0
 
         for p in procs:
             pid = int(p["pid"])
@@ -2857,14 +2901,19 @@ class HyperDeskEngine:
                 if dry_run:
                     demoted.append({"pid": pid, "name": nm, "reason": reason})
                 elif os.name == "nt":
-                    cur = _win_get_priority(pid)
-                    if cur in (_NORMAL_PRIORITY_CLASS, _ABOVE_NORMAL_PRIORITY_CLASS, 0):
-                        if cur:
-                            self._soft_shield_orig.setdefault(pid, cur)
-                        ok_p = _win_set_priority(pid, _BELOW_NORMAL_PRIORITY_CLASS)
-                        _win_set_io_priority(pid, 1)  # IoPriorityLow (1), NOT VeryLow(0) starvation
-                        if ok_p:
-                            demoted.append({"pid": pid, "name": nm, "reason": reason})
+                    # The periodic patrol and an HTTP request can select the same process.
+                    with self._lock:
+                        cur = _win_get_priority(pid)
+                        if cur in (_NORMAL_PRIORITY_CLASS, _ABOVE_NORMAL_PRIORITY_CLASS, 0):
+                            if cur:
+                                self._soft_shield_orig.setdefault(pid, cur)
+                            ok_p = _win_set_priority(pid, _BELOW_NORMAL_PRIORITY_CLASS)
+                            _win_set_io_priority(pid, 1)
+                            if ok_p:
+                                demoted.append({"pid": pid, "name": nm, "reason": reason})
+                                if (self._on_activity is not None and cur
+                                        and _win_get_priority(pid) == _BELOW_NORMAL_PRIORITY_CLASS):
+                                    confirmed_demotions += 1
                 else:
                     if _win_set_priority(pid, _BELOW_NORMAL_PRIORITY_CLASS):
                         demoted.append({"pid": pid, "name": nm, "reason": reason})
@@ -2876,6 +2925,11 @@ class HyperDeskEngine:
             self._soft_shield_stats["batch_demoted"] = len(demoted)
             self._soft_shield_stats["gateways_spared"] = spared_gateways
             self._soft_shield_stats["last_ms"] = ms
+        if confirmed_demotions:
+            try:
+                self._on_activity("hyperdesk.batch_priority", True, confirmed_demotions)
+            except Exception:
+                pass  # The priority change has already taken effect.
         return {
             "ok": True,
             "mode": "soft_priority_no_turbo_kill",

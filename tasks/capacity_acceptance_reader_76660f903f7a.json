@@ -1,0 +1,499 @@
+{
+ "schema": 1,
+ "observed_through_utc": "2026-11-28T03:44:03.936353+00:00",
+ "full_capacity_verified": false,
+ "previous": {"file":"tasks/capacity_acceptance_negotiated_1fffd94fefe8.json","sha256":"de16efcd7bd19bb6a2d95c5ba48241e5fef1fc70ebb6919afc33d124064be096"},
+ "worktree": {"branch":"codex/workstation-integration-20261127","base":"1496edeaeaa6c77d4870f8cae40cff0982ff90cb","distribution":"18.0.0"},
+ "operator_decision_vi": "Giữ bốn tệp, lưu riêng bằng chứng và giữ nguyên dịch vụ.",
+ "retained": {
+  "path": "E:\\DEV\\chimera-tp\\tasks\\omega_spine_retained_22bee937c414.zip",
+  "sha256": "22bee937c414df0554f78eb2bb2b67f81d7f8b6021380af9233b63bb0ecf3586",
+  "bytes": 128555,
+  "crc_passed": true,
+  "verified_members": 9,
+  "both_nodes_verified": true,
+  "hashes": {
+   "chimera_tp/omega_spine/guard_evolver.py": "f397410842cd5b106746d23d0d50026b51ac57213bd96b0047414d7fbe700418",
+   "chimera_tp/omega_spine/hook_router.py": "156009b2a8ae805749ee7e8d4c0f2c79c31e4924f8d76a47687d04efe24d4bfa",
+   "chimera_tp/omega_spine/iron_cage.py": "816f22520c13dbebd099a307486a27ff005403611f2e85ea639ed9747bf11ca7",
+   "chimera_tp/omega_spine/streamable_mcp.py": "4104db7e338b5a52c6b9261b257437258bdaefe98d0ecac2a748100688f68d35"
+  },
+  "rechecks": {
+   "windows": ["2026-11-28T03:29:13.613310+00:00","2026-11-28T03:40:47.966601+00:00"],
+   "linux": ["2026-11-28T03:29:15.987464+00:00","2026-11-28T03:40:48.102539+00:00"]
+  },
+  "all_match": true,
+  "service_writes_in_this_iteration": 0
+ },
+ "reader": {
+  "sources": {
+   "chimera_tp/omega_spine/source_blocks.py": {"sha256":"1e6cb3ac9650558866a76be474b15a59a883cbd2e8893dce17c30399e37bfdff","bytes":4811},
+   "chimera_tp/omega_spine/csharp_xray.py": {"sha256":"e4d57f77d0c2053989185d3b048daf40e2ea8e07513c3650caadcfbc8c082d9c","bytes":112223},
+   "tests/test_omega_spine_csharp_akashic.py": {"sha256":"cb346e5b6a5d89d845b059c198fa9bc956e579919e795750ce884e86962491c2","bytes":42329},
+   "scripts/measure_source_snapshot.py": {"sha256":"c22dd2c74fac8146f6d0ce1ce86eecd8f479d50de0e7f915aa2433eb9e084b29","bytes":10284}
+  },
+  "reference": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\peer_scope_30827b180efa6a6c",
+  "reference_tree_sha256": "92727cadfe2d8486792d73b5b40ea0178b21a31f2a2e819eb7d778f15a73c03a",
+  "method": "Private Windows daemons using the CLI on loopback and isolated configuration with PHANTOM off. Each series sends four queries through one MCP session in the same process.",
+  "original_single_lookup": {
+   "pinned_ABBA_peak_bytes": [213475328,81133568,80908288,213508096],
+   "pids": [33160,20560,84964,38676],
+   "fixture_files": 169,
+   "caller_anchors": ["thermal.py:4-5","z_palette.js:98-98"],
+   "intermediate_wheel_sha256": "fa04a48fc691d4dbf71bcd975cc9d1a5843e3738e3a746717d410988bb9f102a",
+   "rejected_sequence": [
+    {
+     "pid": 28308,
+     "peak_bytes": 102404096,
+     "exit": 0,
+     "queries": [
+      ["heat_flux",82251776,1.2364],
+      ["pressure_probe",96337920,1.0296],
+      ["velocity_probe",102404096,1.0866],
+      ["heat_flux",102404096,0.015]
+     ]
+    },
+    {
+     "pid": 34828,
+     "peak_bytes": 101687296,
+     "exit": 0,
+     "queries": [
+      ["heat_flux",81354752,1.2731],
+      ["pressure_probe",95637504,1.0428],
+      ["velocity_probe",101687296,1.0637],
+      ["heat_flux",101687296,0.0198]
+     ]
+    }
+   ]
+  },
+  "candidate": {
+   "change": "Private spooled storage holds independently compressed Unicode text blocks. Excerpts read bounded ranges. The LRU limits retained encoded text by byte count as well as entry count.",
+   "build": ["uv","build","--offline","--no-python-downloads","--python","C:\\Program Files\\Python311\\python.exe","--wheel","--config-setting=--build-option=--plat-name=win_amd64","--out-dir","C:\\Users\\Admin\\AppData\\Local\\Temp\\chimera-win-reader-wheel-aj57futk\\wheel","C:\\Users\\Admin\\AppData\\Local\\Temp\\chimera-win-reader-wheel-aj57futk\\source"],
+   "build_exit": 0,
+   "cli": "uv 0.10.12 (00d72dac7 2026-03-19 x86_64-pc-windows-msvc)",
+   "interpreter": "3.11.7 (tags/v3.11.7:fa7a6f2, Dec  4 2023, 19:24:49) [MSC v.1937 64 bit (AMD64)]",
+   "wheel": "E:\\DEV\\chimera-tp\\tasks\\windows_reader_76660f903f7a\\chimera_tp-18.0.0-py3-none-win_amd64.whl",
+   "wheel_sha256": "76660f903f7a3c6620293923d4c9b35f17fda716050bb78c859bf9f0684d6cac",
+   "wheel_bytes": 1445425,
+   "wheel_tag": "win_amd64",
+   "PE_machine": "PE AMD64",
+   "package_files": 158,
+   "record_hashes": 163,
+   "delta": "E:\\DEV\\chimera-tp\\tasks\\windows_reader_76660f903f7a\\reader_delta_d68ac05564d8.zip",
+   "delta_sha256": "d68ac05564d8810cc6c8ac4a9c08b13a09291fa7e921cf8850604d6a45431371",
+   "delta_members": ["chimera_tp/omega_spine/csharp_xray.py","chimera_tp/omega_spine/source_blocks.py","manifest.json"],
+   "changes": {
+    "chimera_tp/omega_spine/csharp_xray.py": {"previous_sha256":"64d906ee621d8a67672d2aa25299cdc9f537f3a4428689f08dc845760effcb38","candidate_sha256":"e4d57f77d0c2053989185d3b048daf40e2ea8e07513c3650caadcfbc8c082d9c"},
+    "chimera_tp/omega_spine/source_blocks.py": {"previous_sha256":null,"candidate_sha256":"1e6cb3ac9650558866a76be474b15a59a883cbd2e8893dce17c30399e37bfdff"}
+   },
+   "fixture": {"files":171,"matching_asset":true,"query_series":true,"asset_bytes":8389248,"logical_source_bytes":159403469,"asset_sha256":"b2ae1bc7f1faa66731019ff03a41df67f3c80eef650240e13cdf17308159f375"},
+   "order": "ABBA",
+   "columns": ["arm","pid","initial_peak_bytes","kernel_peak_bytes","beacon_peak_bytes","lookup_seconds_sum","exit"],
+   "runs": [
+    ["A",78120,52350976,239013888,239013888,13.0423,0],
+    ["B",22820,52338688,81907712,81907712,4.3091,0],
+    ["B",48300,52617216,81252352,81252352,4.1956,0],
+    ["A",49768,52629504,240381952,240381952,12.5482,0]
+   ],
+   "query_columns": ["symbol","kernel_peak_bytes","seconds"],
+   "queries": [
+    [
+     ["heat_flux",226066432,8.3522],
+     ["pressure_probe",232738816,2.3678],
+     ["velocity_probe",239013888,2.3066],
+     ["heat_flux",239013888,0.0157]
+    ],
+    [
+     ["heat_flux",74633216,1.6594],
+     ["pressure_probe",81838080,1.3076],
+     ["velocity_probe",81907712,1.3279],
+     ["heat_flux",81907712,0.0142]
+    ],
+    [
+     ["heat_flux",74346496,1.49],
+     ["pressure_probe",81199104,1.2991],
+     ["velocity_probe",81252352,1.3908],
+     ["heat_flux",81252352,0.0157]
+    ],
+    [
+     ["heat_flux",226525184,7.8102],
+     ["pressure_probe",233209856,2.4098],
+     ["velocity_probe",240381952,2.3179],
+     ["heat_flux",240381952,0.0103]
+    ]
+   ],
+   "verified_callers_by_query": [
+    [
+     "heat_flux",
+     ["read_sensor","thermal.py","4-5"],
+     ["read_palette","z_palette.js","98-98"]
+    ],
+    [
+     "pressure_probe",
+     ["read_pressure","z_pressure_probe.js","98-98"]
+    ],
+    [
+     "velocity_probe",
+     ["read_velocity","z_velocity_probe.js","98-98"]
+    ],
+    [
+     "heat_flux",
+     ["read_sensor","thermal.py","4-5"],
+     ["read_palette","z_palette.js","98-98"]
+    ]
+   ],
+   "matching_anchors_all_runs": true,
+   "source_reproduction": "python -B scripts/measure_source_snapshot.py --reference <release directory> --cached-snapshot --query-series",
+   "private_install": {
+    "cmd": ["uv","pip","install","--offline","--no-index","--no-deps","--python","C:\\Users\\Admin\\AppData\\Local\\Temp\\chimera-published-entry-5bo4uu2v\\venv\\Scripts\\python.exe","E:\\DEV\\chimera-tp\\tasks\\windows_reader_76660f903f7a\\chimera_tp-18.0.0-py3-none-win_amd64.whl"],
+    "install_exit": 0,
+    "cli_help_exit": 0,
+    "import_exit": 0,
+    "distribution": "18.0.0",
+    "modules": {
+     "chimera_tp.omega_spine.csharp_xray": {"sha256":"e4d57f77d0c2053989185d3b048daf40e2ea8e07513c3650caadcfbc8c082d9c","isolated_site_packages":true},
+     "chimera_tp.omega_spine.source_blocks": {"sha256":"1e6cb3ac9650558866a76be474b15a59a883cbd2e8893dce17c30399e37bfdff","isolated_site_packages":true}
+    },
+    "lookup": ["probe"]
+   },
+   "production_install": false
+  },
+  "test_windows": {
+   "cmd": "python -B -m pytest -q tests/test_omega_spine_csharp_akashic.py tests/test_peer_egress_scope.py tests/test_sdk_phantom_egress.py",
+   "exit": 0,
+   "stdout": "..............................                       [100%]\r\n30 passed, 20 subtests passed in 4.88s",
+   "cache_hit": false,
+   "diff_check": 0
+  },
+  "test_linux": {
+   "cmd": "python3 -I -B -S check.py",
+   "route": "phantom_ssh",
+   "attempt": "22c93a13389c425b898804403c39c865",
+   "snapshot": "d6fc01459c366264d99fcb39c5e0683fa535b3c6d098c3c011c934a2ff919b7c",
+   "exit": 0,
+   "observed": {
+    "utc": "2026-11-28T03:43:31.132130+00:00",
+    "cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-j1ihdzt3",
+    "interpreter": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+    "platform": "Linux-7.0.0-42-generic-x86_64-with-glibc2.43",
+    "source": "/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99",
+    "staged": {"csharp_xray.py":"e4d57f77d0c2053989185d3b048daf40e2ea8e07513c3650caadcfbc8c082d9c","source_blocks.py":"1e6cb3ac9650558866a76be474b15a59a883cbd2e8893dce17c30399e37bfdff"},
+    "tests": 20,
+    "errors": 0,
+    "failures": 0,
+    "skips": 0
+   },
+   "guard": {
+    "completed_samples": 1,
+    "worst_service_p95_ms": {"http://127.0.0.1:9780/.well-known/chimera.json":4.8650638200342655}
+   }
+  }
+ },
+ "application_probes": {
+  "route": "phantom_ssh",
+  "ca_sha256": "714eff68ce47b491002be1c84f9ed423cb4e3b6de8cb9a8a04fba9bf1395458c",
+  "windows": {
+   "utc": "2026-11-28T03:29:13.613310+00:00",
+   "pid": 49172,
+   "source": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\peer_scope_30827b180efa6a6c",
+   "apps": {
+    "dgnl-web": {"http":200,"bytes":365567,"sha256":"ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161","ms":1735.75,"requested":"http://127.0.0.1:8091/"},
+    "m365-hub": {"http":200,"bytes":2025,"sha256":"c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337","ms":10.94,"requested":"http://127.0.0.1:8090/"},
+    "thu-vien-phap-ly-reader": {"http":200,"bytes":9468,"sha256":"9a8d259810da3973cbf234cfbbc0d732a4cbeaf882f79e48798a6afb7d33d39e","ms":40.4,"requested":"http://127.0.0.1:18761/"}
+   },
+   "print_admin_http": 403,
+   "evidence": {"verified":3,"unverified":16,"violated":0,"disabled":1},
+   "client": {"connected":true,"mode":"PHANTOM_5MS_DIRECT","pong_stale":false,"reconnect_count":1,"active_conns":3,"direct_rtt_ms":4.85},
+   "punched_session_connections": [],
+   "tquota_diagnostics": {
+    "n": 13,
+    "p95": {
+     "totalMs": 5396.47,
+     "payloadPrepMs": 67.11,
+     "dispatchPrepMs": 112.42,
+     "guardKeyMs": 4.22,
+     "guardPersistMs": 12.25,
+     "accountSelectWaitMs": 5342.53,
+     "admissionCommitMs": 27.07,
+     "bodyReadParseMs": 2.68,
+     "residualWallMs": 158.26,
+     "requestBytes": 622701
+    }
+   }
+  },
+  "linux": {
+   "utc": "2026-11-28T03:29:15.987464+00:00",
+   "pid": 273546,
+   "source": "/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99",
+   "apps": {
+    "lavitak": {"http":200,"bytes":279,"sha256":"43b702bfd0aba1183153f7fb4752bd8c491180150060cc4018a4f54cc7c6077d","ms":48.2,"service":"lavitak-engine","ok":true,"chimera_online":true},
+    "office-dashboard": {
+     "http": 200,
+     "bytes": 52,
+     "sha256": "012d314546810323fa4d2457c7d272c86f86449622d51318942edf931d2c22ea",
+     "ms": 81.33,
+     "leaf_sha256": "a4b56018648677aa4a0547b953b87bbbc99c01dfd39695cffd3957da03fecb84",
+     "ok": true,
+     "verified_hostname": "192.168.1.111"
+    }
+   },
+   "print_admin_http": 403,
+   "evidence": {"verified":1,"unverified":16,"violated":0,"disabled":1},
+   "client": {},
+   "punched_session_connections": [4],
+   "tquota_diagnostics": {
+    "n": 1,
+    "p95": {"totalMs":183.7,"payloadPrepMs":92.31,"dispatchPrepMs":85.58,"guardKeyMs":3.67,"guardPersistMs":6.08,"accountSelectWaitMs":5.8,"admissionCommitMs":41.2,"bodyReadParseMs":0,"residualWallMs":130.62,"requestBytes":14037}
+   }
+  },
+  "traffic_basis": "Read-only synthetic app probes in both PHANTOM directions. Their results verify reachability. Attribution of organic requests requires separate measurements."
+ },
+ "production": {
+  "host_commit": {
+   "begin": "2026-11-28T03:25:00.416192+00:00",
+   "end": "2026-11-28T03:30:10.692327+00:00",
+   "columns": ["elapsed_s","committed_bytes","limit_bytes","physical_available_bytes"],
+   "samples": [
+    [0,37591969792,49226440704,8940687360],
+    [10,37532004352,49226440704,8941899776],
+    [20,37547507712,49226440704,8864116736],
+    [30,37366251520,49226440704,9050152960],
+    [40.015,37134905344,49226440704,9193254912],
+    [50,37160120320,49226440704,9144963072],
+    [60,37726384128,49226440704,8710303744],
+    [70,37697486848,49226440704,8731328512],
+    [80,37814603776,49226440704,8585191424],
+    [90,38377259008,49226440704,8077377536],
+    [100,37959598080,49226440704,8111128576],
+    [110,38809710592,49226440704,7127711744],
+    [120,39206510592,49226440704,7132901376],
+    [130,38755811328,49226440704,7484923904],
+    [140,38127763456,49226440704,7838810112],
+    [150,38228914176,49226440704,7812395008],
+    [160,37988442112,49226440704,7921057792],
+    [170,38012256256,49226440704,7896567808],
+    [180,38271016960,49226440704,7664668672],
+    [190,38062960640,49226440704,7862800384],
+    [200,37925584896,49226440704,7887548416],
+    [210,37796167680,49226440704,8032301056],
+    [220,37849427968,49226440704,7712509952],
+    [230,37638623232,49226440704,7689154560],
+    [240.015,37577629696,49226440704,7755726848],
+    [250,37644140544,49226440704,7496376320],
+    [260.015,37627543552,49226440704,8079855616],
+    [270,37411086336,49226440704,8689004544],
+    [280,37408395264,49226440704,9086742528],
+    [290,37382836224,49226440704,9081249792],
+    [300,37577519104,49226440704,8829403136]
+   ],
+   "percent": {"min":75.43690913444921,"max":79.64522730324923,"below_73":0,"n":31},
+   "print_and_cleanup_before": [
+    {
+     "kind": "dispatcher",
+     "pid": 58016,
+     "parent": 2336,
+     "private": 45637632,
+     "children": [],
+     "created": 1795803908.9484036
+    },
+    {
+     "kind": "print-dashboard",
+     "pid": 72448,
+     "parent": 2336,
+     "private": 64409600,
+     "children": [],
+     "created": 1795803923.0045455
+    }
+   ],
+   "print_and_cleanup_after": [
+    {
+     "kind": "dispatcher",
+     "pid": 58016,
+     "parent": 2336,
+     "private": 45637632,
+     "children": [],
+     "created": 1795803908.9484036
+    },
+    {
+     "kind": "print-dashboard",
+     "pid": 72448,
+     "parent": 2336,
+     "private": 64409600,
+     "children": [],
+     "created": 1795803923.0045455
+    }
+   ],
+   "top_families_after": [
+    ["chrome.exe",38,7321030656],
+    ["msedgewebview2.exe",39,4149563392],
+    ["zalo.exe",7,1861795840],
+    ["t3 code (beta).exe",7,1456418816]
+   ],
+   "causal_production_reduction_mib": 3036.856,
+   "prior_fixture_workers_excluded_mib": 788.914
+  },
+  "beacon_samples": {
+   "columns": ["s","win_pid","win_rss","win_peak","linux_pid","linux_rss","linux_peak"],
+   "samples": [
+    [0,49172,22114304,71307264,273546,59375616,63963136],
+    [30,49172,23363584,71307264,273546,64045056,64667648],
+    [60,49172,27033600,71307264,273546,61001728,64667648],
+    [90,49172,20008960,71307264,273546,60919808,64667648],
+    [120,49172,22790144,71307264,273546,60968960,64667648],
+    [150,49172,20226048,71307264,273546,60928000,64667648],
+    [180,49172,23670784,71307264,273546,60981248,64667648],
+    [210,49172,51273728,71307264,273546,62009344,64667648],
+    [240.015,49172,22818816,71307264,273546,61034496,64667648],
+    [270,49172,23732224,71307264,273546,61063168,64667648],
+    [300,49172,21471232,71307264,273546,61026304,64667648]
+   ]
+  },
+  "windows_kernel_validation": {
+   "utc": "2026-11-28T03:41:24.045833+00:00",
+   "node": "win-desktop",
+   "pid": 49172,
+   "start": "2026-11-28T10:08:11+07:00",
+   "created": 1795835291.3985512,
+   "source": "C:/Users/Admin/AppData/Local/chimera/releases/peer_scope_30827b180efa6a6c",
+   "anchor": [
+    ["127.0.0.1",9780]
+   ],
+   "current_working_set": 29417472,
+   "psutil_peak_wset": 84254720,
+   "get_process_memory_info_peak": 84254720,
+   "beacon_peak": 84254720,
+   "budget": 83886080,
+   "committed": 38356135936,
+   "limit": 49226440704
+  },
+  "latest": {
+   "windows": {
+    "utc": "2026-11-28T03:40:47.966601+00:00",
+    "node": "win-desktop",
+    "daemon_pid": 49172,
+    "daemon_rss": 25247744,
+    "daemon_peak": 84254720,
+    "tquota": {
+     "pid": 5268,
+     "version": "1.2.9-local",
+     "started": 1795836251814,
+     "entry": "E:\\DEV\\Chung\\.ch-relay\\local-relay\\src\\server.js",
+     "entry_sha256": "86c5778b82ba0cd4a71e7c3bde845940de21a2ee947dd1c825d337b7ac397b55",
+     "ready": true,
+     "ingress_slo": {"status":"fail","targetP95Ms":50,"minSamples":20,"sampleCount":42,"totalCount":42,"p50Ms":57.69,"p95Ms":94.5,"p99Ms":180.58},
+     "diagnostic_samples": 42,
+     "p95": {"totalMs":355.08,"accountSelectWaitMs":287.92,"residualWallMs":66.89,"payloadPrepMs":47.24,"dispatchPrepMs":53.11,"guardKeyMs":1.31,"guardPersistMs":12.48,"admissionCommitMs":12.01,"requestBytes":1057567},
+     "worst_same_sample": {"totalMs":5396.47,"accountSelectWaitMs":5342.53,"residualWallMs":36.99,"payloadPrepMs":24.91,"dispatchPrepMs":27.48,"guardKeyMs":0.91,"guardPersistMs":9.23,"admissionCommitMs":7.72,"requestBytes":477370}
+    }
+   },
+   "linux": {
+    "utc": "2026-11-28T03:40:48.102539+00:00",
+    "node": "svhome",
+    "daemon_pid": 273546,
+    "daemon_rss": 62521344,
+    "daemon_peak": 66195456,
+    "tquota": {
+     "pid": 275826,
+     "version": "1.2.9-local",
+     "started": 1795836219794,
+     "entry": "/home/svhome/DEV/Tqouta/local-relay/src/server.js",
+     "entry_sha256": "86c5778b82ba0cd4a71e7c3bde845940de21a2ee947dd1c825d337b7ac397b55",
+     "ready": true,
+     "ingress_slo": {"status":"insufficient_samples","targetP95Ms":50,"minSamples":20,"sampleCount":1,"totalCount":1,"p50Ms":177.9,"p95Ms":177.9,"p99Ms":177.9},
+     "diagnostic_samples": 1,
+     "p95": {"totalMs":183.7,"accountSelectWaitMs":5.8,"residualWallMs":130.62,"payloadPrepMs":92.31,"dispatchPrepMs":85.58,"guardKeyMs":3.67,"guardPersistMs":6.08,"admissionCommitMs":41.2,"requestBytes":14037},
+     "worst_same_sample": {"totalMs":183.7,"accountSelectWaitMs":5.8,"residualWallMs":130.62,"payloadPrepMs":92.31,"dispatchPrepMs":85.58,"guardKeyMs":3.67,"guardPersistMs":6.08,"admissionCommitMs":41.2,"requestBytes":14037}
+    },
+    "host": {"available_mib":7299.42578125,"disk_free_bytes":16713859072,"load1":0.08544921875,"max_cpu_temperature_c":50}
+   },
+   "route": "phantom_ssh"
+  },
+  "native_drain": {
+   "start": "2026-11-28T03:29:42.965670+00:00",
+   "end": "2026-11-28T03:31:12.980900+00:00",
+   "n": 91,
+   "method": "Read-only local Windows status, with no new peer stream from this observer. A separate beacon monitor overlapped part of the window.",
+   "sampled_connection_counts": {"3":90,"4":1},
+   "reconnect_counts": [1],
+   "client_owners": [
+    {
+     "elapsed_s": 0,
+     "client_owners": [
+      {"forwarded_port":"12500","client_pid":5268,"image":"node.exe"}
+     ]
+    },
+    {
+     "elapsed_s": 45,
+     "client_owners": [
+      {"forwarded_port":"12500","client_pid":5268,"image":"node.exe"}
+     ]
+    },
+    {
+     "elapsed_s": 90,
+     "client_owners": [
+      {"forwarded_port":"12500","client_pid":5268,"image":"node.exe"}
+     ]
+    }
+   ],
+   "errors": [],
+   "zero_connection_samples": 0,
+   "switched": false,
+   "soak_started_utc": null
+  }
+ },
+ "sdk_imports": {
+  "linux": [
+   {"app":"dgnl-web","source":"/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99/chimera_tp/platform/client.py","http":200,"via":"chimera_egress","proxy":"http://127.0.0.1:9792"},
+   {"app":"m365-hub","source":"/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99/chimera_tp/platform/client.py","http":200,"via":"chimera_egress","proxy":"http://127.0.0.1:9792"},
+   {"app":"thu-vien-phap-ly-reader","source":"/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99/chimera_tp/platform/client.py","http":200,"via":"chimera_egress","proxy":"http://127.0.0.1:9792"}
+  ],
+  "windows": [
+   {"app":"lavitak","node":"svhome","http":200,"proxy":"http://127.0.0.1:9791","via":"chimera_egress"},
+   {"app":"office-dashboard","node":"svhome","http":200,"proxy":"http://127.0.0.1:9791","via":"chimera_egress"}
+  ],
+  "pth_sha256": "f0eda7dccc29e07bb905381ecf03181f6368a7287d3af05d1c641e55c4ac0fa9"
+ },
+ "priority_proof": {
+  "utc": "2026-11-28T03:08:59.269125+00:00",
+  "node": "win-desktop",
+  "task": "Verify the declared SDK files in production and rollback releases",
+  "shield": {
+   "pid": 73460,
+   "dry_candidates": [73460],
+   "applied": true,
+   "before": 32,
+   "during": 16384,
+   "affinity_unchanged": true,
+   "gateways_spared": 34
+  },
+  "verification": {"verified_files":8,"scope":"approved eight-file payload and its rollback","worker":73460},
+  "restored_class": 32,
+  "worker_exit": 0,
+  "sync_dam": {
+   "enabled": true,
+   "dry_run": false,
+   "profile": "aether",
+   "scope": "mirage_io_endpoints",
+   "interactive_hold": true,
+   "pending_count": 0,
+   "throttled": 0,
+   "suspended": 0,
+   "endpoints": {
+    "E:\\DEV\\makefun_entries": {"src":"local","nvme_target":"local","cold_target":"local"},
+    "E:\\DEV\\Autocad": {"src":"local","nvme_target":"local","cold_target":"local"},
+    "E:\\DEV\\bounties": {"src":"local","nvme_target":"local","cold_target":"local"}
+   }
+  }
+ },
+ "pending": {
+  "windows_rss_limit_bytes": 83886080,
+  "windows_maintenance": "Separate decision requested after the measured high-water violation. Operator's existing decision is to retain services.",
+  "radar_production_tracemalloc_snapshots": 0,
+  "radar": "Operator will confirm outgoing jobs are paused.",
+  "codex_hooks": "Operator trust pending.",
+  "native": "Private trials only. The production handoff, native residency and 24-hour Linux soak remain open.",
+  "colab": "Single authorized run received Tesla T4 on the L4 request, then closed.",
+  "windows_commit_target_pct": 73,
+  "attributable_reclaim_target_decimal_gb": [3.5,4.2]
+ }
+}

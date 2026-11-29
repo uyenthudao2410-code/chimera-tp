@@ -22,7 +22,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "edit_file|write_file|run_command",
+        "matcher": "edit_file|write_file|run_command|read_file|view_file",
         "hooks": [
           {
             "type": "command",

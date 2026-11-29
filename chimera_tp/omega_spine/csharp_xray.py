@@ -6,9 +6,12 @@ X-Ray and surgical context teleportation across multi-thousand-file C#/.NET, Pyt
 
 from __future__ import annotations
 
+from array import array
 import ast
 from bisect import bisect_left
 from collections import OrderedDict
+from collections.abc import Iterator, Mapping
+from concurrent.futures import Future
 import json
 import os
 from pathlib import Path
@@ -16,7 +19,10 @@ import re
 import threading
 import time
 import xml.etree.ElementTree as ET
-from typing import Any
+import zlib
+from typing import Any, NamedTuple
+
+from .source_blocks import PackedOutlineText
 
 
 _SKIP_DIRS: frozenset[str] = frozenset(
@@ -299,22 +305,116 @@ _NOISE_CALLEES: frozenset[str] = (
     )
 )
 
-# Bounded LRU outline cache keyed by (resolved_path_str, mtime_ns, size) -> (result_dict, content, masked, nl_offsets)
+_Outline = tuple[dict[str, Any], str, str, list[int]]
+
+
+class _CachedOutline(NamedTuple):
+    result: dict[str, Any]
+    source: str | bytes | PackedOutlineText
+    masked: str | bytes | PackedOutlineText | None
+    offsets: list[int] | array
+
+    @staticmethod
+    def _decode(value: str | bytes | PackedOutlineText) -> str:
+        if isinstance(value, PackedOutlineText):
+            return value.read()
+        return value if isinstance(value, str) else zlib.decompress(value).decode("utf-8")
+
+    def stored_text_bytes(self) -> int:
+        total = 0
+        for value in (self.source, self.masked):
+            if isinstance(value, PackedOutlineText):
+                total += value.packed_bytes
+            elif isinstance(value, str):
+                total += len(value.encode("utf-8"))
+            elif value is not None:
+                total += len(value)
+        return total
+
+    def source_body(self, first_line: int, last_line: int) -> str:
+        source = self.source
+        if not isinstance(source, PackedOutlineText) or not source.has_standard_lines:
+            return _extract_body_lines(self.source_text().splitlines(), first_line, last_line)
+        first = max(0, first_line - 1)
+        end = min(len(self.offsets) + 1, last_line)
+        if first >= end:
+            return ""
+        start = self.offsets[first - 1] + 1 if first else 0
+        stop = self.offsets[end - 1] + 1 if end <= len(self.offsets) else source.length
+        return "\n".join(source.read(start, stop).splitlines())
+
+    def source_text(self) -> str:
+        return self._decode(self.source)
+
+    def search_text(self) -> str:
+        return self._decode(self.source if self.masked is None else self.masked)
+
+    def unpack(self) -> _Outline:
+        source = self.source_text()
+        masked = source if self.masked is None else self.search_text()
+        offsets = self.offsets.tolist() if isinstance(self.offsets, array) else self.offsets
+        return self.result, source, masked, offsets
+
+
+# Retain small outlines directly. Pack larger source buffers between requests.
+# Law 7 (< 80 MiB RSS) tight resident caps prevent concurrent multi-repo bursts from spiking RAM.
 _OUTLINE_CACHE_LOCK = threading.Lock()
-_OUTLINE_CACHE: OrderedDict[tuple[str, int, int], tuple[dict[str, Any], str, str, list[int]]] = OrderedDict()
-_OUTLINE_CACHE_MAX = 512
+_OUTLINE_CACHE: OrderedDict[tuple[str, int, int], _CachedOutline] = OrderedDict()
+_OUTLINE_CACHE_MAX = 192
+_OUTLINE_TEXT_BUDGET = 4 * 1024 * 1024
+_outline_text_bytes = 0
 
 # Bounded LRU repo snapshot cache for large repos (>= 150 files) to make warm queries < 25 ms
 _REPO_CACHE_LOCK = threading.Lock()
 _REPO_CACHE: OrderedDict[str, dict[str, Any]] = OrderedDict()
-_REPO_CACHE_MAX = 6
-_REPO_CACHE_TTL_S = 15.0
+_REPO_LOADING: dict[str, Future[dict[str, Any]]] = {}
+_REPO_CACHE_MAX = 2
+_REPO_CACHE_TTL_S = 12.0
 _REPO_CACHE_MIN_FILES = 150
 
 # Bounded LRU surgical bundle cache validated by file mtime_ns/size of all referenced files
 _BUNDLE_CACHE_LOCK = threading.Lock()
-_BUNDLE_CACHE: OrderedDict[tuple[str, str, int], tuple[float, list[tuple[Path, int, int]], dict[str, Any]]] = OrderedDict()
-_BUNDLE_CACHE_MAX = 128
+_BUNDLE_CACHE: OrderedDict[tuple[str, str, int, int], tuple[float, list[tuple[Path, int, int]], dict[str, Any]]] = OrderedDict()
+_BUNDLE_CACHE_MAX = 48
+
+
+def trim_xray_caches(*, force: bool = False) -> dict[str, int]:
+    """Reclaim expired/excess C#/Py/JS X-Ray caches and temporary backing handles (Law 7)."""
+    global _outline_text_bytes
+    now = time.monotonic()
+    evicted_repos = 0
+    evicted_outlines = 0
+    evicted_bundles = 0
+    with _REPO_CACHE_LOCK:
+        for k in tuple(_REPO_CACHE):
+            if force or (now - _REPO_CACHE[k]["ts"] > _REPO_CACHE_TTL_S):
+                del _REPO_CACHE[k]
+                evicted_repos += 1
+    with _OUTLINE_CACHE_LOCK:
+        if force:
+            evicted_outlines = len(_OUTLINE_CACHE)
+            _OUTLINE_CACHE.clear()
+            _outline_text_bytes = 0
+        else:
+            target = _OUTLINE_CACHE_MAX // 2
+            while len(_OUTLINE_CACHE) > target:
+                _, oldest = _OUTLINE_CACHE.popitem(last=False)
+                _outline_text_bytes = max(0, _outline_text_bytes - oldest.stored_text_bytes())
+                evicted_outlines += 1
+    with _BUNDLE_CACHE_LOCK:
+        if force:
+            evicted_bundles = len(_BUNDLE_CACHE)
+            _BUNDLE_CACHE.clear()
+        else:
+            target_b = _BUNDLE_CACHE_MAX // 2
+            while len(_BUNDLE_CACHE) > target_b:
+                _BUNDLE_CACHE.popitem(last=False)
+                evicted_bundles += 1
+    return {
+        "evicted_repos": evicted_repos,
+        "evicted_outlines": evicted_outlines,
+        "evicted_bundles": evicted_bundles,
+    }
 
 # Compiled C-speed regexes (no per-newline backtracking!)
 _CS_LEX_RE = re.compile(r"//[^\n]*|/\*|\$+@\"|@\$+\"|\$+\"{3,}|\"{3,}|\$\"|@\"|\"|'|#[^\n]*")
@@ -337,7 +437,7 @@ def _build_newline_offsets(text: str) -> list[int]:
     return [m.start() for m in re.finditer("\n", text)]
 
 
-def _line_at(nl_offsets: list[int], pos: int) -> int:
+def _line_at(nl_offsets: list[int] | array, pos: int) -> int:
     return bisect_left(nl_offsets, pos) + 1
 
 
@@ -1555,8 +1655,16 @@ def _outline_js_ts_content(content: str) -> tuple[list[dict[str, Any]], int, str
     return symbols, total_lines, masked, nl_offsets
 
 
-def _outline_file_full(path: Path, raw_bytes: bytes | None = None) -> tuple[dict[str, Any], str, str, list[int]]:
-    """Cached outline returning (result_dict, content, masked, nl_offsets)."""
+def _pack_outline_text(text: str) -> bytes | PackedOutlineText:
+    if len(text) <= 256 * 1024:
+        return zlib.compress(text.encode("utf-8"), level=1)
+    return PackedOutlineText(text)
+
+
+def _outline_entry(
+    path: Path, raw_bytes: bytes | None = None, *, snapshot: Mapping[Path, bytes] | None = None
+) -> _CachedOutline:
+    """Share one compact source snapshot across outline and callgraph consumers."""
     t0 = time.perf_counter()
     p = Path(path)
     ext = p.suffix.lower()
@@ -1565,7 +1673,7 @@ def _outline_file_full(path: Path, raw_bytes: bytes | None = None) -> tuple[dict
     try:
         st = p.stat()
     except OSError as exc:
-        return (
+        return _CachedOutline(
             {
                 "ok": False,
                 "error": str(exc),
@@ -1585,18 +1693,20 @@ def _outline_file_full(path: Path, raw_bytes: bytes | None = None) -> tuple[dict
         cached = _OUTLINE_CACHE.get(cache_key)
         if cached is not None:
             _OUTLINE_CACHE.move_to_end(cache_key)
-            c_res, c_content, c_masked, c_nl = cached
-            res = dict(c_res)
-            res["ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
-            return res, c_content, c_masked, c_nl
+    if cached is not None:
+        return cached
 
+    if snapshot is not None:
+        raw_bytes = snapshot.get(p)
     if raw_bytes is not None:
         content = raw_bytes.decode("utf-8-sig", errors="replace")
+        # Release materialized snapshot bytes before the lexer creates its working buffers.
+        del raw_bytes
     else:
         try:
             content = p.read_text(encoding="utf-8-sig", errors="replace")
         except OSError as exc:
-            return (
+            return _CachedOutline(
                 {
                     "ok": False,
                     "error": str(exc),
@@ -1631,19 +1741,46 @@ def _outline_file_full(path: Path, raw_bytes: bytes | None = None) -> tuple[dict
         "symbols": symbols,
         "ms": round((time.perf_counter() - t0) * 1000.0, 3),
     }
-    with _OUTLINE_CACHE_LOCK:
-        _OUTLINE_CACHE[cache_key] = (result, content, masked, nl_offsets)
-        _OUTLINE_CACHE.move_to_end(cache_key)
-        while len(_OUTLINE_CACHE) > _OUTLINE_CACHE_MAX:
-            _OUTLINE_CACHE.popitem(last=False)
+    if len(content) >= 4096:
+        entry = _CachedOutline(
+            result,
+            _pack_outline_text(content),
+            None if masked is content else _pack_outline_text(masked),
+            array("Q", nl_offsets),
+        )
+    else:
+        entry = _CachedOutline(result, content, None if masked is content else masked, nl_offsets)
+    global _outline_text_bytes
+    weight = entry.stored_text_bytes()
+    if weight <= _OUTLINE_TEXT_BUDGET:
+        with _OUTLINE_CACHE_LOCK:
+            cached = _OUTLINE_CACHE.get(cache_key)
+            if cached is not None:
+                _OUTLINE_CACHE.move_to_end(cache_key)
+                return cached
+            while _OUTLINE_CACHE and (
+                len(_OUTLINE_CACHE) >= _OUTLINE_CACHE_MAX
+                or _outline_text_bytes + weight > _OUTLINE_TEXT_BUDGET
+            ):
+                _, oldest = _OUTLINE_CACHE.popitem(last=False)
+                _outline_text_bytes -= oldest.stored_text_bytes()
+            _OUTLINE_CACHE[cache_key] = entry
+            _outline_text_bytes += weight
 
-    return dict(result), content, masked, nl_offsets
+    return entry
+
+
+def _outline_file_full(path: Path, raw_bytes: bytes | None = None) -> _Outline:
+    started = time.perf_counter()
+    result, source, masked, offsets = _outline_entry(path, raw_bytes).unpack()
+    return {**result, "ms": round((time.perf_counter() - started) * 1000, 3)}, source, masked, offsets
 
 
 def outline_file(path: str | Path) -> dict[str, Any]:
     """Fast zero-external-dep parser supporting .cs, .py, .js, .mjs, .ts, .tsx."""
-    res, _, _, _ = _outline_file_full(Path(path))
-    return res
+    started = time.perf_counter()
+    entry = _outline_entry(Path(path))
+    return {**entry.result, "ms": round((time.perf_counter() - started) * 1000, 3)}
 
 
 def _is_chimera_release_dir(path: Path) -> bool:
@@ -1769,40 +1906,127 @@ def _get_repo_snapshot(repo_path: Path) -> dict[str, Any]:
     key = str(repo_path)
     now = time.monotonic()
     with _REPO_CACHE_LOCK:
-        cached = _REPO_CACHE.get(key)
-        if cached is not None and (now - cached["ts"]) <= _REPO_CACHE_TTL_S:
+        # Drop expired source buffers before allocating their replacements.
+        for stale_key in tuple(_REPO_CACHE):
+            if now - _REPO_CACHE[stale_key]["ts"] > _REPO_CACHE_TTL_S:
+                del _REPO_CACHE[stale_key]
+        if key in _REPO_CACHE:
             _REPO_CACHE.move_to_end(key)
-            return cached
+            return _REPO_CACHE[key]
+        loading = _REPO_LOADING.get(key)
+        owner = loading is None
+        if owner:
+            loading = Future()
+            _REPO_LOADING[key] = loading
 
-    files = _iter_code_files(repo_path)
-    raw_map: dict[Path, bytes] = {}
+    if not owner:
+        return loading.result()
+
+    try:
+        snap = _read_repo_snapshot(repo_path, now)
+        with _REPO_CACHE_LOCK:
+            if len(snap["files"]) >= _REPO_CACHE_MIN_FILES:
+                _REPO_CACHE[key] = snap
+                while len(_REPO_CACHE) > _REPO_CACHE_MAX:
+                    _REPO_CACHE.popitem(last=False)
+        loading.set_result(snap)
+        return snap
+    except BaseException as exc:
+        loading.set_exception(exc)
+        raise
+    finally:
+        with _REPO_CACHE_LOCK:
+            del _REPO_LOADING[key]
+
+
+class _SnapshotSources(Mapping[Path, bytes]):
+    """Immutable source bytes, with a bounded in-memory cache and private backing for large inputs."""
+
+    _INLINE_FILE = 256 * 1024
+    _INLINE_BUDGET = 2 * 1024 * 1024
+
+    def __init__(self, files: list[Path]):
+        from .source_blocks import BlockSource, SourceBlocks
+
+        self._entries: dict[Path, bytes | tuple[int, bytes] | BlockSource] = {}
+        self._blocks: SourceBlocks | None = None
+        remaining = self._INLINE_BUDGET
+        compress = len(files) >= _REPO_CACHE_MIN_FILES
+        for path in files:
+            try:
+                stream = path.open("rb")
+            except OSError:
+                continue
+            with stream:
+                if os.fstat(stream.fileno()).st_size <= self._INLINE_FILE and remaining:
+                    raw = stream.read(self._INLINE_FILE + 1)
+                    if len(raw) <= self._INLINE_FILE:
+                        entry = raw
+                        if compress and len(raw) >= 16384:
+                            packed = zlib.compress(raw, level=1)
+                            if len(packed) < len(raw):
+                                entry = (len(raw), packed)
+                        cost = len(entry) if isinstance(entry, bytes) else len(entry[1])
+                        if cost <= remaining:
+                            self._entries[path] = entry
+                            remaining -= cost
+                            continue
+                    stream.seek(0)
+                if self._blocks is None:
+                    self._blocks = SourceBlocks()
+                self._entries[path] = self._blocks.capture(stream)
+        if self._blocks is not None:
+            self._blocks.finish()
+
+    def __getitem__(self, path: Path) -> bytes:
+        entry = self._entries[path]
+        if isinstance(entry, bytes):
+            return entry
+        if isinstance(entry, tuple):
+            return zlib.decompress(entry[1])
+        return b"".join(self._blocks.chunks(entry))
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def __iter__(self) -> Iterator[Path]:
+        return iter(self._entries)
+
+    def __contains__(self, path: object) -> bool:
+        return path in self._entries
+
+    def byte_length(self, path: Path) -> int:
+        entry = self._entries[path]
+        if isinstance(entry, bytes):
+            return len(entry)
+        return entry[0] if isinstance(entry, tuple) else entry.size
+
+    def contains_any(self, path: Path, terms) -> bool:
+        entry = self._entries[path]
+        if isinstance(entry, (bytes, tuple)):
+            raw = self[path]
+            return any(term in raw for term in terms)
+        return self._blocks.contains_any(entry, tuple(terms))
+
+
+def _read_repo_snapshot(repo_path: Path, started: float) -> dict[str, Any]:
+    raw_map = _SnapshotSources(_iter_code_files(repo_path))
     rel_map: dict[Path, str] = {}
     test_flags: dict[Path, bool] = {}
     repo_prefix = str(repo_path).replace("\\", "/").rstrip("/") + "/"
 
-    for f in files:
-        try:
-            raw_map[f] = f.read_bytes()
-        except OSError:
-            continue
+    for f in raw_map:
         f_norm = str(f).replace("\\", "/")
         rel_map[f] = f_norm[len(repo_prefix) :] if f_norm.startswith(repo_prefix) else _rel_posix(f, repo_path)
         test_flags[f] = _is_test_file(f)
 
-    snap = {
-        "ts": now,
-        "files": list(raw_map.keys()),
+    return {
+        "ts": started,
+        "files": list(raw_map),
         "raw": raw_map,
         "rel": rel_map,
         "is_test": test_flags,
     }
-    if len(snap["files"]) >= _REPO_CACHE_MIN_FILES:
-        with _REPO_CACHE_LOCK:
-            _REPO_CACHE[key] = snap
-            _REPO_CACHE.move_to_end(key)
-            while len(_REPO_CACHE) > _REPO_CACHE_MAX:
-                _REPO_CACHE.popitem(last=False)
-    return snap
 
 
 def _find_enclosing_symbol(symbols: list[dict[str, Any]], line: int) -> dict[str, Any] | None:
@@ -1866,7 +2090,7 @@ def _callgraph_slice_with_snapshot(
     hops: int,
     max_files: int,
     snap: dict[str, Any],
-) -> tuple[dict[str, Any], dict[Path, tuple[dict[str, Any], str, str, list[int]]]]:
+) -> tuple[dict[str, Any], dict[Path, _CachedOutline]]:
     t0 = time.perf_counter()
     raw_symbol = str(symbol or "").strip()
     if not raw_symbol:
@@ -1895,7 +2119,7 @@ def _callgraph_slice_with_snapshot(
         target_container, target_name = "", raw_symbol
 
     all_files: list[Path] = snap["files"]
-    raw_map: dict[Path, bytes] = snap["raw"]
+    raw_map: _SnapshotSources = snap["raw"]
     rel_map: dict[Path, str] = snap["rel"]
     test_flags: dict[Path, bool] = snap["is_test"]
 
@@ -1906,30 +2130,29 @@ def _callgraph_slice_with_snapshot(
         + rb"\b"
     )
 
-    # Pass 1: C-speed bytes prefilter across in-RAM snapshot
+    # Filter the immutable snapshot before loading a candidate for parsing.
     candidate_files: list[tuple[int, int, int, Path]] = []
     t_low = target_name.lower()
     c_low = target_container.lower()
     for f in all_files:
-        raw = raw_map[f]
-        if needle_bytes not in raw:
+        if not raw_map.contains_any(f, (needle_bytes,)):
             continue
         is_t = 1 if test_flags[f] else 0
         stem = f.stem.lower()
         # Definitions & filename matches come first!
-        has_def_hint = 0 if def_hint_re.search(raw) else 1
+        has_def_hint = 0 if def_hint_re.search(raw_map[f]) else 1
         name_boost = 0 if (t_low in stem or (c_low and c_low in stem)) else 1
         candidate_files.append((is_t, name_boost, has_def_hint, f))
 
-    candidate_files.sort(key=lambda item: (item[0], item[1], item[2], len(raw_map[item[3]])))
+    candidate_files.sort(key=lambda item: (item[0], item[1], item[2], raw_map.byte_length(item[3])))
     selected = [item[3] for item in candidate_files[:max_files]]
 
-    parsed_cache: dict[Path, tuple[dict[str, Any], str, str, list[int]]] = {}
+    parsed_cache: dict[Path, _CachedOutline] = {}
 
-    def get_parsed(f: Path) -> tuple[dict[str, Any], str, str, list[int]]:
+    def get_parsed(f: Path) -> _CachedOutline:
         if f in parsed_cache:
             return parsed_cache[f]
-        res = _outline_file_full(f, raw_bytes=raw_map.get(f))
+        res = _outline_entry(f, snapshot=raw_map)
         parsed_cache[f] = res
         return res
 
@@ -1940,7 +2163,8 @@ def _callgraph_slice_with_snapshot(
     word_re = re.compile(rf"\b{re.escape(target_name)}\b")
 
     for f in selected:
-        out, content, masked, nl_offsets = get_parsed(f)
+        entry = get_parsed(f)
+        out = entry.result
         if not out.get("ok"):
             continue
         rel = rel_map[f]
@@ -1971,8 +2195,8 @@ def _callgraph_slice_with_snapshot(
 
         # Hop-1 callers in this file (skip huge test sweeps once we already have abundant callers)
         if len(callers) < 80 or not test_flags[f]:
-            for wm in word_re.finditer(masked):
-                ln = _line_at(nl_offsets, wm.start())
+            for wm in word_re.finditer(entry.search_text()):
+                ln = _line_at(entry.offsets, wm.start())
                 if any(ds <= ln <= de for ds, de in def_ranges):
                     continue
                 enc = _find_enclosing_symbol(syms, ln)
@@ -2022,8 +2246,7 @@ def _callgraph_slice_with_snapshot(
     for d in definitions[:6]:
         if d["kind"] in ("method", "constructor", "property", "function"):
             f = Path(d["abs_path"])
-            _, _, masked, _ = get_parsed(f)
-            masked_lines = masked.splitlines()
+            masked_lines = get_parsed(f).search_text().splitlines()
             for cname, cln in _extract_callees_from_masked(masked_lines, d["start_line"], d["end_line"], d["name"]):
                 raw_callee_hits.append((cname, cln, d["name"]))
 
@@ -2040,7 +2263,7 @@ def _callgraph_slice_with_snapshot(
         for pf in list(parsed_cache.keys()):
             if not rem_set:
                 break
-            out, _, _, _ = parsed_cache[pf]
+            out = parsed_cache[pf].result
             rel = rel_map[pf]
             for sym in out.get("symbols", []):
                 if sym["name"] in rem_set and sym["kind"] != "namespace":
@@ -2067,10 +2290,9 @@ def _callgraph_slice_with_snapshot(
             if sf in checked:
                 continue
             checked.add(sf)
-            raw = raw_map.get(sf, b"")
-            if not any(rem_bytes[nm] in raw for nm in rem_set):
+            if sf not in raw_map or not raw_map.contains_any(sf, tuple(rem_bytes[nm] for nm in rem_set)):
                 continue
-            out, _, _, _ = get_parsed(sf)
+            out = get_parsed(sf).result
             rel = rel_map[sf]
             for sym in out.get("symbols", []):
                 if sym["name"] in rem_set and sym["kind"] != "namespace":
@@ -2095,15 +2317,14 @@ def _callgraph_slice_with_snapshot(
         for f in all_files:
             if f in checked or test_flags[f]:
                 continue
-            raw = raw_map[f]
-            if any(b in raw for b in active_bytes):
+            if raw_map.contains_any(f, active_bytes):
                 hits.append(f)
-        hits.sort(key=lambda p: len(raw_map[p]))
+        hits.sort(key=lambda p: raw_map.byte_length(p))
 
         for f in hits[:budget_files]:
             if not rem_set:
                 break
-            out, _, _, _ = get_parsed(f)
+            out = get_parsed(f).result
             rel = rel_map[f]
             for sym in out.get("symbols", []):
                 if sym["name"] in rem_set and sym["kind"] != "namespace":
@@ -2162,15 +2383,17 @@ def _callgraph_slice_with_snapshot(
             hop1_def_set = {(c["file"], c["symbol"], c["start_line"]) for c in callers if c["hop"] == 1}
 
             # First check already-parsed files, then select up to 10 best extra files (non-test & smaller first!)
-            hop2_parsed_first = [p for p in parsed_cache.keys() if any(b in raw_map.get(p, b"") for b in hop1_bytes)]
+            hop2_parsed_first = []
+            for p in parsed_cache:
+                if raw_map.contains_any(p, hop1_bytes):
+                    hop2_parsed_first.append(p)
             extra_hits: list[Path] = []
             for f in all_files:
                 if f in parsed_cache:
                     continue
-                raw = raw_map[f]
-                if any(b in raw for b in hop1_bytes):
+                if raw_map.contains_any(f, hop1_bytes):
                     extra_hits.append(f)
-            extra_hits.sort(key=lambda p: (1 if test_flags[p] else 0, len(raw_map[p])))
+            extra_hits.sort(key=lambda p: (1 if test_flags[p] else 0, raw_map.byte_length(p)))
             extra_cap = min(10, max(4, max_files // 4))
             hop2_candidates = hop2_parsed_first + extra_hits[:extra_cap]
 
@@ -2178,14 +2401,15 @@ def _callgraph_slice_with_snapshot(
             for f in hop2_candidates:
                 if hop2_added >= 24:
                     break
-                out, _, masked, nl_offsets = get_parsed(f)
+                entry = get_parsed(f)
+                out = entry.result
                 if not out.get("ok"):
                     continue
                 rel = rel_map[f]
                 syms = out["symbols"]
-                for wm in hop2_word_re.finditer(masked):
+                for wm in hop2_word_re.finditer(entry.search_text()):
                     hit_name = wm.group(1)
-                    ln = _line_at(nl_offsets, wm.start())
+                    ln = _line_at(entry.offsets, wm.start())
                     enc = _find_enclosing_symbol(syms, ln)
                     if enc is None:
                         continue
@@ -2223,8 +2447,7 @@ def _callgraph_slice_with_snapshot(
             if ce["hop"] != 1 or ce["kind"] not in ("method", "constructor", "property", "function"):
                 continue
             f = Path(ce["abs_path"])
-            _, _, masked, _ = get_parsed(f)
-            masked_lines = masked.splitlines()
+            masked_lines = get_parsed(f).search_text().splitlines()
             for cname, cln in _extract_callees_from_masked(
                 masked_lines, ce["start_line"], ce["end_line"], ce["symbol"]
             )[:8]:
@@ -2296,7 +2519,7 @@ def _find_related_types(
     signatures: list[str],
     exclude_names: set[str],
     snap: dict[str, Any],
-    parsed_cache: dict[Path, tuple[dict[str, Any], str, str, list[int]]],
+    parsed_cache: dict[Path, _CachedOutline],
     max_types: int = 8,
 ) -> list[dict[str, Any]]:
     """Find type/struct/record/enum/interface definitions referenced in signature(s)."""
@@ -2313,12 +2536,13 @@ def _find_related_types(
     found: dict[str, dict[str, Any]] = {}
     rem_set = set(cand_names)
     rel_map: dict[Path, str] = snap["rel"]
-    raw_map: dict[Path, bytes] = snap["raw"]
+    raw_map: _SnapshotSources = snap["raw"]
     test_flags: dict[Path, bool] = snap["is_test"]
     type_kinds = {"class", "partial class", "struct", "record", "interface", "enum"}
 
     # 1. Check already-parsed files first (0 extra work!)
-    for pf, (out, _, _, _) in parsed_cache.items():
+    for pf, entry in parsed_cache.items():
+        out = entry.result
         if not rem_set:
             break
         if not out.get("ok"):
@@ -2349,14 +2573,17 @@ def _find_related_types(
     low_pending = {nm.lower() for nm in pending}
 
     non_test_files = [f for f in snap["files"] if f not in parsed_cache and not test_flags[f]]
-    non_test_files.sort(key=lambda f: (0 if f.stem.lower() in low_pending else 1, len(raw_map[f])))
+    non_test_files.sort(key=lambda f: (0 if f.stem.lower() in low_pending else 1, raw_map.byte_length(f)))
 
     matched_files: list[Path] = []
     for f in non_test_files:
         if not pending or len(matched_files) >= 8:
             break
+        if not raw_map.contains_any(f, tuple(name_bytes[nm] for nm in pending)):
+            continue
         raw = raw_map[f]
         hit_nms = [nm for nm in pending if name_bytes[nm] in raw and decl_res[nm].search(raw)]
+        del raw
         if hit_nms:
             matched_files.append(f)
             for nm in hit_nms:
@@ -2365,7 +2592,7 @@ def _find_related_types(
     for f in matched_files:
         if not rem_set:
             break
-        out, _, _, _ = _outline_file_full(f, raw_bytes=raw_map.get(f))
+        out = _outline_entry(f, snapshot=raw_map).result
         if not out.get("ok"):
             continue
         rel = rel_map[f]
@@ -2388,12 +2615,12 @@ def _find_matching_tests(
     caller_names: list[str],
     container_names: list[str],
     snap: dict[str, Any],
-    parsed_cache: dict[Path, tuple[dict[str, Any], str, str, list[int]]],
+    parsed_cache: dict[Path, _CachedOutline],
     max_tests: int = 8,
 ) -> list[dict[str, Any]]:
     """Locate matching test methods from *Tests.cs / test_*.py / *.test.js covering symbol or its callers."""
     test_flags: dict[Path, bool] = snap["is_test"]
-    raw_map: dict[Path, bytes] = snap["raw"]
+    raw_map: _SnapshotSources = snap["raw"]
     rel_map: dict[Path, str] = snap["rel"]
     test_files = [f for f in snap["files"] if test_flags[f]]
     if not test_files:
@@ -2415,13 +2642,13 @@ def _find_matching_tests(
 
     matched_test_files: list[tuple[int, int, Path]] = []
     for tf in test_files:
-        raw = raw_map[tf]
-        if sym_bytes in raw:
-            matched_test_files.append((0, len(raw), tf))
-        elif any(b in raw for b in caller_bytes):
-            matched_test_files.append((1, len(raw), tf))
-        elif any(b in raw for b in cont_bytes):
-            matched_test_files.append((2, len(raw), tf))
+        size = raw_map.byte_length(tf)
+        if raw_map.contains_any(tf, (sym_bytes,)):
+            matched_test_files.append((0, size, tf))
+        elif raw_map.contains_any(tf, caller_bytes):
+            matched_test_files.append((1, size, tf))
+        elif raw_map.contains_any(tf, cont_bytes):
+            matched_test_files.append((2, size, tf))
 
     # Prioritize direct symbol hits, then caller hits; smaller test files first after priority
     matched_test_files.sort(key=lambda item: (item[0], item[1]))
@@ -2431,18 +2658,18 @@ def _find_matching_tests(
     seen: set[tuple[str, str, int]] = set()
 
     for _, _, tf in matched_test_files[:4]:
-        if tf in parsed_cache:
-            out, _, masked, nl_offsets = parsed_cache[tf]
-        else:
-            out, _, masked, nl_offsets = _outline_file_full(tf, raw_bytes=raw_map.get(tf))
+        entry = parsed_cache.get(tf)
+        if entry is None:
+            entry = _outline_entry(tf, snapshot=raw_map)
+        out = entry.result
         if not out.get("ok"):
             continue
         rel = rel_map[tf]
         syms = out["symbols"]
 
-        for wm in word_re.finditer(masked):
+        for wm in word_re.finditer(entry.search_text()):
             matched_term = wm.group(1)
-            ln = _line_at(nl_offsets, wm.start())
+            ln = _line_at(entry.offsets, wm.start())
             enc = _find_enclosing_symbol(syms, ln)
             if enc is None or enc["kind"] not in ("method", "function"):
                 continue
@@ -2479,13 +2706,23 @@ def _find_matching_tests(
     return trimmed
 
 
+def _set_packet_bytes(packet: dict[str, Any]) -> None:
+    """Include the decimal size field itself in the serialized UTF-8 size."""
+    packet["bytes"] = 0
+    size = len(json.dumps(packet, ensure_ascii=False).encode("utf-8"))
+    measured = size + len(str(size)) - 1
+    packet["bytes"] = size + len(str(measured)) - 1
+
+
 def surgical_bundle(
     repo: str | Path,
     symbol: str,
     max_bytes: int = 8192,
+    *,
+    hops: int = 2,
 ) -> dict[str, Any]:
     """Return ONE compact surgical packet (<= max_bytes serialized JSON):
-    target definition body, 2-hop caller/callee signatures + file:line anchors,
+    target definition body, requested caller/callee depth + file:line anchors,
     related types/structs referenced in signature, AND matching test methods.
     """
     t0 = time.perf_counter()
@@ -2494,7 +2731,8 @@ def surgical_bundle(
     snap = _get_repo_snapshot(repo_path)
 
     # Fast stat-validated bundle cache for large repos (guarantees < 5 ms warm while invalidating on any file edit)
-    bkey = (str(repo_path), str(symbol or "").strip(), max_bytes)
+    hops = max(1, min(3, int(hops)))
+    bkey = (str(repo_path), str(symbol or "").strip(), max_bytes, hops)
     if len(snap["files"]) >= _REPO_CACHE_MIN_FILES:
         with _BUNDLE_CACHE_LOCK:
             bcached = _BUNDLE_CACHE.get(bkey)
@@ -2513,9 +2751,11 @@ def surgical_bundle(
                     _BUNDLE_CACHE.move_to_end(bkey)
                     hit_pkt = json.loads(json.dumps(bcached[2], ensure_ascii=False))
                     hit_pkt["ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
-                    return hit_pkt
+                    _set_packet_bytes(hit_pkt)
+                    if hit_pkt["bytes"] <= max_bytes:
+                        return hit_pkt
 
-    cg, parsed_cache = _callgraph_slice_with_snapshot(repo_path, symbol, hops=2, max_files=24, snap=snap)
+    cg, parsed_cache = _callgraph_slice_with_snapshot(repo_path, symbol, hops=hops, max_files=24, snap=snap)
     if not cg.get("ok"):
         return cg
 
@@ -2534,13 +2774,13 @@ def surgical_bundle(
             containers.append(d["name"])
         p = Path(d["abs_path"])
         if p in parsed_cache:
-            lines = parsed_cache[p][1].splitlines()
+            body = parsed_cache[p].source_body(d["start_line"], d["end_line"])
         else:
             try:
                 lines = p.read_text(encoding="utf-8-sig", errors="replace").splitlines()
             except OSError:
                 lines = []
-        body = _extract_body_lines(lines, d["start_line"], d["end_line"])
+            body = _extract_body_lines(lines, d["start_line"], d["end_line"])
         if len(body) > max_initial_body_chars:
             cut = body[:max_initial_body_chars].rsplit("\n", 1)[0]
             body = cut + "\n// ... (truncated)"
@@ -2610,9 +2850,13 @@ def surgical_bundle(
         "related_types": related_types,
         "tests": matching_tests,
         "truncated": False,
-        "bytes": 0,
-        "ms": round((time.perf_counter() - t0) * 1000.0, 3),
+        # Reserve space for the final byte count and elapsed time before pruning.
+        "bytes": max_bytes,
+        "ms": 999999999.999,
     }
+
+    if hops != 2:
+        packet["hops"] = hops
 
     def measure(obj: dict[str, Any]) -> int:
         return len(json.dumps(obj, ensure_ascii=False).encode("utf-8"))
@@ -2660,15 +2904,14 @@ def surgical_bundle(
             packet[drop_key] = []
 
     packet["ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
-    packet["bytes"] = 999999
-    packet["bytes"] = measure(packet)
-    packet["bytes"] = measure(packet)
-    if measure(packet) > max_bytes and packet["definitions"] and packet["definitions"][0].get("body"):
+    _set_packet_bytes(packet)
+    if packet["bytes"] > max_bytes:
+        # A single unusually long signature or path may exceed the entire budget.
         packet["truncated"] = True
-        b = packet["definitions"][0]["body"]
-        over = measure(packet) - max_bytes + 16
-        packet["definitions"][0]["body"] = b[: max(0, len(b) - over)]
-        packet["bytes"] = measure(packet)
+        packet["definitions"] = []
+        _set_packet_bytes(packet)
+        if packet["bytes"] > max_bytes:
+            return {"ok": False, "truncated": True, "error": "symbol metadata exceeds byte budget"}
 
     if len(snap["files"]) >= _REPO_CACHE_MIN_FILES:
         ref_rels: set[str] = set()

@@ -1,0 +1,102 @@
+{
+  "captured_at_utc": "2026-11-29T00:16:11.761208+00:00",
+  "repo": "e:\\DEV\\chimera-tp",
+  "inventory": {
+    "chimera_tp_modules": 167,
+    "chimera_tp_loc": 118634,
+    "platform_modules": 87,
+    "platform_loc": 60247,
+    "ncm_modules": 0,
+    "ncm_loc": 0,
+    "substrate_ncm_routes": 0,
+    "client_public_methods": 85,
+    "client_ncm_methods": 0,
+    "mcp_tools_count": 51,
+    "mcp_ncm_tools": 0
+  },
+  "cold_import_5run_median": {
+    "__none__": {
+      "ws_mib_median": 23.4766,
+      "priv_mib_median": 14.5625,
+      "import_ms_median": 0.0,
+      "sys_modules_median": 174,
+      "ncm_loaded": 0
+    },
+    "chimera_tp": {
+      "ws_mib_median": 21.4648,
+      "priv_mib_median": 12.75,
+      "import_ms_median": 0.91,
+      "sys_modules_median": 146,
+      "ncm_loaded": 0
+    },
+    "chimera_tp.platform.substrate": {
+      "ws_mib_median": 30.2461,
+      "priv_mib_median": 20.8398,
+      "import_ms_median": 99.28,
+      "sys_modules_median": 230,
+      "ncm_loaded": 0
+    },
+    "chimera_tp.omega_spine.streamable_mcp": {
+      "ws_mib_median": 27.25,
+      "priv_mib_median": 17.4219,
+      "import_ms_median": 59.75,
+      "sys_modules_median": 200,
+      "ncm_loaded": 0
+    }
+  },
+  "daemon_before": {
+    "cartridges_count": 18,
+    "has_ncm_cartridge": false,
+    "capability_version": "21.0.0"
+  },
+  "live_daemon_9780_before": {
+    "reachable": true,
+    "version": "18.0.0",
+    "cartridges_count": 18,
+    "has_ncm": false
+  },
+  "wave1_pyramid_before": {
+    "sample_files": 20,
+    "flat_raw_bytes": 513013,
+    "flat_tokens_est": 128241,
+    "pyramid_levels": 0,
+    "l0_l1_tokens_est": 128241
+  },
+  "wave1_precog_before": {
+    "coarse_samples_fed": 3,
+    "coarse_reasoning_hits": 0,
+    "coarse_hit_rate": 0.0,
+    "pool_stats": {
+      "taps_started": 1,
+      "tool_calls_seen": 0,
+      "hints_emitted": 0,
+      "files_warmed": 0,
+      "bytes_warmed": 0,
+      "hosts_prewarmed": 0,
+      "readonly_checks_run": 0,
+      "readonly_checks_blocked": 0,
+      "queue_drops": 0,
+      "queue_depth": 0,
+      "recent": []
+    }
+  },
+  "wave2_vsa_rvq_before": {
+    "raw_vsa_bytes_per_vector": 1280,
+    "rvq_code_bytes": null,
+    "compression_ratio": 1.0,
+    "genesis_scars": 4,
+    "multiscale_friston_surprise": false
+  },
+  "wave2_concept_wire_before": {
+    "l0_readable_under_30pct_loss_at_1rtt": false,
+    "min_completion_for_first_gist_pct": 100.0,
+    "lossless_convergence": true
+  },
+  "wave3_before": {
+    "macro_ncm_swarm_orchestrator": false,
+    "adaptive_early_exit_gate": false,
+    "micro_backtrack_recovery": false,
+    "fixed_k_passes": 12,
+    "ncm_artillery_worker": false
+  }
+}

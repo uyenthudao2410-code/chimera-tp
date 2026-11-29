@@ -4,15 +4,17 @@ import argparse
 import hashlib
 import io
 import json
+import os
+from pathlib import Path
 import re
 import shlex
 import socket
 import subprocess
+import sys
 import time
 import urllib.request
 
 from PIL import Image
-from playwright.sync_api import sync_playwright
 
 
 REMOTE = """
@@ -66,6 +68,17 @@ def main() -> None:
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.peer):
         parser.error("expected SSH hostname")
+    if os.name == "nt" and args.peer == "svhome":
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from scripts.remote_surface_controller import measure
+
+        status, report = measure(args.peer)
+        print(json.dumps(report))
+        if status:
+            raise SystemExit(status)
+        return
+    from playwright.sync_api import sync_playwright
+
     ssh = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5"]
     # A dedicated browser profile prevents attaching to open pages or credentials.
     control = subprocess.Popen([*ssh, args.peer, "python3 -u -c " + shlex.quote(REMOTE)],

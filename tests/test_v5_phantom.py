@@ -18,6 +18,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from chimera_tp import __version__
 from chimera_tp.autopilot import OpsConfig
 from chimera_tp.code_search import CodeSearchIndex
 from chimera_tp.dashboard import ChimeraDaemon
@@ -320,7 +321,7 @@ class TestV5Phantom(unittest.TestCase):
             base = f"http://127.0.0.1:{daemon.http_addr[1]}"
             try:
                 h = json.loads(urllib.request.urlopen(f"{base}/api/health", timeout=4.0).read().decode("utf-8"))
-                self.assertIn(h["version"], ("5.0.0", "6.0.0", "7.0.0", "8.0.0", "9.0.0", "10.0.0", "11.0.0", "12.0.0"))
+                self.assertEqual(h["version"], __version__)
 
                 # FS + Portal + Context Pack + Medic HTTP checks
                 fs_l = json.loads(urllib.request.urlopen(f"{base}/api/fs/list?path=demo", timeout=4.0).read().decode("utf-8"))

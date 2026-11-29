@@ -1,0 +1,9 @@
+[Unit]
+Description=Shared budget for Chimera's 512 MiB browser and guest workload
+
+[Slice]
+CPUQuota=100%
+MemoryHigh=429496729
+MemoryMax=512M
+MemorySwapMax=0
+TasksMax=128

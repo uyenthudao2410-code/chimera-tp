@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import socket
@@ -35,10 +36,16 @@ def find_browser_binary() -> str | None:
                 ]
             )
     else:
+        # User services may omit /snap/bin from PATH even when Chromium is installed.
+        candidates.append("/snap/bin/chromium")
         for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable"):
             found = shutil.which(name)
             if found:
                 candidates.append(found)
+
+    for candidate in candidates:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
 
     # Also check Playwright's bundled headless chromium cache if present
     pw_roots = [
@@ -49,12 +56,8 @@ def find_browser_binary() -> str | None:
         if root.is_dir():
             exe_name = "chrome.exe" if os.name == "nt" else "chrome"
             for hit in sorted(root.glob(f"chromium*/**/{exe_name}"), reverse=True):
-                candidates.append(str(hit))
-                break
-
-    for c in candidates:
-        if c and os.path.isfile(c):
-            return c
+                if hit.is_file() and os.access(hit, os.X_OK):
+                    return str(hit)
     return None
 
 
@@ -71,10 +74,18 @@ class SharedBrowserGrid:
         self._lock = threading.Lock()
         self._proc: subprocess.Popen[bytes] | None = None
         self._profile_dir: str | None = None
+        self._scope = None
         self._sessions: dict[str, dict[str, Any]] = {}
+        self._reaper: threading.Timer | None = None
+        self._reap_at = 0.0
         self._last_activity = 0.0
         self._launches = 0
         self._binary = find_browser_binary()
+
+    @property
+    def binary_found(self) -> bool:
+        """Discovery must keep serving while Chromium starts or stops."""
+        return bool(self._binary)
 
     def _pick_free_port(self) -> int:
         for p in (self.requested_port, self.requested_port + 10, 0):
@@ -96,16 +107,34 @@ class SharedBrowserGrid:
             ver = self._probe_cdp_version(self.cdp_port)
             if ver:
                 return ver
+            if self._sessions:
+                raise RuntimeError("Shared Chromium is temporarily unavailable")
+        if self._proc is not None or self._profile_dir is not None:
+            self._stop_browser_locked()
+            self._sessions.clear()
+        self._binary = find_browser_binary()
         if not self._binary:
             raise RuntimeError("No Chromium/Chrome/Edge binary found on host")
 
         self.cdp_port = self._pick_free_port()
-        self._profile_dir = tempfile.mkdtemp(prefix="chimera_cdp_")
+        profile_root = None
+        if self._binary == "/snap/bin/chromium":
+            from .browser_scope import SnapScope
+
+            # Snap has a private /tmp. A guarded job also needs the profile
+            # to be removed by systemd if the worker is killed.
+            self._scope = SnapScope.for_caller()
+            if self._scope:
+                profile_root = self._scope.profile_parent()
+            else:
+                profile_root = Path.home() / "snap" / "chromium" / "common"
+                profile_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self._profile_dir = tempfile.mkdtemp(prefix="chimera_cdp_", dir=profile_root)
         cmd = [
             self._binary,
             "--headless=new",
             "--disable-gpu",
-            "--no-sandbox",
+            "--remote-debugging-address=127.0.0.1",
             "--disable-dev-shm-usage",
             "--disable-extensions",
             "--disable-background-networking",
@@ -113,24 +142,39 @@ class SharedBrowserGrid:
             f"--user-data-dir={self._profile_dir}",
             "about:blank",
         ]
-        self._proc = subprocess.Popen(
-            cmd,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
-        )
-        self._launches += 1
-        self._last_activity = time.monotonic()
-
-        deadline = time.monotonic() + 8.0
-        while time.monotonic() < deadline:
-            ver = self._probe_cdp_version(self.cdp_port)
-            if ver:
-                return ver
-            if self._proc.poll() is not None:
-                raise RuntimeError(f"Browser exited early with code {self._proc.returncode}")
-            time.sleep(0.15)
-        raise RuntimeError("Timed out waiting for shared Chromium CDP port")
+        try:
+            if self._scope:
+                # Leave room for the Playwright driver and its renderer in
+                # the receiver's thread budget. Keep Chromium site isolation.
+                cmd[1:1] = ["--disable-component-extensions-with-background-pages",
+                            "--renderer-process-limit=2", "--num-raster-threads=1",
+                            "--disable-features=SpareRendererForSitePerProcess",
+                            "--no-first-run", "--disable-sync"]
+                # Playwright opens its own isolated context.
+                cmd[-1] = "--no-startup-window"
+                cmd = self._scope.command(cmd)
+            self._proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
+            )
+            self._launches += 1
+            self._last_activity = time.monotonic()
+            deadline = time.monotonic() + 15.0
+            while time.monotonic() < deadline:
+                if self._proc.poll() is not None:
+                    raise RuntimeError(f"Browser exited early with code {self._proc.returncode}")
+                ver = self._probe_cdp_version(self.cdp_port)
+                if ver:
+                    if self._scope:
+                        self._scope.check_process(self._proc.pid)
+                    return ver
+                time.sleep(0.15)
+            raise RuntimeError("Timed out waiting for shared Chromium CDP port")
+        except BaseException:
+            self._stop_browser_locked()
+            raise
 
     @staticmethod
     def _probe_cdp_version(port: int) -> dict[str, Any] | None:
@@ -144,6 +188,9 @@ class SharedBrowserGrid:
         return None
 
     def acquire_session(self, app: str = "external", zero_media: bool = True, ttl_s: float = 120.0) -> dict[str, Any]:
+        ttl = float(ttl_s)
+        if not math.isfinite(ttl):
+            raise ValueError("Browser session lifetime must be finite")
         t0 = time.perf_counter()
         with self._lock:
             ver = self._ensure_browser_locked()
@@ -159,10 +206,11 @@ class SharedBrowserGrid:
                 "zero_media": bool(zero_media),
                 "block_resource_types": self.ZERO_MEDIA_BLOCK_TYPES if zero_media else [],
                 "block_url_patterns": self.ZERO_MEDIA_BLOCK_URLS if zero_media else [],
-                "expires_at": now + max(10.0, float(ttl_s)),
+                "expires_at": now + max(10.0, ttl),
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
             self._sessions[sid] = sess
+            self._schedule_reaper_locked(now)
             return {"ok": True, **sess}
 
     def release_session(self, session_id: str, shutdown_if_empty: bool = False) -> dict[str, Any]:
@@ -171,23 +219,53 @@ class SharedBrowserGrid:
             rem = len(self._sessions)
             if shutdown_if_empty and rem == 0:
                 self._stop_browser_locked()
+            elif existed and rem == 0:
+                self._last_activity = time.monotonic()
+                self._schedule_reaper_locked(self._last_activity)
             return {"ok": True, "released": existed, "active_sessions": rem, "browser_running": self._is_running_locked()}
 
-    def reap_idle(self) -> int:
-        now = time.monotonic()
+    def _schedule_reaper_locked(self, now: float) -> None:
+        deadline = min((s["expires_at"] for s in self._sessions.values()),
+                       default=self._last_activity + self.idle_shutdown_s)
+        if self._reaper is not None:
+            if self._reap_at <= deadline:
+                return
+            self._reaper.cancel()
+        self._reap_at = deadline
+        timer = threading.Timer(min(threading.TIMEOUT_MAX / 2, max(0.0, deadline - now)), self._timer_expired)
+        timer.daemon = True
+        self._reaper = timer
+        timer.start()
+
+    def _timer_expired(self) -> None:
         with self._lock:
-            expired = [sid for sid, s in self._sessions.items() if now >= float(s["expires_at"])]
-            for sid in expired:
-                self._sessions.pop(sid, None)
-            if (
-                self._is_running_locked()
-                and not self._sessions
-                and (now - self._last_activity) >= self.idle_shutdown_s
-            ):
+            if self._reaper is not threading.current_thread():
+                return
+            self._reaper = None
+            self._reap_locked(time.monotonic())
+
+    def _reap_locked(self, now: float) -> int:
+        expired = [sid for sid, session in self._sessions.items() if now >= session["expires_at"]]
+        for sid in expired:
+            del self._sessions[sid]
+        if self._proc is not None:
+            if not self._sessions and now >= self._last_activity + self.idle_shutdown_s:
                 self._stop_browser_locked()
-            return len(expired)
+            else:
+                self._schedule_reaper_locked(now)
+        return len(expired)
+
+    def reap_idle(self) -> int:
+        with self._lock:
+            return self._reap_locked(time.monotonic())
 
     def _stop_browser_locked(self) -> None:
+        if self._reaper is not None:
+            self._reaper.cancel()
+            self._reaper = None
+        if self._scope is not None:
+            self._scope.stop()
+            self._scope = None
         if self._proc is not None:
             try:
                 self._proc.terminate()
@@ -195,6 +273,7 @@ class SharedBrowserGrid:
             except Exception:
                 try:
                     self._proc.kill()
+                    self._proc.wait(timeout=2.0)
                 except Exception:
                     pass
             self._proc = None

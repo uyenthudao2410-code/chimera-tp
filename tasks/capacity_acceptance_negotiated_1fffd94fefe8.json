@@ -1,0 +1,385 @@
+{
+  "schema": 1,
+  "recorded_through_utc": "2026-11-28T03:00:03.572203+00:00",
+  "previous": {
+    "file": "tasks/capacity_acceptance_sdk_live_30827b180efa.json",
+    "sha256": "819e99f3e03a5d674a7223c46b957ae9e5e8b864b9f0a58b16e0ce9a3e8c02c4"
+  },
+  "worktree_base": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+  "python_distribution": "18.0.0",
+  "source_files": {
+    "native/chimera_core/c_linux/chimera_spine.c": "1505f1baaa0fd542ac14f47bf10ca790a19aea27040772ddf589dd63bec7fb98",
+    "native/chimera_core/c_linux/phantom_idle.c": "78306bcc2ea42caac284cd23f3216becab77e3ad9c7463ee423532ef5bf1bd08",
+    "native/chimera_core/c_linux/phantom_idle.h": "54fbf0bb3e6025c0421ff587f8eb30957804b4a6cef87bc28fa4e157400e5fbe",
+    "tests/test_linux_spine_idle.py": "2689e332e9247c8452a8f378c3e4cf171f7f610a1dc8e8a6785430c66da546bb",
+    "tests/test_listener_activation.py": "f71ef34165309c799ebe0e892fb1512ca660c203c78205e788100602cb6878e7",
+    "scripts/measure_negotiated_native_session.py": "76c9693ca966bb832762d844a85586e35258b4155d54add7f8f6c73c4a00289e"
+  },
+  "trial_entry_point": "python -B scripts/measure_negotiated_native_session.py --binary /path/to/chimera_spine",
+  "scope": "Private IPv4 loopback on svhome with 13 isolated TCP/UDP service listeners. The ordinary PHANTOM client negotiated each session via the offer endpoint once. The fixture drained the Python transport before lending its socket to C11. Both readers used the same authenticated session and same kernel socket. The cold fixture launched Python only after native handoff. No production PHANTOM socket was borrowed.",
+  "first_run": {
+    "attempt": "4c2f93f76532480985435ae3b71b31f2",
+    "route": "phantom_ssh",
+    "exit": 1,
+    "errors": 2,
+    "diagnosis": "The serving Python release did not accept a manager-owned Beam listener and attempted bind again. The manager's queued connection remained open. Repeat required a private candidate based on the running release."
+  },
+  "prior_fixture": {
+    "attempt": "873c658bc7404c24bb3e69461995a0b0",
+    "release": "/home/svhome/.local/share/chimera/releases/streaming_f91340b4c977c63d",
+    "exit": 0,
+    "source_sha256": "3785e46e651cd16d98e1ea0495b92eb4f4ce28f921e36fc049e96d27b5869a79",
+    "reader_imports_test_harness": true,
+    "first_stream_native_ms": [
+      243.537,
+      234.504,
+      238.271,
+      241.375
+    ]
+  },
+  "verified": {
+    "attempt": "1fffd94fefe845b4ab68e0885750bc7a",
+    "snapshot": "3b52e2c137eb3a68b51f1031a8d455da4ec9602054f14e3233a33babd99ec2a4",
+    "route": "phantom_ssh",
+    "exit": 0,
+    "serving_baseline": "/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99",
+    "source_replacements": {
+      "active_pipe.py": {
+        "live": "52c315755cee1465ce5c64f8054a10ccf50067892fd32e89815d72bd8363c546",
+        "candidate": "501c188c9ba6298bf3dc38903392b7114356bb11031bdbed0825ccd9409c6d17"
+      },
+      "fabric.py": {
+        "live": "54ae43df9823f8e7a38101cb072d23b7ecd3f9102a99bab2ca09ad23f77d82d7",
+        "candidate": "e8b0becf146d6873ba6d8e128f80115bf62b0c0498c59f15b374fdfbfe20f608"
+      },
+      "hyper_wire.py": {
+        "live": "de3b9d6b7e050ee9633aaad26c2eef282226718b72e3569964ea2ed509d74608",
+        "candidate": "36aa20d2db37e607ba4f11c0967638089aff09522ef577044f8e49de29110bd2"
+      },
+      "warp.py": {
+        "live": "acd4fee8fe420fba8e9e402cb5ced68dc5fe736681a44ee39b3ca7c501b7e5be",
+        "candidate": "e8810b0944456e48be04638dbd4fe0653722dec8d779109cb86b244b79dbcdcc"
+      },
+      "platform/egress_membrane.py": {
+        "live": "3793b16a5c82bd8800193279ccee2686d436583765e9f1f93520c7a12048f01d",
+        "candidate": "8f70b9b4cf5f189c05650850fce03fbcaef7624423fc0522b8694b5fc3d58c73"
+      }
+    },
+    "platform": "Linux-7.0.0-42-generic-x86_64-with-glibc2.43",
+    "compiler": "15.2.0",
+    "python": "3.14.4",
+    "openssl_deb": "3.5.5-1ubuntu3.7",
+    "command": [
+      "cc",
+      "-std=c11",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-pthread",
+      "-DCHIMERA_PHANTOM_IDLE",
+      "-I",
+      "/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include",
+      "-I",
+      "/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include/x86_64-linux-gnu",
+      "chimera_spine.c",
+      "phantom_idle.c",
+      "-l:libcrypto.so.3",
+      "-o",
+      "/mnt/chimera-dev/.chimera-jobs-1000/job-f4gd0bgy/test-spine"
+    ],
+    "binary_sha256": "4edd4616774ae7e7744eb8314d2a57752701ce6a9107e627123e22d8586036bf",
+    "binary_bytes": 46976,
+    "tests": 18,
+    "errors": 0,
+    "failures": 0,
+    "skips": 0,
+    "full_daemon_cold": [
+      {
+        "first": "udp",
+        "captured": 13,
+        "cold_kib": 1888,
+        "active_kib": 56988,
+        "first_response_ms": 1346.9
+      },
+      {
+        "first": "egress",
+        "captured": 13,
+        "cold_kib": 1888,
+        "active_kib": 57024,
+        "first_response_ms": 723.6
+      }
+    ],
+    "ab_order": [
+      "python",
+      "native",
+      "native",
+      "python"
+    ],
+    "summary": {
+      "python": {
+        "count": 4,
+        "datagrams_rtt": 32,
+        "app_bytes": 524288,
+        "idle_median_kib": 33270,
+        "median_of_session_rtt_medians_ms": 0.2825,
+        "first_stream_median_ms": 0.4685,
+        "reader_start_median_ms": 184.4235
+      },
+      "native": {
+        "count": 4,
+        "datagrams_rtt": 32,
+        "app_bytes": 524288,
+        "idle_median_kib": 6588,
+        "median_of_session_rtt_medians_ms": 0.20750000000000002,
+        "first_stream_median_ms": 182.70850000000002,
+        "reader_start_median_ms": 181.01100000000002
+      }
+    },
+    "fresh_trials": [
+      {
+        "mode": "python",
+        "wire": "PH5E",
+        "socket_inode": 33957875,
+        "watched_listeners": 0,
+        "idle_pid": 270533,
+        "idle_rss_kib": 33248,
+        "rtt_ms": [
+          0.46,
+          0.28,
+          0.27,
+          0.27,
+          0.28,
+          0.26,
+          0.22,
+          0.17
+        ],
+        "median_rtt_ms": 0.27,
+        "first_stream_ms": 0.494,
+        "queued_open": null,
+        "reader_pid": 270533,
+        "reader_start_ms": 179.688,
+        "reader_rss_kib": 33272,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "native",
+        "wire": "PH5E",
+        "socket_inode": 33957885,
+        "watched_listeners": 13,
+        "idle_pid": 270549,
+        "idle_rss_kib": 6540,
+        "rtt_ms": [
+          0.3,
+          0.16,
+          0.14,
+          0.21,
+          0.2,
+          0.19,
+          0.16,
+          0.12
+        ],
+        "median_rtt_ms": 0.175,
+        "first_stream_ms": 181.918,
+        "queued_open": {
+          "bytes": 44,
+          "sha256": "5b68f89db9e3af628aa9c8cb01edea0804c4a53b45e5c989c24f2ec7d371df14"
+        },
+        "reader_pid": 270556,
+        "reader_start_ms": 180.27,
+        "reader_rss_kib": 33332,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "native",
+        "wire": "PH5E",
+        "socket_inode": 33960569,
+        "watched_listeners": 13,
+        "idle_pid": 270572,
+        "idle_rss_kib": 6536,
+        "rtt_ms": [
+          0.31,
+          0.22,
+          0.22,
+          0.21,
+          0.21,
+          0.17,
+          0.2,
+          0.13
+        ],
+        "median_rtt_ms": 0.21,
+        "first_stream_ms": 181.197,
+        "queued_open": {
+          "bytes": 44,
+          "sha256": "6d90afca4f4dc70030b976c41f842d45b55cd3b64fe38bdcb2bab88527dcecbb"
+        },
+        "reader_pid": 270574,
+        "reader_start_ms": 179.596,
+        "reader_rss_kib": 33212,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "python",
+        "wire": "PH5E",
+        "socket_inode": 33959639,
+        "watched_listeners": 0,
+        "idle_pid": 270585,
+        "idle_rss_kib": 33296,
+        "rtt_ms": [
+          0.4,
+          0.27,
+          0.26,
+          0.27,
+          0.21,
+          0.21,
+          0.21,
+          0.23
+        ],
+        "median_rtt_ms": 0.245,
+        "first_stream_ms": 0.437,
+        "queued_open": null,
+        "reader_pid": 270585,
+        "reader_start_ms": 188.315,
+        "reader_rss_kib": 33320,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "python",
+        "wire": "PH9N",
+        "socket_inode": 33960593,
+        "watched_listeners": 0,
+        "idle_pid": 270602,
+        "idle_rss_kib": 33292,
+        "rtt_ms": [
+          0.53,
+          0.34,
+          0.29,
+          0.3,
+          0.32,
+          0.29,
+          0.26,
+          0.25
+        ],
+        "median_rtt_ms": 0.295,
+        "first_stream_ms": 0.484,
+        "queued_open": null,
+        "reader_pid": 270602,
+        "reader_start_ms": 195.739,
+        "reader_rss_kib": 33316,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "native",
+        "wire": "PH9N",
+        "socket_inode": 33961035,
+        "watched_listeners": 13,
+        "idle_pid": 270622,
+        "idle_rss_kib": 6652,
+        "rtt_ms": [
+          0.89,
+          0.24,
+          0.21,
+          0.19,
+          0.2,
+          0.23,
+          0.2,
+          0.19
+        ],
+        "median_rtt_ms": 0.20500000000000002,
+        "first_stream_ms": 194.316,
+        "queued_open": {
+          "bytes": 45,
+          "sha256": "1f2f48853eb37b6e6cf4847f99600b683b747f10a110832c52b123397217a101"
+        },
+        "reader_pid": 270624,
+        "reader_start_ms": 192.659,
+        "reader_rss_kib": 33324,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "native",
+        "wire": "PH9N",
+        "socket_inode": 33961071,
+        "watched_listeners": 13,
+        "idle_pid": 270642,
+        "idle_rss_kib": 6636,
+        "rtt_ms": [
+          0.92,
+          0.24,
+          0.21,
+          0.25,
+          0.23,
+          0.21,
+          0.19,
+          0.16
+        ],
+        "median_rtt_ms": 0.22,
+        "first_stream_ms": 183.499,
+        "queued_open": {
+          "bytes": 45,
+          "sha256": "1c429e916a24b483d3eb9395ff33e7714749fa907ec4213c8a46bcc43f1a6dd6"
+        },
+        "reader_pid": 270649,
+        "reader_start_ms": 181.752,
+        "reader_rss_kib": 33252,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "python",
+        "wire": "PH9N",
+        "socket_inode": 33960621,
+        "watched_listeners": 0,
+        "idle_pid": 270660,
+        "idle_rss_kib": 33248,
+        "rtt_ms": [
+          0.53,
+          0.32,
+          0.29,
+          0.3,
+          0.31,
+          0.28,
+          0.24,
+          0.2
+        ],
+        "median_rtt_ms": 0.295,
+        "first_stream_ms": 0.453,
+        "queued_open": null,
+        "reader_pid": 270660,
+        "reader_start_ms": 180.532,
+        "reader_rss_kib": 33272,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      }
+    ],
+    "utc": "2026-11-28T02:58:34.128134+00:00"
+  },
+  "production": {
+    "switched": false,
+    "soak_started_utc": null,
+    "live_stream_migration_verified": false,
+    "unresolved": "The live daemon currently owns the full service set and busy PHANTOM streams. The production supervisor still needs to drain and transfer eligible sessions, start the full Python services on demand, and re-arm idle mode. Cold latency for a fresh Python reader and cold latency for the full daemon cover different workloads."
+  }
+}

@@ -1,0 +1,135 @@
+"""Store immutable source blocks in a private, automatically closed temporary file per snapshot."""
+
+from __future__ import annotations
+
+from array import array
+from collections.abc import Iterator
+from hashlib import sha256
+import re
+from tempfile import SpooledTemporaryFile, TemporaryFile
+import threading
+import weakref
+import zlib
+from typing import BinaryIO, NamedTuple
+
+
+BLOCK_BYTES = 64 * 1024
+
+
+class PackedOutlineText:
+    """Immutable Unicode text indexed by character offset, with bounded resident storage."""
+
+    block_chars = 64 * 1024
+    spool_bytes = 128 * 1024
+    _unusual_break = re.compile(r"[\v\f\x1c-\x1e\x85\u2028\u2029]|\r(?!\n)")
+
+    def __init__(self, text: str) -> None:
+        self.length = len(text)
+        self.has_standard_lines = self._unusual_break.search(text) is None
+        self._offsets = array("Q", [0])
+        self._lock = threading.Lock()
+        self._file = SpooledTemporaryFile(max_size=self.spool_bytes, mode="w+b")
+        self._close = weakref.finalize(self, self._file.close)
+        try:
+            for start in range(0, self.length, self.block_chars):
+                chunk = text[start : start + self.block_chars].encode("utf-8")
+                packed = zlib.compress(chunk, level=1)
+                if self._file.write(packed) != len(packed):
+                    raise OSError("short write while storing an outline")
+                self._offsets.append(self._file.tell())
+        except BaseException:
+            self._close()
+            raise
+
+    @property
+    def packed_bytes(self) -> int:
+        return self._offsets[-1]
+
+    def read(self, start: int = 0, stop: int | None = None) -> str:
+        start = max(0, start)
+        stop = self.length if stop is None else min(stop, self.length)
+        if stop <= start:
+            return ""
+        parts = []
+        first = start // self.block_chars
+        last = (stop - 1) // self.block_chars
+        with self._lock:
+            self._file.seek(self._offsets[first])
+            for idx in range(first, last + 1):
+                count = self._offsets[idx + 1] - self._offsets[idx]
+                packed = self._file.read(count)
+                if len(packed) != count:
+                    raise OSError("incomplete packed outline")
+                chars = zlib.decompress(packed).decode("utf-8")
+                base = idx * self.block_chars
+                parts.append(chars[max(0, start - base) : stop - base])
+        return "".join(parts)
+
+
+class Extent(NamedTuple):
+    offset: int
+    size: int
+
+
+class BlockSource:
+    __slots__ = ("size", "blocks")
+
+    def __init__(self, size: int, blocks: tuple[Extent, ...]) -> None:
+        self.size = size
+        self.blocks = blocks
+
+
+class SourceBlocks:
+    """Deduplicate identical blocks across files. No project path is used for temporary storage."""
+
+    def __init__(self) -> None:
+        self._file = TemporaryFile(mode="w+b")
+        self._close = weakref.finalize(self, self._file.close)
+        self._extents: dict[bytes, Extent] = {}
+        self._read_lock = threading.Lock()
+
+    def capture(self, stream: BinaryIO) -> BlockSource:
+        """Runs only while constructing the snapshot, before concurrent readers see it."""
+        blocks = []
+        size = 0
+        while chunk := stream.read(BLOCK_BYTES):
+            digest = sha256(chunk).digest()
+            extent = self._extents.get(digest)
+            if extent is None:
+                extent = Extent(self._file.tell(), len(chunk))
+                if self._file.write(chunk) != len(chunk):
+                    raise OSError("short write while capturing source")
+                self._extents[digest] = extent
+            blocks.append(extent)
+            size += len(chunk)
+        return BlockSource(size, tuple(blocks))
+
+    def finish(self) -> None:
+        self._file.flush()
+        self._extents.clear()
+
+    def chunks(self, source: BlockSource) -> Iterator[bytes]:
+        for offset, size in source.blocks:
+            with self._read_lock:
+                self._file.seek(offset)
+                data = self._file.read(size)
+            if len(data) != size:
+                raise OSError("incomplete source snapshot")
+            yield data
+
+    def contains_any(self, source: BlockSource, needles: tuple[bytes, ...]) -> bool:
+        if not needles:
+            return False
+        if b"" in needles:
+            return True
+        terms = tuple(term for term in needles if len(term) <= source.size)
+        if not terms:
+            return False
+        overlap = max(map(len, terms)) - 1
+        tail = b""
+        for chunk in self.chunks(source):
+            window = tail + chunk
+            if any(term in window for term in terms):
+                return True
+            tail = window[-overlap:] if overlap else b""
+        return False

@@ -651,6 +651,124 @@ static bool jc_object(JsonCheck *jc, int depth) {
     }
 }
 
+static bool is_antigravity_proto_event(const char *ev) {
+    return strcmp(ev, "pre_tool_use") == 0 || strcmp(ev, "pretooluse") == 0 || strcmp(ev, "pre-tool-use") == 0 ||
+           strcmp(ev, "post_tool_use") == 0 || strcmp(ev, "posttooluse") == 0 || strcmp(ev, "post-tool-use") == 0 ||
+           strcmp(ev, "session_start") == 0 || strcmp(ev, "sessionstart") == 0 || strcmp(ev, "session-start") == 0 ||
+           strcmp(ev, "pre_invocation") == 0 || strcmp(ev, "preinvocation") == 0 || strcmp(ev, "pre-invocation") == 0 ||
+           strcmp(ev, "post_invocation") == 0 || strcmp(ev, "postinvocation") == 0 || strcmp(ev, "post-invocation") == 0 ||
+           strcmp(ev, "stop") == 0;
+}
+
+static bool key_eq(const uint8_t *k, size_t klen, const char *lit) {
+    size_t llen = strlen(lit);
+    return klen == llen && memcmp(k, lit, llen) == 0;
+}
+
+static bool is_allowed_protojson_key(const char *ev, const uint8_t *k, size_t klen) {
+    if (strcmp(ev, "pre_tool_use") == 0 || strcmp(ev, "pretooluse") == 0 || strcmp(ev, "pre-tool-use") == 0) {
+        return key_eq(k, klen, "decision") || key_eq(k, klen, "reason") ||
+               key_eq(k, klen, "permissionOverrides") || key_eq(k, klen, "overwrite");
+    }
+    if (strcmp(ev, "post_tool_use") == 0 || strcmp(ev, "posttooluse") == 0 || strcmp(ev, "post-tool-use") == 0) {
+        return false;
+    }
+    if (strcmp(ev, "session_start") == 0 || strcmp(ev, "sessionstart") == 0 || strcmp(ev, "session-start") == 0) {
+        return key_eq(k, klen, "injectSteps");
+    }
+    if (strcmp(ev, "pre_invocation") == 0 || strcmp(ev, "preinvocation") == 0 || strcmp(ev, "pre-invocation") == 0 ||
+        strcmp(ev, "post_invocation") == 0 || strcmp(ev, "postinvocation") == 0 || strcmp(ev, "post-invocation") == 0) {
+        return key_eq(k, klen, "injectSteps") || key_eq(k, klen, "terminationBehavior");
+    }
+    if (strcmp(ev, "stop") == 0) {
+        return key_eq(k, klen, "decision") || key_eq(k, klen, "reason");
+    }
+    return true;
+}
+
+static bool sanitize_protojson_response(const char *ev, const uint8_t *buf, size_t len, uint8_t **out_buf, size_t *out_len) {
+    const char *pt = getenv("CHIMERA_HOOK_PASSTHROUGH");
+    if ((pt && strcmp(pt, "1") == 0) || !is_antigravity_proto_event(ev)) {
+        return false;
+    }
+    if (strcmp(ev, "post_tool_use") == 0 || strcmp(ev, "posttooluse") == 0 || strcmp(ev, "post-tool-use") == 0) {
+        uint8_t *empty = malloc(3);
+        if (!empty) return false;
+        memcpy(empty, "{}", 3);
+        *out_buf = empty;
+        *out_len = 2;
+        return true;
+    }
+    uint8_t *out = malloc(len + 32);
+    if (!out) return false;
+    size_t w = 0;
+    out[w++] = '{';
+    size_t kept = 0;
+
+    JsonCheck jc = {buf, len, 0};
+    jc_skip_ws(&jc);
+    if (jc.i >= jc.len || jc.b[jc.i] != '{') {
+        free(out);
+        return false;
+    }
+    jc.i++;
+    jc_skip_ws(&jc);
+    if (jc.i < jc.len && jc.b[jc.i] != '}') {
+        for (;;) {
+            jc_skip_ws(&jc);
+            size_t entry_start = jc.i;
+            if (!jc_string(&jc)) {
+                free(out);
+                return false;
+            }
+            size_t key_end = jc.i;
+            const uint8_t *raw_key = jc.b + entry_start + 1;
+            size_t raw_key_len = (key_end >= entry_start + 2) ? (key_end - entry_start - 2) : 0;
+            jc_skip_ws(&jc);
+            if (jc.i >= jc.len || jc.b[jc.i] != ':') {
+                free(out);
+                return false;
+            }
+            jc.i++;
+            if (!jc_value(&jc, 1)) {
+                free(out);
+                return false;
+            }
+            size_t entry_end = jc.i;
+            if (is_allowed_protojson_key(ev, raw_key, raw_key_len)) {
+                if (kept > 0) {
+                    out[w++] = ',';
+                }
+                size_t chunk_len = entry_end - entry_start;
+                memcpy(out + w, jc.b + entry_start, chunk_len);
+                w += chunk_len;
+                kept++;
+            }
+            jc_skip_ws(&jc);
+            if (jc.i >= jc.len) break;
+            if (jc.b[jc.i] == ',') {
+                jc.i++;
+            } else if (jc.b[jc.i] == '}') {
+                break;
+            } else {
+                free(out);
+                return false;
+            }
+        }
+    }
+    out[w++] = '}';
+    out[w] = '\0';
+    if (kept == 0 && (strcmp(ev, "pre_tool_use") == 0 || strcmp(ev, "pretooluse") == 0 || strcmp(ev, "pre-tool-use") == 0)) {
+        const char *allow = "{\"decision\":\"allow\"}";
+        size_t alen = strlen(allow);
+        memcpy(out, allow, alen + 1);
+        w = alen;
+    }
+    *out_buf = out;
+    *out_len = w;
+    return true;
+}
+
 static bool is_valid_json_object(const uint8_t *buf, size_t len) {
     JsonCheck jc = {buf, len, 0};
     jc_skip_ws(&jc);
@@ -903,7 +1021,14 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    (void)fwrite(body, 1, body_len, stdout);
+    uint8_t *sanitized = NULL;
+    size_t sanitized_len = 0;
+    if (sanitize_protojson_response(event, body, body_len, &sanitized, &sanitized_len)) {
+        (void)fwrite(sanitized, 1, sanitized_len, stdout);
+        free(sanitized);
+    } else {
+        (void)fwrite(body, 1, body_len, stdout);
+    }
     fputc('\n', stdout);
     fflush(stdout);
 

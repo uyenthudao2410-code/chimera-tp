@@ -367,6 +367,240 @@ class TestOmegaSpineCsharpXray(unittest.TestCase):
             self.assertIn(("LowCore", 1), callee_hops)
             self.assertIn(("DeepUtil", 2), callee_hops)
 
+    def test_large_outline_cache_preserves_unicode_mask_and_newline_positions(self) -> None:
+        from chimera_tp.omega_spine import csharp_xray as xray
+
+        with tempfile.TemporaryDirectory() as directory:
+            for ext, comment, body in (("py", "# tưởng tượng Ω", "def measure():\n    return 42\n"),
+                                       ("cs", "// tưởng tượng Ω", "class Gauge { public int Value() { return 42; } }\n")):
+                with self.subTest(language=ext):
+                    path = Path(directory) / ("fixture." + ext)
+                    path.write_bytes(((comment + "\r\n") * 400 + body).encode("utf-8-sig"))
+                    first, source, masked, offsets = xray._outline_file_full(path)
+                    again, cached_source, cached_mask, cached_offsets = xray._outline_file_full(path)
+                    self.assertGreater(len(source), 4096)
+                    self.assertEqual((source, masked, offsets), (cached_source, cached_mask, cached_offsets))
+                    self.assertEqual(first["symbols"], again["symbols"])
+                    self.assertTrue(first["symbols"])
+
+    def test_spilled_unicode_outline_reads_exact_ranges_in_parallel(self) -> None:
+        import base64
+        import random
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import patch
+        from chimera_tp.omega_spine import csharp_xray as xray
+
+        rng = random.Random(17)
+        rows = ["// Ω" + base64.b64encode(rng.randbytes(193)).decode("ascii") for _ in range(1600)]
+        text = "\r\n".join(rows) + "\r\n"
+        packed = xray.PackedOutlineText(text)
+        self.assertGreater(packed.packed_bytes, packed.spool_bytes)
+        entry = xray._CachedOutline({}, packed, None, xray._build_newline_offsets(text))
+
+        boundary = packed.block_chars
+        slices = [(0, 1), (boundary - 3, boundary + 4), (2 * boundary, 2 * boundary + 2),
+                  (len(text) - 6, len(text) + 11), (len(text), len(text)), (4, 1)] * 3
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            reads = [pool.submit(packed.read, a, b) for a, b in slices]
+            self.assertEqual([job.result() for job in reads], [text[a:b] for a, b in slices])
+        with patch.object(packed, "read", wraps=packed.read) as read:
+            self.assertEqual(entry.source_body(1200, 1202), "\n".join(rows[1199:1202]))
+            start, stop = read.call_args.args
+            self.assertLess(stop - start, 1024)
+        self.assertEqual(packed.read(), text)
+
+        for unusual in ("\r", "\u2028", "\x85"):
+            with self.subTest(separator=repr(unusual)):
+                source = "one" + unusual + "two\nthree\n"
+                mixed = xray.PackedOutlineText(source)
+                entry = xray._CachedOutline({}, mixed, None, xray._build_newline_offsets(source))
+                self.assertEqual(entry.source_body(2, 3), "two\nthree")
+
+    def test_outline_text_cache_evicts_by_bytes_and_keeps_live_readers_valid(self) -> None:
+        import base64
+        import random
+        from collections import OrderedDict
+        from unittest.mock import patch
+        from chimera_tp.omega_spine import csharp_xray as xray
+
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(xray, "_OUTLINE_CACHE", OrderedDict()), \
+                patch.object(xray, "_outline_text_bytes", 0), \
+                patch.object(xray, "_OUTLINE_TEXT_BUDGET", 10_000):
+            entries = []
+            for idx in range(3):
+                noise = base64.b64encode(random.Random(idx).randbytes(5800)).decode("ascii")
+                path = Path(directory) / f"colour{idx}.js"
+                path.write_text(f"// {noise}\nfunction colour{idx}() {{ return {idx}; }}\n", encoding="utf-8")
+                entries.append(xray._outline_entry(path))
+            self.assertLessEqual(xray._outline_text_bytes, xray._OUTLINE_TEXT_BUDGET)
+            self.assertEqual(len(xray._OUTLINE_CACHE), 1)
+            self.assertEqual(xray._outline_text_bytes, entries[-1].stored_text_bytes())
+            self.assertIs(xray._outline_entry(path), entries[-1])
+            self.assertEqual(entries[0].source_body(2, 2), "function colour0() { return 0; }")
+
+    def test_large_callgraph_keeps_one_cached_outline_and_reads_metadata_without_decoding(self) -> None:
+        from unittest.mock import patch
+        from chimera_tp.omega_spine import csharp_xray as xray
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "reader.py"
+            prefix = "# header Ω\n" * 600
+            path.write_text(prefix + "def leaf():\n    return 1\n\ndef caller():\n    return leaf()\n",
+                            encoding="utf-8")
+            snap = xray._get_repo_snapshot(root)
+            graph, used = xray._callgraph_slice_with_snapshot(root, "leaf", hops=2, max_files=24, snap=snap)
+            entry = used[path]
+            self.assertIs(entry, xray._outline_entry(path))
+            self.assertIsInstance(entry.source, bytes)
+            self.assertEqual(graph["definitions"][0]["start_line"], 601)
+            self.assertIn(("caller", 605), [(hit["symbol"], hit["call_line"]) for hit in graph["callers"]])
+            with patch.object(xray.zlib, "decompress", side_effect=AssertionError("metadata decoded source")):
+                self.assertEqual([s["name"] for s in xray.outline_file(path)["symbols"]], ["leaf", "caller"])
+
+    def test_snapshot_preserves_exact_bytes_and_sizes_after_source_changes(self) -> None:
+        from unittest.mock import patch
+        from chimera_tp.omega_spine import csharp_xray as xray
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.py"
+            small = path.with_name("tiny.py")
+            data = ("alphaPrice_2 + price.βeta\r\n" * 1200).encode("utf-8")
+            path.write_bytes(data)
+            small.write_bytes(b"alpha\n")
+            with patch.object(xray, "_REPO_CACHE_MIN_FILES", 1):
+                snapshot = xray._SnapshotSources([path, small, path.with_name("missing.py")])
+            path.write_bytes(b"replacement")
+            self.assertEqual(set(snapshot), {path, small})
+            self.assertEqual(snapshot.byte_length(path), len(data))
+            self.assertEqual(snapshot[path], data)
+            self.assertEqual(snapshot[small], b"alpha\n")
+
+            with patch.object(xray.zlib, "decompress", wraps=xray.zlib.decompress) as decode:
+                self.assertEqual(snapshot.byte_length(path), len(data))
+                self.assertEqual(snapshot.get(small), b"alpha\n")
+                decode.assert_not_called()
+                self.assertEqual(snapshot.get(path), data)
+                decode.assert_called_once()
+
+    def test_large_outline_packs_unicode_source_and_reuses_the_cached_entry(self) -> None:
+        from unittest.mock import patch
+        from chimera_tp.omega_spine import csharp_xray as xray
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "palette.js"
+            source = "//" + ("a" * 65533 + "🌡Ω") * 5 + "\nfunction heat_flux() { return 42; }\n"
+            path.write_bytes(source.encode("utf-8-sig"))
+            snapshot = xray._SnapshotSources([path])
+            entry = xray._outline_entry(path, snapshot=snapshot)
+            self.assertEqual(entry.source_text(), source)
+            self.assertEqual(entry.search_text(), xray._mask_js_ts(source))
+            self.assertEqual([s["name"] for s in entry.result["symbols"]], ["heat_flux"])
+            with patch.object(snapshot, "get", side_effect=AssertionError("warm outline reread source")):
+                self.assertIs(xray._outline_entry(path, snapshot=snapshot), entry)
+
+    def test_spilled_snapshot_matches_across_blocks_and_survives_source_changes(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import patch
+        from chimera_tp.omega_spine import csharp_xray as xray
+        from chimera_tp.omega_spine.source_blocks import BLOCK_BYTES
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "first.js"
+            second = root / "second.js"
+            prefix = b"x" * (BLOCK_BYTES - 3)
+            payload = prefix + b"measureTemperature" + b"\r\n" + prefix
+            first.write_bytes(payload)
+            second.write_bytes(payload)
+            with patch.object(xray._SnapshotSources, "_INLINE_FILE", 32):
+                snapshot = xray._SnapshotSources([first, second])
+            first.write_bytes(b"replacement")
+            second.unlink()
+            expected = [(first, (b"measureTemperature",), True), (second, (b"never_there",), False),
+                        (second, (b"never_there", payload), True), (first, (), False), (second, (b"",), True)]
+            def check(item):
+                path, terms, found = item
+                return snapshot.contains_any(path, terms) == found
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                self.assertTrue(all(pool.map(check, expected * 4)))
+            self.assertEqual(snapshot.byte_length(first), len(payload))
+            self.assertEqual(snapshot[first], payload)
+            self.assertEqual(snapshot[second], payload)
+            self.assertEqual(snapshot._entries[first].blocks, snapshot._entries[second].blocks)
+
+    def test_surgical_query_skips_materializing_unrelated_generated_bundles(self) -> None:
+        from unittest.mock import patch
+        from chimera_tp.omega_spine import csharp_xray as xray
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            large = root / "generated.mjs"
+            large.write_bytes(b"// generated palette\n" * 25000)
+            (root / "thermal.py").write_text(
+                "def heat_flux():\n    return 42\n\ndef read_sensor():\n    return heat_flux()\n",
+                encoding="utf-8",
+            )
+            take = xray._SnapshotSources.__getitem__
+            def checked(snapshot, path):
+                if path == large:
+                    raise AssertionError("unrelated asset was read into one buffer")
+                return take(snapshot, path)
+            with patch.object(xray._SnapshotSources, "__getitem__", checked):
+                result = xray.surgical_bundle(root, "heat_flux", hops=2)
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["definitions"][0]["file"], "thermal.py")
+            self.assertIn("read_sensor", [caller["symbol"] for caller in result["callers"]])
+
+    def test_cold_snapshot_is_shared_per_repo_and_retired_after_failure(self) -> None:
+        from concurrent.futures import Future, ThreadPoolExecutor
+        from threading import Event
+        from unittest.mock import patch
+        from chimera_tp.omega_spine import csharp_xray as xray
+
+        with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(max_workers=3) as pool:
+            root = Path(directory)
+            other = root / "other"
+            other.mkdir()
+            (root / "sample.py").write_text("x = 1\n", encoding="utf-8")
+            for fail in (False, True):
+                with self.subTest(fail=fail):
+                    started, joined, release = Event(), Event(), Event()
+                    scan = xray._iter_code_files
+
+                    class ObservedFuture(Future):
+                        def result(self, timeout=None):
+                            joined.set()
+                            return super().result(timeout)
+
+                    def read(path):
+                        if path == root:
+                            started.set()
+                            if not release.wait(5):
+                                raise TimeoutError("reader held too long")
+                            if fail:
+                                raise OSError("temporary read error")
+                        return scan(path)
+
+                    with patch.object(xray, "_iter_code_files", side_effect=read) as scans, patch.object(xray, "Future", ObservedFuture):
+                        owner = pool.submit(xray._get_repo_snapshot, root)
+                        try:
+                            self.assertTrue(started.wait(3))
+                            waiter = pool.submit(xray._get_repo_snapshot, root)
+                            self.assertTrue(joined.wait(3))
+                            self.assertEqual(pool.submit(xray._get_repo_snapshot, other).result(3)["files"], [])
+                        finally:
+                            release.set()
+                        if fail:
+                            for task in (owner, waiter):
+                                with self.assertRaisesRegex(OSError, "temporary read error"):
+                                    task.result(3)
+                        else:
+                            self.assertIs(owner.result(3), waiter.result(3))
+                        self.assertEqual(scans.call_count, 2)
+            self.assertIn(root / "sample.py", xray._get_repo_snapshot(root)["files"])
+
     def test_06_surgical_bundle_budget_related_types_and_tests(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -391,6 +625,16 @@ class TestOmegaSpineCsharpXray(unittest.TestCase):
             # Matching test discovered via 2-hop caller TopEntry!
             test_names = {t["name"] for t in bundle["tests"]}
             self.assertIn("TopEntry_WithValidPipeInput_ReturnsOkPlanResult", test_names)
+
+            from chimera_tp.omega_spine.streamable_mcp import _call_surgical_bundle
+            from unittest.mock import patch
+            with patch("chimera_tp.omega_spine.csharp_xray._REPO_CACHE_MIN_FILES", 0):
+                for hops in (2, 1, 2):
+                    depth = _call_surgical_bundle(root, "LeafHelper", hops=hops)
+                    callers = {(c["symbol"], c["hop"]) for c in depth["callers"]}
+                    self.assertIn(("MidStep", 1), callers)
+                    self.assertEqual(("TopEntry", 2) in callers, hops == 2)
+                    self.assertEqual(depth["bytes"], len(json.dumps(depth, ensure_ascii=False).encode("utf-8")))
 
             # Strict tight max_bytes cap enforcement
             tight = surgical_bundle(root, "LeafHelper", max_bytes=1200)

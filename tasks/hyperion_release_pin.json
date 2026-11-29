@@ -1,0 +1,27 @@
+﻿{
+    "schema":  "chimera.hyperion.release_pin.v4",
+    "svhome_release":  "/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99",
+    "win_release":  "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\peer_scope_30827b180efa6a6c",
+    "pinned_files":  {
+                         "chimera_tp/omega_spine/streamable_mcp.py":  "f4099236a7574af89090265b902e62ddd7f2a3832220b8986c2d1b4d107d910c",
+                         "chimera_tp/listener_activation.py":  "bbf19764db2f4b37af2c37c476da161fcf6c66f64c7d9bb0fc663a6607b907b5",
+                         "chimera_tp/dashboard.py":  "769163ae9dd9be50d4679e06af3a9783a0c72d6c11d3895240cf8c9d448e1505",
+                         "chimera_tp/omega_spine/prometheus_zero.py":  "eca464d86aea2d73a5a27a0bb6e8a61e86941916fbdfb341cf623f112a358410",
+                         "chimera_tp/phantom_tunnel.py":  "bdd08171c880445b704979b497ded82f32d39f55753915837efb8d36990b0342",
+                         "chimera_tp/omega_spine/singularity_zero.py":  "3f103606220411335533659ad7cc5349f4cef1b832d1338bfb5d75726e7c4188"
+                     },
+    "pinned_tquota_v8_files":  {
+                                   "src/responses-payload.js":  "fc28d5327a1d86b1666152b5b8ea0813722a45f7490a47fefbd881160662b88a",
+                                   "scripts/paired-billing-probe.mjs":  "7a4c381e815991f354204ace486453a48d652e1b8a65ee14fb857cc4f8663bdb",
+                                   "src/tool-generation-guard.js":  "37b9c7da3ffea80823a4bc31e2150d10dc5844c14940ee71d9eaed0fd95e262f",
+                                   "src/inference-admission.js":  "4c9ab55fca90b21cc749c16565f7c5e54990dc50f400ac99c8d64d355fc2d871",
+                                   "src/chimera-symbiote-bridge.js":  "db5c99831a44f0f57ca837362ab11ef4612350ffc116c0283459552ad1f3b041",
+                                   "src/wire-delta-serializer.js":  "885d8175d06be704d68b2e3d4a2bd08cd7b8d087bc3bfacf2dba7a311226285d",
+                                   "src/server.js":  "baad7a5c646d131e32f78c1735781b25107a8671299bde08983dbc692229ba02",
+                                   "src/optimizer.js":  "68364c93b4864d59a4f3cc351a0b82eab566a04e3048ee058f98c27c69a63a16",
+                                   "src/catalog.js":  "91d287cbe335b5b795afe47ebfb9c457bf11a8375b49bd87e06bb1e519c69f43",
+                                   "src/request-footprint.js":  "b8ec91d245f3fd5c392dbd3b57fe4f93d6c8b6d784e8f01732ee50ed92664d43"
+                               },
+    "pinned_at_utc":  "2026-11-28T12:17:24.2130025Z",
+    "operator_directive":  "Keep HYPERION-ZERO + OMEGA-FABRIC Phase 1-3 + TQuota V8 Ingress SLO (\u003c50ms) across Win \u0026 svhome; do NOT roll back."
+}

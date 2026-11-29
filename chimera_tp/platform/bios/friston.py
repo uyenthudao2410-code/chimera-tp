@@ -691,6 +691,40 @@ class ActiveInferenceBrain:
         brain.load_state(state)
         return brain
 
+    def observe_multiscale_rvq_surprise(
+        self,
+        code_6b_or_text: bytes | str,
+        context: str = "general",
+        *,
+        learn: bool = True,
+    ) -> dict[str, Any]:
+        """Decompose 6-byte VSA-RVQ concept code into 3-scale Friston surprise (lazy, 0 B boot RSS)."""
+        from ..ncm.vsa_rvq import VsaResidualQuantizer
+
+        rvq = getattr(self, "_ncm_rvq", None)
+        if rvq is None:
+            rvq = VsaResidualQuantizer()
+            self._ncm_rvq = rvq
+        if isinstance(code_6b_or_text, str) and not (
+            len(code_6b_or_text) == 12 and all(c in "0123456789abcdefABCDEF" for c in code_6b_or_text)
+        ):
+            enc = rvq.encode_text(code_6b_or_text)
+            code_arg: bytes | str = enc["code_6b"]
+        else:
+            code_arg = code_6b_or_text
+        ms = rvq.observe_multiscale_surprise(code_arg, learn=learn)
+        obs = {
+            "ncm_coarse_surprise": float(ms.get("surprise_l0", 0.0)),
+            "ncm_mid_surprise": float(ms.get("surprise_l1", 0.0)),
+            "ncm_fine_surprise": float(ms.get("surprise_l2", 0.0)),
+        }
+        friston_eval = self.observe(obs, context=context, learn=learn)
+        return {
+            "ok": True,
+            "multiscale": ms,
+            "friston": friston_eval,
+        }
+
     def status(self) -> dict[str, Any]:
         """Return lightweight diagnostic summary of the world-model."""
         with self._lock:

@@ -1,0 +1,729 @@
+{
+  "schema": 1,
+  "recorded_utc": "2026-11-28T04:55:45.468226+00:00",
+  "full_capacity_verified": false,
+  "previous": {
+    "file": "tasks/capacity_acceptance_office_peer_fa8567c77ea8.json",
+    "sha256": "521a9c24f8e3964640f54042a513ffdc32051698e327df591d9db487bcf33bf1"
+  },
+  "distribution": "18.0.0",
+  "workspace_files": {
+    "scripts/measure_source_snapshot.py": {
+      "sha256": "be3aca36bf42cab31798bdedeee6b9a8acec9ff54f0741f8cdf24dcb6bb90fa5",
+      "bytes": 12288
+    },
+    "chimera_tp/platform/mnemosyne.py": {
+      "sha256": "77444384760ef688c489b7f5101d219d0bcabcfc970600af75acfeef5b7d44ec",
+      "bytes": 82424
+    },
+    "tests/test_mnemosyne_unified.py": {
+      "sha256": "d74b3c0a3a8d84ef924f3e60a597bf5237f66f6ff0cf7f18195bee31fddd3618",
+      "bytes": 16815
+    },
+    "scripts/measure_daemon_cli.py": {
+      "sha256": "6b7fc9ac505df6a6f0d5a4611219f711f2dc3abdea81c2e57b1abed5e24c27f5",
+      "bytes": 12333
+    }
+  },
+  "retained_archive": {
+    "file": "tasks/omega_spine_retained_ba3c472f1b3b.zip",
+    "sha256": "ba3c472f1b3b3f650cade2fb64a1a0c3b1ca019fc0836cf52337f1d997c32c0a",
+    "crc_ok": true,
+    "changed_from_previous": [
+      "chimera_tp/omega_spine/streamable_mcp.py"
+    ]
+  },
+  "live_release": {
+    "initiator": null,
+    "scheduler_observation": {
+      "log_enabled": false,
+      "events": [],
+      "task_last_run": "2026-11-28T11:45:16+07:00",
+      "state_code": 267009
+    },
+    "original_pids": {
+      "windows": 81828,
+      "linux": 283657
+    },
+    "intermediate": {
+      "utc": "2026-11-28T04:45:57.840155+00:00",
+      "windows": 61168,
+      "linux": 283657
+    },
+    "current": {
+      "utc": "2026-11-28T04:48:04.357179+00:00",
+      "windows": 61168,
+      "linux": 291995
+    },
+    "sdk_mismatches": {
+      "windows": {
+        "chimera_tp/dashboard.py": {
+          "staged": "d8109679b6ae4b0eead0f0bfd7b95edaf1e2d9228c766e356ed32b51b4a3ff8c",
+          "observed": "01f2384204e9cb537c21899a14c18b75b45adf7cb40a74255cd967eeeba64e36"
+        }
+      },
+      "linux": {
+        "chimera_tp/dashboard.py": {
+          "staged": "d8109679b6ae4b0eead0f0bfd7b95edaf1e2d9228c766e356ed32b51b4a3ff8c",
+          "observed": "01f2384204e9cb537c21899a14c18b75b45adf7cb40a74255cd967eeeba64e36"
+        }
+      }
+    },
+    "sdk_comparisons_per_node": 8,
+    "windows_tree": "5c9417d8362e12097dc96e101537190d569f99d65e06c3ff8794a8599ee1aea5",
+    "reader_source_on_disk": {
+      "old_candidate": "e4d57f77d0c2053989185d3b048daf40e2ea8e07513c3650caadcfbc8c082d9c",
+      "release": "1e211f75e892ee378b4e06065357a29c1ea85dab190f564c4b9fb4c2990b4c93",
+      "changed_symbols": [
+        "trim_xray_caches"
+      ],
+      "source_blocks_matches": true,
+      "utc": "2026-11-28T04:49:21.631496+00:00"
+    },
+    "primer_source_on_disk": "4081e23eab52135383b7d1febf1aca5d18890ca3f2e9ab15eb5597508a901f58",
+    "source_comparison_scope": "On-disk Python files under the beacon's root. Tree digest includes .py paths and bytes. Scheduled Task last run time establishes start, not the identity of its initiator."
+  },
+  "lavitak": {
+    "before": {
+      "utc": "2026-11-28T04:45:51.463415+00:00",
+      "peer_http": 502,
+      "windows_listener": [
+        {
+          "port": 8780,
+          "bind": "100.72.186.41",
+          "pid": 11704,
+          "image": "tailscaled.exe",
+          "started": "2026-11-27T09:23:22.084441+07:00",
+          "module_server": false
+        }
+      ],
+      "loopback": {
+        "error": "ConnectionRefusedError",
+        "errno": 10061
+      }
+    },
+    "action": {
+      "cwd": "E:\\DEV\\webSK",
+      "command": [
+        "C:\\Program Files\\Python311\\python.exe",
+        "-m",
+        "engine.server",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8780"
+      ],
+      "mode": "foreground PTY",
+      "handle": 44123,
+      "autostart": false
+    },
+    "after": {
+      "utc": "2026-11-28T04:48:03.584529+00:00",
+      "pid": 56380,
+      "local": {
+        "ok": true,
+        "service": "lavitak-engine",
+        "chimera_online": true,
+        "version": "1.0.0",
+        "http": 200
+      },
+      "peer": {
+        "http": 200,
+        "bytes": 279,
+        "sha256": "43b702bfd0aba1183153f7fb4752bd8c491180150060cc4018a4f54cc7c6077d",
+        "ms": 26.78
+      }
+    }
+  },
+  "connectivity": {
+    "control": "phantom_ssh",
+    "windows": {
+      "utc": "2026-11-28T04:48:03.543978+00:00",
+      "pid": 61168,
+      "started": "2026-11-28T11:45:17+07:00",
+      "daemon_peak": 55611392,
+      "daemon_rss": 19496960,
+      "host": {
+        "commit_bytes": 39113658368,
+        "limit_bytes": 49226440704,
+        "commit_pct": 79.45660463894099
+      },
+      "wire": {
+        "mode": "PHANTOM_5MS_DIRECT",
+        "connected": true,
+        "pong_stale": false,
+        "active_conns": 1,
+        "direct_rtt_ms": 5.73
+      },
+      "apps": {
+        "dgnl-web": {
+          "http": 200,
+          "bytes": 365567,
+          "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161",
+          "ms": 176.17
+        },
+        "m365-hub": {
+          "http": 200,
+          "bytes": 2025,
+          "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337",
+          "ms": 32.95
+        },
+        "thu-vien-phap-ly-reader": {
+          "http": 200,
+          "bytes": 10645,
+          "sha256": "65cd3029e77ed545ec55ef8e02e2af62f31c551cc3655836c234e56bd48175ad",
+          "ms": 48.49
+        }
+      },
+      "admin": 403,
+      "tquota": {
+        "status": "fail",
+        "targetP95Ms": 50,
+        "minSamples": 20,
+        "sampleCount": 116,
+        "totalCount": 116,
+        "p50Ms": 59.29,
+        "p95Ms": 161.9,
+        "p99Ms": 395.81
+      }
+    },
+    "linux": {
+      "utc": "2026-11-28T04:48:04.321358+00:00",
+      "pid": 291995,
+      "started": "2026-11-28T11:47:25+07:00",
+      "daemon_peak": 65216512,
+      "daemon_rss": 61493248,
+      "host": {
+        "available_mib": 7642.3203125,
+        "free_bytes": 16713715712,
+        "load1": 1.103515625,
+        "cpu_temp_c": 46
+      },
+      "wire": {},
+      "apps": {
+        "lavitak": {
+          "http": 200,
+          "bytes": 279,
+          "sha256": "43b702bfd0aba1183153f7fb4752bd8c491180150060cc4018a4f54cc7c6077d",
+          "ms": 26.78
+        },
+        "office-dashboard": {
+          "http": 200,
+          "bytes": 52,
+          "sha256": "012d314546810323fa4d2457c7d272c86f86449622d51318942edf931d2c22ea",
+          "ms": 56.11,
+          "leaf_sha256": "a4b56018648677aa4a0547b953b87bbbc99c01dfd39695cffd3957da03fecb84"
+        }
+      },
+      "admin": 403,
+      "tquota": {
+        "status": "insufficient_samples",
+        "targetP95Ms": 50,
+        "minSamples": 20,
+        "sampleCount": 0,
+        "totalCount": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "p99Ms": null
+      }
+    }
+  },
+  "primer": {
+    "probe_scope": "Package discovery by the active interpreter. An optional package executes when its feature is used.",
+    "source_sha256": "77444384760ef688c489b7f5101d219d0bcabcfc970600af75acfeef5b7d44ec",
+    "delta_file": "tasks/primer_delta_992a1417ba8c.zip",
+    "delta_sha256": "992a1417ba8c5886692de8bdb3e0c413613a29fdf0aca3d0d654be6a8e35d396",
+    "reference": "5c9417d8362e12097dc96e101537190d569f99d65e06c3ff8794a8599ee1aea5",
+    "production_promoted": false,
+    "standalone_reference": {
+      "exit": 0,
+      "result": {
+        "tools": {
+          "pypdf": "ok",
+          "playwright": "ok",
+          "sqlite3": "ok"
+        },
+        "stages": [
+          {
+            "rss": 25047040,
+            "peak": 25047040,
+            "private": 15753216,
+            "peak_commit": 15753216
+          },
+          {
+            "rss": 36352000,
+            "peak": 36352000,
+            "private": 24498176,
+            "peak_commit": 24498176
+          }
+        ],
+        "ms": 152.21,
+        "loaded": [
+          "PIL",
+          "cryptography",
+          "playwright",
+          "pypdf"
+        ],
+        "modules_added": 117
+      },
+      "diagnostic": ""
+    },
+    "installed_windows_packages": {
+      "pypdf": "6.4.2",
+      "pillow": "10.2.0",
+      "cryptography": "46.0.2",
+      "playwright": "1.48.0"
+    },
+    "previous_baseline_fixture": {
+      "baseline_tree": "ba31905c5b0f4fed71bbd6a5bc51ad3241ec45880b2d2ecef8f49cb5eba6992e",
+      "runs": [
+        {
+          "arm": "A",
+          "pid": 70752,
+          "bootstrap_peak": 85880832,
+          "peak_bytes": 211529728,
+          "exit": 0
+        },
+        {
+          "arm": "B",
+          "pid": 41960,
+          "bootstrap_peak": 52772864,
+          "peak_bytes": 82182144,
+          "exit": 0
+        },
+        {
+          "arm": "B",
+          "pid": 33004,
+          "bootstrap_peak": 53047296,
+          "peak_bytes": 73977856,
+          "exit": 0
+        },
+        {
+          "arm": "A",
+          "pid": 22404,
+          "bootstrap_peak": 86872064,
+          "peak_bytes": 210042880,
+          "exit": 0
+        }
+      ],
+      "log": {
+        "sha256": "3c589be639a1b0b37199369f185a97849b18799888cdd14d0fc5f99304de0273",
+        "file": "V:/shadows/exec_logs/exec_1795840935_3a6353.log"
+      }
+    },
+    "current_baseline_fixture": {
+      "baseline": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\peer_scope_30827b180efa6a6c",
+      "baseline_tree": "5c9417d8362e12097dc96e101537190d569f99d65e06c3ff8794a8599ee1aea5",
+      "changed_files": {
+        "chimera_tp/omega_spine/csharp_xray.py": "1e211f75e892ee378b4e06065357a29c1ea85dab190f564c4b9fb4c2990b4c93",
+        "chimera_tp/omega_spine/source_blocks.py": "1e6cb3ac9650558866a76be474b15a59a883cbd2e8893dce17c30399e37bfdff",
+        "chimera_tp/platform/mnemosyne.py": "77444384760ef688c489b7f5101d219d0bcabcfc970600af75acfeef5b7d44ec"
+      },
+      "fixture": {
+        "files": 171,
+        "matching_asset": true,
+        "query_series": true,
+        "asset_bytes": 8389248,
+        "logical_source_bytes": 159403469,
+        "asset_sha256": "b2ae1bc7f1faa66731019ff03a41df67f3c80eef650240e13cdf17308159f375"
+      },
+      "package_dirs": [
+        "C:\\Users\\Admin\\AppData\\Roaming\\Python\\Python311\\site-packages",
+        "C:\\Program Files\\Python311\\Lib\\site-packages"
+      ],
+      "runs": [
+        {
+          "arm": "A",
+          "pid": 10900,
+          "bootstrap_ms": 364.728,
+          "bootstrap_peak": 86282240,
+          "peak_bytes": 93536256,
+          "beacon_peak": 93536256,
+          "queries": 4,
+          "exit": 0
+        },
+        {
+          "arm": "B",
+          "pid": 81800,
+          "bootstrap_ms": 144.068,
+          "bootstrap_peak": 53088256,
+          "peak_bytes": 74629120,
+          "beacon_peak": 74629120,
+          "queries": 4,
+          "exit": 0
+        },
+        {
+          "arm": "B",
+          "pid": 81416,
+          "bootstrap_ms": 135.044,
+          "bootstrap_peak": 53272576,
+          "peak_bytes": 82173952,
+          "beacon_peak": 82173952,
+          "queries": 4,
+          "exit": 0
+        },
+        {
+          "arm": "A",
+          "pid": 83156,
+          "bootstrap_ms": 500.177,
+          "bootstrap_peak": 69656576,
+          "peak_bytes": 80228352,
+          "beacon_peak": 80228352,
+          "queries": 4,
+          "exit": 0
+        }
+      ],
+      "log": {
+        "file": "V:/shadows/exec_logs/exec_1795841395_23a820.log",
+        "sha256": "f363e89429e8964037a0fe11a114dcf883771fd8d6afb357a7a7dbf94190081a",
+        "bytes": 5014
+      },
+      "delta_source_count": 1,
+      "package_inventory": {
+        "pypdf": "ok",
+        "sqlite3": "ok",
+        "playwright": "ok"
+      }
+    },
+    "single_file_real_repo_replay": {
+      "utc": "2026-11-28T04:44:29.678708+00:00",
+      "reference": "ba31905c5b0f4fed71bbd6a5bc51ad3241ec45880b2d2ecef8f49cb5eba6992e",
+      "diff": {
+        "chimera_tp/platform/mnemosyne.py": [
+          "4081e23eab52135383b7d1febf1aca5d18890ca3f2e9ab15eb5597508a901f58",
+          "77444384760ef688c489b7f5101d219d0bcabcfc970600af75acfeef5b7d44ec"
+        ]
+      },
+      "actual_pdf": {
+        "path": "tasks/capacity_browser_guarded_20261127.pdf",
+        "sha256": "99ea0c2d87a621b57a448a4839e85a5e51a9e40b8ac3a70d37c54323127593ec",
+        "pages": 1,
+        "text_bytes": 28,
+        "text_sha256": "3c2173314584d47494f2f1ef9565b487d8d0c1093f2f4d3655fcf2c646a47177"
+      },
+      "actions": [
+        "office-bootstrap",
+        "receipt-and-doctrine",
+        "office-ui-sources",
+        "reader-symbol",
+        "sdk-symbol",
+        "office-symbol",
+        "pdf-feature"
+      ],
+      "equal_action_results": true,
+      "runs": [
+        {
+          "arm": "A",
+          "pid": 26072,
+          "start_peak": 53383168,
+          "stage_peaks": [
+            58372096,
+            58421248,
+            58421248,
+            76394496,
+            87932928,
+            87932928,
+            87932928
+          ],
+          "bootstrap_ms": 296.186,
+          "libs_before": {
+            "Pillow": false,
+            "cryptography": false
+          },
+          "libs_after_prime": {
+            "Pillow": true,
+            "cryptography": true
+          },
+          "libs_after_pdf": {
+            "Pillow": true,
+            "cryptography": true
+          },
+          "beacon_peak": 87932928,
+          "exit": 0
+        },
+        {
+          "arm": "B",
+          "pid": 22800,
+          "start_peak": 52969472,
+          "stage_peaks": [
+            52969472,
+            52969472,
+            52969472,
+            66592768,
+            78295040,
+            78295040,
+            78295040
+          ],
+          "bootstrap_ms": 197.479,
+          "libs_before": {
+            "Pillow": false,
+            "cryptography": false
+          },
+          "libs_after_prime": {
+            "Pillow": false,
+            "cryptography": false
+          },
+          "libs_after_pdf": {
+            "Pillow": true,
+            "cryptography": true
+          },
+          "beacon_peak": 78295040,
+          "exit": 0
+        },
+        {
+          "arm": "B",
+          "pid": 53696,
+          "start_peak": 53129216,
+          "stage_peaks": [
+            53129216,
+            53129216,
+            53129216,
+            67317760,
+            77905920,
+            77905920,
+            77905920
+          ],
+          "bootstrap_ms": 184.261,
+          "libs_before": {
+            "Pillow": false,
+            "cryptography": false
+          },
+          "libs_after_prime": {
+            "Pillow": false,
+            "cryptography": false
+          },
+          "libs_after_pdf": {
+            "Pillow": true,
+            "cryptography": true
+          },
+          "beacon_peak": 77905920,
+          "exit": 0
+        },
+        {
+          "arm": "A",
+          "pid": 25228,
+          "start_peak": 52117504,
+          "stage_peaks": [
+            57593856,
+            57593856,
+            57593856,
+            76558336,
+            87412736,
+            87412736,
+            87412736
+          ],
+          "bootstrap_ms": 262.081,
+          "libs_before": {
+            "Pillow": false,
+            "cryptography": false
+          },
+          "libs_after_prime": {
+            "Pillow": true,
+            "cryptography": true
+          },
+          "libs_after_pdf": {
+            "Pillow": true,
+            "cryptography": true
+          },
+          "beacon_peak": 87412736,
+          "exit": 0
+        }
+      ]
+    },
+    "tests": {
+      "windows": [
+        {
+          "tree": "control",
+          "args": [
+            "tests/test_mnemosyne_unified.py::TestChimeraMnemosyneUnified::test_primer_reports_installed_packages_without_loading_them"
+          ],
+          "exit": 1,
+          "summary": "1 failed in 0.35s"
+        },
+        {
+          "tree": "candidate",
+          "args": [
+            "tests/test_mnemosyne_unified.py",
+            "tests/test_omega_spine_csharp_akashic.py"
+          ],
+          "exit": 0,
+          "summary": "28 passed, 7 subtests passed in 3.51s"
+        }
+      ],
+      "linux": {
+        "ok": true,
+        "state": "completed",
+        "request_id": "f5a3c7c382e84898ac16e879c3b7efba",
+        "attempt_id": "4551a4bc81a348baba196db924ed1f9d",
+        "snapshot": "e38979f997c2e837e002856034455b5030344b40a6961d6dc5be3f41796db3c9",
+        "ssh_route": "phantom_ssh",
+        "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-ufk0ywbj",
+        "sync": {
+          "digest": "e38979f997c2e837e002856034455b5030344b40a6961d6dc5be3f41796db3c9",
+          "files": 3,
+          "bytes": 102688,
+          "cwd": "."
+        },
+        "runtime_guard": {
+          "completed_samples": 1,
+          "worst_service_p95_ms": {
+            "http://127.0.0.1:9780/.well-known/chimera.json": 2.7506761252880096,
+            "http://127.0.0.1:8787/api/health": 1.1424049735069275,
+            "http://127.0.0.1:12504/readyz": 15.571055933833122
+          }
+        },
+        "exit_code": 0,
+        "report": {
+          "candidate_sha256": "77444384760ef688c489b7f5101d219d0bcabcfc970600af75acfeef5b7d44ec",
+          "daemon_pid": 291995,
+          "node": "svhome",
+          "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+          "rows": [
+            {
+              "arm": "A",
+              "pid": 293050,
+              "tests": [
+                "test_primer_reports_installed_packages_without_loading_them"
+              ],
+              "ran": 1,
+              "skipped": 0,
+              "errors": 0,
+              "failures": 1
+            },
+            {
+              "arm": "B",
+              "pid": 293051,
+              "tests": [
+                "test_primer_reports_installed_packages_without_loading_them",
+                "test_02_lossless_docx_and_markdown_page_store",
+                "test_04_birth_primer_swarm_pacing_and_zero_token_watchdog"
+              ],
+              "ran": 3,
+              "skipped": 0,
+              "errors": 0,
+              "failures": 0
+            }
+          ],
+          "serving_sha256": "4081e23eab52135383b7d1febf1aca5d18890ca3f2e9ab15eb5597508a901f58"
+        }
+      },
+      "first_linux_check": {
+        "state": "failed",
+        "attempt_id": "879d0e2e25b44f30a7f2ff9081155961",
+        "reason": "The test runner initially interpreted the beacon root as the package directory. The rerun resolved chimera_tp beneath the root."
+      },
+      "windows_wire_assertion": "Verified on baseline and candidate that cache hits produce allow with an output-only replay. The former test expected deny. Updated test requires replay prefix, marker, original output and absence of the original command.",
+      "wheel": {
+        "utc": "2026-11-28T04:55:45.468226+00:00",
+        "wheel": "chimera_tp-18.0.0-py3-none-any.whl",
+        "sha256": "799f908c858a40d024f42b160ef29e3169af15267e044b101c32801709ea44f8",
+        "bytes": 1495149,
+        "checked_sources": [
+          "chimera_tp/platform/mnemosyne.py",
+          "chimera_tp/omega_spine/source_blocks.py",
+          "chimera_tp/omega_spine/csharp_xray.py"
+        ],
+        "build_exit": 0,
+        "install_exit": 0,
+        "smoke": "18.0.0",
+        "help_exit": 0,
+        "crc_ok": true,
+        "wheel_lifetime": "temporary QA environment"
+      },
+      "git_diff_check_exit": 0
+    }
+  },
+  "production_resources": {
+    "windows_sample": {
+      "old_pid": 81828,
+      "samples": 91,
+      "seconds": 90.873,
+      "rss_range_bytes": [
+        15474688,
+        68059136
+      ],
+      "peak_bytes": 344133632,
+      "private_range_bytes": [
+        397647872,
+        405622784
+      ]
+    },
+    "latest_census": {
+      "utc": "2026-11-28T04:54:13.528867+00:00",
+      "host_commit_bytes": 38797955072,
+      "host_limit_bytes": 49226440704,
+      "host_commit_pct": 78.81527593126876,
+      "print_processes": [
+        {
+          "name": "pythonw.exe",
+          "pid": 10392,
+          "ppid": 2336,
+          "private": 25530368,
+          "rss": 2301952,
+          "owns_11500": false
+        },
+        {
+          "name": "pythonw.exe",
+          "pid": 58016,
+          "ppid": 2336,
+          "private": 45637632,
+          "rss": 10334208,
+          "owns_11500": false
+        },
+        {
+          "name": "pythonw.exe",
+          "pid": 72448,
+          "ppid": 2336,
+          "private": 64409600,
+          "rss": 18522112,
+          "owns_11500": false
+        }
+      ],
+      "playwright_1140_processes": 0,
+      "relay_11500_processes": 0
+    },
+    "relay": {
+      "utc": "2026-11-28T04:54:52.466274+00:00",
+      "windows": {
+        "status": "fail",
+        "targetP95Ms": 50,
+        "minSamples": 20,
+        "sampleCount": 133,
+        "totalCount": 133,
+        "p50Ms": 59.8,
+        "p95Ms": 161.9,
+        "p99Ms": 395.81
+      },
+      "phase_sample_count": 50,
+      "phase_p95": {
+        "totalMs": 111.12,
+        "bodyReadParseMs": 3.31,
+        "payloadPrepMs": 55.03,
+        "guardKeyMs": 1.11,
+        "guardPersistMs": 11.2,
+        "accountSelectWaitMs": 2.03,
+        "dispatchPrepMs": 76.35,
+        "admissionCommitMs": 61.1,
+        "residualWallMs": 72.42,
+        "requestBytes": 1234902
+      },
+      "linux": {
+        "status": "insufficient_samples",
+        "targetP95Ms": 50,
+        "minSamples": 20,
+        "sampleCount": 0,
+        "totalCount": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "p99Ms": null
+      }
+    }
+  },
+  "unmet": {
+    "windows_commit_below_73": false,
+    "windows_peak_rss_24h_verified": false,
+    "linux_native_24h_started": false,
+    "radar_pid_snapshots": 0,
+    "full_traffic_verified": false
+  }
+}

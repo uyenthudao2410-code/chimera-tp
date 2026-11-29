@@ -37,17 +37,15 @@ def _build_gf_tables() -> tuple[list[int], list[int], list[int], list[bytes]]:
     inv = [0] * 256
     for v in range(1, 256):
         inv[v] = exp[255 - log[v]]
-    mul_bytes: list[bytes] = []
-    for scalar in range(256):
-        if scalar == 0:
-            mul_bytes.append(bytes(256))
-        elif scalar == 1:
-            mul_bytes.append(bytes(range(256)))
-        else:
-            ls = log[scalar]
-            mul_bytes.append(
-                bytes(0 if b == 0 else exp[ls + log[b]] for b in range(256))
-            )
+    # For each nonzero scalar, add its logarithm by shifting the exponent lookup.
+    # bytes.translate builds the 255 nonzero products in C. Zero has no logarithm.
+    exponents = bytes(exp)
+    nonzero_logs = bytes(log[1:])
+    mul_bytes = [bytes(256)]
+    for scalar in range(1, 256):
+        offset = log[scalar]
+        products = nonzero_logs.translate(exponents[offset:offset + 256])
+        mul_bytes.append(b"\x00" + products)
     return exp, log, inv, mul_bytes
 
 

@@ -1,0 +1,822 @@
+{
+  "schema": "chimera.capacity.websk-suite.v1",
+  "observed_through_utc": "2026-11-27T23:17:00.0913808Z",
+  "full_capacity_verified": false,
+  "base_commit": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+  "package_version": "18.0.0",
+  "previous": {
+    "path": "tasks/capacity_acceptance_build_03523e446312.json",
+    "sha256": "7798dd964cc843586cc5fd51edbbe47cc990d295e340086f8b139055227c00a7"
+  },
+  "consumer": {
+    "root": "E:\\DEV\\webSK",
+    "files": {
+      "pipeline/run_tests.py": {
+        "sha256": "3994f7a54ac6086cdbb872752920e5be01438cbd34294e4392033d0eb3c8728c",
+        "bytes": 4448
+      },
+      "web/scripts/test.mjs": {
+        "sha256": "e897d96c52fee7e610da4deaf3b78f0bc011d13936c59d45a576418cee1809be",
+        "bytes": 459
+      },
+      "web/scripts/build.mjs": {
+        "sha256": "03523e4463126922ddf77130af11f77032a045ce8ae9e1509e85045804553d81",
+        "bytes": 2553
+      },
+      "web/package.json": {
+        "sha256": "1b755705b900140d0ccaeab1ed56edd4b32b978994fb142888f17194b6286986",
+        "bytes": 616
+      }
+    },
+    "working_directory": "E:\\DEV\\webSK\\web",
+    "test_command": "npm test",
+    "build_command": "npm run build"
+  },
+  "test": {
+    "utc": "2026-11-27T23:11:43.289903+00:00",
+    "cmd": "npm test",
+    "cwd": "E:\\DEV\\webSK\\web",
+    "exit": 0,
+    "elapsed_ms": 38578,
+    "before": {
+      "web/package.json": "1b755705b900140d0ccaeab1ed56edd4b32b978994fb142888f17194b6286986",
+      "pipeline/run_tests.py": "3994f7a54ac6086cdbb872752920e5be01438cbd34294e4392033d0eb3c8728c",
+      "web/scripts/test.mjs": "e897d96c52fee7e610da4deaf3b78f0bc011d13936c59d45a576418cee1809be",
+      "data/lavitak_soul_capsule.json": "1ff240fed8d381c30204acad91474efaad59f1126a1945d7795aede8461dac54",
+      "data/lavitak_datacore.sqlite": "917cc7ec10e74656389f45cacc4e66b8ebbd44f7d8bbe09af156dc0bc9ff203d"
+    },
+    "unchanged": true,
+    "jobs": [
+      {
+        "ok": true,
+        "state": "completed",
+        "error": null,
+        "attempt_id": "4d3e62e8d5dd49ad8c3dd5e1533dbad5",
+        "ssh_route": "phantom_ssh",
+        "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-px19ff9b",
+        "exit_code": 0,
+        "elapsed_end_to_end_ms": 37906,
+        "runtime_guard": {
+          "completed_samples": 22,
+          "worst_service_p95_ms": {
+            "http://127.0.0.1:9780/.well-known/chimera.json": 6.917203776538372
+          }
+        },
+        "guard_trip": null
+      }
+    ],
+    "summary": "Ran 49 tests in 11.184s\r\n\r\nOK",
+    "stdout_tail": null,
+    "source_files_match": true,
+    "coverage": {
+      "offline": true,
+      "deferred": 75,
+      "interrupted": 75,
+      "child_error": 3,
+      "wrong_route": 1,
+      "success": 0,
+      "quoted_args": true,
+      "staged_files": 61,
+      "excluded_live_db_soul_and_raw_ct": true
+    },
+    "guest_resources": {
+      "memory_mib": 512,
+      "disk_mib": 160,
+      "deadline_s": 90,
+      "unit_runtime_s": 120,
+      "temporary_databases": "Receiver unit's private RUNTIME_DIRECTORY, released with the unit",
+      "workspace": "/mnt/chimera-dev"
+    }
+  },
+  "build": {
+    "app": {
+      "exit": 0,
+      "elapsed_ms": 34149.4,
+      "route": "phantom_ssh",
+      "attempt_id": "25c30526670c431f80beee6ab55a9f43",
+      "cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-373prb87",
+      "input_sha256": "3c0d23ef14e2e2827491dabd60cc33f8e97140de70ed42e90859b086f1f8a03f",
+      "dist": {
+        "files": 35,
+        "public_reused": 31,
+        "returned_files": 4,
+        "transfer_bytes": 990161,
+        "sha256": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+        "state": "identical"
+      },
+      "guard": {
+        "completed_samples": 29,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 56.72241514548659
+        }
+      },
+      "guard_trip": null,
+      "before_and_after_match": true,
+      "mtimes_match": true
+    },
+    "empty_workspace": {
+      "exit": 0,
+      "elapsed_ms": 32997.585,
+      "route": "phantom_ssh",
+      "attempt_id": "883891197d3f40b79356e9d31d9c1328",
+      "cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-0tgxrcpk",
+      "input_sha256": "3c0d23ef14e2e2827491dabd60cc33f8e97140de70ed42e90859b086f1f8a03f",
+      "dist": {
+        "files": 35,
+        "public_reused": 31,
+        "returned_files": 4,
+        "transfer_bytes": 990161,
+        "sha256": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+        "state": "installed"
+      },
+      "guard": {
+        "completed_samples": 27,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 49.14083471521735
+        }
+      },
+      "guard_trip": null,
+      "files": 35,
+      "total_bytes": 37646163,
+      "local_node_modules": false,
+      "source_dist_unchanged": true,
+      "match": true
+    },
+    "wrapper_fallback_cases": [
+      {
+        "case": "offline",
+        "exit": 0,
+        "local_args": []
+      },
+      {
+        "case": "custom_args",
+        "exit": 0,
+        "local_args": [
+          "--mode",
+          "staging"
+        ]
+      },
+      {
+        "case": "pinned_offline",
+        "exit": 75,
+        "local_args": null
+      },
+      {
+        "case": "pinned_custom",
+        "exit": 75,
+        "local_args": null
+      }
+    ],
+    "runtime_tests": "30 passed, 18 subtests passed. See previous receipt for runner and per-file hashes."
+  },
+  "placement_sample": {
+    "method": "One sequential pair. The same staged application and all 49 tests passed on each host. Windows CPU is sampled user plus kernel time for observed process identities. Short-lived children may be missed. Peak is the sampled sum of live Windows process private bytes. Polling interval 120 ms plus enumeration time. The two endpoint runs have different Python installations.",
+    "rows": [
+      {
+        "site": "local",
+        "observed_utc": "2026-11-27T23:08:27.004994+00:00",
+        "exit": 0,
+        "elapsed_s": 15.109,
+        "samples": 103,
+        "peak_tree_private_bytes": 61456384,
+        "observed_tree_cpu_s": 7.3125,
+        "outcome": "Ran 49 tests in 14.577s\r\n\r\nOK",
+        "attempt_id": null
+      },
+      {
+        "site": "peer",
+        "observed_utc": "2026-11-27T23:08:42.119429+00:00",
+        "exit": 0,
+        "elapsed_s": 28.438,
+        "samples": 205,
+        "peak_tree_private_bytes": 102416384,
+        "observed_tree_cpu_s": 4.7969,
+        "outcome": "Ran 49 tests in 11.195s\r\n\r\nOK",
+        "attempt_id": "68f1895ad3f344e5a7ba0029217a7bc3"
+      }
+    ],
+    "pre_change_interruptions": [
+      {
+        "at": "2026-11-27T23:00:05.241299+00:00",
+        "attempt": "58e3ab6a2a494587a498488b3df608fb",
+        "exit": 75,
+        "error": "running_guard_io_pressure",
+        "guard": {
+          "completed_samples": 3,
+          "worst_service_p95_ms": {
+            "http://127.0.0.1:9780/.well-known/chimera.json": 3.9479369297623634
+          }
+        }
+      },
+      {
+        "at": "2026-11-27T23:01:33.179053+00:00",
+        "attempt": "38409e45be1846bd8337aef2720261c9",
+        "exit": 75,
+        "error": "running_guard_io_pressure",
+        "guard": {
+          "completed_samples": 10,
+          "worst_service_p95_ms": {
+            "http://127.0.0.1:9780/.well-known/chimera.json": 5.046428646892309
+          }
+        }
+      }
+    ],
+    "local_dependency_fix": "The Windows Python 3.11.7 user site supplies Pillow. The local path uses the caller's normal site packages. The guest runs Python with -I. Both routes passed all 49 tests after the fix."
+  },
+  "windows_commit": {
+    "source": "GetPerformanceInfo",
+    "utc_start": "2026-11-27T23:01:05.069852+00:00",
+    "utc_end": "2026-11-27T23:03:05.087289+00:00",
+    "pct_min": 61.82928454855122,
+    "pct_max": 63.067592464545775,
+    "under_73": 41,
+    "count": 41,
+    "columns": [
+      "t_s",
+      "committed_bytes",
+      "limit_bytes",
+      "daemon_pid",
+      "kernel_peak_wset_bytes"
+    ],
+    "samples": [
+      [
+        0,
+        30485499904,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        3.031,
+        31045931008,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        6,
+        31030341632,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        9.031,
+        31030599680,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        12.031,
+        30982098944,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        15.016,
+        30976434176,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        18.016,
+        30975963136,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        21.031,
+        30940860416,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        24.031,
+        30947749888,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        27.031,
+        30947823616,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        30.016,
+        30666661888,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        33.031,
+        30605893632,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        36.031,
+        30568431616,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        39.031,
+        30564765696,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        42.031,
+        30492811264,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        45.031,
+        30492008448,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        48.016,
+        30495821824,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        51.016,
+        30488698880,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        54.047,
+        30450409472,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        57,
+        30436356096,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        60.031,
+        30474018816,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        63.031,
+        30640652288,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        66.047,
+        30594826240,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        69.016,
+        30594695168,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        72.031,
+        30587396096,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        75.016,
+        30586961920,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        78.031,
+        30583619584,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        81.031,
+        30578388992,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        84.047,
+        30600966144,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        87,
+        30578274304,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        90.094,
+        30534197248,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        93.016,
+        30577217536,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        96.031,
+        30690381824,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        99.031,
+        30682120192,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        102,
+        30678425600,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        105.031,
+        30709235712,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        108.016,
+        30670442496,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        111.016,
+        30661099520,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        114.031,
+        30663958528,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        117.031,
+        30663114752,
+        49226440704,
+        41808,
+        83042304
+      ],
+      [
+        120.016,
+        30714204160,
+        49226440704,
+        41808,
+        83042304
+      ]
+    ]
+  },
+  "transport": {
+    "sampled_utc": "2026-11-27T23:12:11.155764+00:00",
+    "nodes": {
+      "windows": {
+        "state": 200,
+        "node": "win-desktop",
+        "pid": 41808,
+        "version": "18.0.0",
+        "caps": {
+          "agent_hyper_bus": {
+            "sample_count": 878,
+            "evidence_source": "runtime_traffic"
+          },
+          "prometheus": {
+            "sample_count": 17,
+            "evidence_source": "runtime_traffic"
+          },
+          "blackbox": {
+            "sample_count": 3,
+            "evidence_source": "runtime_traffic"
+          },
+          "egress_membrane": {
+            "sample_count": 107,
+            "evidence_source": "runtime_traffic"
+          },
+          "ghost_bubble": {
+            "sample_count": 0,
+            "enabled": false
+          },
+          "browser_grid": {
+            "sample_count": 0
+          }
+        },
+        "peak_bytes": 83042304
+      },
+      "linux": {
+        "state": 200,
+        "node": "svhome",
+        "pid": 185045,
+        "version": "18.0.0",
+        "caps": {
+          "agent_hyper_bus": {
+            "sample_count": 12,
+            "evidence_source": "runtime_traffic"
+          },
+          "prometheus": {
+            "sample_count": 0
+          },
+          "blackbox": {
+            "sample_count": 2,
+            "evidence_source": "runtime_traffic"
+          },
+          "egress_membrane": {
+            "sample_count": 139,
+            "evidence_source": "runtime_traffic"
+          },
+          "ghost_bubble": {
+            "sample_count": 0,
+            "enabled": false
+          },
+          "browser_grid": {
+            "sample_count": 18,
+            "evidence_source": "runtime_traffic"
+          }
+        }
+      }
+    },
+    "linux_procfs": {
+      "epoch": 1795820689.740255,
+      "peak_kib": 78488,
+      "rss_kib": 72024
+    },
+    "egress": {
+      "utc": "2026-11-27T22:56:28.521989+00:00",
+      "apps": [
+        {
+          "app": "lavitak",
+          "proxy": 9781,
+          "status": 502,
+          "bytes": 121,
+          "cache": null
+        },
+        {
+          "app": "dgnl-web",
+          "proxy": 9791,
+          "status": 200,
+          "bytes": 184,
+          "cache": null
+        },
+        {
+          "app": "m365-hub",
+          "proxy": 9791,
+          "status": 200,
+          "bytes": 2025,
+          "cache": null
+        },
+        {
+          "app": "thu-vien-phap-ly-reader",
+          "proxy": 9791,
+          "status": 200,
+          "bytes": 2798,
+          "cache": null
+        },
+        {
+          "app": "office-dashboard",
+          "proxy": 9781,
+          "port": 8463,
+          "status": 200,
+          "ca": true,
+          "bytes": 2659
+        }
+      ]
+    },
+    "office": {
+      "dispatcher": true,
+      "dashboard": true,
+      "children": 0
+    },
+    "soft_priority": "Windows test process changed from NORMAL (32), I/O priority 2, to BELOW_NORMAL (16384), I/O priority 1 at t=14.45s. Affinity was 0..11 in all 83 samples. Details in preceding receipt."
+  },
+  "radar_os_memory": {
+    "at_epoch": 1795820689.740255,
+    "measured_pid": 4164938,
+    "values_kib": {
+      "Rss": 1124320,
+      "Pss": 1108486,
+      "Private_Dirty": 1049168,
+      "Anonymous": 1049168,
+      "Swap": 38012
+    },
+    "groups": {
+      "file": {
+        "maps": 1054,
+        "Size": 254844,
+        "Rss": 81128,
+        "Private_Dirty": 5984,
+        "Swap": 600
+      },
+      "anonymous": {
+        "maps": 185,
+        "Size": 3119708,
+        "Rss": 1004228,
+        "Private_Dirty": 1004228,
+        "Swap": 34944
+      },
+      "heap": {
+        "maps": 1,
+        "Size": 41892,
+        "Rss": 38940,
+        "Private_Dirty": 38940,
+        "Swap": 2404
+      },
+      "kernel_special": {
+        "maps": 5,
+        "Size": 168,
+        "Rss": 24,
+        "Private_Dirty": 16,
+        "Swap": 64
+      }
+    },
+    "allocation_stack": null
+  },
+  "windows_orphan_provenance": {
+    "attributable_production_private_savings_mib": 3036.856,
+    "isolated_workers_mib": 788.914,
+    "baseline_playwright_or_relay_termination_at": null,
+    "event_provider_result": [
+      {
+        "log": "Security",
+        "reason": "To access the 'Security' log start PowerShell with elevated user rights.  Error: Attempted to perform an unauthorized operation."
+      },
+      {
+        "log": "Microsoft-Windows-Sysmon/Operational",
+        "reason": "There is not an event log on the localhost computer that matches \"Microsoft-Windows-Sysmon/Operational\"."
+      }
+    ],
+    "scope": "The historical amounts for chromium-1140 and ch-relay.exe in the request were not added to the production figure."
+  },
+  "windows_print_ui": {
+    "files": [
+      "check_dashboard_ui.py",
+      "check_scan_ui.py"
+    ],
+    "admin_endpoint": "127.0.0.1:8766",
+    "fixture_dependency_trace": [
+      [
+        "scan_handover",
+        "import pywintypes"
+      ],
+      [
+        "scan_handover",
+        "import win32api"
+      ],
+      [
+        "scan_handover",
+        "import win32con"
+      ],
+      [
+        "scan_handover",
+        "import win32file"
+      ],
+      [
+        "scan_handover",
+        "import win32security as sec"
+      ],
+      [
+        "office_policy",
+        "import msvcrt"
+      ],
+      [
+        "office_fleet",
+        "import win32print"
+      ],
+      [
+        "office_service",
+        "import msvcrt"
+      ],
+      [
+        "office_observe",
+        "import pywintypes"
+      ],
+      [
+        "office_observe",
+        "import win32evtlog as ev"
+      ],
+      [
+        "office_transport",
+        "from ctypes import wintypes"
+      ],
+      [
+        "office_transport",
+        "import win32con as wc"
+      ],
+      [
+        "office_transport",
+        "import win32gui"
+      ],
+      [
+        "office_transport",
+        "import win32print"
+      ],
+      [
+        "print_receipt",
+        "import win32api"
+      ],
+      [
+        "print_receipt",
+        "import win32event"
+      ]
+    ],
+    "headless_default_migrated": false
+  },
+  "user_actions": {
+    "hooks": {
+      "utc": "2026-11-27T23:16:59.769582+00:00",
+      "app_version": "26.1120.6357.0",
+      "method": "hooks/list",
+      "hooks": [
+        {
+          "eventName": "preToolUse",
+          "trustStatus": "untrusted",
+          "enabled": true,
+          "source": "user"
+        },
+        {
+          "eventName": "postToolUse",
+          "trustStatus": "untrusted",
+          "enabled": true,
+          "source": "user"
+        }
+      ],
+      "binary_sha256": "11149bf3c0e0c2610721f3924af2bdede8776814bfaad913148d9e4fbabbfd45",
+      "result_keys": [
+        "data"
+      ]
+    },
+    "desktop_review": "Settings > Hooks",
+    "official_source": "https://learn.chatgpt.com/docs/hooks",
+    "websk_origin": {
+      "websk_origin_listeners": 0,
+      "utc": "2026-11-27T23:17:00.0913808Z"
+    },
+    "launcher_help_verified": "python -B -m engine.server --help",
+    "previous_background_start_review": "blocked by policy"
+  },
+  "pending_vi": [
+    "Origin lavitak trên 127.0.0.1:8780 và phê duyệt hai hook trong Codex.",
+    "Triển khai SDK định tuyến peer và Egress streaming, cùng cửa sổ đo 10 phút để quy bộ nhớ RADAR về dòng cấp phát.",
+    "Đích thu hồi 3,5 GB có quy nguyên nhân. Lượt Colab duy nhất đã cấp T4 khi yêu cầu L4.",
+    "Giữ toàn bộ listener và phiên PHANTOM khi Python nghỉ trên svhome, rồi mới chuyển dịch vụ và bắt đầu theo dõi 24 giờ."
+  ]
+}

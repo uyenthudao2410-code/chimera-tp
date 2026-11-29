@@ -1,0 +1,462 @@
+{
+  "project": "CHIMERA-TP",
+  "stage": "Wave 3 Linux listener and stream maintenance",
+  "status": "shadow",
+  "repository": "E:/DEV/chimera-tp",
+  "base_head": "1496edeaeaa6",
+  "working_tree_hashes": {
+    "native/chimera_core/c_linux/chimera_spine.c": {
+      "sha256": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+      "bytes": 30309
+    },
+    "tests/test_linux_spine_streams.py": {
+      "sha256": "b13b3a7a043faee33adf45ba9bd694091ba914798e19d5a75b3753ed7a2525b7",
+      "bytes": 11100
+    },
+    "scripts/measure_linux_spine_phantom.py": {
+      "sha256": "f5800168bc4aa0f885cad1239381437ff96e3dc365310eb93799100caae318cb",
+      "bytes": 14101
+    },
+    "scripts/measure_linux_listener_activation.py": {
+      "sha256": "fff20487ccee04d53c2ef2c7c2d140bf55214df167d6aac5ad7d2c42f3991959",
+      "bytes": 5285
+    },
+    "scripts/linux_rss_replay.py": {
+      "sha256": "aa7ac1e0eda85f04a8fec599a08f61e6e4dadfaed1bfb190a134617860706672",
+      "bytes": 12704
+    },
+    "tests/test_listener_activation.py": {
+      "sha256": "b8cc25117a0b57f64960c8c6dfab208de8ab8a2b81303f62a6f20393457f0676",
+      "bytes": 12158
+    }
+  },
+  "execution": {
+    "node": "svhome",
+    "cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-yi42vh82",
+    "tree": "2b115ab7909d5b8e085b2bac3288e1e900a7c22fd44a242a73899eecaea21915",
+    "native": "64e250008d7ed1884b1225607866179c1d38cb24deb62b6d3e343a0f895b53e2",
+    "cc": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "test_sources": {
+      "tests/test_linux_spine_streams.py": "b13b3a7a043faee33adf45ba9bd694091ba914798e19d5a75b3753ed7a2525b7",
+      "tests/test_listener_activation.py": "b8cc25117a0b57f64960c8c6dfab208de8ab8a2b81303f62a6f20393457f0676",
+      "scripts/measure_linux_listener_activation.py": "fff20487ccee04d53c2ef2c7c2d140bf55214df167d6aac5ad7d2c42f3991959",
+      "native/chimera_core/c_linux/chimera_spine.c": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83"
+    },
+    "attempt_id": "474eaf56c79d4ad5a9ab4accfe3d0d61",
+    "input_sha256": "b28cd9eb45e76462aa5d6a0dd256a3aeab0138be27c8144376189237588e9b24",
+    "ssh_route": "phantom_ssh",
+    "exit_code": 0
+  },
+  "compiler_command": [
+    "cc",
+    "-std=c11",
+    "-O2",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-pthread",
+    "native/chimera_core/c_linux/chimera_spine.c",
+    "-o",
+    "<private>/spine"
+  ],
+  "regression_history": [
+    {
+      "job": "f390efac7ff44a13bb6117636e7979e3",
+      "snapshot": "bf7648d7f903cd1abb887843730a21819b04618c836111a27ae3241a9bddeac2",
+      "exit": 1,
+      "cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-m07rcop_",
+      "cc": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "python": "3.14.4",
+      "source": "1760c063be39ef1a97212432956ac5fd535c1994112ab46ad0a3faa8d797b671",
+      "suite": "98b7a4d782efcb23534f2cddb21b81f2174c491357fd81b2658d4844ea45e0f2",
+      "summary": [
+        "Ran 5 tests in 4.251s",
+        "FAILED (failures=2, errors=3)"
+      ]
+    },
+    {
+      "job": "24f16532a7ca477b87e4fc09ae6b9425",
+      "snapshot": "e8db5690e6b497b71ee30b38bcfafb6f1ff59cb5bbf8282ed288561ee047c9b0",
+      "exit": 1,
+      "cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-r48tah7w",
+      "cc": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "python": "3.14.4",
+      "source": "3729d0e6ae32111622ff95807f774d738b4b5ca72c39deadd8dc8d0326cc1946",
+      "suite": "b13b3a7a043faee33adf45ba9bd694091ba914798e19d5a75b3753ed7a2525b7",
+      "summary": [
+        "Ran 6 tests in 7.774s",
+        "FAILED (errors=2)"
+      ]
+    },
+    {
+      "job": "508c25fd5d674d7e919b2c8a74f29db9",
+      "snapshot": "40bde0bf3e1cb3f180e707bdc0d9a7c6e320b867d00799e4291c88e4375495c8",
+      "exit": 0,
+      "cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-4lmb862z",
+      "cc": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "python": "3.14.4",
+      "source": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+      "suite": "b13b3a7a043faee33adf45ba9bd694091ba914798e19d5a75b3753ed7a2525b7",
+      "summary": [
+        "Ran 6 tests in 3.494s",
+        "OK"
+      ]
+    }
+  ],
+  "test_suites": [
+    {
+      "command": [
+        "tests/test_listener_activation.py",
+        "-v"
+      ],
+      "exit": 0,
+      "results": [
+        "test_idle_native_process_exits_on_maintenance_signal (__main__.ListenerActivationTest.test_idle_native_process_exits_on_maintenance_signal) ... ok",
+        "test_invalid_inherited_udp_endpoints_fail_before_waiting_for_traffic (__main__.ListenerActivationTest.test_invalid_inherited_udp_endpoints_fail_before_waiting_for_traffic) ... ok",
+        "test_tcp_and_udp_cold_start_preserve_peers_and_queued_data (__main__.ListenerActivationTest.test_tcp_and_udp_cold_start_preserve_peers_and_queued_data) ... ok",
+        "Ran 3 tests in 8.077s",
+        "OK"
+      ],
+      "observations": [
+        {
+          "first": "udp",
+          "captured": 13,
+          "cold_kib": 1888,
+          "active_kib": 56760,
+          "first_response_ms": 1376
+        },
+        {
+          "first": "egress",
+          "captured": 13,
+          "cold_kib": 1888,
+          "active_kib": 56952,
+          "first_response_ms": 725.5
+        }
+      ]
+    },
+    {
+      "command": [
+        "tests/test_linux_spine_streams.py",
+        "-v"
+      ],
+      "exit": 0,
+      "results": [
+        "test_busy_sleep_reports_the_actual_worker_state (__main__.NativeStreamTests.test_busy_sleep_reports_the_actual_worker_state) ... ok",
+        "test_duplex_with_a_slow_response_reader (__main__.NativeStreamTests.test_duplex_with_a_slow_response_reader) ... ok",
+        "test_maintenance_drains_open_requests_for_http_and_sigterm (__main__.NativeStreamTests.test_maintenance_drains_open_requests_for_http_and_sigterm) ... ok",
+        "test_maintenance_ignores_an_unfinished_request_header (__main__.NativeStreamTests.test_maintenance_ignores_an_unfinished_request_header) ... ok",
+        "test_peer_fin_keeps_the_upload_half_open (__main__.NativeStreamTests.test_peer_fin_keeps_the_upload_half_open) ... ok",
+        "test_spawned_backend_does_not_inherit_the_front_listener (__main__.NativeStreamTests.test_spawned_backend_does_not_inherit_the_front_listener) ... ok",
+        "Ran 6 tests in 3.659s",
+        "OK"
+      ],
+      "observations": []
+    }
+  ],
+  "listener_ab": {
+    "command": [
+      "scripts/measure_linux_listener_activation.py"
+    ],
+    "exit": 0,
+    "bytecode_preparation": "none; fresh source tree and PYTHONDONTWRITEBYTECODE=1",
+    "source_sha256": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+    "binary_sha256": "b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530",
+    "compiler": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "python": "3.14.4",
+    "rows": [
+      {
+        "mode": "python",
+        "idle_kib": 55052,
+        "median_serving_kib": 57028,
+        "first_ms": 8.673,
+        "warm_median_ms": 3.292,
+        "warm_max_ms": 44.929,
+        "requests": 15,
+        "peer_status": [
+          403,
+          200
+        ]
+      },
+      {
+        "mode": "native",
+        "idle_kib": 1888,
+        "median_serving_kib": 57144,
+        "first_ms": 720.099,
+        "warm_median_ms": 3.292,
+        "warm_max_ms": 41.274,
+        "requests": 15,
+        "peer_status": [
+          403,
+          200
+        ]
+      },
+      {
+        "mode": "native",
+        "idle_kib": 1888,
+        "median_serving_kib": 57068,
+        "first_ms": 754.258,
+        "warm_median_ms": 3.474,
+        "warm_max_ms": 42.88,
+        "requests": 15,
+        "peer_status": [
+          403,
+          200
+        ]
+      },
+      {
+        "mode": "python",
+        "idle_kib": 55080,
+        "median_serving_kib": 57056,
+        "first_ms": 5.424,
+        "warm_median_ms": 3.345,
+        "warm_max_ms": 27.49,
+        "requests": 15,
+        "peer_status": [
+          403,
+          200
+        ]
+      }
+    ]
+  },
+  "cross_host_probe": {
+    "command": "python -B scripts/measure_linux_spine_phantom.py",
+    "trials": [
+      {
+        "peer": "svhome",
+        "production_pid": 185045,
+        "egress_bridge": 9791,
+        "mode": "PHANTOM_5MS_DIRECT",
+        "rtt_ms": [
+          4.88,
+          5.15
+        ],
+        "client_received": {
+          "bytes": 262144,
+          "sha256": "2312394bd99545d9de131c24efb781e765ac1aec243f2ed9347597a793a415e9"
+        },
+        "job": "178524bbbee84a95b448972932c69c71",
+        "route": "phantom_ssh",
+        "input": "c6ddf8378782468edc5a00ca33947873c9cd1e5451c8ee83d7d3a55b60f4ad32",
+        "exit": 0,
+        "worker": {
+          "source": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+          "binary": "b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530",
+          "pid": 198780,
+          "before_kib": {
+            "PPid": 198763,
+            "VmHWM": 2184,
+            "VmRSS": 2184
+          },
+          "active_kib": {
+            "spine": {
+              "PPid": 198763,
+              "VmHWM": 2404,
+              "VmRSS": 2404
+            },
+            "backend": {
+              "PPid": 198780,
+              "VmHWM": 27068,
+              "VmRSS": 27068
+            }
+          },
+          "service_exit": 0,
+          "while_draining": {
+            "alive_s": 1.8006958425976336
+          },
+          "new_connections_refused": true,
+          "received": {
+            "bytes": 262144,
+            "sha256": "2312394bd99545d9de131c24efb781e765ac1aec243f2ed9347597a793a415e9"
+          }
+        }
+      },
+      {
+        "peer": "svhome",
+        "production_pid": 185045,
+        "egress_bridge": 9791,
+        "mode": "PHANTOM_5MS_DIRECT",
+        "rtt_ms": [
+          5.57,
+          5.54
+        ],
+        "client_received": {
+          "bytes": 262144,
+          "sha256": "2312394bd99545d9de131c24efb781e765ac1aec243f2ed9347597a793a415e9"
+        },
+        "job": "59a45117a8474e9e89002e4a6b63ba80",
+        "route": "phantom_ssh",
+        "input": "b03ed5195d2af5ef0cd6dc302b4cbb7c03ebee15cf378eab925a0ebade8945fc",
+        "exit": 0,
+        "worker": {
+          "source": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+          "binary": "b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530",
+          "pid": 198982,
+          "before_kib": {
+            "PPid": 198971,
+            "VmHWM": 2188,
+            "VmRSS": 2188
+          },
+          "active_kib": {
+            "spine": {
+              "PPid": 198971,
+              "VmHWM": 2408,
+              "VmRSS": 2408
+            },
+            "backend": {
+              "PPid": 198982,
+              "VmHWM": 27076,
+              "VmRSS": 27076
+            }
+          },
+          "service_exit": 0,
+          "while_draining": {
+            "alive_s": 1.8007868072018027
+          },
+          "new_connections_refused": true,
+          "received": {
+            "bytes": 262144,
+            "sha256": "2312394bd99545d9de131c24efb781e765ac1aec243f2ed9347597a793a415e9"
+          }
+        }
+      }
+    ]
+  },
+  "cold_profile": {
+    "job": "5bf26b18212e45b2a34b1bd9a106307a",
+    "snapshot": "313081bd2b7abf2cfc1cbcd1349803eb8b2a9687a2af1abbb90422d4a2bfdbe4",
+    "exit": 0,
+    "rows": [
+      {
+        "cache": "uncompiled",
+        "profiled": false,
+        "milestones_ms": {
+          "imports": 586.467,
+          "config": 586.795,
+          "constructed": 612.756,
+          "started": 633.4,
+          "fresh_beacon": 654.766
+        },
+        "hwm_kib": 53984
+      },
+      {
+        "cache": "uncompiled",
+        "profiled": true,
+        "milestones_ms": {
+          "imports": 675.176,
+          "config": 675.701,
+          "constructed": 717.768,
+          "started": 749.916,
+          "fresh_beacon": 756.169
+        },
+        "hwm_kib": 56816,
+        "highest_self_ms": [
+          [
+            "builtin:0:<built-in method builtins.compile>",
+            61,
+            523,
+            523
+          ],
+          [
+            "builtin:0:<built-in method builtins.exec>",
+            146,
+            17,
+            604.5
+          ],
+          [
+            "builtin:0:<built-in method gc.collect>",
+            1,
+            13.4,
+            13.4
+          ],
+          [
+            "chimera_tp/gf256.py:49:<genexpr>",
+            65278,
+            9.5,
+            9.5
+          ]
+        ]
+      },
+      {
+        "cache": "uncompiled",
+        "profiled": false,
+        "milestones_ms": {
+          "imports": 625.201,
+          "config": 625.509,
+          "constructed": 651.85,
+          "started": 672.839,
+          "fresh_beacon": 678.565
+        },
+        "hwm_kib": 54192
+      },
+      {
+        "cache": "compiled",
+        "profiled": false,
+        "milestones_ms": {
+          "imports": 125.641,
+          "config": 126.043,
+          "constructed": 136.598,
+          "started": 157.053,
+          "fresh_beacon": 162.765
+        },
+        "hwm_kib": 41936
+      },
+      {
+        "cache": "compiled",
+        "profiled": true,
+        "milestones_ms": {
+          "imports": 206.123,
+          "config": 206.56,
+          "constructed": 221.285,
+          "started": 248.553,
+          "fresh_beacon": 255.183
+        },
+        "hwm_kib": 45384,
+        "highest_self_ms": [
+          [
+            "builtin:0:<built-in method marshal.loads>",
+            114,
+            28.4,
+            28.4
+          ],
+          [
+            "builtin:0:<built-in method builtins.exec>",
+            146,
+            18.2,
+            207.3
+          ],
+          [
+            "builtin:0:<built-in method gc.collect>",
+            1,
+            11.1,
+            11.1
+          ],
+          [
+            "chimera_tp/gf256.py:49:<genexpr>",
+            65278,
+            10.1,
+            10.1
+          ]
+        ]
+      },
+      {
+        "cache": "compiled",
+        "profiled": false,
+        "milestones_ms": {
+          "imports": 131.148,
+          "config": 131.537,
+          "constructed": 145.602,
+          "started": 168.989,
+          "fresh_beacon": 174.756
+        },
+        "hwm_kib": 41936
+      }
+    ]
+  },
+  "production": {
+    "observed_daemon_pid": 185045,
+    "linux_service_switched": false,
+    "post_cutover_24h_started": false,
+    "windows_native_switched": false
+  },
+  "interpretation_vi": "Hai phép truyền liên máy kiểm tra việc giữ request đang gửi khi dừng relay C11. Bài A/B kích hoạt listener sử dụng daemon Chimera đầy đủ trong bản sao riêng. Quyền sở hữu phiên PHANTOM đã thiết lập qua một lần chuyển dịch vụ production còn phải xác minh."
+}

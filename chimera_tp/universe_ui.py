@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import zlib
 
 UNIVERSE_DASHBOARD_HTML = r"""<!doctype html>
@@ -464,7 +465,20 @@ def _deflate_raw_b64(text: str, strip_indent: bool = False) -> str:
     return base64.b64encode(comp.compress(text.encode("utf-8")) + comp.flush()).decode("ascii")
 
 
-_RAW_DEFLATE_B64 = _deflate_raw_b64(UNIVERSE_DASHBOARD_HTML, strip_indent=True)
+def _packed_template(html: str) -> str:
+    # Standalone source loads and edits to the template still work with stdlib alone.
+    if __package__:
+        try:
+            from . import _dashboard_deflate as cached
+        except ImportError:
+            pass
+        else:
+            if hashlib.sha256(html.encode("utf-8")).hexdigest() == cached.SOURCE_SHA256:
+                return cached.RAW_DEFLATE_B64
+    return _deflate_raw_b64(html, strip_indent=True)
+
+
+_RAW_DEFLATE_B64 = _packed_template(UNIVERSE_DASHBOARD_HTML)
 
 
 def build_kolmogorov_packed_html(init_state_json: str = "null", etag_json: str = '""') -> bytes:

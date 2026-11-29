@@ -78,11 +78,18 @@ def _verify(result, request):
         total += len(snapshot.artifact_bytes(item, ARTIFACT_LIMIT - total))
 
 
+def _expected_route(peer, requested):
+    if requested is None and sys.platform == "win32" and peer == "svhome":
+        return "phantom_ssh"
+    return requested
+
+
 def _dispatch(peer, package, request, wire):
     from .work_admission import peer_ssh_route
 
     ssh, route = peer_ssh_route(peer)
-    expected = request.get("expected_ssh_route")
+    # Also apply the host policy to frozen outbox entries created before the default changed.
+    expected = _expected_route(peer, request.get("expected_ssh_route"))
     if expected is not None and route != expected:
         return {"ok": False, "protocol": PROTOCOL, "state": "deferred",
                 "error": "placement_ssh_route_changed", "expected_ssh_route": expected,
@@ -251,6 +258,7 @@ def submit(command, *, cwd=None, peer="svhome", target="svhome", remote_root="/h
                    "require_io_limit": bool(require_io_limit),
                    "artifacts": names}
 
+        expected_ssh_route = _expected_route(peer, expected_ssh_route)
         if expected_ssh_route is not None:
             request["expected_ssh_route"] = expected_ssh_route
         if admission_policy:
@@ -275,7 +283,7 @@ def configure(parser: argparse.ArgumentParser):
     parser.add_argument("--cwd", type=Path, default=Path.cwd(), help="Workspace whose current files are inputs")
     parser.add_argument("--peer", default="svhome", help="Configured SSH host")
     parser.add_argument("--target", choices=("svhome", "local"), default="svhome",
-                        help="Use the guarded SSH peer (default) or run in a private snapshot on Windows")
+                        help="Use the guarded peer (Windows to svhome requires PHANTOM) or a private local snapshot")
     parser.add_argument("--reuse", metavar="ENVIRONMENT_ID",
                         help="Declare repeatable work and identify all external tools, dependencies and data")
     parser.add_argument("--artifact", action="append", default=[], help="Return a workspace-relative output file")

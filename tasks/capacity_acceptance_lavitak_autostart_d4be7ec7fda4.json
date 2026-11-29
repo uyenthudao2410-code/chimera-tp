@@ -1,0 +1,463 @@
+{
+  "schema": 1,
+  "observed_utc": "2026-11-28T05:33:55.607245+00:00",
+  "full_capacity_verified": false,
+  "package_version": "18.0.0",
+  "worktree_base": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+  "previous": {
+    "file": "tasks/capacity_acceptance_primer_992a1417ba8c.json",
+    "sha256": "d60aa27a5e61aa9164ac6c09b084cf9f43f089597c2d1628e3c00dabf34fb760"
+  },
+  "native_previous": {
+    "file": "tasks/capacity_acceptance_negotiated_1fffd94fefe8.json",
+    "sha256": "de16efcd7bd19bb6a2d95c5ba48241e5fef1fc70ebb6919afc33d124064be096"
+  },
+  "lavitak": {
+    "requested": "Start at user logon on loopback and recover from application failure, with rollback.",
+    "before": {
+      "utc": "2026-11-28T12:18:23.6772643+07:00",
+      "existing_tasks": 0,
+      "existing_loopback_8780": false
+    },
+    "files": [
+      {
+        "file": "E:\\DEV\\webSK\\engine\\windows_service.py",
+        "sha256": "4e263ff9266ebda9a9efe8065a60b575ff0e3dad1f7e30ac6230ff56c0a5174e"
+      },
+      {
+        "file": "E:\\DEV\\webSK\\tests\\test_windows_service.py",
+        "sha256": "e964bdd2cd00cc3e31d89e0ac38ffd2fe6eb114112ff9e0e02e9f9a62a3f4cf3"
+      },
+      {
+        "file": "E:\\DEV\\webSK\\engine\\server.py",
+        "sha256": "311fc8eaed06b4f5225919cbaeaaa89e9312578c08a82e612d6d4d14753f16b3"
+      }
+    ],
+    "task": {
+      "name": "LavitakLoopback8780",
+      "xml": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.3\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <RegistrationInfo>\r\n    <Description>Lavitak local HTTP application on 127.0.0.1:8780. Runs as the signed-in user. Managed for the webSK workspace.</Description>\r\n    <URI>\\LavitakLoopback8780</URI>\r\n  </RegistrationInfo>\r\n  <Principals>\r\n    <Principal id=\"Author\">\r\n      <UserId>S-1-5-21-3701392583-1527660463-1969581198-1001</UserId>\r\n      <LogonType>InteractiveToken</LogonType>\r\n    </Principal>\r\n  </Principals>\r\n  <Settings>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n    <RestartOnFailure>\r\n      <Count>5</Count>\r\n      <Interval>PT1M</Interval>\r\n    </RestartOnFailure>\r\n    <StartWhenAvailable>true</StartWhenAvailable>\r\n    <IdleSettings>\r\n      <Duration>PT10M</Duration>\r\n      <WaitTimeout>PT1H</WaitTimeout>\r\n      <StopOnIdleEnd>true</StopOnIdleEnd>\r\n      <RestartOnIdle>false</RestartOnIdle>\r\n    </IdleSettings>\r\n    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\r\n  </Settings>\r\n  <Triggers>\r\n    <LogonTrigger>\r\n      <UserId>DESKTOP-63643J4\\Admin</UserId>\r\n    </LogonTrigger>\r\n  </Triggers>\r\n  <Actions Context=\"Author\">\r\n    <Exec>\r\n      <Command>C:\\Program Files\\Python311\\pythonw.exe</Command>\r\n      <Arguments>-I -B -S \"E:\\DEV\\webSK\\engine\\windows_service.py\"</Arguments>\r\n      <WorkingDirectory>E:\\DEV\\webSK</WorkingDirectory>\r\n    </Exec>\r\n  </Actions>\r\n</Task>",
+      "production_launch": "interactive user logon; ordinary token; unconditional runtime; single instance; current instance was started on demand",
+      "supervisor_cmd": "pythonw.exe -I -B -S E:\\DEV\\webSK\\engine\\windows_service.py",
+      "child_cmd": "python.exe -u -m engine.server --host 127.0.0.1 --port 8780",
+      "recovery": "Relaunch the child on a nonzero exit. Delay starts at 2 seconds, doubles up to 60 seconds and resets after 60 seconds of stable running. Clean exit ends the supervisor.",
+      "log": "%LOCALAPPDATA%\\Lavitak\\loopback.log",
+      "interactive_logoff_tested": false
+    },
+    "first_background_attempt": {
+      "kind": "pythonw -m engine.server",
+      "result": "Task was running but had no loopback listener during the startup deadline."
+    },
+    "interim_powershell": {
+      "local_peer_200": true,
+      "supervisor_private_bytes": 65269760,
+      "clone_on_demand_scheduler_only": {
+        "outcome": "One real exit 17 was observed, no second launch within 103 seconds.",
+        "exit": 1
+      }
+    },
+    "windows_unit": {
+      "entry": "python -B -m unittest discover -s tests -p test_windows_service.py -v",
+      "exit": 0,
+      "tests": 1,
+      "elapsed_s": 2.335
+    },
+    "final_before_recovery": {
+      "utc": "2026-11-28T05:31:19.016304+00:00",
+      "node": "win-desktop",
+      "service": "lavitak-engine",
+      "local_http": 200,
+      "online": true,
+      "bind": "127.0.0.1",
+      "pid": 37036,
+      "started": 1795843859.134313,
+      "exe": "C:\\Program Files\\Python311\\python.exe",
+      "argv": [
+        "-u",
+        "-m",
+        "engine.server",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8780"
+      ],
+      "cwd": "E:\\DEV\\webSK",
+      "parent": {
+        "pid": 25852,
+        "name": "pythonw.exe",
+        "private": 7884800
+      },
+      "child_private": 18923520,
+      "peer": {
+        "route": "phantom_ssh",
+        "http": 200,
+        "service": "lavitak-engine",
+        "port": 8780,
+        "ok": true,
+        "chimera_online": true,
+        "utc": "2026-11-28T05:31:19.474808+00:00"
+      }
+    },
+    "actual_recovery": {
+      "test_started_utc": "2026-11-28T05:31:47.322498+00:00",
+      "recovered_utc": "2026-11-28T05:31:50.523196+00:00",
+      "idle_checks": 3,
+      "previous_pid": 37036,
+      "nonzero_exit": 15,
+      "recovered_pid": 77140,
+      "supervisor_pid": 25852,
+      "http": 200,
+      "service": "lavitak-engine",
+      "chimera_online": true,
+      "seconds_to_health": 3.187,
+      "health_attempts": 2,
+      "actual_retry_log_verified": true
+    },
+    "after_recovery": {
+      "utc": "2026-11-28T05:33:07.620468+00:00",
+      "node": "win-desktop",
+      "service": "lavitak-engine",
+      "local_http": 200,
+      "online": true,
+      "bind": "127.0.0.1",
+      "pid": 77140,
+      "started": 1795843909.331302,
+      "exe": "C:\\Program Files\\Python311\\python.exe",
+      "argv": [
+        "-u",
+        "-m",
+        "engine.server",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8780"
+      ],
+      "cwd": "E:\\DEV\\webSK",
+      "parent": {
+        "pid": 25852,
+        "name": "pythonw.exe",
+        "private": 7782400
+      },
+      "child_private": 18817024,
+      "peer": {
+        "route": "phantom_ssh",
+        "http": 200,
+        "service": "lavitak-engine",
+        "port": 8780,
+        "ok": true,
+        "chimera_online": true,
+        "utc": "2026-11-28T05:33:08.120353+00:00"
+      }
+    },
+    "verified_both_ends": true,
+    "rollback": {
+      "file": "E:\\DEV\\chimera-tp\\tasks\\rollback_lavitak_loopback_8780.ps1",
+      "sha256": "fec1354f48a7566c0d965ae21c97e1cfbaecd463ec6c96d5918b3a2785538766",
+      "syntax_tested": true,
+      "what_if_observed": "What if: Performing the operation \"Return port 8780 to the foreground application and remove its logon task\" on target \"LavitakLoopback8780\".\r\n{\"TaskName\":\"LavitakLoopback8780\",\"State\":4}",
+      "production_rollback_executed": false
+    }
+  },
+  "native_private": {
+    "scope": "Readiness notification on established loopback TCP sockets in the native idle poll set. Data, FIN and SO_ERROR stay owned by the application. Live stream metadata and its reliable-transport queues still require a supervisor before production deployment.",
+    "production_promoted": false,
+    "soak_24h_started": false,
+    "ok": true,
+    "state": "completed",
+    "error": null,
+    "attempt_id": "fc6d8a1ffc20408f8e3b0b885d6048dc",
+    "snapshot": "9fc309ade6bdbbb6adfabd1913b942fb2640de169aaf52c5a93a49ea3d07987f",
+    "ssh_route": "phantom_ssh",
+    "sync": {
+      "digest": "9fc309ade6bdbbb6adfabd1913b942fb2640de169aaf52c5a93a49ea3d07987f",
+      "files": 6,
+      "bytes": 76686,
+      "cwd": "."
+    },
+    "runtime_guard": {
+      "completed_samples": 8,
+      "worst_service_p95_ms": {
+        "http://127.0.0.1:9780/.well-known/chimera.json": 5.866431165486574,
+        "http://127.0.0.1:8787/api/health": 12.371757067739964,
+        "http://127.0.0.1:12504/readyz": 13.637395109981298
+      }
+    },
+    "exit_code": 0,
+    "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-1lpu2_ml",
+    "source_hashes": {
+      "native/chimera_core/c_linux/chimera_spine.c": "0e0c7611ca3433a6258cb87c897bac301b6077937972ead9222a86ab30c51c67",
+      "native/chimera_core/c_linux/phantom_idle.c": "83582b886a3a7dd7ac7c2cc5737dd170b3fdd73339197690689ecb027fcc26ed",
+      "native/chimera_core/c_linux/phantom_idle.h": "c28110e7dcc60225059c712ba079dcb74fb2d54bd5ebd307b90ea20e121a5bd8",
+      "tests/test_linux_spine_idle.py": "3d84fffed3a3af54f04c9f9032021bc88e55b8d718716d5f81331295389ef700",
+      "tests/test_listener_activation.py": "857988539751351f5fe90c6e81aa7b058127941f723066a4209d7cd363d91e73"
+    },
+    "qa": {
+      "node": "svhome",
+      "pid": 291995,
+      "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+      "serving_root": "/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99",
+      "workspace": "/mnt/chimera-dev/.chimera-jobs-1000/job-1lpu2_ml",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "cases": [
+        "test_invalid_state_and_unconnected_descriptor_are_rejected",
+        "test_invalid_stream_descriptors_do_not_enter_idle",
+        "test_ready_service_takes_priority_and_preserves_simultaneous_ping",
+        "test_reserved_counter_range_hands_back_before_reuse",
+        "test_two_established_loopback_streams_remain_usable_after_handoff",
+        "test_unknown_or_unauthenticated_packets_cannot_echo_or_wake",
+        "test_wakes_on_each_managed_listener_and_leaves_the_request_for_its_owner",
+        "test_watch_requires_owned_valid_service_listeners",
+        "test_wire_modes_keep_peer_alive_and_leave_first_work_datagram_queued"
+      ],
+      "cc": "15.2.0",
+      "build": [
+        {
+          "name": "spine-listeners",
+          "exit": 0,
+          "bytes": 41608,
+          "sha256": "0b78f583f3bee803c07280fd4971ef29fac0e4558de511cec670b873fb4bb0ff",
+          "arguments": [
+            "-std=c11",
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pthread",
+            "./native/chimera_core/c_linux/chimera_spine.c",
+            "-o",
+            "./spine-listeners"
+          ]
+        },
+        {
+          "name": "spine-idle",
+          "exit": 0,
+          "bytes": 47008,
+          "sha256": "d4be7ec7fda4976017e2268b318498fc0d3ee2d4995350e99791e414b5df67ad",
+          "arguments": [
+            "-std=c11",
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pthread",
+            "-DCHIMERA_PHANTOM_IDLE",
+            "-I",
+            "/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include",
+            "-I",
+            "/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include/x86_64-linux-gnu",
+            "./native/chimera_core/c_linux/chimera_spine.c",
+            "./native/chimera_core/c_linux/phantom_idle.c",
+            "-l:libcrypto.so.3",
+            "-o",
+            "./spine-idle"
+          ]
+        }
+      ]
+    }
+  },
+  "integrity": {
+    "retained_archive": {
+      "file": "E:\\DEV\\chimera-tp\\tasks\\omega_spine_retained_ba3c472f1b3b.zip",
+      "sha256": "ba3c472f1b3b3f650cade2fb64a1a0c3b1ca019fc0836cf52337f1d997c32c0a"
+    },
+    "compared_retained_hashes": {
+      "chimera_tp/omega_spine/guard_evolver.py": "f397410842cd5b106746d23d0d50026b51ac57213bd96b0047414d7fbe700418",
+      "chimera_tp/omega_spine/hook_router.py": "24645d45fb23f20ca1bd41c69886416ed8ab78832320b2b42fd2830e0f4eb22c",
+      "chimera_tp/omega_spine/iron_cage.py": "816f22520c13dbebd099a307486a27ff005403611f2e85ea639ed9747bf11ca7",
+      "chimera_tp/omega_spine/streamable_mcp.py": "a0c456cd059bd99e70de865dfae099fd322cfeb0f03c1ef1a5d0266874500e3c"
+    },
+    "matches_on_both_nodes": true,
+    "compared_with_staged_sdk": 8,
+    "drift": {
+      "win-desktop": [
+        "chimera_tp/dashboard.py"
+      ],
+      "svhome": [
+        "chimera_tp/dashboard.py"
+      ]
+    }
+  },
+  "production": {
+    "win": {
+      "utc": "2026-11-28T05:33:52.967022+00:00",
+      "node": "win-desktop",
+      "version": "18.0.0",
+      "pid": 61168,
+      "started": "2026-11-28T11:45:17+07:00",
+      "release": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\peer_scope_30827b180efa6a6c",
+      "zero_weight": {
+        "daemon_ram_mb": 56.09,
+        "daemon_rss_bytes": 58814464,
+        "daemon_peak_rss_bytes": 265699328,
+        "host_free_ram_gb": 9.32,
+        "host_total_ram_gb": 30.85,
+        "cpu_threads": 12,
+        "ram_budget_mb": 80,
+        "zero_weight_ok": true,
+        "peak_within_budget": false
+      },
+      "sdk_and_retained": {
+        "chimera_tp/autopilot.py": "7681f0fb45c83efed323a95b03dd468fbd8067fcbb9af3585183a660b34dd5e0",
+        "chimera_tp/dashboard.py": "01f2384204e9cb537c21899a14c18b75b45adf7cb40a74255cd967eeeba64e36",
+        "chimera_tp/phantom_tunnel.py": "9194797f526991c7a161905a1bcacede0e1637506dc0fb8372b8f2577248c7a4",
+        "chimera_tp/platform/client.py": "5a1cd0423b51adfb92b2346201c5d14f7ab1a8a1e12556986a588d33b5bd3985",
+        "chimera_tp/platform/client_peer_egress.py": "926372ab592ea704f97345f7634e70a9c0cbd9cc688b0d58866a696cbe15c6ce",
+        "chimera_tp/platform/egress_membrane.py": "3793b16a5c82bd8800193279ccee2686d436583765e9f1f93520c7a12048f01d",
+        "chimera_tp/platform/peer_egress_scope.py": "fa49c96112a2fb07d600bacd1ea97f8e7a14852fc91869de32f8ce21282342e6",
+        "chimera_tp/platform/substrate.py": "dbc41765bf20bc8787b0f3f4794683aadc23a0f6254ab03f2984871cd8861515",
+        "chimera_tp/omega_spine/guard_evolver.py": "f397410842cd5b106746d23d0d50026b51ac57213bd96b0047414d7fbe700418",
+        "chimera_tp/omega_spine/hook_router.py": "24645d45fb23f20ca1bd41c69886416ed8ab78832320b2b42fd2830e0f4eb22c",
+        "chimera_tp/omega_spine/iron_cage.py": "816f22520c13dbebd099a307486a27ff005403611f2e85ea639ed9747bf11ca7",
+        "chimera_tp/omega_spine/streamable_mcp.py": "a0c456cd059bd99e70de865dfae099fd322cfeb0f03c1ef1a5d0266874500e3c"
+      },
+      "cartridges": {
+        "verified": 3,
+        "unverified": 16,
+        "violated": 0,
+        "disabled": 1
+      },
+      "tquota": {
+        "status": "fail",
+        "targetP95Ms": 50,
+        "minSamples": 20,
+        "sampleCount": 37,
+        "totalCount": 37,
+        "p50Ms": 113.37,
+        "p95Ms": 205.01,
+        "p99Ms": 256.57
+      },
+      "tquota_version": "1.2.9-local",
+      "transport": {
+        "mode": "PHANTOM_5MS_DIRECT",
+        "connected": true,
+        "active_conns": 2,
+        "direct_rtt_ms": 151.84,
+        "pong_stale": false
+      },
+      "server_streams": [],
+      "apps": {
+        "dgnl-web": {
+          "http": 200,
+          "ms": 2079,
+          "bytes": 365567,
+          "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+        },
+        "m365-hub": {
+          "http": 200,
+          "ms": 15,
+          "bytes": 2025,
+          "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+        },
+        "thu-vien-phap-ly-reader": {
+          "http": 200,
+          "ms": 31,
+          "bytes": 10259,
+          "sha256": "11601cbda26c3a490aca54ebc6f69988b37c2ab3036064baa32afe21e78e06d9"
+        }
+      },
+      "admin": 403,
+      "host": {
+        "commit_bytes": 37278945280,
+        "limit_bytes": 49226440704,
+        "commit_pct": 75.72951598137954,
+        "daemon_kernel_peak": 265699328,
+        "daemon_rss": 32501760
+      }
+    },
+    "linux": {
+      "utc": "2026-11-28T05:33:55.540861+00:00",
+      "node": "svhome",
+      "version": "18.0.0",
+      "pid": 291995,
+      "started": "2026-11-28T11:47:25+07:00",
+      "release": "/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99",
+      "zero_weight": {
+        "daemon_ram_mb": 58.8,
+        "daemon_rss_bytes": 61657088,
+        "daemon_peak_rss_bytes": 66052096,
+        "host_free_ram_gb": 7.73,
+        "host_total_ram_gb": 10.61,
+        "cpu_threads": 4,
+        "ram_budget_mb": 80,
+        "zero_weight_ok": true,
+        "peak_within_budget": true
+      },
+      "sdk_and_retained": {
+        "chimera_tp/autopilot.py": "7681f0fb45c83efed323a95b03dd468fbd8067fcbb9af3585183a660b34dd5e0",
+        "chimera_tp/dashboard.py": "01f2384204e9cb537c21899a14c18b75b45adf7cb40a74255cd967eeeba64e36",
+        "chimera_tp/phantom_tunnel.py": "9194797f526991c7a161905a1bcacede0e1637506dc0fb8372b8f2577248c7a4",
+        "chimera_tp/platform/client.py": "5a1cd0423b51adfb92b2346201c5d14f7ab1a8a1e12556986a588d33b5bd3985",
+        "chimera_tp/platform/client_peer_egress.py": "926372ab592ea704f97345f7634e70a9c0cbd9cc688b0d58866a696cbe15c6ce",
+        "chimera_tp/platform/egress_membrane.py": "3793b16a5c82bd8800193279ccee2686d436583765e9f1f93520c7a12048f01d",
+        "chimera_tp/platform/peer_egress_scope.py": "fa49c96112a2fb07d600bacd1ea97f8e7a14852fc91869de32f8ce21282342e6",
+        "chimera_tp/platform/substrate.py": "dbc41765bf20bc8787b0f3f4794683aadc23a0f6254ab03f2984871cd8861515",
+        "chimera_tp/omega_spine/guard_evolver.py": "f397410842cd5b106746d23d0d50026b51ac57213bd96b0047414d7fbe700418",
+        "chimera_tp/omega_spine/hook_router.py": "24645d45fb23f20ca1bd41c69886416ed8ab78832320b2b42fd2830e0f4eb22c",
+        "chimera_tp/omega_spine/iron_cage.py": "816f22520c13dbebd099a307486a27ff005403611f2e85ea639ed9747bf11ca7",
+        "chimera_tp/omega_spine/streamable_mcp.py": "a0c456cd059bd99e70de865dfae099fd322cfeb0f03c1ef1a5d0266874500e3c"
+      },
+      "cartridges": {
+        "verified": 1,
+        "unverified": 16,
+        "violated": 0,
+        "disabled": 1
+      },
+      "tquota": {
+        "status": "insufficient_samples",
+        "targetP95Ms": 50,
+        "minSamples": 20,
+        "sampleCount": 14,
+        "totalCount": 14,
+        "p50Ms": 104.23,
+        "p95Ms": 557.04,
+        "p99Ms": 557.04
+      },
+      "tquota_version": "1.2.9-local",
+      "transport": {},
+      "server_streams": [
+        3
+      ],
+      "apps": {
+        "lavitak": {
+          "http": 200,
+          "ms": 31.94,
+          "bytes": 279,
+          "sha256": "43b702bfd0aba1183153f7fb4752bd8c491180150060cc4018a4f54cc7c6077d",
+          "ok": true,
+          "service": "lavitak-engine",
+          "chimera_online": true
+        },
+        "office-dashboard": {
+          "http": 200,
+          "ms": 58.97,
+          "bytes": 52,
+          "sha256": "012d314546810323fa4d2457c7d272c86f86449622d51318942edf931d2c22ea",
+          "leaf_sha256": "a4b56018648677aa4a0547b953b87bbbc99c01dfd39695cffd3957da03fecb84",
+          "ok": true,
+          "service": "office-dispatch-dashboard",
+          "chimera_online": null
+        }
+      },
+      "admin": 403,
+      "host": {
+        "available_ram_mib": 7910.65625,
+        "disk_free_bytes": 16713859072,
+        "load1": 0.0595703125,
+        "temp_c": 45
+      }
+    },
+    "route": "phantom_ssh",
+    "utc": "2026-11-28T05:33:55.607245+00:00",
+    "sdk_drift": {
+      "win-desktop": [
+        "chimera_tp/dashboard.py"
+      ],
+      "svhome": [
+        "chimera_tp/dashboard.py"
+      ]
+    },
+    "both_retained_same": true
+  }
+}

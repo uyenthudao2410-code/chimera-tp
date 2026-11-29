@@ -10,22 +10,42 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import BrokenExecutor, Executor, ProcessPoolExecutor
 from contextlib import contextmanager
+from functools import partial
 import importlib
 import math
+import os
 from pathlib import Path
 import sys
 import threading
 
 
+def _watch_dispatcher_exit():
+    """Release a Windows raster process if its dispatcher exits without draining the pool."""
+    if os.name != "nt":
+        return
+    from multiprocessing import parent_process
+
+    parent = parent_process()
+    if parent is None:
+        return
+
+    def wait_for_parent():
+        parent.join()
+        # Only the dispatcher can submit rendered bytes to a printer or update its queue.
+        os._exit(0)
+
+    threading.Thread(target=wait_for_parent, name="raster-parent-watch", daemon=True).start()
+
+
 class IdleRasterPool(Executor):
     """Retire all raster children after the last submitted operation settles."""
 
-    def __init__(self, workers: int, idle_seconds: float, factory=ProcessPoolExecutor):
+    def __init__(self, workers: int, idle_seconds: float, factory=None):
         if workers < 1 or idle_seconds <= 0 or not math.isfinite(idle_seconds):
             raise ValueError("workers and idle_seconds must be positive")
         self.workers = workers
         self.idle_seconds = idle_seconds
-        self._factory = factory
+        self._factory = factory if factory is not None else partial(ProcessPoolExecutor, initializer=_watch_dispatcher_exit)
         self._condition = threading.Condition()
         self._executor = None
         self._timer = None

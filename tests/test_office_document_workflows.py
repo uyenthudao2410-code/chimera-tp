@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -14,7 +15,56 @@ from examples.office_print_on_demand import IdleRasterPool
 from examples.pdf_fields import evaluate_fields, extract_fields, read_patterns
 
 
+def _abrupt_dispatcher(connection):
+    import os
+
+    with IdleRasterPool(1, 300) as pool, connection:
+        connection.send(pool.submit(os.getpid).result(12))
+        if connection.recv() == "exit":
+            os._exit(23)
+
+
 class TestIdleRasterPool(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows dispatcher lifetime")
+    def test_worker_exits_when_dispatcher_dies_without_shutdown(self):
+        import _winapi
+        import multiprocessing
+
+        ctx = multiprocessing.get_context("spawn")
+        reader, sender = ctx.Pipe()
+        parent = ctx.Process(target=_abrupt_dispatcher, args=(sender,))
+        parent.start()
+        sender.close()
+        handle = None
+        try:
+            self.assertTrue(reader.poll(15), "raster worker did not report its PID")
+            worker_pid = reader.recv()
+            process_terminate = 0x0001  # PROCESS_TERMINATE in WinNT.h.
+            handle = _winapi.OpenProcess(_winapi.SYNCHRONIZE | process_terminate, False, worker_pid)
+            self.assertEqual(_winapi.WaitForSingleObject(handle, 0), _winapi.WAIT_TIMEOUT)
+            reader.send("exit")
+            parent.join(8)
+            self.assertEqual(parent.exitcode, 23)
+            self.assertEqual(_winapi.WaitForSingleObject(handle, 3000), _winapi.WAIT_OBJECT_0)
+        finally:
+            if parent.is_alive():
+                try:
+                    reader.send("shutdown")
+                except (BrokenPipeError, OSError):
+                    pass
+            reader.close()
+            parent.join(3)
+            if parent.is_alive():
+                parent.terminate()
+                parent.join(5)
+            if handle is not None:
+                try:
+                    if _winapi.WaitForSingleObject(handle, 0) == _winapi.WAIT_TIMEOUT:
+                        _winapi.TerminateProcess(handle, 1)
+                        _winapi.WaitForSingleObject(handle, 5000)
+                finally:
+                    _winapi.CloseHandle(handle)
+
     def test_drain_concurrent_and_resume(self):
         created = []
 

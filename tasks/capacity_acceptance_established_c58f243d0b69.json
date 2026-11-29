@@ -1,0 +1,1026 @@
+{
+  "schema": "chimera.capacity.established.v1",
+  "observed_utc": "2026-11-28T06:18:45.042217+00:00",
+  "full_capacity_verified": false,
+  "previous": {
+    "file": "tasks/capacity_acceptance_parked_f8b1b8225f20.json",
+    "sha256": "0f57c962a1ab0bd995a6c136cb6cf5cc58819347e29435a26e2cb99a1bb98ef8"
+  },
+  "private_only": true,
+  "linux_job": {
+    "ok": true,
+    "state": "completed",
+    "attempt_id": "c58f243d0b6949e3b6e565f0dd0503b0",
+    "request_id": "a99abb183fbf451ebc503275faebe369",
+    "error": null,
+    "reason": null,
+    "exit_code": 0,
+    "ssh_route": "phantom_ssh",
+    "snapshot": "7966d6f2e1149efb1ec62eeca6c5df7868a2b85cf2e0ea7d67019f291ef23f31",
+    "runtime_guard": {
+      "completed_samples": 38,
+      "worst_service_p95_ms": {
+        "http://127.0.0.1:9780/.well-known/chimera.json": 8.550132159143686,
+        "http://127.0.0.1:8787/api/health": 13.141232077032328,
+        "http://127.0.0.1:12504/readyz": 85.9266477636993
+      }
+    },
+    "guard_trip": null,
+    "stdout": "{\"binary\": \"452d21f6669fcf55e6619a4f6a485d664e41fb8e380adee78754d9afd7673444\", \"compiler\": \"15.2.0\", \"compile\": [\"cc\", \"-std=c11\", \"-O2\", \"-Wall\", \"-Wextra\", \"-Werror\", \"-pthread\", \"-DCHIMERA_PHANTOM_IDLE\", \"-I\", \"/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include\", \"-I\", \"/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include/x86_64-linux-gnu\", \"native/chimera_core/c_linux/chimera_spine.c\", \"native/chimera_core/c_linux/phantom_idle.c\", \"-l:libcrypto.so.3\", \"-o\", \"spine\"], \"linked_core\": \"64e250008d7ed1884b1225607866179c1d38cb24deb62b6d3e343a0f895b53e2\", \"release\": \"/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99\"}\n{\"unit_tests\": 15, \"skips\": 0, \"cached\": \"checked_hash\"}\nPH5E python udp: 0.817 ms\nPH5E native tcp: 99.084 ms\nPH5E native udp: 110.206 ms\nPH5E python tcp: 39.037 ms\nPH9N python udp: 0.428 ms\nPH9N native tcp: 82.592 ms\nPH9N native udp: 81.345 ms\nPH9N python tcp: 36.589 ms\n",
+    "stderr": "...............\n----------------------------------------------------------------------\nRan 15 tests in 3.299s\n\nOK\n",
+    "proof": {
+      "scope": "private loopback",
+      "rows": [
+        {
+          "arm": "python",
+          "wire": "PH5E",
+          "wake": "udp",
+          "incumbent": 308926,
+          "idle_pid": 308926,
+          "reader": 308926,
+          "idle_rss_kib": 29480,
+          "rtt_ms": [
+            0.23,
+            0.23,
+            0.27,
+            0.42,
+            0.69,
+            0.76
+          ],
+          "wake_ms": 0.817,
+          "udp_inode": 34133723,
+          "stream_inodes": [
+            34132818,
+            34133726
+          ],
+          "before": {
+            "pid": 308926,
+            "sessions": [
+              {
+                "udp_inode": 34133723,
+                "rx_counter": 71,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34132818,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34133726,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 72
+          },
+          "after": {
+            "pid": 308926,
+            "sessions": [
+              {
+                "udp_inode": 34133723,
+                "rx_counter": 206,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34132818,
+                    "tx_next": 49,
+                    "rx_next": 49,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34133726,
+                    "tx_next": 49,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 207
+          },
+          "native_report": null,
+          "verified_bytes": 198211,
+          "sha256_by_direction": [
+            "20243c06d5ac447b054b03c5d439327c035b35d6ba158d2ad27fc3749e9a942e",
+            "828ec5425a51de2c59275b46fbb5c62840f0c6ebb5dc220afc84e8c5caecfe75",
+            "2eb518ada82025a67ad2133761d6030e5ff3d21f3a6574789d927164c36d73ca",
+            "6380a3bbc850f85b440e87d24a2f5bd2eb8dad1de2ba09c196b14790577ead42",
+            "5f990781fdea290339eabacaffd5edb574aa10e60a23a3e06cd71682e684c16d",
+            "4169596f58486e978e10e147877ccf343575f85624eeab2fb43d4bc2b703150e",
+            "9f92bf46a3d6dcd2748bdac838a159915ef386344252b56fb4a3bce655203d59",
+            "eff0c01563363a0521298f2ff46971077e51677323056c8f95507198072c1ad9"
+          ],
+          "pending_ack_refused": true,
+          "aborted_handoff_resumed": true,
+          "bidirectional_fin": true,
+          "client_reconnects": 0
+        },
+        {
+          "arm": "native",
+          "wire": "PH5E",
+          "wake": "tcp",
+          "incumbent": 308989,
+          "idle_pid": 309031,
+          "reader": 309042,
+          "idle_rss_kib": 6564,
+          "rtt_ms": [
+            0.33,
+            0.24,
+            0.24,
+            0.17,
+            0.17,
+            0.15
+          ],
+          "wake_ms": 99.084,
+          "udp_inode": 34135356,
+          "stream_inodes": [
+            34134410,
+            34132853
+          ],
+          "before": {
+            "pid": 308989,
+            "sessions": [
+              {
+                "udp_inode": 34135356,
+                "rx_counter": 71,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34134410,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34132853,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 72
+          },
+          "after": {
+            "pid": 309042,
+            "sessions": [
+              {
+                "udp_inode": 34135356,
+                "rx_counter": 206,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34134410,
+                    "tx_next": 49,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34132853,
+                    "tx_next": 50,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 457
+          },
+          "native_report": {
+            "rx_counter": 77,
+            "received": 312,
+            "sent": 312
+          },
+          "verified_bytes": 198211,
+          "sha256_by_direction": [
+            "20243c06d5ac447b054b03c5d439327c035b35d6ba158d2ad27fc3749e9a942e",
+            "828ec5425a51de2c59275b46fbb5c62840f0c6ebb5dc220afc84e8c5caecfe75",
+            "2eb518ada82025a67ad2133761d6030e5ff3d21f3a6574789d927164c36d73ca",
+            "6380a3bbc850f85b440e87d24a2f5bd2eb8dad1de2ba09c196b14790577ead42",
+            "5f990781fdea290339eabacaffd5edb574aa10e60a23a3e06cd71682e684c16d",
+            "4169596f58486e978e10e147877ccf343575f85624eeab2fb43d4bc2b703150e",
+            "9f92bf46a3d6dcd2748bdac838a159915ef386344252b56fb4a3bce655203d59",
+            "eff0c01563363a0521298f2ff46971077e51677323056c8f95507198072c1ad9"
+          ],
+          "pending_ack_refused": true,
+          "aborted_handoff_resumed": true,
+          "bidirectional_fin": true,
+          "client_reconnects": 0
+        },
+        {
+          "arm": "native",
+          "wire": "PH5E",
+          "wake": "udp",
+          "incumbent": 309061,
+          "idle_pid": 309117,
+          "reader": 309122,
+          "idle_rss_kib": 6556,
+          "rtt_ms": [
+            0.37,
+            0.21,
+            0.18,
+            0.17,
+            0.16,
+            0.21
+          ],
+          "wake_ms": 110.206,
+          "udp_inode": 34133839,
+          "stream_inodes": [
+            34133849,
+            34132935
+          ],
+          "before": {
+            "pid": 309061,
+            "sessions": [
+              {
+                "udp_inode": 34133839,
+                "rx_counter": 71,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34133849,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34132935,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 72
+          },
+          "after": {
+            "pid": 309122,
+            "sessions": [
+              {
+                "udp_inode": 34133839,
+                "rx_counter": 206,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34133849,
+                    "tx_next": 49,
+                    "rx_next": 49,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34132935,
+                    "tx_next": 49,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 457
+          },
+          "native_report": {
+            "rx_counter": 77,
+            "received": 312,
+            "sent": 312
+          },
+          "verified_bytes": 198211,
+          "sha256_by_direction": [
+            "20243c06d5ac447b054b03c5d439327c035b35d6ba158d2ad27fc3749e9a942e",
+            "828ec5425a51de2c59275b46fbb5c62840f0c6ebb5dc220afc84e8c5caecfe75",
+            "2eb518ada82025a67ad2133761d6030e5ff3d21f3a6574789d927164c36d73ca",
+            "6380a3bbc850f85b440e87d24a2f5bd2eb8dad1de2ba09c196b14790577ead42",
+            "5f990781fdea290339eabacaffd5edb574aa10e60a23a3e06cd71682e684c16d",
+            "4169596f58486e978e10e147877ccf343575f85624eeab2fb43d4bc2b703150e",
+            "9f92bf46a3d6dcd2748bdac838a159915ef386344252b56fb4a3bce655203d59",
+            "eff0c01563363a0521298f2ff46971077e51677323056c8f95507198072c1ad9"
+          ],
+          "pending_ack_refused": true,
+          "aborted_handoff_resumed": true,
+          "bidirectional_fin": true,
+          "client_reconnects": 0
+        },
+        {
+          "arm": "python",
+          "wire": "PH5E",
+          "wake": "tcp",
+          "incumbent": 309143,
+          "idle_pid": 309143,
+          "reader": 309143,
+          "idle_rss_kib": 29552,
+          "rtt_ms": [
+            0.25,
+            0.2,
+            0.18,
+            0.17,
+            0.17,
+            0.16
+          ],
+          "wake_ms": 39.037,
+          "udp_inode": 34135455,
+          "stream_inodes": [
+            34135458,
+            34136121
+          ],
+          "before": {
+            "pid": 309143,
+            "sessions": [
+              {
+                "udp_inode": 34135455,
+                "rx_counter": 71,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34135458,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34136121,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 72
+          },
+          "after": {
+            "pid": 309143,
+            "sessions": [
+              {
+                "udp_inode": 34135455,
+                "rx_counter": 206,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34135458,
+                    "tx_next": 49,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34136121,
+                    "tx_next": 50,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 207
+          },
+          "native_report": null,
+          "verified_bytes": 198211,
+          "sha256_by_direction": [
+            "20243c06d5ac447b054b03c5d439327c035b35d6ba158d2ad27fc3749e9a942e",
+            "828ec5425a51de2c59275b46fbb5c62840f0c6ebb5dc220afc84e8c5caecfe75",
+            "2eb518ada82025a67ad2133761d6030e5ff3d21f3a6574789d927164c36d73ca",
+            "6380a3bbc850f85b440e87d24a2f5bd2eb8dad1de2ba09c196b14790577ead42",
+            "5f990781fdea290339eabacaffd5edb574aa10e60a23a3e06cd71682e684c16d",
+            "4169596f58486e978e10e147877ccf343575f85624eeab2fb43d4bc2b703150e",
+            "9f92bf46a3d6dcd2748bdac838a159915ef386344252b56fb4a3bce655203d59",
+            "eff0c01563363a0521298f2ff46971077e51677323056c8f95507198072c1ad9"
+          ],
+          "pending_ack_refused": true,
+          "aborted_handoff_resumed": true,
+          "bidirectional_fin": true,
+          "client_reconnects": 0
+        },
+        {
+          "arm": "python",
+          "wire": "PH9N",
+          "wake": "udp",
+          "incumbent": 309192,
+          "idle_pid": 309192,
+          "reader": 309192,
+          "idle_rss_kib": 29440,
+          "rtt_ms": [
+            0.77,
+            0.35,
+            0.31,
+            0.32,
+            0.31,
+            0.32
+          ],
+          "wake_ms": 0.428,
+          "udp_inode": 34134623,
+          "stream_inodes": [
+            34136157,
+            34135498
+          ],
+          "before": {
+            "pid": 309192,
+            "sessions": [
+              {
+                "udp_inode": 34134623,
+                "rx_counter": 70,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34136157,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34135498,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 1,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 72
+          },
+          "after": {
+            "pid": 309192,
+            "sessions": [
+              {
+                "udp_inode": 34134623,
+                "rx_counter": 206,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34136157,
+                    "tx_next": 49,
+                    "rx_next": 49,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34135498,
+                    "tx_next": 49,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 207
+          },
+          "native_report": null,
+          "verified_bytes": 198211,
+          "sha256_by_direction": [
+            "20243c06d5ac447b054b03c5d439327c035b35d6ba158d2ad27fc3749e9a942e",
+            "828ec5425a51de2c59275b46fbb5c62840f0c6ebb5dc220afc84e8c5caecfe75",
+            "2eb518ada82025a67ad2133761d6030e5ff3d21f3a6574789d927164c36d73ca",
+            "6380a3bbc850f85b440e87d24a2f5bd2eb8dad1de2ba09c196b14790577ead42",
+            "5f990781fdea290339eabacaffd5edb574aa10e60a23a3e06cd71682e684c16d",
+            "4169596f58486e978e10e147877ccf343575f85624eeab2fb43d4bc2b703150e",
+            "9f92bf46a3d6dcd2748bdac838a159915ef386344252b56fb4a3bce655203d59",
+            "eff0c01563363a0521298f2ff46971077e51677323056c8f95507198072c1ad9"
+          ],
+          "pending_ack_refused": true,
+          "aborted_handoff_resumed": true,
+          "bidirectional_fin": true,
+          "client_reconnects": 0
+        },
+        {
+          "arm": "native",
+          "wire": "PH9N",
+          "wake": "tcp",
+          "incumbent": 309258,
+          "idle_pid": 309329,
+          "reader": 309345,
+          "idle_rss_kib": 6656,
+          "rtt_ms": [
+            1.05,
+            0.24,
+            0.24,
+            0.25,
+            0.26,
+            0.21
+          ],
+          "wake_ms": 82.592,
+          "udp_inode": 34135524,
+          "stream_inodes": [
+            34135529,
+            34135530
+          ],
+          "before": {
+            "pid": 309258,
+            "sessions": [
+              {
+                "udp_inode": 34135524,
+                "rx_counter": 71,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34135529,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34135530,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 72
+          },
+          "after": {
+            "pid": 309345,
+            "sessions": [
+              {
+                "udp_inode": 34135524,
+                "rx_counter": 206,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34135529,
+                    "tx_next": 49,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34135530,
+                    "tx_next": 50,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 457
+          },
+          "native_report": {
+            "rx_counter": 77,
+            "received": 318,
+            "sent": 318
+          },
+          "verified_bytes": 198211,
+          "sha256_by_direction": [
+            "20243c06d5ac447b054b03c5d439327c035b35d6ba158d2ad27fc3749e9a942e",
+            "828ec5425a51de2c59275b46fbb5c62840f0c6ebb5dc220afc84e8c5caecfe75",
+            "2eb518ada82025a67ad2133761d6030e5ff3d21f3a6574789d927164c36d73ca",
+            "6380a3bbc850f85b440e87d24a2f5bd2eb8dad1de2ba09c196b14790577ead42",
+            "5f990781fdea290339eabacaffd5edb574aa10e60a23a3e06cd71682e684c16d",
+            "4169596f58486e978e10e147877ccf343575f85624eeab2fb43d4bc2b703150e",
+            "9f92bf46a3d6dcd2748bdac838a159915ef386344252b56fb4a3bce655203d59",
+            "eff0c01563363a0521298f2ff46971077e51677323056c8f95507198072c1ad9"
+          ],
+          "pending_ack_refused": true,
+          "aborted_handoff_resumed": true,
+          "bidirectional_fin": true,
+          "client_reconnects": 0
+        },
+        {
+          "arm": "native",
+          "wire": "PH9N",
+          "wake": "udp",
+          "incumbent": 309364,
+          "idle_pid": 309404,
+          "reader": 309409,
+          "idle_rss_kib": 6640,
+          "rtt_ms": [
+            0.97,
+            0.24,
+            0.27,
+            0.22,
+            0.19,
+            0.2
+          ],
+          "wake_ms": 81.345,
+          "udp_inode": 34134746,
+          "stream_inodes": [
+            34136268,
+            34134753
+          ],
+          "before": {
+            "pid": 309364,
+            "sessions": [
+              {
+                "udp_inode": 34134746,
+                "rx_counter": 71,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34136268,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34134753,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 72
+          },
+          "after": {
+            "pid": 309409,
+            "sessions": [
+              {
+                "udp_inode": 34134746,
+                "rx_counter": 206,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34136268,
+                    "tx_next": 49,
+                    "rx_next": 49,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34134753,
+                    "tx_next": 49,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 457
+          },
+          "native_report": {
+            "rx_counter": 77,
+            "received": 318,
+            "sent": 318
+          },
+          "verified_bytes": 198211,
+          "sha256_by_direction": [
+            "20243c06d5ac447b054b03c5d439327c035b35d6ba158d2ad27fc3749e9a942e",
+            "828ec5425a51de2c59275b46fbb5c62840f0c6ebb5dc220afc84e8c5caecfe75",
+            "2eb518ada82025a67ad2133761d6030e5ff3d21f3a6574789d927164c36d73ca",
+            "6380a3bbc850f85b440e87d24a2f5bd2eb8dad1de2ba09c196b14790577ead42",
+            "5f990781fdea290339eabacaffd5edb574aa10e60a23a3e06cd71682e684c16d",
+            "4169596f58486e978e10e147877ccf343575f85624eeab2fb43d4bc2b703150e",
+            "9f92bf46a3d6dcd2748bdac838a159915ef386344252b56fb4a3bce655203d59",
+            "eff0c01563363a0521298f2ff46971077e51677323056c8f95507198072c1ad9"
+          ],
+          "pending_ack_refused": true,
+          "aborted_handoff_resumed": true,
+          "bidirectional_fin": true,
+          "client_reconnects": 0
+        },
+        {
+          "arm": "python",
+          "wire": "PH9N",
+          "wake": "tcp",
+          "incumbent": 309425,
+          "idle_pid": 309425,
+          "reader": 309425,
+          "idle_rss_kib": 29440,
+          "rtt_ms": [
+            0.65,
+            0.59,
+            0.55,
+            0.26,
+            0.29,
+            0.25
+          ],
+          "wake_ms": 36.589,
+          "udp_inode": 34135619,
+          "stream_inodes": [
+            34134817,
+            34134818
+          ],
+          "before": {
+            "pid": 309425,
+            "sessions": [
+              {
+                "udp_inode": 34135619,
+                "rx_counter": 71,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34134817,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34134818,
+                    "tx_next": 17,
+                    "rx_next": 16,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 72
+          },
+          "after": {
+            "pid": 309425,
+            "sessions": [
+              {
+                "udp_inode": 34135619,
+                "rx_counter": 206,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34134817,
+                    "tx_next": 49,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  },
+                  {
+                    "id": 2147483649,
+                    "inode": 34134818,
+                    "tx_next": 50,
+                    "rx_next": 48,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 207
+          },
+          "native_report": null,
+          "verified_bytes": 198211,
+          "sha256_by_direction": [
+            "20243c06d5ac447b054b03c5d439327c035b35d6ba158d2ad27fc3749e9a942e",
+            "828ec5425a51de2c59275b46fbb5c62840f0c6ebb5dc220afc84e8c5caecfe75",
+            "2eb518ada82025a67ad2133761d6030e5ff3d21f3a6574789d927164c36d73ca",
+            "6380a3bbc850f85b440e87d24a2f5bd2eb8dad1de2ba09c196b14790577ead42",
+            "5f990781fdea290339eabacaffd5edb574aa10e60a23a3e06cd71682e684c16d",
+            "4169596f58486e978e10e147877ccf343575f85624eeab2fb43d4bc2b703150e",
+            "9f92bf46a3d6dcd2748bdac838a159915ef386344252b56fb4a3bce655203d59",
+            "eff0c01563363a0521298f2ff46971077e51677323056c8f95507198072c1ad9"
+          ],
+          "pending_ack_refused": true,
+          "aborted_handoff_resumed": true,
+          "bidirectional_fin": true,
+          "client_reconnects": 0
+        }
+      ]
+    },
+    "inputs": {
+      "chimera_tp/__init__.py": "a015aeabc6a5394028a2fad540e1255fe850b90ec93bdb367ca133bf922e3a5a",
+      "chimera_tp/legacy/__init__.py": "945c6a3e8255ffda20bb07e6f61fbce061131d29b33dbd876f8886c20c98b047",
+      "chimera_tp/platform/__init__.py": "748d013411a9c7b55c1d8dd89419adfc5c72e12b64bf3a268c7a4c42df22bac8",
+      "chimera_tp/platform/peer_guard.py": "7382afc18db22fdfacbb05baa6c6fa5a0ecbca64b6a6251f7f9b723d241eead7",
+      "chimera_tp/phantom_tunnel.py": "33ecbc89c185fe6e24ab427ade241e21c341d90a0f6d81a0dcae19950e891db8",
+      "chimera_tp/phantom_parking.py": "3c0c38f77ea805852819abb8fc8585bbeedc41c18fbe27217801c631571289dd",
+      "chimera_tp/listener_activation.py": "58544d86911384d06dd8385f8aa2a6b91947eb3cc7dd627ede71c8920ac7f05c",
+      "chimera_tp/native.py": "36524a788af8aad4345668fe1133794ad1ec07a1b79d03862a032f98e864f33c",
+      "chimera_tp/nat_buster.py": "051f92c393dffbb2174f7cbdd9d2bb776a69f6fe84f9e80e706e678ffa8d1612",
+      "chimera_tp/hyper_wire.py": "443da6d0208dc647738760decd8a1de28e524bcbe1371c86748d166d015cec8d",
+      "chimera_tp/gf256.py": "d0020cea9d184b8e5060ae585a8bec5c4254e4839530047203c5c653450edbb9",
+      "chimera_tp/impairment.py": "de334c37425fc0054da60ff4921dcdc5bed045cab1780be8b2fead82d4c4ebcc",
+      "scripts/established_session_worker.py": "6083fab61f597848a0ef5f029c9bd4a3190430610dfabee961e23daedddd2b7e",
+      "scripts/measure_established_native_session.py": "9af588b0154df0cf1ce1c6d36cded576340117aaf290c182aaf5860cdcfda537",
+      "scripts/measure_negotiated_native_session.py": "76c9693ca966bb832762d844a85586e35258b4155d54add7f8f6c73c4a00289e",
+      "scripts/measure_linux_phantom_handoff.py": "a2a4bd7c8aed073d1c29ae7288b04d043a52439461d7c8586a884102540ec6f4",
+      "tests/test_listener_activation.py": "857988539751351f5fe90c6e81aa7b058127941f723066a4209d7cd363d91e73",
+      "tests/test_linux_spine_idle.py": "3d84fffed3a3af54f04c9f9032021bc88e55b8d718716d5f81331295389ef700",
+      "tests/test_phantom_parking.py": "aa0e033aabe7cd0c4fed1ff254e309e6b3f0b557a76a1ec75536fa5056390f1b",
+      "native/chimera_core/c_linux/chimera_spine.c": "0e0c7611ca3433a6258cb87c897bac301b6077937972ead9222a86ab30c51c67",
+      "native/chimera_core/c_linux/phantom_idle.c": "f79428e2fca4a0fc3ed3c91e8747756d5bb918ee22edc7ebd07067f18a3da0fb",
+      "native/chimera_core/c_linux/phantom_idle.h": "78c9f2b091de7b039b7e85678dddeb243933a44cfe1affa5cd88f70956243310"
+    }
+  },
+  "summary": {
+    "native": {
+      "rss_median_kib": 6602.0,
+      "wake_min_ms": 81.345,
+      "wake_median_ms": 90.838,
+      "wake_max_ms": 110.206
+    },
+    "python": {
+      "rss_median_kib": 29460.0,
+      "wake_min_ms": 0.428,
+      "wake_median_ms": 18.703,
+      "wake_max_ms": 39.037
+    }
+  },
+  "production_snapshot": {
+    "win": {
+      "utc": "2026-11-28T06:17:54.650750+00:00",
+      "node": "win-desktop",
+      "pid": 32788,
+      "release": "C:/Users/Admin/AppData/Local/chimera/releases/peer_scope_30827b180efa6a6c",
+      "version": "18.0.0",
+      "daemon": {
+        "daemon_ram_mb": 15.72,
+        "daemon_rss_bytes": 16486400,
+        "daemon_peak_rss_bytes": 56004608,
+        "host_free_ram_gb": 9.37,
+        "host_total_ram_gb": 30.85,
+        "cpu_threads": 12,
+        "ram_budget_mb": 80,
+        "zero_weight_ok": true,
+        "peak_within_budget": true
+      },
+      "registry": {
+        "total": 5,
+        "online": 4,
+        "linked": 5
+      },
+      "commit_bytes": 37852540928,
+      "limit_bytes": 49226440704,
+      "commit_percent": 76.8947,
+      "tquota": {
+        "status": "insufficient_samples",
+        "targetP95Ms": 50,
+        "minSamples": 20,
+        "sampleCount": 6,
+        "totalCount": 6,
+        "p50Ms": 94.45,
+        "p95Ms": 311.66,
+        "p99Ms": 311.66
+      },
+      "tquota_boot": 1795846458844,
+      "peer_apps": {
+        "dgnl-web": {
+          "http": 200,
+          "bytes": 365567,
+          "ms": 1662.04
+        },
+        "m365-hub": {
+          "http": 200,
+          "bytes": 2025,
+          "ms": 12.05
+        },
+        "thu-vien-phap-ly-reader": {
+          "http": 200,
+          "bytes": 10436,
+          "ms": 25.85
+        },
+        "print_admin": {
+          "http": 403,
+          "bytes": 516,
+          "ms": 7.41
+        }
+      },
+      "registry_apps": [
+        {
+          "app": "lavitak",
+          "port": 8780,
+          "online": true
+        },
+        {
+          "app": "office-dashboard",
+          "port": 8463,
+          "online": true
+        },
+        {
+          "app": "radar",
+          "port": 8787,
+          "online": false
+        },
+        {
+          "app": "tqouta",
+          "port": 12500,
+          "online": true
+        },
+        {
+          "app": "workbuddy2api-hub",
+          "port": 8788,
+          "online": true
+        }
+      ]
+    },
+    "linux": {
+      "utc": "2026-11-28T06:17:56.825288+00:00",
+      "node": "svhome",
+      "pid": 309827,
+      "version": "18.0.0",
+      "release": "/home/svhome/.local/share/chimera/releases/peer_scope_bc6f6200c001bd99",
+      "daemon": {
+        "daemon_ram_mb": 56.27,
+        "daemon_rss_bytes": 58998784,
+        "daemon_peak_rss_bytes": 65536000,
+        "host_free_ram_gb": 7.29,
+        "host_total_ram_gb": 10.61,
+        "cpu_threads": 4,
+        "ram_budget_mb": 80,
+        "zero_weight_ok": true,
+        "peak_within_budget": true
+      },
+      "registry": {
+        "total": 5,
+        "online": 5,
+        "linked": 5
+      },
+      "peer_apps": {
+        "lavitak": {
+          "http": 200,
+          "bytes": 279,
+          "ms": 29.72,
+          "service": "lavitak-engine",
+          "chimera_online": true
+        },
+        "print_admin": {
+          "http": 403,
+          "bytes": 391,
+          "ms": 9.95
+        },
+        "office-dashboard": {
+          "http": 200,
+          "bytes": 52,
+          "ms": 33.33,
+          "service": "office-dispatch-dashboard",
+          "tls": "CA and hostname verified"
+        }
+      },
+      "tquota": {
+        "status": "insufficient_samples",
+        "targetP95Ms": 50,
+        "minSamples": 20,
+        "sampleCount": 10,
+        "totalCount": 10,
+        "p50Ms": 54.72,
+        "p95Ms": 218.77,
+        "p99Ms": 218.77
+      },
+      "tquota_boot": 1795846593421,
+      "available_bytes": 7829221376,
+      "free_disk_bytes": 16714018816,
+      "load1": 0.6904296875
+    },
+    "route": "phantom_ssh",
+    "public_ca_sha256": "714eff68ce47b491002be1c84f9ed423cb4e3b6de8cb9a8a04fba9bf1395458c"
+  },
+  "retained": {
+    "path": "E:\\DEV\\chimera-tp\\tasks\\omega_spine_retained_b9b177fa6e78.zip",
+    "sha256": "b9b177fa6e78adc29f2c2e513a294003b390846d3c15bc753d04a3cd9028e09e",
+    "changed": [
+      "chimera_tp/omega_spine/iron_cage.py",
+      "chimera_tp/omega_spine/streamable_mcp.py"
+    ],
+    "pids": [
+      71576,
+      301828
+    ],
+    "hashes": {
+      "chimera_tp/omega_spine/guard_evolver.py": "f397410842cd5b106746d23d0d50026b51ac57213bd96b0047414d7fbe700418",
+      "chimera_tp/omega_spine/hook_router.py": "24645d45fb23f20ca1bd41c69886416ed8ab78832320b2b42fd2830e0f4eb22c",
+      "chimera_tp/omega_spine/iron_cage.py": "9595a31a4cd6ebba1fb55fa507f7d914635ca0f1853514961172fda6793bd53a",
+      "chimera_tp/omega_spine/streamable_mcp.py": "e05084dc86a366e778067022b744199b0429f6da6cb423b4854343c7354e678a"
+    }
+  },
+  "windows_tests": {
+    "command": "python -B -m pytest -q tests/test_phantom_parking.py tests/test_v5_phantom.py::TestV5Phantom::test_phantom_aead_crypto_and_loopback_multiport_tunnel tests/test_sdk_phantom_egress.py tests/test_peer_egress_scope.py",
+    "exit_code": 0,
+    "passed": 15,
+    "skipped_linux_socket_inodes": 2,
+    "subtests_passed": 21
+  },
+  "scope": "Two original loopback application sockets established before handoff, one forward and one reverse. Each trial verifies 198211 application bytes, 6 authenticated keepalives, native wake on UDP or TCP, sequence continuity and both FIN directions. These eight trials do not measure production Tquota ingress or establish a 24-hour service run.",
+  "next_gate": "Production supervision must restore the full daemon, handle restart failure, respect active jobs and preserve the running service. Test this separately before promotion. Native cold wake currently exceeds 50 ms in the fixture."
+}

@@ -30,6 +30,36 @@ from chimera_tp.platform import (
 )
 
 
+class TestAppRegistryRefresh(unittest.TestCase):
+    def test_external_links_survive_concurrent_writers_and_refresh(self):
+        from chimera_tp.platform.discovery import AppRegistry
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "apps.json"
+            reader = AppRegistry(path)
+            writers = [AppRegistry(path) for _ in range(4)]
+
+            def link(index):
+                writers[index].link_entry(str(index), {"path": str(root / str(index))})
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(writers)) as pool:
+                list(pool.map(link, range(len(writers))))
+
+            self.assertEqual(set(reader.linked_entries()), {"0", "1", "2", "3"})
+            reader.register_live({"app": "1", "pid": 0})
+            writers[0].unlink_entry("1")
+            entry = next(row for row in reader.list_apps() if row["app"] == "1")
+            self.assertFalse(entry["linked"])
+            self.assertIsNone(reader.match_cwd(root / "1"))
+
+            path.write_text("{incomplete", encoding="utf-8")
+            self.assertEqual(set(reader.linked_entries()), {"0", "2", "3"})
+            with self.assertRaises(ValueError):
+                reader.link_entry("other", {})
+            self.assertEqual(path.read_text(encoding="utf-8"), "{incomplete")
+
+
 class _MockUpstreamServer:
     """Controllable local HTTP server for Singleflight, Cache, ETag, 429 Shield & Cassette tests."""
 
@@ -302,6 +332,8 @@ class TestV16PlatformConnect(unittest.TestCase):
         st_bb, frz = self._post_json("/v1/blackbox/freeze", {"reason": "unit_test_freeze", "app": "radar"})
         self.assertEqual(st_bb, 200)
         self.assertTrue(Path(frz["path"]).is_file())
+        row = self._get_json("/.well-known/chimera.json")["cartridges"]["blackbox"]["evidence"]
+        self.assertEqual((row["sample_count"], row["metrics"]["saved_frames"]), (1, frz["frame_count"]))
 
         # Diskless RAM Secrets: reject bad token (401), reject unauthorized app (403), allow authorized app (200)
         st_bad, _ = self._post_json("/v1/secrets/set", {"name": "API_KEY", "value": "super-secret"}, headers={"X-Chimera-Token": "wrong"})
@@ -331,9 +363,14 @@ class TestV16PlatformConnect(unittest.TestCase):
         self.assertTrue(is_available(anchor_url=self.anchor))
         client = connect(app="sdk-demo", anchor_url=self.anchor, auto_register=True)
         self.assertTrue(client.available)
-        r = client.fetch(f"{self.upstream.base}/slow")
-        self.assertEqual(r["status"], 200)
-        self.assertEqual(r["via"], "chimera_egress")
+        before = self.daemon.platform.egress.stats()["requests_total"]
+        with patch("urllib.request.proxy_bypass", return_value=False):
+            r = client.fetch(f"{self.upstream.base}/slow")
+        self.assertEqual((r["status"], r["via"], r["membrane"]), (200, "chimera_egress", "MISS"))
+        with patch("urllib.request.proxy_bypass", return_value=True):
+            direct = client.fetch(f"{self.upstream.base}/hello")
+        self.assertEqual((direct["status"], direct["via"], direct["membrane"]), (200, "direct_fallback", "BYPASS"))
+        self.assertEqual(self.daemon.platform.egress.stats()["requests_total"] - before, 1)
 
         # Offline graceful fallback (dead port -> 0 errors!)
         off = connect(app="offline-app", anchor_url="http://127.0.0.1:1", auto_register=False)

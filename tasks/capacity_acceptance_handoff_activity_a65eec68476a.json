@@ -1,0 +1,402 @@
+{
+  "schema": "chimera.native-handoff-qualification.v2",
+  "observed_utc": "2026-11-28T08:35:41.513072+00:00",
+  "previous": "tasks/capacity_assessment_31dc76f7609e.json",
+  "previous_classification": "progress",
+  "full_capacity_verified": false,
+  "production_observation_hours": 0,
+  "scope": "Private service admission and rollback qualification on svhome. Production uses the Python service.",
+  "candidate_inputs": {
+    "source_zip_sha256": "67c58e3e62fb6fb455194911eb8911376d196004b884c7f03436163c970b0d00",
+    "source_count": 185,
+    "test_driver_sha256": "eb2e1deabb2021a5d2e0f2e2d9a3e8aacf6b55b8e53d45f98e84d899d50f1eec",
+    "worktree_sha256": {
+      "chimera_tp/http_handoff.py": "2a024d6daae53949c6f2990a3dc46cfc3af769ff8ec4eadb816e97ac5c49bd99",
+      "chimera_tp/dashboard.py": "d605d613d0c1c14c8f0fa4daf3eb395320d62ea6a647c3fb735051f2a5f9ba48",
+      "chimera_tp/listener_activation.py": "96897698241bf10a090a2eb226ca6caf20d4fab4bf170f3f40d4a8af919c063f",
+      "chimera_tp/platform/egress_membrane.py": "41c78feee58dcc82d8f0065c5e852fe27e074a81df3a2d99551f470aafd77882",
+      "chimera_tp/platform/substrate.py": "c5a06c078aba8e2c1dbcf2ee15c8dc03b7b2c24c00f0c77e66d5ac9a2b56e101",
+      "chimera_tp/platform/immortal_jobs.py": "5dc81b79d4cadbc8f81304c22be0aa5f7056face7e8b3222e74615c2a100ed82",
+      "scripts/measure_daemon_session_restore.py": "ec501425c383c2935ea8d672798d3aa795a7ae6e9636b784e76a0f888710de90",
+      "scripts/check_daemon_handoff_activity.py": "a09b85a6f9a2568c011813b05a3d9bb95616e93fc7c13a3e21c09824d79bea99",
+      "tests/test_http_handoff.py": "5d4fadaedb2112f26f0a45b723c89ad04ee864e1851c4e2adae005e73bd52999"
+    }
+  },
+  "windows": {
+    "cmd": "python -B -m pytest -q tests/test_http_handoff.py tests/test_listener_activation.py tests/test_phantom_parking.py tests/test_egress_download_streaming.py tests/test_peer_egress_scope.py tests/test_sdk_phantom_egress.py",
+    "exit_code": 0,
+    "output": ".......ssss....sss..............                 [100%]\r\n25 passed, 7 skipped, 24 subtests passed in 9.07s",
+    "wheel": {
+      "wheel": "chimera_tp-18.0.0-py3-none-any.whl",
+      "sha256": "12e50f08a426c7f9d2bbf25aaada2d19bd89826e8869793e4327cdd9e0168318",
+      "verified_python_modules": 167,
+      "native_dll_verified": true,
+      "build_exit": 0,
+      "install_exit": 0,
+      "cli_exit": 0
+    }
+  },
+  "peer": {
+    "job": {
+      "ok": true,
+      "state": "completed",
+      "attempt_id": "48c948feabc04b2fb19cf710a25c4fd2",
+      "request_id": "c386676692b94825bb889e5ffb5709b8",
+      "exit_code": 0,
+      "ssh_route": "phantom_ssh",
+      "snapshot": "a1cd0897f2dc24675f5822e247ec6a32d4d1b4cfdd81e26c846767b3f76237b2",
+      "runtime_guard": {
+        "completed_samples": 61,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 6.592971738427877,
+          "http://127.0.0.1:8787/api/health": 11.32991909980774,
+          "http://127.0.0.1:12504/readyz": 14.585232827812433
+        }
+      },
+      "guard_trip": null,
+      "error": null,
+      "reason": null
+    },
+    "proof": {
+      "utc": "2026-11-28T08:33:45.492688+00:00",
+      "source_sha256": "67c58e3e62fb6fb455194911eb8911376d196004b884c7f03436163c970b0d00",
+      "linked_core_sha256": "64e250008d7ed1884b1225607866179c1d38cb24deb62b6d3e343a0f895b53e2",
+      "binary_sha256": "452d21f6669fcf55e6619a4f6a485d664e41fb8e380adee78754d9afd7673444",
+      "python": "3.14.4",
+      "compile": [
+        "cc",
+        "-std=c11",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-pthread",
+        "-DCHIMERA_PHANTOM_IDLE",
+        "-I",
+        "/build-ssl/include",
+        "-I",
+        "/build-ssl/include/x86_64-linux-gnu",
+        "native/chimera_core/c_linux/chimera_spine.c",
+        "native/chimera_core/c_linux/phantom_idle.c",
+        "-l:libcrypto.so.3",
+        "-o",
+        "spine"
+      ],
+      "compiler": "15.2.0",
+      "unit_tests": 41,
+      "skipped": 0,
+      "restore": [
+        {
+          "rollback_trial": false,
+          "old_pid": 317,
+          "native_pid": 359,
+          "failed_candidate_pid": null,
+          "new_pid": 360,
+          "captured_listeners": 15,
+          "before": {
+            "pid": 317,
+            "sessions": [
+              {
+                "udp_inode": 34258879,
+                "rx_counter": 69,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34258890,
+                    "tx_next": 1,
+                    "rx_next": 64,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 69
+          },
+          "after": {
+            "pid": 360,
+            "sessions": [
+              {
+                "udp_inode": 34258879,
+                "rx_counter": 141,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34258890,
+                    "tx_next": 3,
+                    "rx_next": 128,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 391
+          },
+          "activity_refusals": {
+            "anchor": {
+              "refused": "HTTP connections are still open: {'anchor': 1}",
+              "http": 200,
+              "response_bytes": 10678
+            },
+            "egress": {
+              "refused": "HTTP connections are still open: {'egress': 1}",
+              "http": 200,
+              "response_bytes": 10678
+            },
+            "peer-egress": {
+              "refused": "HTTP connections are still open: {'peer-egress': 1}",
+              "http": 403,
+              "response_bytes": 516
+            },
+            "job": {
+              "refused": "a durable job is still running",
+              "checkpoint_ok": true,
+              "open_http_at_refusal": 0
+            }
+          },
+          "queued_http": {
+            "anchor": {
+              "http": 200,
+              "bytes": 10678,
+              "queue_to_observed_ms": 310.098
+            },
+            "egress": {
+              "http": 200,
+              "bytes": 10678,
+              "queue_to_observed_ms": 311.243
+            },
+            "peer-egress": {
+              "http": 403,
+              "bytes": 516,
+              "queue_to_observed_ms": 311.491
+            }
+          },
+          "first_wake_event": "established_stream",
+          "cold_rss_kib": {
+            "VmHWM": 6708,
+            "VmRSS": 6708
+          },
+          "before_rss_kib": {
+            "VmHWM": 45204,
+            "VmRSS": 45204
+          },
+          "after_rss_kib": {
+            "VmHWM": 45296,
+            "VmRSS": 45296
+          },
+          "full_start_and_receive_ms": 305.2,
+          "bulk_bytes": 131072,
+          "bulk_sha256": "aabb13f9b287b8df7b5a08bb1cc55133928562b7ae0ab45eb11005eb046c62f6",
+          "queued_bytes": 768,
+          "receipt_bytes": 64,
+          "client_reconnects": 0,
+          "auth_before": {
+            "anonymous_offer": 403,
+            "anonymous_peer": 403,
+            "authenticated_peer": 200
+          },
+          "auth_after": {
+            "anonymous_offer": 403,
+            "anonymous_peer": 403,
+            "authenticated_peer": 200
+          },
+          "beacon_http": 200,
+          "rpc_verified": true,
+          "reserved_application_http": 403
+        },
+        {
+          "rollback_trial": true,
+          "old_pid": 395,
+          "native_pid": 437,
+          "failed_candidate_pid": 438,
+          "new_pid": 459,
+          "captured_listeners": 15,
+          "before": {
+            "pid": 395,
+            "sessions": [
+              {
+                "udp_inode": 34259921,
+                "rx_counter": 69,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34262105,
+                    "tx_next": 1,
+                    "rx_next": 64,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 69
+          },
+          "after": {
+            "pid": 459,
+            "sessions": [
+              {
+                "udp_inode": 34259921,
+                "rx_counter": 141,
+                "streams": [
+                  {
+                    "id": 1,
+                    "inode": 34262105,
+                    "tx_next": 3,
+                    "rx_next": 128,
+                    "pending_tx": 0,
+                    "pending_rx": 0
+                  }
+                ]
+              }
+            ],
+            "tx_counter": 391
+          },
+          "activity_refusals": {
+            "anchor": {
+              "refused": "HTTP connections are still open: {'anchor': 1}",
+              "http": 200,
+              "response_bytes": 10678
+            },
+            "egress": {
+              "refused": "HTTP connections are still open: {'egress': 1}",
+              "http": 200,
+              "response_bytes": 10678
+            },
+            "peer-egress": {
+              "refused": "HTTP connections are still open: {'peer-egress': 1}",
+              "http": 403,
+              "response_bytes": 516
+            },
+            "job": {
+              "refused": "a durable job is still running",
+              "checkpoint_ok": true,
+              "open_http_at_refusal": 0
+            }
+          },
+          "queued_http": {
+            "anchor": {
+              "http": 200,
+              "bytes": 10678,
+              "queue_to_observed_ms": 2142.901
+            },
+            "egress": {
+              "http": 200,
+              "bytes": 10678,
+              "queue_to_observed_ms": 2144.002
+            },
+            "peer-egress": {
+              "http": 403,
+              "bytes": 516,
+              "queue_to_observed_ms": 2144.237
+            }
+          },
+          "first_wake_event": "http",
+          "cold_rss_kib": {
+            "VmHWM": 6704,
+            "VmRSS": 6704
+          },
+          "before_rss_kib": {
+            "VmHWM": 45308,
+            "VmRSS": 45308
+          },
+          "after_rss_kib": {
+            "VmHWM": 45416,
+            "VmRSS": 45416
+          },
+          "full_start_and_receive_ms": 291.749,
+          "bulk_bytes": 131072,
+          "bulk_sha256": "aabb13f9b287b8df7b5a08bb1cc55133928562b7ae0ab45eb11005eb046c62f6",
+          "queued_bytes": 768,
+          "receipt_bytes": 64,
+          "client_reconnects": 0,
+          "auth_before": {
+            "anonymous_offer": 403,
+            "anonymous_peer": 403,
+            "authenticated_peer": 200
+          },
+          "auth_after": {
+            "anonymous_offer": 403,
+            "anonymous_peer": 403,
+            "authenticated_peer": 200
+          },
+          "beacon_http": 200,
+          "rpc_verified": true,
+          "reserved_application_http": 403
+        }
+      ],
+      "network_interfaces": [
+        "lo"
+      ]
+    }
+  },
+  "production": {
+    "linux_before": {
+      "utc": "2026-11-28T08:25:29.921006+00:00",
+      "beacon": {
+        "http": 200,
+        "pid": 309827,
+        "package_version": "18.0.0",
+        "node_name": "svhome"
+      },
+      "relay": {
+        "http": 200
+      },
+      "radar": {
+        "http": 200
+      },
+      "guest": [
+        "ActiveState=inactive",
+        "MainPID=0"
+      ],
+      "allowed_lib": [
+        [
+          "chimera_tp/_chimera_core.so",
+          "64e250008d7ed1884b1225607866179c1d38cb24deb62b6d3e343a0f895b53e2"
+        ]
+      ],
+      "headers": true,
+      "bwrap": "/usr/bin/bwrap"
+    },
+    "linux_after": {
+      "utc": "2026-11-28T08:35:41.513072+00:00",
+      "beacon": {
+        "http": 200,
+        "pid": 309827,
+        "package_version": "18.0.0",
+        "node_name": "svhome"
+      },
+      "relay": {
+        "http": 200
+      },
+      "radar": {
+        "http": 200
+      },
+      "guest": [
+        "ActiveState=inactive",
+        "MainPID=0"
+      ],
+      "allowed_lib": [
+        [
+          "chimera_tp/_chimera_core.so",
+          "64e250008d7ed1884b1225607866179c1d38cb24deb62b6d3e343a0f895b53e2"
+        ]
+      ],
+      "headers": true,
+      "bwrap": "/usr/bin/bwrap"
+    },
+    "windows_after": {
+      "utc": "2026-11-28T08:36:18.064Z",
+      "http": 200,
+      "pid": 32788,
+      "version": "18.0.0",
+      "peak_mib": 73.9375
+    }
+  },
+  "pending": [
+    "Cover existing and queued UDP work across every service at startup and retirement.",
+    "Exercise a service-manager-owned end-to-end transition on representative application traffic.",
+    "Complete the prerequisite qualification before the 24 hour Linux production observation."
+  ],
+  "recovery_observation": "The rejected generation and its shutdown are included in queue_to_observed_ms. The full_start_and_receive_ms interval begins when the known-good replacement starts."
+}

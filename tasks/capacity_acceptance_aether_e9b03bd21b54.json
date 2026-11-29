@@ -1,0 +1,233 @@
+{
+  "schema": "chimera.capacity.aether-hud.v1",
+  "observed_through_utc": "2026-11-27T23:35:24.8338156+00:00",
+  "full_capacity_verified": false,
+  "previous": {
+    "path": "tasks/capacity_acceptance_suite_3994f7a54ac6.json",
+    "sha256": "9dd9ffd618e27e58fa94bd60544e2a4dc3a6db34ae5ab6a6025f664f41b69455"
+  },
+  "workspace": {
+    "branch": "codex/workstation-integration-20261127",
+    "base_commit": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+    "package_version": "18.0.0",
+    "source_files": {
+      "scripts/measure_aether_hud.py": {
+        "sha256": "e9b03bd21b549fe1d50b2195ba87b405dc3769f99650b6e18b804f561190597a",
+        "bytes": 5080
+      },
+      "scripts/aether_hud_probe.py": {
+        "sha256": "afefeb8c30c7fc7bda066426709c80dbb6877fe51d4240afa6f469c29d7f5d61",
+        "bytes": 4223
+      },
+      "tests/test_aether_hud_placement.py": {
+        "sha256": "0b6e6f44fbb42452aaac7eabbf106d85940a5dcd14460bae256266ce62dee7f8",
+        "bytes": 5434
+      },
+      "chimera_tp/__init__.py": {
+        "sha256": "a015aeabc6a5394028a2fad540e1255fe850b90ec93bdb367ca133bf922e3a5a",
+        "bytes": 10935
+      },
+      "chimera_tp/legacy/__init__.py": {
+        "sha256": "945c6a3e8255ffda20bb07e6f61fbce061131d29b33dbd876f8886c20c98b047",
+        "bytes": 1876
+      },
+      "chimera_tp/platform/__init__.py": {
+        "sha256": "748d013411a9c7b55c1d8dd89419adfc5c72e12b64bf3a268c7a4c42df22bac8",
+        "bytes": 4692
+      },
+      "chimera_tp/platform/browser_grid.py": {
+        "sha256": "2fe27b9773dadfafbe1b9f89cf17d548cee157ed79b7e60f861c6eb703a755af",
+        "bytes": 12331
+      },
+      "chimera_tp/platform/browser_scope.py": {
+        "sha256": "5f54df2828d3cd6857b7c322f74d3717f023fb365700caaad792be5ddfcc9904",
+        "bytes": 4724
+      },
+      "chimera_tp/platform/peer_guard.py": {
+        "sha256": "7382afc18db22fdfacbb05baa6c6fa5a0ecbca64b6a6251f7f9b723d241eead7",
+        "bytes": 26720
+      },
+      "chimera_tp/universe_ui.py": {
+        "sha256": "5367719cd319c24bb40e4ae5c5b8701d399df70c271b1c923c30dadbf670e59e",
+        "bytes": 45605
+      }
+    }
+  },
+  "controller_profile": {
+    "path": "C:\\Users\\Admin\\.chimera\\peers\\svhome\\playwright-python",
+    "interpreter": "/home/svhome/DEV/radar_dashboard/.venv/bin/python",
+    "sha256": "3ef2d7859c0fb8bfdcae96257606e5e49df757a0cb274524c82f356412324dc2"
+  },
+  "scope": "The Aether HUD measurement entry point on win-desktop. Each CPU and private-byte sample covers the observed Windows process tree for the trial. Other desktop workloads and the remote browser are outside this sampling boundary.",
+  "guard": {
+    "job_memory_mib": 512,
+    "job_disk_mib": 128,
+    "command_deadline_s": "window_s + 45",
+    "on_deferred_or_interrupted_exit": 75
+  },
+  "entry_point": {
+    "command": "python -B scripts/measure_aether_hud.py",
+    "exit": 0,
+    "result": {
+      "browser": "158.0.8127.36",
+      "window_s": 5,
+      "initial": {
+        "callbacks": 0,
+        "contextRequests": 0
+      },
+      "after_toggle": {
+        "callbacks": 0,
+        "contextRequests": 0,
+        "tactical": true
+      },
+      "script_errors": [],
+      "placement": {
+        "attempt_id": "b706b567cfb3499ebe57d8bb0f885f95",
+        "state": "completed",
+        "ssh_route": "phantom_ssh",
+        "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-25nzvwcz",
+        "exit_code": 0,
+        "snapshot": "af58d38a0ce5e4babe106f9250500b66cdb2400408591a6970c9be4df6cfd0c9",
+        "ssh_request_bytes": 66206,
+        "elapsed_end_to_end_ms": 11015,
+        "runtime_guard": {
+          "completed_samples": 18,
+          "worst_service_p95_ms": {
+            "http://127.0.0.1:9780/.well-known/chimera.json": 78.7880988791585
+          }
+        },
+        "html_sha256": "88864c8058fb293d07726b6add65d2649706fcce16d4a515f91628b95c3f7cbb",
+        "python": "3.14.4",
+        "playwright": "1.65.2",
+        "grid_after": {
+          "binary": "/snap/bin/chromium",
+          "running": false,
+          "active_sessions": 0,
+          "launches": 1
+        }
+      }
+    }
+  },
+  "verification": {
+    "command": "python -B -m pytest -q tests/test_aether_hud_placement.py tests/test_browser_grid_lifecycle.py tests/test_browser_scope.py tests/test_build_placement.py",
+    "exit": 0,
+    "stdout": "......................                     [100%]\r\n22 passed, 30 subtests passed in 1.29s",
+    "syntax_errors": [],
+    "cache_hit": false
+  },
+  "ab": {
+    "pairs": 5,
+    "window_s": 2,
+    "hardware_sites": [
+      "win-desktop",
+      "svhome"
+    ],
+    "observation_order": [
+      [
+        1,
+        "windows"
+      ],
+      [
+        1,
+        "svhome"
+      ],
+      [
+        2,
+        "svhome"
+      ],
+      [
+        2,
+        "windows"
+      ],
+      [
+        3,
+        "windows"
+      ],
+      [
+        3,
+        "svhome"
+      ],
+      [
+        4,
+        "svhome"
+      ],
+      [
+        4,
+        "windows"
+      ],
+      [
+        5,
+        "windows"
+      ],
+      [
+        5,
+        "svhome"
+      ]
+    ],
+    "analysis": {
+      "medians": {
+        "windows": {
+          "peak_tree_private": 384638976,
+          "observed_tree_cpu_s": 4.25,
+          "elapsed_s": 5.078
+        },
+        "svhome": {
+          "peak_tree_private": 24522752,
+          "observed_tree_cpu_s": 0.25,
+          "elapsed_s": 8.328
+        }
+      },
+      "pairs": [
+        {
+          "pair": 1,
+          "private_bytes_avoided": 354582528,
+          "cpu_s_avoided": 4.3125,
+          "added_elapsed_s": 3.126
+        },
+        {
+          "pair": 2,
+          "private_bytes_avoided": 356343808,
+          "cpu_s_avoided": 3.85938,
+          "added_elapsed_s": 3.298
+        },
+        {
+          "pair": 3,
+          "private_bytes_avoided": 361934848,
+          "cpu_s_avoided": 3.8125,
+          "added_elapsed_s": 3.094
+        },
+        {
+          "pair": 4,
+          "private_bytes_avoided": 360124416,
+          "cpu_s_avoided": 4,
+          "added_elapsed_s": 3.25
+        },
+        {
+          "pair": 5,
+          "private_bytes_avoided": 360185856,
+          "cpu_s_avoided": 4,
+          "added_elapsed_s": 3.25
+        }
+      ],
+      "median_paired_delta": {
+        "private_bytes_avoided": 360124416,
+        "cpu_s_avoided": 4,
+        "added_elapsed_s": 3.25
+      }
+    },
+    "accounting": "Peak private bytes avoided during the HUD job only. The persistent Windows Commit recovery total remains in the office receipt.",
+    "browser_versions_identical": false
+  },
+  "observations": [
+    {"site":"windows","pair":1,"utc":"2026-11-27T23:27:38.782148+00:00","exit":0,"elapsed_s":5.093,"peak_tree_private":379056128,"observed_tree_cpu_s":4.53125,"samples":37,"peak_processes":11,"browser_processes":8,"names":["chrome.exe","conhost.exe","node.exe","python.exe"],"result":{"browser":"157.0.8103.81","window_s":2,"initial":{"callbacks":0,"contextRequests":0},"after_toggle":{"callbacks":0,"contextRequests":0,"tactical":true},"script_errors":[]},"stderr":""},
+    {"site":"svhome","pair":1,"utc":"2026-11-27T23:27:43.868918+00:00","exit":0,"elapsed_s":8.219,"peak_tree_private":24473600,"observed_tree_cpu_s":0.21875,"samples":60,"peak_processes":4,"browser_processes":0,"names":["conhost.exe","git.exe","python.exe","ssh.exe"],"result":{"browser":"158.0.8127.36","window_s":2,"initial":{"callbacks":0,"contextRequests":0},"after_toggle":{"callbacks":0,"contextRequests":0,"tactical":true},"script_errors":[],"placement":{"attempt_id":"27675cb22ea347e3ba48c6053c557557","state":"completed","ssh_route":"phantom_ssh","remote_cwd":"/mnt/chimera-dev/.chimera-jobs-1000/job-c57req1r","exit_code":0,"snapshot":"af58d38a0ce5e4babe106f9250500b66cdb2400408591a6970c9be4df6cfd0c9","ssh_request_bytes":66206,"elapsed_end_to_end_ms":8016,"runtime_guard":{"completed_samples":13,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":75.1792429946363}},"html_sha256":"88864c8058fb293d07726b6add65d2649706fcce16d4a515f91628b95c3f7cbb","python":"3.14.4","playwright":"1.65.2","grid_after":{"binary":"/snap/bin/chromium","running":false,"active_sessions":0,"launches":1}}},"stderr":""},
+    {"site":"svhome","pair":2,"utc":"2026-11-27T23:27:52.092228+00:00","exit":0,"elapsed_s":8.36,"peak_tree_private":24522752,"observed_tree_cpu_s":0.25,"samples":60,"peak_processes":4,"browser_processes":0,"names":["conhost.exe","git.exe","python.exe","ssh.exe"],"result":{"browser":"158.0.8127.36","window_s":2,"initial":{"callbacks":0,"contextRequests":0},"after_toggle":{"callbacks":0,"contextRequests":0,"tactical":true},"script_errors":[],"placement":{"attempt_id":"4b977e628c34411793f8374e4e50fb19","state":"completed","ssh_route":"phantom_ssh","remote_cwd":"/mnt/chimera-dev/.chimera-jobs-1000/job-p_oe97o2","exit_code":0,"snapshot":"af58d38a0ce5e4babe106f9250500b66cdb2400408591a6970c9be4df6cfd0c9","ssh_request_bytes":66206,"elapsed_end_to_end_ms":8141,"runtime_guard":{"completed_samples":13,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":74.93095938116312}},"html_sha256":"88864c8058fb293d07726b6add65d2649706fcce16d4a515f91628b95c3f7cbb","python":"3.14.4","playwright":"1.65.2","grid_after":{"binary":"/snap/bin/chromium","running":false,"active_sessions":0,"launches":1}}},"stderr":""},
+    {"site":"windows","pair":2,"utc":"2026-11-27T23:28:00.449994+00:00","exit":0,"elapsed_s":5.062,"peak_tree_private":380866560,"observed_tree_cpu_s":4.10938,"samples":37,"peak_processes":11,"browser_processes":8,"names":["chrome.exe","conhost.exe","node.exe","python.exe"],"result":{"browser":"157.0.8103.81","window_s":2,"initial":{"callbacks":0,"contextRequests":0},"after_toggle":{"callbacks":0,"contextRequests":0,"tactical":true},"script_errors":[]},"stderr":""},
+    {"site":"windows","pair":3,"utc":"2026-11-27T23:28:05.518589+00:00","exit":0,"elapsed_s":5.078,"peak_tree_private":386560000,"observed_tree_cpu_s":4.04688,"samples":37,"peak_processes":12,"browser_processes":9,"names":["chrome.exe","conhost.exe","node.exe","python.exe"],"result":{"browser":"157.0.8103.81","window_s":2,"initial":{"callbacks":0,"contextRequests":0},"after_toggle":{"callbacks":0,"contextRequests":0,"tactical":true},"script_errors":[]},"stderr":""},
+    {"site":"svhome","pair":3,"utc":"2026-11-27T23:28:10.597057+00:00","exit":0,"elapsed_s":8.172,"peak_tree_private":24625152,"observed_tree_cpu_s":0.23438,"samples":59,"peak_processes":4,"browser_processes":0,"names":["conhost.exe","git.exe","python.exe","ssh.exe"],"result":{"browser":"158.0.8127.36","window_s":2,"initial":{"callbacks":0,"contextRequests":0},"after_toggle":{"callbacks":0,"contextRequests":0,"tactical":true},"script_errors":[],"placement":{"attempt_id":"e11a23c9871b40219b589e5496c9d4d9","state":"completed","ssh_route":"phantom_ssh","remote_cwd":"/mnt/chimera-dev/.chimera-jobs-1000/job-lx8lx6q9","exit_code":0,"snapshot":"af58d38a0ce5e4babe106f9250500b66cdb2400408591a6970c9be4df6cfd0c9","ssh_request_bytes":66206,"elapsed_end_to_end_ms":7938,"runtime_guard":{"completed_samples":13,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":75.2622657455504}},"html_sha256":"88864c8058fb293d07726b6add65d2649706fcce16d4a515f91628b95c3f7cbb","python":"3.14.4","playwright":"1.65.2","grid_after":{"binary":"/snap/bin/chromium","running":false,"active_sessions":0,"launches":1}}},"stderr":""},
+    {"site":"svhome","pair":4,"utc":"2026-11-27T23:28:18.760657+00:00","exit":0,"elapsed_s":8.375,"peak_tree_private":24559616,"observed_tree_cpu_s":0.3125,"samples":60,"peak_processes":4,"browser_processes":0,"names":["conhost.exe","git.exe","python.exe","ssh.exe"],"result":{"browser":"158.0.8127.36","window_s":2,"initial":{"callbacks":0,"contextRequests":0},"after_toggle":{"callbacks":0,"contextRequests":0,"tactical":true},"script_errors":[],"placement":{"attempt_id":"396693e26b4f40bd8cfad0733f0f897d","state":"completed","ssh_route":"phantom_ssh","remote_cwd":"/mnt/chimera-dev/.chimera-jobs-1000/job-3w9wqzq8","exit_code":0,"snapshot":"af58d38a0ce5e4babe106f9250500b66cdb2400408591a6970c9be4df6cfd0c9","ssh_request_bytes":66206,"elapsed_end_to_end_ms":8125,"runtime_guard":{"completed_samples":13,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":64.67550434172153}},"html_sha256":"88864c8058fb293d07726b6add65d2649706fcce16d4a515f91628b95c3f7cbb","python":"3.14.4","playwright":"1.65.2","grid_after":{"binary":"/snap/bin/chromium","running":false,"active_sessions":0,"launches":1}}},"stderr":""},
+    {"site":"windows","pair":4,"utc":"2026-11-27T23:28:27.140673+00:00","exit":0,"elapsed_s":5.125,"peak_tree_private":384684032,"observed_tree_cpu_s":4.3125,"samples":37,"peak_processes":12,"browser_processes":9,"names":["chrome.exe","conhost.exe","node.exe","python.exe"],"result":{"browser":"157.0.8103.81","window_s":2,"initial":{"callbacks":0,"contextRequests":0},"after_toggle":{"callbacks":0,"contextRequests":0,"tactical":true},"script_errors":[]},"stderr":""},
+    {"site":"windows","pair":5,"utc":"2026-11-27T23:28:32.265233+00:00","exit":0,"elapsed_s":5.078,"peak_tree_private":384638976,"observed_tree_cpu_s":4.25,"samples":37,"peak_processes":11,"browser_processes":8,"names":["chrome.exe","conhost.exe","node.exe","python.exe"],"result":{"browser":"157.0.8103.81","window_s":2,"initial":{"callbacks":0,"contextRequests":0},"after_toggle":{"callbacks":0,"contextRequests":0,"tactical":true},"script_errors":[]},"stderr":""},
+    {"site":"svhome","pair":5,"utc":"2026-11-27T23:28:37.350454+00:00","exit":0,"elapsed_s":8.328,"peak_tree_private":24453120,"observed_tree_cpu_s":0.25,"samples":60,"peak_processes":4,"browser_processes":0,"names":["conhost.exe","git.exe","python.exe","ssh.exe"],"result":{"browser":"158.0.8127.36","window_s":2,"initial":{"callbacks":0,"contextRequests":0},"after_toggle":{"callbacks":0,"contextRequests":0,"tactical":true},"script_errors":[],"placement":{"attempt_id":"faeb63f09d054a158ebbe11607177e55","state":"completed","ssh_route":"phantom_ssh","remote_cwd":"/mnt/chimera-dev/.chimera-jobs-1000/job-69t893f3","exit_code":0,"snapshot":"af58d38a0ce5e4babe106f9250500b66cdb2400408591a6970c9be4df6cfd0c9","ssh_request_bytes":66206,"elapsed_end_to_end_ms":8047,"runtime_guard":{"completed_samples":13,"worst_service_p95_ms":{"http://127.0.0.1:9780/.well-known/chimera.json":70.16992010176182}},"html_sha256":"88864c8058fb293d07726b6add65d2649706fcce16d4a515f91628b95c3f7cbb","python":"3.14.4","playwright":"1.65.2","grid_after":{"binary":"/snap/bin/chromium","running":false,"active_sessions":0,"launches":1}}},"stderr":""}
+  ]
+}

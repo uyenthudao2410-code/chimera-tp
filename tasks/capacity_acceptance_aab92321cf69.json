@@ -1,0 +1,748 @@
+{
+  "schema": "chimera.capacity.acceptance.v3",
+  "measured_at_utc": "2026-11-27T16:50:06.798807+00:00",
+  "status": "partial_acceptance",
+  "full_capacity_verified": false,
+  "windows": {
+    "target": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_aab92321cf69",
+    "tree_sha256": "aab92321cf69d661698c810c6241f4a3cbedfae73a46036731594d79364a659b",
+    "previous": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_97a3ac342785",
+    "count": 151,
+    "initial_module_count": 150,
+    "binary_matches": true,
+    "pid": 75212,
+    "previous_pid": 24484,
+    "native_dll_sha256": "63f378dce0a2e26b634886befc26811b1bec7bfebd4e558fe8ab7b5ea2e64933",
+    "live": {
+      "zero_weight": {
+        "daemon_rss_bytes": 30519296,
+        "daemon_peak_rss_bytes": 53948416
+      },
+      "ghost": {
+        "ok": true,
+        "entries": 0,
+        "mem_bytes": 0,
+        "max_bytes": 16777216,
+        "hits": 0,
+        "misses": 0,
+        "hit_rate_pct": 0,
+        "bytes_saved": 0,
+        "passive_ingests": 0,
+        "evictions": 0
+      },
+      "tquota": {
+        "chimeraConnected": true,
+        "ghostRingIngestsDispatched": 15
+      },
+      "soft_batch_shield": {
+        "runs": 32,
+        "vips_promoted": 0,
+        "batch_demoted": 0,
+        "gateways_spared": 32,
+        "last_ms": 25.14
+      },
+      "dam": {
+        "passes": 8,
+        "active": false
+      },
+      "apps": [
+        {
+          "app": "lavitak",
+          "online": false,
+          "port": 8780,
+          "node": null,
+          "linked": true
+        },
+        {
+          "app": "office-dashboard",
+          "online": true,
+          "port": 8463,
+          "node": null,
+          "linked": true
+        },
+        {
+          "app": "radar",
+          "online": false,
+          "port": 8787,
+          "node": null,
+          "linked": true
+        },
+        {
+          "app": "tqouta",
+          "online": true,
+          "port": 12500,
+          "node": null,
+          "linked": true
+        },
+        {
+          "app": "workbuddy2api-hub",
+          "online": true,
+          "port": 8788,
+          "node": null,
+          "linked": true
+        }
+      ],
+      "stale_project_blocks": 0,
+      "old_relay_listeners": [],
+      "pdf_sha256": "e76284ae15e4fe58448870eee72a6b79abe0661682d2e215b12b867f3214da80"
+    },
+    "print": [
+      {
+        "owner": "office_print.py",
+        "pid": 32300,
+        "private_mib": 396.3,
+        "python_children": 0
+      },
+      {
+        "owner": "office_dashboard.py",
+        "pid": 37656,
+        "private_mib": 412.88,
+        "python_children": 0
+      }
+    ],
+    "memory": {
+      "metric": "GetPerformanceInfo CommitTotal / CommitLimit",
+      "samples": [
+        {
+          "at": "2026-11-27T16:47:12.891339+00:00",
+          "commit_pct": 67.137,
+          "commit_gib": 30.78,
+          "physical_available_gib": 12.228,
+          "windows_pid": 75212,
+          "rss_mib": 27.691,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 5.36,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:47:17.912452+00:00",
+          "commit_pct": 67.14,
+          "commit_gib": 30.781,
+          "physical_available_gib": 12.23,
+          "windows_pid": 75212,
+          "rss_mib": 29.496,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 6.38,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:47:22.856846+00:00",
+          "commit_pct": 67.173,
+          "commit_gib": 30.796,
+          "physical_available_gib": 12.221,
+          "windows_pid": 75212,
+          "rss_mib": 29.941,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 6.38,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:47:27.912993+00:00",
+          "commit_pct": 67.129,
+          "commit_gib": 30.776,
+          "physical_available_gib": 12.231,
+          "windows_pid": 75212,
+          "rss_mib": 29.984,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 5.34,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:47:32.888458+00:00",
+          "commit_pct": 67.15,
+          "commit_gib": 30.785,
+          "physical_available_gib": 12.222,
+          "windows_pid": 75212,
+          "rss_mib": 21.961,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 5.34,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:47:37.887970+00:00",
+          "commit_pct": 66.697,
+          "commit_gib": 30.578,
+          "physical_available_gib": 12.227,
+          "windows_pid": 75212,
+          "rss_mib": 24.398,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 5.66,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:47:42.898758+00:00",
+          "commit_pct": 66.741,
+          "commit_gib": 30.598,
+          "physical_available_gib": 12.255,
+          "windows_pid": 75212,
+          "rss_mib": 25.707,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 5.66,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:47:47.885869+00:00",
+          "commit_pct": 66.687,
+          "commit_gib": 30.573,
+          "physical_available_gib": 12.632,
+          "windows_pid": 75212,
+          "rss_mib": 30.145,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 7.18,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:47:52.909087+00:00",
+          "commit_pct": 66.693,
+          "commit_gib": 30.576,
+          "physical_available_gib": 12.631,
+          "windows_pid": 75212,
+          "rss_mib": 30.246,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 7.18,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:47:57.871271+00:00",
+          "commit_pct": 66.712,
+          "commit_gib": 30.585,
+          "physical_available_gib": 12.623,
+          "windows_pid": 75212,
+          "rss_mib": 30.262,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 6.4,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:48:02.878487+00:00",
+          "commit_pct": 66.811,
+          "commit_gib": 30.63,
+          "physical_available_gib": 12.577,
+          "windows_pid": 75212,
+          "rss_mib": 21.762,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 6.4,
+          "direct": true
+        },
+        {
+          "at": "2026-11-27T16:48:07.901256+00:00",
+          "commit_pct": 67.173,
+          "commit_gib": 30.796,
+          "physical_available_gib": 12.431,
+          "windows_pid": 75212,
+          "rss_mib": 25.418,
+          "peak_mib": 51.449,
+          "direct_rtt_ms": 4.95,
+          "direct": true
+        }
+      ],
+      "count": 12,
+      "commit_min_pct": 66.687,
+      "commit_max_pct": 67.173,
+      "peak_daemon_mib": 51.449
+    },
+    "rollback": "Restore the working directory of the existing ChimeraHyperDashboard action to the previous release, restart the task and verify both loopback listeners, the beacon and PHANTOM. The executable and arguments are recorded in the preceding receipt."
+  },
+  "svhome": {
+    "version": "18.0.0",
+    "pid": 149308,
+    "root": "/home/svhome/.local/share/chimera/releases/capacity_97a3ac342785",
+    "rss": 62324736,
+    "peak_rss": 67395584,
+    "browser": {
+      "ok": true,
+      "binary_found": true,
+      "binary": "/snap/bin/chromium",
+      "running": false,
+      "cdp_http_url": "",
+      "active_sessions": 0,
+      "launches": 3,
+      "idle_ram_mb": 0
+    },
+    "apps_summary": {
+      "total": 6,
+      "online": 5,
+      "linked": 5
+    },
+    "apps": [
+      {
+        "app": "dgnl-web",
+        "port": 8091,
+        "online": true,
+        "linked": true
+      },
+      {
+        "app": "m365-hub",
+        "port": 8090,
+        "online": true,
+        "linked": true
+      },
+      {
+        "app": "radar",
+        "port": 8787,
+        "online": true,
+        "linked": true
+      },
+      {
+        "app": "thu-vien-phap-ly-reader",
+        "port": 18761,
+        "online": true,
+        "linked": true
+      },
+      {
+        "app": "tqouta",
+        "port": 12500,
+        "online": true,
+        "linked": true
+      }
+    ]
+  },
+  "sync_dam": {
+    "win32": {
+      "utc": "2026-11-27T16:49:26.924153+00:00",
+      "direct_cfapi": [
+        {
+          "path": "E:\\DRIVE\\OneDrive - Stargroup",
+          "result": "0x00000000"
+        },
+        {
+          "path": "E:\\DEV",
+          "result": "0x80070186"
+        },
+        {
+          "path": "E:\\DEV\\chimera-tp",
+          "result": "0x80070186"
+        },
+        {
+          "path": "E:\\DEV\\makefun_entries",
+          "result": "0x80070186"
+        },
+        {
+          "path": "C:\\.chimera_nvme_tier\\makefun_entries_11383b56",
+          "result": "0x80070186"
+        },
+        {
+          "path": "E:\\DEV\\.chimera_cold_backing\\makefun_entries_11383b56",
+          "result": "0x80070186"
+        },
+        {
+          "path": "E:\\DEV\\Autocad",
+          "result": "0x80070186"
+        },
+        {
+          "path": "C:\\.chimera_nvme_tier\\Autocad_f45dd7ab",
+          "result": "0x80070186"
+        },
+        {
+          "path": "E:\\DEV\\.chimera_cold_backing\\Autocad_f45dd7ab",
+          "result": "0x80070186"
+        },
+        {
+          "path": "E:\\DEV\\bounties",
+          "result": "0x80070186"
+        },
+        {
+          "path": "C:\\.chimera_nvme_tier\\bounties_d646b19e",
+          "result": "0x80070186"
+        },
+        {
+          "path": "E:\\DEV\\.chimera_cold_backing\\bounties_d646b19e",
+          "result": "0x80070186"
+        }
+      ],
+      "dam": {
+        "ok": true,
+        "profile": "aether",
+        "scope": "mirage_io_endpoints",
+        "enabled": true,
+        "interactive_hold": false,
+        "dry_run": false,
+        "throttled": 0,
+        "suspended": 0,
+        "endpoints": {
+          "E:\\DEV\\makefun_entries": {
+            "src": "local",
+            "nvme_target": "local",
+            "cold_target": "local"
+          },
+          "E:\\DEV\\Autocad": {
+            "src": "local",
+            "nvme_target": "local",
+            "cold_target": "local"
+          },
+          "E:\\DEV\\bounties": {
+            "src": "local",
+            "nvme_target": "local",
+            "cold_target": "local"
+          }
+        },
+        "pending_count": 0,
+        "retry_running": false
+      },
+      "sync_client_count": 1
+    },
+    "entry_point": {
+      "method": "POST",
+      "path": "/v1/hyperdesk/sync-dam",
+      "at": "2026-11-27T16:50:06.798807+00:00",
+      "code": 200,
+      "result": {
+        "ok": true,
+        "profile": "aether",
+        "scope": "mirage_io_endpoints",
+        "enabled": true,
+        "interactive_hold": false,
+        "dry_run": false,
+        "throttled": 0,
+        "suspended": 0,
+        "endpoints": {
+          "E:\\DEV\\makefun_entries": {
+            "src": "local",
+            "nvme_target": "local",
+            "cold_target": "local"
+          },
+          "E:\\DEV\\Autocad": {
+            "src": "local",
+            "nvme_target": "local",
+            "cold_target": "local"
+          },
+          "E:\\DEV\\bounties": {
+            "src": "local",
+            "nvme_target": "local",
+            "cold_target": "local"
+          }
+        },
+        "pending_count": 0,
+        "retry_running": false
+      }
+    },
+    "coverage": "Aether checks the original, hot and cold Mirage endpoints. During interactive use a cloud or indeterminate endpoint defers the file operation. An outstanding sync request is persisted and retried after idle. Path classification uses Cloud Files BASIC on both sides of junctions. The three existing entries currently fall outside a sync root. Other Windows software and nested provider roots in arbitrary project contents are outside this measurement."
+  },
+  "validation": {
+    "windows": {
+      "cmd": "python -m pytest -q tests/test_cloud_sync_dam.py tests/test_v23_phantom_silicon.py tests/test_v19_v21_omega_entity.py -k \"CloudSyncDamTests or mirage_atomic or aether_leaves or background_trim_requires\"",
+      "stdout": "........                                                         [100%]\r\n8 passed, 12 deselected, 8 subtests passed in 14.95s",
+      "blake2s": "72ffaf1df229559f323c5d5b6f941a3c",
+      "exit": 0
+    },
+    "windows_staged": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.518s\n\nOK",
+    "linux_guarded": {
+      "ok": true,
+      "state": "completed",
+      "exit_code": 0,
+      "ssh_route": "phantom_ssh",
+      "stdout": "",
+      "stderr": "s.......\n----------------------------------------------------------------------\nRan 8 tests in 8.826s\n\nOK (skipped=1)\n",
+      "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-p8f1i9q9",
+      "elapsed_end_to_end_ms": 10406,
+      "runtime_guard": {
+        "completed_samples": 18,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 4.714786075055599
+        }
+      }
+    },
+    "browser_guarded": {
+      "ok": true,
+      "state": "completed",
+      "attempt_id": "254a71303aa04118b97079749f9b80a2",
+      "exit_code": 0,
+      "ssh_route": "phantom_ssh",
+      "process_wall_ms": 3630.393,
+      "elapsed_end_to_end_ms": 4312,
+      "runtime_guard": {
+        "completed_samples": 6,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 72.55205372348428
+        }
+      },
+      "stdout": [
+        {
+          "node": "svhome",
+          "version": "158.0.8127.36",
+          "checks": {
+            "Seccomp-BPF sandbox": true,
+            "Seccomp-BPF sandbox supports TSYNC": true
+          },
+          "namespace": true,
+          "binary": "/snap/bin/chromium"
+        },
+        {
+          "pre": [
+            0,
+            false
+          ],
+          "after": [
+            0,
+            false
+          ]
+        }
+      ],
+      "stderr": "",
+      "remote_cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-_yxbwkom"
+    }
+  },
+  "services": {
+    "egress_connect_via_windows_anchor": {
+      "dgnl-web": {
+        "status": 200,
+        "body_bytes_sampled": 4096,
+        "ms": 234.9
+      },
+      "m365-hub": {
+        "status": 200,
+        "body_bytes_sampled": 2025,
+        "ms": 65.9
+      },
+      "thu-vien-phap-ly-reader": {
+        "status": 200,
+        "body_bytes_sampled": 4096,
+        "ms": 91.4
+      },
+      "radar": {
+        "status": 200,
+        "body_bytes_sampled": 38,
+        "ms": 2100.6
+      },
+      "lavitak": {
+        "status": 404,
+        "body_bytes_sampled": 57,
+        "ms": 2039.5
+      }
+    },
+    "office_tls": {
+      "host": "192.168.1.111",
+      "port": 8463,
+      "ca_sha256": "714eff68ce47b491002be1c84f9ed423cb4e3b6de8cb9a8a04fba9bf1395458c",
+      "checks": {
+        "direct": {
+          "status": 200,
+          "is_json": true,
+          "bytes": 52,
+          "tls_peer_checked": true
+        },
+        "egress": {
+          "status": 200,
+          "is_json": true,
+          "bytes": 52,
+          "tls_peer_checked": true
+        }
+      }
+    },
+    "linux_processes_with_loopback_9781": [
+      "dgnl-web",
+      "m365-hub",
+      "thu-vien-phap-ly-reader",
+      "radar-dashboard"
+    ],
+    "office_pid_with_loopback_9781": 37656,
+    "websk": {
+      "port": 8780,
+      "registered_as": "lavitak",
+      "backend": "connection_refused",
+      "known_start_outcome": "Automatic approval review rejected the prior background start. A trusted launch by the operator is pending."
+    },
+    "colab": {
+      "balance_cu": 2349.08,
+      "active_assignments": 0,
+      "autonomous_policy_enabled": true
+    },
+    "codex_hooks": [
+      {
+        "eventName": "preToolUse",
+        "enabled": true,
+        "trustStatus": "untrusted",
+        "source": "user"
+      },
+      {
+        "eventName": "postToolUse",
+        "enabled": true,
+        "trustStatus": "untrusted",
+        "source": "user"
+      }
+    ],
+    "personal_chatgpt_processes": 13,
+    "personal_codex_processes": 1
+  },
+  "radar_memory": {
+    "observation": {
+      "start": "2026-11-27T16:37:09.658485+00:00",
+      "pid": 4164938,
+      "elapsed": 55.037,
+      "rollup": [
+        {
+          "Rss": 758180,
+          "Pss_Anon": 740424,
+          "Private_Dirty": 740424,
+          "Swap": 134080
+        },
+        {
+          "Rss": 758180,
+          "Pss_Anon": 740424,
+          "Private_Dirty": 740424,
+          "Swap": 134080
+        },
+        {
+          "Rss": 758180,
+          "Pss_Anon": 740424,
+          "Private_Dirty": 740424,
+          "Swap": 134080
+        },
+        {
+          "Rss": 758180,
+          "Pss_Anon": 740424,
+          "Private_Dirty": 740424,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        },
+        {
+          "Rss": 759944,
+          "Pss_Anon": 742188,
+          "Private_Dirty": 742188,
+          "Swap": 134080
+        }
+      ],
+      "per_thread_group_minor_major_cpu_ticks_new_tids": {
+        "radar-tier0-sni": [
+          8954,
+          0,
+          52,
+          1
+        ],
+        "radar-internet-": [
+          257,
+          0,
+          14,
+          0
+        ],
+        "python": [
+          0,
+          0,
+          2,
+          0
+        ],
+        "Thread-1 (_hear": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "radar-scheduler": [
+          0,
+          0,
+          5,
+          0
+        ],
+        "tquota-kv-warm": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "radar-sigterm-w": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "live_smaps": {
+      "at": "2026-11-27T16:48:43.129118+00:00",
+      "pid": 4164938,
+      "rss_kib": 801036,
+      "total_private_dirty_kib": 783280,
+      "swap_kib": 93996,
+      "anonymous_64mib_pairs": 18,
+      "pair_private_dirty_kib": 505460,
+      "pair_swap_kib": 88444,
+      "threads": 6
+    },
+    "interpretation": "Minor faults were concentrated in a short-lived scheduled feed thread. Anonymous dirty pages and swap coexist in arena-shaped mappings. The fault count does not identify retained Python objects. No profiling or restart of the production process was performed."
+  },
+  "native_wave3": {
+    "platform": "svhome",
+    "serving": "Python",
+    "candidate_mode": "C11 --activate-listeners",
+    "fixed_sockets_verified": 13,
+    "first_response_ms": {
+      "python": [
+        6.37,
+        6.34
+      ],
+      "native": [
+        671.15,
+        848.69
+      ]
+    },
+    "median_serving_rss_kib": {
+      "python": [
+        43512,
+        43668
+      ],
+      "native": [
+        43792,
+        43764
+      ]
+    },
+    "cold_native_rss_kib": [
+      1872,
+      1880
+    ],
+    "production_cutover": false,
+    "soak_start_utc": null,
+    "windows_rust_cutover": false
+  },
+  "artifact_sha256": {
+    "tasks/capacity_acceptance_20261127.json": "67523a223d072a7f7473d6322c69e4c0ae4f53a65ced98bede07498e47105966",
+    "tasks/capacity_activation_20261127.json": "f1b15eb1b744d5dd8f4368bb3b9d8ca1a1eaa58d5167f245556f54a609f53a6e",
+    "tasks/capacity_browser_97a3ac342785.pdf": "e76284ae15e4fe58448870eee72a6b79abe0661682d2e215b12b867f3214da80",
+    "V:/shadows/exec_logs/exec_1795795697_94f5f8.log": "0ca8fb4127c4fbddee4337768b9026b5868ddb18e1c8297188f453adf8c449df",
+    "V:/shadows/exec_logs/exec_1795795382_e3bdc8.log": "0092952c3f2a3cc3407ee06a4583eb817748373a7ae5b37245c349b7e609b294",
+    "tests/test_cloud_sync_dam.py": "49803f20b3c0985657b2996cd406e6ec4db0b77ff990c97ce68b2278ef162434",
+    "tests/test_v19_v21_omega_entity.py": "ccde3c7ac08be90ab2eb556cf59ec51c3ddefe77f0152c7ed8fc10d56c0eb8eb",
+    "C:/Users/Admin/.codex/hooks.json": "e9d8d432e91e69a9236b28125e2bade814b93deb6815003f15f38027cd8ea594",
+    "bin/chimera-hook.exe": "3a8994aded792beed18e437315eeb81c92a5706fb9e9bfed147009bc623e02cf"
+  }
+}

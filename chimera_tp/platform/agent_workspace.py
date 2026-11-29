@@ -24,7 +24,7 @@ class LeaseBusy(Exception):
 
 
 @contextmanager
-def _lock(path: Path):
+def file_lock(path: Path, *, wait: bool = False):
     handle = path.open("a+b")
     try:
         if os.name == "nt":
@@ -33,10 +33,12 @@ def _lock(path: Path):
                 handle.write(b"\0")
                 handle.flush()
             handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            mode = msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK
+            msvcrt.locking(handle.fileno(), mode, 1)
         else:
             import fcntl
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            flags = fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB
+            fcntl.flock(handle.fileno(), flags)
     except OSError as exc:
         handle.close()
         if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
@@ -47,6 +49,10 @@ def _lock(path: Path):
     finally:
         # Closing the handle also releases the OS lock after an agent crashes.
         handle.close()
+
+
+# Older queue and build modules import this name directly.
+_lock = file_lock
 
 
 @contextmanager
@@ -66,7 +72,7 @@ def file_leases(repo: Path, files: list[str]):
     with ExitStack() as stack:
         for name in sorted(names):
             digest = hashlib.sha256(name.encode()).hexdigest()
-            stack.enter_context(_lock(directory / digest))
+            stack.enter_context(file_lock(directory / digest))
         yield top
 
 

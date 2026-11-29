@@ -30,6 +30,20 @@ class AetherCases(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
+    def test_egress_excludes_its_listener_from_upstream_candidates(self):
+        proxy = EgressMembraneProxy(listen_port=0)
+        proxy.addr = ("127.0.0.1", 18081)
+        self.assertTrue(proxy._is_listener("localhost.", 18081))
+        self.assertFalse(proxy._is_listener("127.0.0.1", 18080))
+        self.assertFalse(proxy._is_listener("192.0.2.1", 18081))
+        with (
+            patch.object(proxy._dns, "resolve", return_value=["127.0.0.1"]),
+            patch("socket.create_connection") as dial,
+        ):
+            with self.assertRaises(PermissionError):
+                proxy._hedged_connect_ex("proxy.example.invalid", 18081)
+            dial.assert_not_called()
+
     def test_empty_delta_restore_and_failed_import_is_atomic(self):
         a = FileRevisions(self.root / "store")
         b = FileRevisions(self.root / "recipient")

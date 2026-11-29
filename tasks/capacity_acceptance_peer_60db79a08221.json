@@ -1,0 +1,446 @@
+{
+  "schema": "chimera.capacity.peer-acceptance.v1",
+  "verified_through_utc": "2026-11-27T21:39:36.491594+00:00",
+  "status": "partial",
+  "full_capacity_verified": false,
+  "package_version": "18.0.0",
+  "worktree_base": "1496edeaeaa6",
+  "sources": {
+    "chimera_tp/platform/client.py": "5a1cd0423b51adfb92b2346201c5d14f7ab1a8a1e12556986a588d33b5bd3985",
+    "chimera_tp/platform/client_peer_egress.py": "cf9f9da4047774df359f861b0d36f3e834ff844246d6814b3fe2b298f0fbb7e8",
+    "tests/test_sdk_phantom_egress.py": "0fa70bd47f3f365dffb14366e46a96d93d119a58685445994ee64310af52193f",
+    "scripts/verify_guarded_vite_build.py": "31ac0d9d61ed0b818b061d7e1e7e097baed7a95817b379a547f8604b51985d3a"
+  },
+  "sdk": {
+    "previous_defect": "An explicit peer anchor supplied its own loopback proxy address. The old SDK connected to the sender's Egress and obtained the sender's beacon on both machines.",
+    "windows_to_svhome": {
+      "installed": {
+        "utc": "2026-11-27T21:32:36.215170+00:00",
+        "sender": "win-desktop",
+        "sender_pid": 41808,
+        "expected_peer": "svhome",
+        "peer_pid": 185045,
+        "via_anchor": 9789,
+        "proxy_selected": "http://127.0.0.1:9781",
+        "mapped_egress": 9791,
+        "landed_node": "win-desktop",
+        "landed_pid": 41808,
+        "via": "chimera_egress",
+        "membrane": "MISS",
+        "sdk_sha256": "59b913a081cc34427a31187f1361141f02e6d1a144fa968b2b09b283ef8c89fb",
+        "package_version": "18.0.0",
+        "ms": 38.83,
+        "apps": []
+      },
+      "candidate": {
+        "utc": "2026-11-27T21:32:36.890596+00:00",
+        "sender": "win-desktop",
+        "sender_pid": 41808,
+        "expected_peer": "svhome",
+        "peer_pid": 185045,
+        "via_anchor": 9789,
+        "proxy_selected": "http://127.0.0.1:9791",
+        "mapped_egress": 9791,
+        "landed_node": "svhome",
+        "landed_pid": 185045,
+        "via": "chimera_egress",
+        "membrane": "MISS",
+        "sdk_sha256": "5a1cd0423b51adfb92b2346201c5d14f7ab1a8a1e12556986a588d33b5bd3985",
+        "package_version": "18.0.0",
+        "ms": 45.71,
+        "apps": [
+          {
+            "app": "dgnl-web",
+            "status": 200,
+            "via": "chimera_egress",
+            "membrane": "MISS",
+            "ms": 1290.56,
+            "title": "STA CORP — Hệ thống Quản trị & Đánh giá Năng lực Nhân sựNLLV 1: 2 người (6.5%)NLLV 2: 6 người (19.4%)NLLV 3: 13 người (41.9%)NLLV 4: 10 người (32.3%)",
+            "sha256": "ca9a60c332ead48a879449cfdf48d5893db39b849ce903c10892102907853161"
+          },
+          {
+            "app": "m365-hub",
+            "status": 200,
+            "via": "chimera_egress",
+            "membrane": "MISS",
+            "ms": 65.79,
+            "title": "SPWP Hub — Bảng theo dõi",
+            "sha256": "c1f7353431c4ed7bf9afeb7850da7b791410cdbdb2124edb831b52d14dfbd337"
+          },
+          {
+            "app": "thu-vien-phap-ly-reader",
+            "status": 200,
+            "via": "chimera_egress",
+            "membrane": "MISS",
+            "ms": 61.57,
+            "title": "Tra cứu thư viện · Thư viện pháp lý",
+            "sha256": "01d5cf7c9531a43ce81b04c1a6b9acd8e16c09e21ed7abf7f964044da8ce8371"
+          }
+        ]
+      }
+    },
+    "svhome_to_windows": {
+      "job": "64482f7183d842d499ba38fd21547d99",
+      "snapshot": "66be48eb49ff7fe37dd8ac95b2a77d690f54455fab2694a9dbddce0da6d2aa44",
+      "route": "phantom_ssh",
+      "exit": 0,
+      "trials": [
+        {
+          "version": "installed",
+          "utc": "2026-11-27T21:33:08.482308+00:00",
+          "sender": "svhome",
+          "sender_pid": 185045,
+          "expected_peer": "win-desktop",
+          "peer_pid": 41808,
+          "via_anchor": 9790,
+          "proxy_selected": "http://127.0.0.1:9781",
+          "mapped_egress": 9792,
+          "landed_node": "svhome",
+          "landed_pid": 185045,
+          "via": "chimera_egress",
+          "membrane": "MISS",
+          "sdk_sha256": "59b913a081cc34427a31187f1361141f02e6d1a144fa968b2b09b283ef8c89fb",
+          "package_version": "18.0.0",
+          "ms": 12.17,
+          "apps": []
+        },
+        {
+          "version": "candidate",
+          "utc": "2026-11-27T21:33:08.705848+00:00",
+          "sender": "svhome",
+          "sender_pid": 185045,
+          "expected_peer": "win-desktop",
+          "peer_pid": 41808,
+          "via_anchor": 9790,
+          "proxy_selected": "http://127.0.0.1:9792",
+          "mapped_egress": 9792,
+          "landed_node": "win-desktop",
+          "landed_pid": 41808,
+          "via": "chimera_egress",
+          "membrane": "MISS",
+          "sdk_sha256": "5a1cd0423b51adfb92b2346201c5d14f7ab1a8a1e12556986a588d33b5bd3985",
+          "package_version": "18.0.0",
+          "ms": 56.61,
+          "apps": []
+        }
+      ]
+    },
+    "windows_tests": {
+      "before": {
+        "exit": 1,
+        "stdout": "8 failed, 2 passed in 0.94s"
+      },
+      "after": {
+        "cmd": "python -m pytest -q tests/test_sdk_phantom_egress.py tests/test_v16_platform_connect.py::TestV16PlatformConnect::test_04_sdk_live_and_offline_fallback_link_init_autoload_and_mcp",
+        "exit": 0,
+        "stdout": "........                                                            [100%]\r\n8 passed, 5 subtests passed in 4.89s"
+      }
+    },
+    "linux_tests": {
+      "job": "97b5286be30c409d950170c24c2c1c4c",
+      "route": "phantom_ssh",
+      "exit": 0,
+      "suite": [
+        "Ran 7 tests in 0.576s",
+        "OK"
+      ]
+    },
+    "staged": {
+      "file": "C:\\Users\\Admin\\AppData\\Local\\chimera\\maintenance\\sdk-peer-egress-60db79a08221b4cb.zip",
+      "sha256": "60db79a08221b4cb5940b7f8d03bab7de33f67957e059ffb86934e45f3c27453",
+      "bytes": 26832,
+      "manifest": {
+        "schema": "chimera.sdk.maintenance.v1",
+        "package_version": "18.0.0",
+        "before": {
+          "chimera_tp/platform/client.py": "59b913a081cc34427a31187f1361141f02e6d1a144fa968b2b09b283ef8c89fb",
+          "chimera_tp/platform/client_peer_egress.py": null
+        },
+        "after": {
+          "chimera_tp/platform/client.py": "5a1cd0423b51adfb92b2346201c5d14f7ab1a8a1e12556986a588d33b5bd3985",
+          "chimera_tp/platform/client_peer_egress.py": "cf9f9da4047774df359f861b0d36f3e834ff844246d6814b3fe2b298f0fbb7e8"
+        },
+        "apply_order": [
+          "chimera_tp/platform/client_peer_egress.py",
+          "chimera_tp/platform/client.py"
+        ],
+        "restore_order": [
+          "chimera_tp/platform/client.py",
+          "chimera_tp/platform/client_peer_egress.py"
+        ],
+        "releases": {
+          "win-desktop": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_7fa4b7c97b1c",
+          "svhome": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c"
+        }
+      },
+      "both_hosts_preimage_checked": true
+    },
+    "rollback_rehearsal": {
+      "tested": "round-trip on an isolated directory",
+      "before": {
+        "chimera_tp/platform/client.py": "59b913a081cc34427a31187f1361141f02e6d1a144fa968b2b09b283ef8c89fb",
+        "chimera_tp/platform/client_peer_egress.py": null
+      },
+      "restored": {
+        "chimera_tp/platform/client.py": "59b913a081cc34427a31187f1361141f02e6d1a144fa968b2b09b283ef8c89fb",
+        "chimera_tp/platform/client_peer_egress.py": null
+      },
+      "package": "18.0.0",
+      "exit": 0
+    },
+    "deployed_to_installed_releases": false
+  },
+  "guarded_web_build": {
+    "app": "lavitak",
+    "project": "E:/DEV/webSK",
+    "command": "python -B scripts/verify_guarded_vite_build.py E:/DEV/webSK --include data/lavitak_seed.json --include data/biomechanics_baked.json",
+    "baseline_build": {
+      "job": "aab80aca6e42411b9c8a6894bb883e11",
+      "route": "phantom_ssh",
+      "snapshot": "ddeadb9f482e23513042323ab6bb62ee73f121d96cba328a90c4ea40206aaa0a",
+      "exit": 0,
+      "input_sha256": "97b9d41dc5f438408dcaecd4d0fe200bbba84c68c4715b97819c8f18b8bd8e5f",
+      "inputs": 54,
+      "lock_sha256": "ae8c28ed8d5884ca9cba322be705fe354d266ff7b3ccc525c8832805412fe0b7",
+      "node": "v24.22.2",
+      "npm": "11.19.1",
+      "command_times": [
+        [
+          [
+            "npm",
+            "ci",
+            "--ignore-scripts",
+            "--prefer-offline",
+            "--no-audit",
+            "--no-fund"
+          ],
+          0,
+          4193.3
+        ],
+        [
+          [
+            "npm",
+            "run",
+            "build"
+          ],
+          0,
+          12166.3
+        ]
+      ],
+      "local_dist_sha256": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+      "output": {
+        "dist_sha256": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+        "dist_files": 35,
+        "public_files": 31,
+        "output_bytes": 37646163,
+        "entry_refs": [
+          "assets/index-D7ULmv-h.js",
+          "assets/index-rt4fHgzY.css",
+          "assets/three-BcVYJvd7.js"
+        ],
+        "generated": {
+          "assets/index-D7ULmv-h.js": "0ecce28464b813ea7f88ae5d0a9da16b465aba9ce3c7c898550b7b2c2f36accf",
+          "assets/index-rt4fHgzY.css": "979d2904e0612476de9112ae4c62163788ff09385fa70830d608f575fb1a99c6",
+          "assets/three-BcVYJvd7.js": "a159adde2d37a669d430aa57776a62efb2248b147143b6359fc562a74a3c8077",
+          "index.html": "7671479e63b40ca30ca752478155225063963779d539b82119ba1e4f0dd44c9c"
+        }
+      }
+    },
+    "protected_interruptions": [
+      {
+        "job": "55a9914dba8646479d33c123c1ee0672",
+        "exit": -9,
+        "guard": "running_guard_cpu_pressure",
+        "state": "interrupted",
+        "snapshot": "cf55f11caa2dcf0f2a8609cdaaf9d296f0f5943c233f20ca2b7343caeef5d0e1"
+      },
+      {
+        "job": "501fc2d045c64b509a459e576796df4f",
+        "exit": -9,
+        "guard": "running_guard_io_pressure",
+        "state": "interrupted",
+        "snapshot": "1c18967f2a973ad502d9cbaf36cb18d97df844dd9ff5c26b0b52d375b7ddd9d5"
+      },
+      {
+        "job": "22e097aeb3614c1ea35ace8e844d787b",
+        "exit": -9,
+        "guard": "running_guard_memory_pressure",
+        "state": "interrupted",
+        "snapshot": "024d3525eb9dfb090ec650b42c7304600ae13716e0f713c05696a87b507ad281"
+      },
+      {
+        "job": "5e4771cd96ba42358304bdbcf44a5dc5",
+        "exit": -9,
+        "guard": "running_guard_memory_pressure",
+        "state": "interrupted",
+        "snapshot": "97dcf6623bc2e78fb5185b7859c3b720fd0f98e807e1c677da11b953ccceb593"
+      }
+    ],
+    "checked_script": {
+      "job": "f135458463d64857bfcba246b79ba1e5",
+      "route": "phantom_ssh",
+      "snapshot": "a7516467487eb5f004c3d727b59caa7f86ddb62cd64707ad1af6451a833a2c54",
+      "exit": 0,
+      "elapsed_end_to_end_ms": 28984,
+      "guard": {
+        "completed_samples": 28,
+        "worst_service_p95_ms": {
+          "http://127.0.0.1:9780/.well-known/chimera.json": 52.219190169125795
+        }
+      },
+      "verified_source": "97b9d41dc5f438408dcaecd4d0fe200bbba84c68c4715b97819c8f18b8bd8e5f",
+      "expected_dist": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+      "matches": true,
+      "guest": [
+        {
+          "workspace": "/mnt/chimera-dev/.chimera-jobs-1000/job-j1zjb59z",
+          "inputs": 54,
+          "source_sha256": "97b9d41dc5f438408dcaecd4d0fe200bbba84c68c4715b97819c8f18b8bd8e5f"
+        },
+        {
+          "node": "v24.22.2",
+          "npm": "11.19.1",
+          "cached_packages": 6
+        },
+        {
+          "command": [
+            "npm",
+            "ci",
+            "--ignore-scripts",
+            "--prefer-offline",
+            "--no-audit",
+            "--no-fund"
+          ],
+          "exit": 0,
+          "elapsed_ms": 5052.8
+        },
+        {
+          "command": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "elapsed_ms": 9794.6
+        },
+        {
+          "output_sha256": "3c2e52fded65d42b0ab86639cc476ba05c1360ae0861d5cdd0655f9c4cab7842",
+          "files": 35,
+          "public_files": 31,
+          "bytes": 37646163,
+          "entry_assets": [
+            "assets/index-D7ULmv-h.js",
+            "assets/index-rt4fHgzY.css",
+            "assets/three-BcVYJvd7.js"
+          ]
+        }
+      ]
+    },
+    "guard_policy": {
+      "memory_limit_mib": 768,
+      "disk_budget_mib": 512,
+      "runtime_limit_s": 210,
+      "shared_cpu_limit_pct": 100
+    },
+    "published": false
+  },
+  "blackbox": {
+    "reason_scope": "Post-build captures using each production release's SDK. These 120-second recordings follow the build.",
+    "windows": {
+      "node": "win-desktop",
+      "pid": 41808,
+      "client_sha256": "59b913a081cc34427a31187f1361141f02e6d1a144fa968b2b09b283ef8c89fb",
+      "archive": "C:\\Users\\Admin\\.chimera_ops\\blackbox\\blackbox_20261128_041750_318202_4sn4au8a.json",
+      "sha256": "595c5dc3ea309ec82c8d241cf3b247e45f55d6f69df122b5e90e20b24a4e7d49",
+      "from_ms": 1795814150261,
+      "to_ms": 1795814270318,
+      "usable": 120,
+      "frames": 120,
+      "frozen": "2026-11-28T04:17:50+07:00",
+      "receipt": "609582e077a824a9fb770cffaa6c15df5bbaa363d99c4ed29b8559a667d04e90",
+      "count": 3,
+      "source": "runtime_traffic",
+      "verification": "verified",
+      "peak_bytes": 76640256
+    },
+    "linux": {
+      "job": "14b86f79d85944a99be2acbb31573b96",
+      "exit": 0,
+      "node": "svhome",
+      "pid": 185045,
+      "client_sha256": "59b913a081cc34427a31187f1361141f02e6d1a144fa968b2b09b283ef8c89fb",
+      "archive": "/home/svhome/.chimera_ops/blackbox/blackbox_20261128_041756_443097_6b190u0e.json",
+      "sha256": "54d5f7c0dfe3d7aae3843497fd1ad11689f1cc36cc3b151c6105e8a375be8e73",
+      "from_ms": 1795814153299,
+      "to_ms": 1795814276443,
+      "usable": 120,
+      "frames": 120,
+      "frozen": "2026-11-28T04:17:56+07:00",
+      "receipt": "641d139711376003b8abb62fb882ab334ee07b0314722632b96cf7294bcfe67d",
+      "count": 2,
+      "source": "runtime_traffic",
+      "verification": "verified",
+      "peak_bytes": 80371712
+    }
+  },
+  "production": {
+    "checked_utc": "2026-11-27T21:36:19.110908+00:00",
+    "daemons": [
+      {
+        "node": "win-desktop",
+        "pid": 41808,
+        "source": "C:/Users/Admin/AppData/Local/chimera/releases/capacity_7fa4b7c97b1c",
+        "current_rss_bytes": 24670208,
+        "peak_rss_bytes": 76640256
+      },
+      {
+        "node": "svhome",
+        "pid": 185045,
+        "source": "/home/svhome/.local/share/chimera/releases/capacity_c9ff66b0c94c",
+        "current_rss_bytes": 73568256,
+        "peak_rss_bytes": 80371712
+      }
+    ],
+    "transport": {
+      "connected": true,
+      "mode": "PHANTOM_5MS_DIRECT",
+      "direct_rtt_ms": 5.18,
+      "pong_stale": false,
+      "active_conns": 2,
+      "reconnect_count": 1
+    },
+    "windows_commit_pct": 63.576,
+    "windows_commit_mib": 29846.19,
+    "office_tls": {
+      "utc": "2026-11-27T21:39:36.491594+00:00",
+      "app": "office-dashboard",
+      "via": "CONNECT",
+      "proxy": 9781,
+      "port": 8463,
+      "status": 200,
+      "ca_sha256": "714eff68ce47b491002be1c84f9ed423cb4e3b6de8cb9a8a04fba9bf1395458c",
+      "leaf_sha256": "a4b56018648677aa4a0547b953b87bbbc99c01dfd39695cffd3957da03fecb84",
+      "page_sha256": "24d15f13240e3318188c51500d4b96be84301790eeca0d9040d4b0909a0c5e0e",
+      "bytes": 2659,
+      "pid": 72448,
+      "admin_loopback_only": true,
+      "pool_children": 0,
+      "physical_prints": 0
+    },
+    "websk_backend": {
+      "registered": "lavitak",
+      "origin_port": 8780,
+      "windows_loopback_port_listening": false,
+      "tailscale_serve_target": "http://127.0.0.1:8780",
+      "runtime_deployment": false,
+      "build_proof": "standalone dist comparison"
+    },
+    "wave3_cutover": false,
+    "post_cutover_soak_started": false
+  },
+  "previous_receipts": [
+    "tasks/capacity_acceptance_office_85fe088a2b3e.json",
+    "tasks/capacity_acceptance_egress_0e68ab726544.json",
+    "tasks/capacity_acceptance_wave3_412503e5ddd2.json"
+  ]
+}

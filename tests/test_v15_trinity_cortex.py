@@ -220,10 +220,11 @@ class TestV15TrinityCortex(unittest.TestCase):
                 mock_srv.shutdown()
                 mock_srv.server_close()
 
-    def test_05_reverse_phantom_bidirectional_loopback_and_vsa_peer_sync(self) -> None:
+    def test_packed_dashboard_wire_budget(self) -> None:
         packed_html = build_kolmogorov_packed_html()
         self.assertLess(len(gzip.compress(packed_html)), 16500)
 
+    def test_05_reverse_phantom_bidirectional_loopback_and_vsa_peer_sync(self) -> None:
         class _EchoHandler(http.server.BaseHTTPRequestHandler):
             def do_GET(self) -> None:
                 payload = json.dumps({"ok": True, "path": self.path, "dir": "reverse_or_fwd"}).encode("utf-8")

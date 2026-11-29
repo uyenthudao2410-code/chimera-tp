@@ -18,6 +18,7 @@ from typing import Any
 
 from .gf256 import coeff_vector, select_independent_rows
 from .impairment import WinTimerScope
+from .listener_activation import bound_listener, service_reader_thread
 from .native import gf256_decode_matrix, gf256_encode_block
 
 # 20-byte compact wire header:
@@ -129,18 +130,14 @@ class HyperWireReceiver:
         gen_k: int = DEFAULT_GEN_K,
         sym_size: int = SYM_SIZE,
         on_priority_frame: Callable[[bytes, float], None] | None = None,
+        *,
+        activation_name: str | None = None,
     ) -> None:
         self._gen_k = gen_k
         self._sym_size = sym_size
-        fam = _family_for_ip(bind_ip)
-        self._sock = socket.socket(fam, socket.SOCK_DGRAM)
-        _disable_connreset(self._sock)
-        try:
-            self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 * 1024 * 1024)
-            self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 8 * 1024 * 1024)
-        except OSError:
-            pass
-        self._sock.bind((bind_ip, bind_port))
+        self._sock = bound_listener((bind_ip, bind_port), socket.SOCK_DGRAM,
+                                    buffer_bytes=8 * 1024 * 1024, name=activation_name,
+                                    inherit=activation_name is not None)
         self._sock.settimeout(0.01)
         self.addr: tuple[str, int] = self._sock.getsockname()[:2]
         self._on_priority_frame = on_priority_frame
@@ -161,7 +158,7 @@ class HyperWireReceiver:
             pass
 
     def start(self) -> "HyperWireReceiver":
-        self._thread = threading.Thread(target=self._rx_loop, daemon=True)
+        self._thread = service_reader_thread(self._rx_loop)
         self._thread.start()
         return self
 
@@ -821,20 +818,18 @@ class HedgedRpcServer:
         self._socks: list[socket.socket] = []
         self.addrs: list[tuple[str, int]] = []
         for ip, port in bind_addrs:
-            s = socket.socket(_family_for_ip(ip), socket.SOCK_DGRAM)
-            _disable_connreset(s)
-            s.bind((ip, port))
+            s = bound_listener((ip, port), socket.SOCK_DGRAM)
             s.settimeout(0.25)
             self._socks.append(s)
             self.addrs.append(s.getsockname()[:2])
         self._stop = threading.Event()
-        self._cache: dict[int, bytes] = {}
+        self._cache: dict[tuple[int, int, int, bytes], bytes] = {}
         self._lock = threading.Lock()
         self._threads: list[threading.Thread] = []
 
     def start(self) -> "HedgedRpcServer":
         for s in self._socks:
-            t = threading.Thread(target=self._serve_sock, args=(s,), daemon=True)
+            t = service_reader_thread(self._serve_sock, s)
             t.start()
             self._threads.append(t)
         return self
@@ -853,14 +848,17 @@ class HedgedRpcServer:
             ptype, stream_id, gen_id, sym_id, req_id, k, body = parsed
             if ptype != _PTYPE_RPC_REQ:
                 continue
+            # Old clients can restart the same request counter. Copies of one call
+            # arriving over different paths must still share a response.
+            cache_key = (stream_id, gen_id, req_id, hashlib.blake2s(body, digest_size=16).digest())
             with self._lock:
-                resp = self._cache.get(req_id)
+                resp = self._cache.get(cache_key)
             if resp is None:
                 resp = self._handler(body)
                 with self._lock:
                     if len(self._cache) > 4096:
                         self._cache.clear()
-                    self._cache[req_id] = resp
+                    self._cache[cache_key] = resp
             rep_pkt = _pack_frame(_PTYPE_RPC_RESP, stream_id, gen_id, sym_id, req_id, k, resp)
             try:
                 sock.sendto(rep_pkt, addr)
@@ -903,9 +901,11 @@ class HedgedRpcClient:
                 s.settimeout(0.01)
                 self._socks[fam] = s
 
-        self._req_seq = 0
+        # Both generations of the responder echo these existing wire fields. Seed
+        # the counter too, for responders that cache using only the 32-bit number.
+        self._rpc_stream, self._rpc_generation, self._req_seq = struct.unpack("!BHI", os.urandom(7))
         self._lock = threading.Lock()
-        self._replies: dict[int, tuple[bytes, int]] = {}
+        self._replies: dict[int, tuple[bytes, int] | None] = {}
         self._cv = threading.Condition(self._lock)
         self._stop = threading.Event()
         self._rx_threads: list[threading.Thread] = []
@@ -925,10 +925,10 @@ class HedgedRpcClient:
             parsed = _unpack_frame(pkt)
             if parsed is None:
                 continue
-            ptype, _sid, _gid, path_idx, req_id, _k, body = parsed
-            if ptype == _PTYPE_RPC_RESP:
+            ptype, sid, gid, path_idx, req_id, _k, body = parsed
+            if ptype == _PTYPE_RPC_RESP and (sid, gid) == (self._rpc_stream, self._rpc_generation):
                 with self._lock:
-                    if req_id not in self._replies:
+                    if req_id in self._replies and self._replies[req_id] is None:
                         self._replies[req_id] = (body, path_idx)
                         self._cv.notify_all()
 
@@ -944,48 +944,50 @@ class HedgedRpcClient:
     def call(
         self, payload: bytes, timeout_s: float = 3.0
     ) -> tuple[bytes, float, int]:
-        with self._lock:
-            self._req_seq += 1
+        with self._cv:
+            if self._stop.is_set():
+                raise OSError("Hedged RPC client closed")
+            self._req_seq = (self._req_seq + 1) & 0xFFFFFFFF
             req_id = self._req_seq
+            self._replies[req_id] = None
 
-        t0 = time.perf_counter()
-        deadline = t0 + timeout_s
-        next_retry = t0 + self.retry_after_s
+        def send(paths: range) -> None:
+            for index in paths:
+                frame = _pack_frame(_PTYPE_RPC_REQ, self._rpc_stream, self._rpc_generation,
+                                    index, req_id, 1, payload)
+                self._sendto_target(frame, self.targets[index])
 
-        if self.hedge_delay_s == 0.0:
-            for idx, dst in enumerate(self.targets):
-                pkt = _pack_frame(_PTYPE_RPC_REQ, 1, 0, idx, req_id, 1, payload)
-                self._sendto_target(pkt, dst)
-        else:
-            pkt0 = _pack_frame(_PTYPE_RPC_REQ, 1, 0, 0, req_id, 1, payload)
-            self._sendto_target(pkt0, self.targets[0])
-
-        hedged_fired = self.hedge_delay_s == 0.0
-
-        with self._lock:
-            while req_id not in self._replies:
-                now = time.perf_counter()
-                if now >= deadline:
-                    raise TimeoutError(f"Hedged RPC req_id={req_id} timed out")
-                if not hedged_fired and (now - t0) >= self.hedge_delay_s:
-                    hedged_fired = True
-                    for idx, dst in enumerate(self.targets[1:], start=1):
-                        pkt = _pack_frame(_PTYPE_RPC_REQ, 1, 0, idx, req_id, 1, payload)
-                        self._sendto_target(pkt, dst)
-                elif now >= next_retry:
-                    next_retry = now + self.retry_after_s
-                    for idx, dst in enumerate(self.targets):
-                        pkt = _pack_frame(_PTYPE_RPC_REQ, 1, 0, idx, req_id, 1, payload)
-                        self._sendto_target(pkt, dst)
-                self._cv.wait(timeout=0.005)
-
-            body, win_path = self._replies.pop(req_id)
-
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
-        return body, round(elapsed_ms, 3), win_path
+        paths = range(len(self.targets))
+        start = time.perf_counter()
+        deadline = start + timeout_s
+        next_retry = start + self.retry_after_s
+        hedged = self.hedge_delay_s == 0.0
+        try:
+            send(paths if hedged else paths[:1])
+            with self._cv:
+                while (reply := self._replies[req_id]) is None:
+                    now = time.perf_counter()
+                    if self._stop.is_set():
+                        raise OSError("Hedged RPC client closed")
+                    if now >= deadline:
+                        raise TimeoutError(f"Hedged RPC req_id={req_id} timed out")
+                    if not hedged and now >= start + self.hedge_delay_s:
+                        hedged = True
+                        send(paths[1:])
+                    elif now >= next_retry:
+                        next_retry = now + self.retry_after_s
+                        send(paths)
+                    self._cv.wait(timeout=0.005)
+            body, win_path = reply
+            return body, round((time.perf_counter() - start) * 1000.0, 3), win_path
+        finally:
+            with self._cv:
+                self._replies.pop(req_id, None)
 
     def close(self) -> None:
-        self._stop.set()
+        with self._cv:
+            self._stop.set()
+            self._cv.notify_all()
         for th in self._rx_threads:
             th.join(timeout=1.0)
         for sock in self._socks.values():
@@ -1063,15 +1065,7 @@ class ImmortalMultiPathReceiver:
         self._socks: list[socket.socket] = []
         self.addrs: list[tuple[str, int]] = []
         for ip, port in bind_addrs:
-            fam = _family_for_ip(ip)
-            s = socket.socket(fam, socket.SOCK_DGRAM)
-            _disable_connreset(s)
-            try:
-                s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 * 1024 * 1024)
-                s.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 8 * 1024 * 1024)
-            except OSError:
-                pass
-            s.bind((ip, port))
+            s = bound_listener((ip, port), socket.SOCK_DGRAM, buffer_bytes=8 * 1024 * 1024)
             s.settimeout(0.015)
             self._socks.append(s)
             self.addrs.append(s.getsockname()[:2])
@@ -1086,10 +1080,10 @@ class ImmortalMultiPathReceiver:
 
     def start(self) -> "ImmortalMultiPathReceiver":
         for idx, sock in enumerate(self._socks):
-            th = threading.Thread(target=self._rx_loop, args=(idx, sock), daemon=True)
+            th = service_reader_thread(self._rx_loop, idx, sock)
             th.start()
             self._threads.append(th)
-        th_scan = threading.Thread(target=self._nack_loop, daemon=True)
+        th_scan = service_reader_thread(self._nack_loop)
         th_scan.start()
         self._threads.append(th_scan)
         return self

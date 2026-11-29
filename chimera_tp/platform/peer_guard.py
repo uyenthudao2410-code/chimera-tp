@@ -161,6 +161,16 @@ def launch_policy(root: Path, request=None):
         os.close(fd)
 
 
+def configured_guest_slice(policy=None):
+    """Opt into a locally provisioned aggregate for this exact guest budget."""
+    cfg = DEFAULTS if policy is None else policy
+    if not sys.platform.startswith("linux") or cfg["require_io_cap"]:
+        return None
+    name = "app-chimeraguest_m{job_memory_mib}_c{cpu_quota_pct}_t{max_tasks}.slice".format(**cfg)
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return name if (config / "systemd/user" / name).is_file() else None
+
+
 def limited_command(argv, policy=None):
     """SSH command argv for an ephemeral guest unit; 'systemd-run' is resolved on Linux."""
     cfg = _config(policy)
@@ -178,8 +188,14 @@ def limited_command(argv, policy=None):
         props.append(f"IOWriteBandwidthMax={shlex.quote(os.fspath(disk_path))} {cfg['io_write_bps']}")
     # A fixed transient unit name lets the service manager reject simultaneous
     # guests before allocating a second worker cgroup or starting its process.
+    slice_name = configured_guest_slice(cfg)
+    placement = ["--slice=" + slice_name] if slice_name else []
+    if slice_name:
+        # Snap can access its own per-user runtime directory. systemd removes
+        # the job's private subdirectory even if its driver is killed.
+        props.extend(["RuntimeDirectory=snap.chromium/chimera-peer-guest", "RuntimeDirectoryMode=0700"])
     return ["systemd-run", "--user", "--unit=chimera-peer-guest.service", "--quiet", "--wait", "--pipe", "--collect",
-            "--service-type=exec", *("--property=" + prop for prop in props), "--", *argv]
+            *placement, "--service-type=exec", *("--property=" + prop for prop in props), "--", *argv]
 
 
 def _limits(directory, disk):

@@ -7,6 +7,7 @@ import sqlite3
 import threading
 import time
 import uuid
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -530,6 +531,37 @@ class ImmortalJobEngine:
                     (max(1, int(limit)),),
                 ).fetchall()
             return [self._format_job_locked(r, resumed=False) for r in rows]
+
+    @contextmanager
+    def hold_if_idle(self):
+        """Reserve the journal while the service manager decides whether this daemon may sleep."""
+        from ..phantom_parking import TransportBusy
+
+        if not self._lock.acquire(blocking=False):
+            raise TransportBusy("the job engine is processing a request")
+        try:
+            # A second connection gives this check a zero busy timeout without
+            # changing the timeout of ordinary writers. BEGIN IMMEDIATE also
+            # excludes writers from other processes until the decision is made.
+            try:
+                uri = self.db_path.resolve().as_uri() + "?mode=rw"
+                reservation = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0)
+            except sqlite3.Error as exc:
+                raise TransportBusy("could not open the durable job journal") from exc
+            with closing(reservation):
+                try:
+                    reservation.execute("BEGIN IMMEDIATE")
+                    running = reservation.execute(
+                        "SELECT 1 FROM jobs WHERE status = 'running' LIMIT 1"
+                    ).fetchone()
+                except sqlite3.Error as exc:
+                    raise TransportBusy("could not reserve the durable job journal") from exc
+                if running is not None:
+                    raise TransportBusy("a durable job is still running")
+                yield
+                # Closing releases the reservation on commit, abort and exception.
+        finally:
+            self._lock.release()
 
     def stats(self) -> dict[str, Any]:
         with self._lock:

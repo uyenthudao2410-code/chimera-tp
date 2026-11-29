@@ -1,0 +1,159 @@
+{
+  "schema": "chimera.capacity.acceptance.v1",
+  "recorded_utc": "2026-11-28 01:15:15 UTC",
+  "status": "partial",
+  "previous": {
+    "path": "tasks/capacity_acceptance_snapshot_6f304130fc49.json",
+    "sha256": "ebf274762e59275faf782207e5469d817ab0b1f8d7382839c9d5c4d605d4e7a7",
+    "bytes": 21339
+  },
+  "distribution": "18.0.0",
+  "worktree_base": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+  "files": {
+    "scripts/measure_linux_spine_phantom.py": {
+      "sha256": "53e9c56fb73714a4a40b35338be98c407d3317e6dcf0faa8c9af1e7da0b73212",
+      "bytes": 15223
+    },
+    "native/chimera_core/c_linux/chimera_spine.c": {
+      "sha256": "c0b73c596259292068dad0923afdd7ed4c8f618e4eb569b74c0f7f953c06467a",
+      "bytes": 30901
+    },
+    "tests/test_linux_spine_streams.py": {
+      "sha256": "97348fcd531a7e490623092d106c4867ac5e9ec3be1e0035981e462c8d81d078",
+      "bytes": 12955
+    }
+  },
+  "build": "cc -std=c11 -O2 -Wall -Wextra -Werror -pthread native/chimera_core/c_linux/chimera_spine.c -o spine",
+  "toolchain": "GCC 15.2.0",
+  "test": {
+    "command": "python -B scripts/measure_linux_spine_phantom.py",
+    "cli_exit": [
+      0,
+      0
+    ],
+    "linux_test_summary": "----------------------------------------------------------------------\nRan 8 tests in 3.535s\n\nOK",
+    "linux_test_exit": 0
+  },
+  "runs": [
+    {
+      "peer": "svhome",
+      "production_pid": 185045,
+      "egress_bridge": 9791,
+      "mode": "PHANTOM_5MS_DIRECT",
+      "rtt_ms": [
+        5.13,
+        5.13
+      ],
+      "native_health_from_windows": {
+        "pid": 250378,
+        "port": 45199,
+        "rss_mib": 2.227,
+        "hwm_mib": 2.227,
+        "python_organ_state": "sleeping_0_bytes",
+        "organ_wakes": 0,
+        "requests_proxied": 0
+      },
+      "client_received": {
+        "bytes": 262144,
+        "sha256": "2312394bd99545d9de131c24efb781e765ac1aec243f2ed9347597a793a415e9"
+      },
+      "job": "593da589c242433a8973b5a8ecc4eb55",
+      "route": "phantom_ssh",
+      "input": "eeb1d95895d0a7c7b400eb76f13685e8c72c15e11721ec45701054cea1bbbc2e",
+      "exit": 0,
+      "worker": {
+        "source": "c0b73c596259292068dad0923afdd7ed4c8f618e4eb569b74c0f7f953c06467a",
+        "binary": "4ff998b90ad01c3d98eef36c1d08155291d4410a11f64650ab865dde47ef4156",
+        "pid": 250378,
+        "before_kib": {
+          "PPid": 250364,
+          "VmHWM": 2188,
+          "VmRSS": 2188
+        },
+        "active_kib": {
+          "spine": {
+            "PPid": 250364,
+            "VmHWM": 2408,
+            "VmRSS": 2408
+          },
+          "backend": {
+            "PPid": 250378,
+            "VmHWM": 27152,
+            "VmRSS": 27152
+          }
+        },
+        "service_exit": 0,
+        "while_draining": {
+          "alive_s": 1.8007554598152637
+        },
+        "new_connections_refused": true,
+        "received": {
+          "bytes": 262144,
+          "sha256": "2312394bd99545d9de131c24efb781e765ac1aec243f2ed9347597a793a415e9"
+        }
+      }
+    },
+    {
+      "peer": "svhome",
+      "production_pid": 185045,
+      "egress_bridge": 9791,
+      "mode": "PHANTOM_5MS_DIRECT",
+      "rtt_ms": [
+        5.42,
+        5.42
+      ],
+      "native_health_from_windows": {
+        "pid": 250532,
+        "port": 41161,
+        "rss_mib": 2.227,
+        "hwm_mib": 2.227,
+        "python_organ_state": "sleeping_0_bytes",
+        "organ_wakes": 0,
+        "requests_proxied": 0
+      },
+      "client_received": {
+        "bytes": 262144,
+        "sha256": "2312394bd99545d9de131c24efb781e765ac1aec243f2ed9347597a793a415e9"
+      },
+      "job": "0e228479455d4c248e384aa7c2e5d815",
+      "route": "phantom_ssh",
+      "input": "593f808204069e27cbc320732405f8407f6f4fff37a6a2615a343c67f9b6b624",
+      "exit": 0,
+      "worker": {
+        "source": "c0b73c596259292068dad0923afdd7ed4c8f618e4eb569b74c0f7f953c06467a",
+        "binary": "4ff998b90ad01c3d98eef36c1d08155291d4410a11f64650ab865dde47ef4156",
+        "pid": 250532,
+        "before_kib": {
+          "PPid": 250520,
+          "VmHWM": 2188,
+          "VmRSS": 2188
+        },
+        "active_kib": {
+          "spine": {
+            "PPid": 250520,
+            "VmHWM": 2408,
+            "VmRSS": 2408
+          },
+          "backend": {
+            "PPid": 250532,
+            "VmHWM": 27128,
+            "VmRSS": 27128
+          }
+        },
+        "service_exit": 0,
+        "while_draining": {
+          "alive_s": 1.800687507726252
+        },
+        "new_connections_refused": true,
+        "received": {
+          "bytes": 262144,
+          "sha256": "2312394bd99545d9de131c24efb781e765ac1aec243f2ed9347597a793a415e9"
+        }
+      }
+    }
+  ],
+  "scope": "Windows reached the isolated native health endpoint via the existing Python production tunnel. C11 replied from the expected PID with the fixture's Python worker asleep. The subsequent fixed upload woke the private worker and completed during draining.",
+  "production_switched": false,
+  "resident_native_phantom_verified": false,
+  "production_soak_started": false
+}

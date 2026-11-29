@@ -22,6 +22,7 @@ from __future__ import annotations
 import collections
 import ctypes
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -1302,12 +1303,14 @@ class BirthPrimerEngine:
         tools: dict[str, str] = {"python": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"}
         for bin_name in ("node", "pytest", "git", "dotnet", "rg"):
             tools[bin_name] = "ok" if shutil.which(bin_name) else "absent"
+        # Session start only inventories packages. The feature using a package imports it.
         for pkg in ("pypdf", "sqlite3", "playwright"):
             try:
-                __import__(pkg)
-                tools[pkg] = "ok"
+                available = sys.modules.get(pkg) is not None or importlib.util.find_spec(pkg) is not None
             except Exception:
-                tools[pkg] = "absent"
+                # A third-party finder may fail while the rest of the inventory is usable.
+                available = False
+            tools[pkg] = "ok" if available else "absent"
         fp = {
             "os": os.name,
             "dev_drive": str(_dev_drive_mnemosyne_dir().parent).replace("\\", "/"),

@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from .gf256 import coeff_vector, select_independent_rows
-from .hyper_wire import _bind_any, _disable_connreset, _family_for_ip
+from .hyper_wire import _bind_any, _family_for_ip
+from .listener_activation import bound_listener, service_reader_thread
 from .native import gf256_decode_matrix, gf256_encode_block
 
 # Warp Tunnel Packet Header (22 bytes):
@@ -103,15 +104,7 @@ class _WarpEndpointBase:
 
     def __init__(self, udp_bind: tuple[str, int], est_loss: float = 0.0) -> None:
         self.est_loss = max(0.0, min(0.5, float(est_loss)))
-        fam = _family_for_ip(udp_bind[0])
-        self._sock = socket.socket(fam, socket.SOCK_DGRAM)
-        _disable_connreset(self._sock)
-        try:
-            self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 * 1024 * 1024)
-            self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 8 * 1024 * 1024)
-        except OSError:
-            pass
-        self._sock.bind(udp_bind)
+        self._sock = bound_listener(udp_bind, socket.SOCK_DGRAM, buffer_bytes=8 * 1024 * 1024)
         self._sock.settimeout(0.01)
         self.udp_addr: tuple[str, int] = self._sock.getsockname()[:2]
         self._stop = threading.Event()
@@ -460,8 +453,8 @@ class WarpServer(_WarpEndpointBase):
         self.forward_tcp_addr = forward_tcp_addr
 
     def start(self) -> "WarpServer":
-        t_rx = threading.Thread(target=self._udp_rx_loop, daemon=True)
-        t_rt = threading.Thread(target=self._retransmit_loop, daemon=True)
+        t_rx = service_reader_thread(self._udp_rx_loop)
+        t_rt = service_reader_thread(self._retransmit_loop)
         t_rx.start()
         t_rt.start()
         self._threads.extend([t_rx, t_rt])

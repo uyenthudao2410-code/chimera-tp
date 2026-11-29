@@ -136,16 +136,16 @@
     "elapsed_ms": 19.7
   },
   "win_daemon": {
-    "priv_mib": 39.04,
-    "pid": 38752,
-    "ws_mib": 49.45,
+    "priv_mib": 36.87,
+    "pid": 40968,
+    "ws_mib": 47.92,
     "in_job": false,
     "under_80_mib": true
   },
   "svhome_daemon": {
-    "pid": 76949,
+    "pid": 81863,
     "state": "active",
-    "rss_mib": 52.82,
+    "rss_mib": 49.35,
     "under_80_mib": true,
     "wd": "/home/svhome/.local/share/chimera/releases/bios_13f684d79832"
   },
@@ -164,5 +164,110 @@
     "Ran 5 tests in 2.089s",
     "",
     "OK"
-  ]
+  ],
+  "autopoietic_watcher": {
+    "win_watch": {
+      "ok": true,
+      "enabled": true,
+      "auto_pack": true,
+      "auto_coroner": true,
+      "interval_s": 60.0,
+      "coroner_interval_s": 600.0,
+      "read_only_sources": true,
+      "auto_push_remote": false,
+      "watched": {
+        "lessons": [
+          "E:\\DEV\\chimera-tp\\tasks\\lessons.md",
+          "C:\\Users\\Admin\\.codex\\AGENTS.md",
+          "C:\\Users\\Admin\\.gemini\\GEMINI.md",
+          "C:\\Users\\Admin\\.gemini\\system-authority.md",
+          "E:\\DEV\\Chat\\radar_dashboard\\docs\\unlock_status.md"
+        ],
+        "policies": [
+          "E:\\DEV\\Chat\\jailbreaks\\review-policy.json"
+        ],
+        "internal": [
+          "C:\\Users\\Admin\\.chimera\\agent_symbiont.sqlite",
+          "C:\\Users\\Admin\\.chimera\\model_dna.json"
+        ]
+      },
+      "watched_existing": 8,
+      "sync_count": 1,
+      "coroner_runs": 1,
+      "last_sync_at": "2026-11-27T11:48:45+00:00",
+      "last_check_at": "2026-11-27T11:48:45+00:00",
+      "last_changed_files": [
+        "C:\\Users\\Admin\\.chimera\\agent_symbiont.sqlite",
+        "C:\\Users\\Admin\\.chimera\\model_dna.json",
+        "C:\\Users\\Admin\\.codex\\AGENTS.md",
+        "C:\\Users\\Admin\\.gemini\\GEMINI.md",
+        "C:\\Users\\Admin\\.gemini\\system-authority.md",
+        "E:\\DEV\\Chat\\jailbreaks\\review-policy.json",
+        "E:\\DEV\\Chat\\radar_dashboard\\docs\\unlock_status.md",
+        "E:\\DEV\\chimera-tp\\tasks\\lessons.md"
+      ],
+      "last_spore_sha256": "b6ac84035dc18e78b796714706a710c54d0466daba03026677ae8c6349de7a56",
+      "last_spore_bytes": 41770,
+      "last_blocked": 0,
+      "last_elapsed_ms": 978.55,
+      "last_error": ""
+    },
+    "win_idle_tick": {
+      "ok": true,
+      "changed": false,
+      "skipped_reason": "interval_wait"
+    },
+    "sv_watch": {
+      "ok": true,
+      "enabled": true,
+      "auto_pack": true,
+      "auto_coroner": true,
+      "interval_s": 60.0,
+      "coroner_interval_s": 600.0,
+      "read_only_sources": true,
+      "auto_push_remote": false,
+      "watched": {
+        "lessons": [
+          "/home/svhome/.codex/AGENTS.md"
+        ],
+        "policies": [],
+        "internal": [
+          "/home/svhome/.chimera/agent_symbiont.sqlite",
+          "/home/svhome/.chimera/model_dna.json"
+        ]
+      },
+      "watched_existing": 3,
+      "sync_count": 2,
+      "coroner_runs": 2,
+      "last_sync_at": "2026-11-27T11:48:44+00:00",
+      "last_check_at": "2026-11-27T11:48:44+00:00",
+      "last_changed_files": [
+        "/home/svhome/.chimera/agent_symbiont.sqlite"
+      ],
+      "last_spore_sha256": "6de21ab675a24b1b66ff091cbbee5520b3fb910997a4f6699e08ea0121f96631",
+      "last_spore_bytes": 17324,
+      "last_blocked": 0,
+      "last_elapsed_ms": 169.17,
+      "last_error": ""
+    },
+    "sv_hatch": {
+      "ok": true,
+      "dry_run": false,
+      "target_dir": "/home/svhome/.chimera",
+      "verified_sha256": "b6ac84035dc18e78b796714706a710c54d0466daba03026677ae8c6349de7a56",
+      "source_node": "win-desktop",
+      "hatched_antibodies": 6,
+      "hatched_playbooks": 3,
+      "hatched_engrams": 89,
+      "hatched_model_dnas": 3,
+      "blocked_items": 0,
+      "elapsed_ms": 1398.08
+    },
+    "sv_v27_rc": 0,
+    "sv_v27_tail": [
+      "Ran 6 tests in 1.628s",
+      "",
+      "OK"
+    ]
+  }
 }

@@ -22,6 +22,23 @@ from chimera_tp.universe_ui import UNIVERSE_DASHBOARD_HTML, build_kolmogorov_pac
 
 
 class TestV13CortexUI(unittest.TestCase):
+    def test_prepacked_template_is_current_and_edited_sources_still_work(self) -> None:
+        import hashlib
+
+        from chimera_tp import _dashboard_deflate, universe_ui
+
+        source = UNIVERSE_DASHBOARD_HTML
+        self.assertEqual(hashlib.sha256(source.encode()).hexdigest(), _dashboard_deflate.SOURCE_SHA256)
+        cached = universe_ui._packed_template(source)
+        self.assertEqual(cached, _dashboard_deflate.RAW_DEFLATE_B64)
+        served = zlib.decompress(base64.b64decode(cached), -15).decode()
+        for marker in ("/*__INIT_STATE__*/null", '/*__INIT_ETAG__*/""'):
+            self.assertEqual(served.count(marker), 1)
+        changed = source.replace("<title>", "<title>Edited ", 1)
+        rebuilt = universe_ui._packed_template(changed)
+        self.assertEqual(zlib.decompress(base64.b64decode(rebuilt), -15).decode(),
+                         "\n".join(line.lstrip(" ") for line in changed.splitlines()))
+
     def test_01_size_budgets_and_shader_precision(self) -> None:
         raw_bytes = UNIVERSE_DASHBOARD_HTML.encode("utf-8")
         gz_bytes = gzip.compress(raw_bytes, compresslevel=9)

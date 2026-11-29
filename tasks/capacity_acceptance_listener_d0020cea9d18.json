@@ -1,0 +1,506 @@
+{
+  "schema": "chimera.capacity.listener.activation.v2",
+  "status": "shadow",
+  "package_version": "18.0.0",
+  "base_head": "1496edeaeaa6",
+  "verified_node": "svhome",
+  "route": "phantom_ssh",
+  "reference": "tasks/capacity_acceptance_wave3_412503e5ddd2.json",
+  "files": {
+    "chimera_tp/gf256.py": "d0020cea9d184b8e5060ae585a8bec5c4254e4839530047203c5c653450edbb9",
+    "scripts/measure_linux_listener_activation.py": "c3a13633e061df61b623fb1911e2551cd1213254b8da0d1880bcff2a574256a6",
+    "tests/test_listener_activation.py": "f9012c8ea4f56de755eba80dd72075ee19b5714481b60afbfc8daf7fb010b62b"
+  },
+  "first_matched_bytecode": {
+    "job": "5b74fecdbb6e4851a6200cd53ddddef7",
+    "exit": 0,
+    "snapshot": "1c7fe91adc5686d32bcc2ab554425f884bb6c6615ae8ed7ceb817255e77301be",
+    "experiment": {
+      "bytecode": {
+        "mode": "checked-hash",
+        "compiled_modules": 154,
+        "package_files": 155,
+        "package_sha256": "57a10defa2db3819d6b1d03b3046ea5cc6934271048b272af472affdc411f899"
+      },
+      "source_sha256": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+      "binary_sha256": "b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530",
+      "compiler": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "python": "3.14.4",
+      "rows": [
+        {
+          "mode": "python",
+          "idle_kib": 42100,
+          "median_serving_kib": 44188,
+          "first_ms": 7.938,
+          "warm_median_ms": 3.179,
+          "warm_max_ms": 39.602,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        },
+        {
+          "mode": "native",
+          "idle_kib": 1888,
+          "median_serving_kib": 43924,
+          "first_ms": 241.971,
+          "warm_median_ms": 5.197,
+          "warm_max_ms": 29.833,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        },
+        {
+          "mode": "native",
+          "idle_kib": 1884,
+          "median_serving_kib": 43976,
+          "first_ms": 232.433,
+          "warm_median_ms": 3.496,
+          "warm_max_ms": 32.844,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        },
+        {
+          "mode": "python",
+          "idle_kib": 42216,
+          "median_serving_kib": 44244,
+          "first_ms": 5.458,
+          "warm_median_ms": 4.425,
+          "warm_max_ms": 43.185,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        }
+      ]
+    }
+  },
+  "gf_table": {
+    "linux_job": "436262a4c49244c48ac822f0d32fc73c",
+    "exit": 0,
+    "snapshot": "80f5fa17964afe6664d416180cfa7f2846a8beb2d291b82461ea998168e9290f",
+    "previous_source_sha256": "4c959ae37cbaea38afa3f79490c3923cd36931bb26e7ef140036d101b578e0f5",
+    "linux": {
+      "algorithm": "all entries vs independent GF polynomial and native scale",
+      "products": 65536,
+      "table_sha256": "14a1e7e77ca8a30b5bb53e6310748ce0498eb9e04ab78a44dbefb6ebfac8a84b",
+      "samples_ms": {
+        "original": [
+          6.0364,
+          6.4045,
+          6.0323,
+          6.4092,
+          6.2346,
+          6.4044
+        ],
+        "workspace": [
+          0.2379,
+          0.2374,
+          0.2372,
+          0.2369,
+          0.2383,
+          0.2375
+        ]
+      },
+      "medians_ms": {
+        "original": 6.3195,
+        "workspace": 0.23745
+      }
+    },
+    "windows": {
+      "cmd": "python -m pytest -q tests/test_chimera.py::TestGF256AndMath tests/test_hyper.py::TestChimeraHyperV1::test_gfni_exhaustive_65536_equivalence",
+      "exit": 0,
+      "result": "....                                                                     [100%]\r\n4 passed in 0.12s"
+    },
+    "second_matched_bytecode": {
+      "bytecode": {
+        "mode": "checked-hash",
+        "compiled_modules": 154,
+        "package_files": 155,
+        "package_sha256": "99c3b4f9e1beb2a644e0d86e6bd88e169bee1055d594407de8ae583cc1844b20"
+      },
+      "source_sha256": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+      "binary_sha256": "b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530",
+      "compiler": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "python": "3.14.4",
+      "rows": [
+        {
+          "mode": "python",
+          "idle_kib": 42088,
+          "median_serving_kib": 44140,
+          "first_ms": 23.4,
+          "warm_median_ms": 4.123,
+          "warm_max_ms": 38.927,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        },
+        {
+          "mode": "native",
+          "idle_kib": 1884,
+          "median_serving_kib": 44112,
+          "first_ms": 229.27,
+          "warm_median_ms": 4.943,
+          "warm_max_ms": 25.7,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        },
+        {
+          "mode": "native",
+          "idle_kib": 1892,
+          "median_serving_kib": 44064,
+          "first_ms": 220.455,
+          "warm_median_ms": 3.401,
+          "warm_max_ms": 32.73,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        },
+        {
+          "mode": "python",
+          "idle_kib": 41952,
+          "median_serving_kib": 43940,
+          "first_ms": 5.471,
+          "warm_median_ms": 3.234,
+          "warm_max_ms": 34.654,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        }
+      ]
+    }
+  },
+  "final_replay": {
+    "job": "1f5b6951973b498094d06a6ef3622f6c",
+    "exit": 0,
+    "input_snapshot": "73ff636656a8fdfe72cde528ef4dc13c1a022a9249432679631f825efa4d8b55",
+    "elapsed_ms": 66688,
+    "build_host": {
+      "cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-mdmqacdw",
+      "tree": "f99a28de8c16e11f05979e48dc3ee8dcbdd20fedaf44e36ab72967d669f68eab",
+      "native": "64e250008d7ed1884b1225607866179c1d38cb24deb62b6d3e343a0f895b53e2",
+      "cc": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "test_sources": {
+        "tests/test_linux_spine_streams.py": "b13b3a7a043faee33adf45ba9bd694091ba914798e19d5a75b3753ed7a2525b7",
+        "tests/test_listener_activation.py": "f9012c8ea4f56de755eba80dd72075ee19b5714481b60afbfc8daf7fb010b62b",
+        "scripts/measure_linux_listener_activation.py": "c3a13633e061df61b623fb1911e2551cd1213254b8da0d1880bcff2a574256a6",
+        "scripts/linux_rss_replay.py": "aa7ac1e0eda85f04a8fec599a08f61e6e4dadfaed1bfb190a134617860706672",
+        "native/chimera_core/c_linux/chimera_spine.c": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83"
+      }
+    },
+    "compiler_argv": [
+      "cc",
+      "-std=c11",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-pthread",
+      "native/chimera_core/c_linux/chimera_spine.c",
+      "-o",
+      "<private>/spine"
+    ],
+    "suites": [
+      {
+        "command": [
+          "tests/test_listener_activation.py",
+          "-v"
+        ],
+        "exit": 0,
+        "summary": [
+          "Ran 3 tests in 8.324s",
+          "OK"
+        ]
+      },
+      {
+        "command": [
+          "tests/test_linux_spine_streams.py",
+          "-v"
+        ],
+        "exit": 0,
+        "summary": [
+          "Ran 6 tests in 3.519s",
+          "OK"
+        ]
+      }
+    ],
+    "ab": {
+      "experiment": "listener_ab",
+      "bytecode": {
+        "mode": "checked-hash",
+        "compiled_modules": 154,
+        "package_files": 155,
+        "package_sha256": "99c3b4f9e1beb2a644e0d86e6bd88e169bee1055d594407de8ae583cc1844b20"
+      },
+      "source_sha256": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+      "binary_sha256": "b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530",
+      "compiler": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "python": "3.14.4",
+      "rows": [
+        {
+          "mode": "python",
+          "idle_kib": 42032,
+          "median_serving_kib": 44072,
+          "fixture_spawn_to_ready_ms": 331.958,
+          "fixture_spawn_to_first_ms": 340.823,
+          "first_ms": 8.643,
+          "warm_median_ms": 3.362,
+          "warm_max_ms": 40.104,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        },
+        {
+          "mode": "native",
+          "idle_kib": 1888,
+          "median_serving_kib": 44156,
+          "fixture_spawn_to_ready_ms": 100.847,
+          "fixture_spawn_to_first_ms": 330.645,
+          "first_ms": 229.71,
+          "warm_median_ms": 3.622,
+          "warm_max_ms": 35.296,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        },
+        {
+          "mode": "native",
+          "idle_kib": 1888,
+          "median_serving_kib": 44304,
+          "fixture_spawn_to_ready_ms": 103.724,
+          "fixture_spawn_to_first_ms": 351.409,
+          "first_ms": 247.528,
+          "warm_median_ms": 4.53,
+          "warm_max_ms": 16.325,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        },
+        {
+          "mode": "python",
+          "idle_kib": 42504,
+          "median_serving_kib": 44160,
+          "fixture_spawn_to_ready_ms": 317.67,
+          "fixture_spawn_to_first_ms": 324.394,
+          "first_ms": 6.534,
+          "warm_median_ms": 3.417,
+          "warm_max_ms": 44.808,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ]
+        }
+      ]
+    },
+    "idle_command": [
+      "scripts/measure_linux_listener_activation.py",
+      "--observe-idle",
+      "35"
+    ],
+    "idle_exit": 0,
+    "idle": {
+      "experiment": "native_after_idle",
+      "bytecode": {
+        "mode": "checked-hash",
+        "compiled_modules": 154,
+        "package_files": 155,
+        "package_sha256": "99c3b4f9e1beb2a644e0d86e6bd88e169bee1055d594407de8ae583cc1844b20"
+      },
+      "source_sha256": "412503e5ddd2bd4e23f5a391190b0d39b47385c4529d18438cc8711ac89d7f83",
+      "binary_sha256": "b9a588d0f23c2b2d7c91094245d366df7e98f0ba02c6d463af01ecac4aae3530",
+      "compiler": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "python": "3.14.4",
+      "rows": [
+        {
+          "mode": "native",
+          "idle_kib": 1888,
+          "median_serving_kib": 43976,
+          "fixture_spawn_to_ready_ms": 100.185,
+          "fixture_spawn_to_first_ms": 330.597,
+          "first_ms": 230.318,
+          "warm_median_ms": 3.838,
+          "warm_max_ms": 52.183,
+          "requests": 15,
+          "peer_status": [
+            403,
+            200
+          ],
+          "after_idle": {
+            "observation_s": 35,
+            "exit": null,
+            "pid": 206458,
+            "executable": "/usr/bin/python3.14",
+            "native_resident": false,
+            "python_resident": true,
+            "rss_kib": 50492,
+            "hwm_kib": 53532,
+            "next_beacon_ms": 4.352
+          }
+        }
+      ]
+    }
+  },
+  "source_path": "C11 activate_listeners() calls execvp() after readiness. The PID now belongs to Python. The standalone HTTP proxy's organ reaper is in a different execution mode.",
+  "production_session": {
+    "sender_samples": [
+      {
+        "utc": "2026-11-27T21:04:40.338783+00:00",
+        "pid": 41808,
+        "streams": 2,
+        "mode": "PHANTOM_5MS_DIRECT",
+        "rtt_ms": 5.82,
+        "reconnect_count": 1,
+        "tx": 258759309,
+        "rx": 51898721,
+        "local_connections": [
+          [
+            12550,
+            54593
+          ],
+          [
+            57176,
+            12500
+          ]
+        ]
+      },
+      {
+        "utc": "2026-11-27T21:04:45.343420+00:00",
+        "pid": 41808,
+        "streams": 2,
+        "mode": "PHANTOM_5MS_DIRECT",
+        "rtt_ms": 5.82,
+        "reconnect_count": 1,
+        "tx": 258761215,
+        "rx": 51899703,
+        "local_connections": [
+          [
+            12550,
+            54593
+          ],
+          [
+            57176,
+            12500
+          ]
+        ]
+      },
+      {
+        "utc": "2026-11-27T21:04:50.369902+00:00",
+        "pid": 41808,
+        "streams": 2,
+        "mode": "PHANTOM_5MS_DIRECT",
+        "rtt_ms": 5.55,
+        "reconnect_count": 1,
+        "tx": 258761268,
+        "rx": 51899756,
+        "local_connections": [
+          [
+            12550,
+            54593
+          ],
+          [
+            57176,
+            12500
+          ]
+        ]
+      },
+      {
+        "utc": "2026-11-27T21:04:55.392898+00:00",
+        "pid": 41808,
+        "streams": 2,
+        "mode": "PHANTOM_5MS_DIRECT",
+        "rtt_ms": 5.55,
+        "reconnect_count": 1,
+        "tx": 258763240,
+        "rx": 51900684,
+        "local_connections": [
+          [
+            12550,
+            54593
+          ],
+          [
+            57176,
+            12500
+          ]
+        ]
+      },
+      {
+        "utc": "2026-11-27T21:05:00.412667+00:00",
+        "pid": 41808,
+        "streams": 2,
+        "mode": "PHANTOM_5MS_DIRECT",
+        "rtt_ms": 5.3,
+        "reconnect_count": 1,
+        "tx": 258765238,
+        "rx": 51901678,
+        "local_connections": [
+          [
+            12550,
+            54593
+          ],
+          [
+            57176,
+            12500
+          ]
+        ]
+      }
+    ],
+    "peer_partial_sample_job": "3503f7134fb4432998ac7c96f632a691",
+    "peer_partial_sample_stop": "running_guard_service_latency",
+    "peer_sample": {
+      "utc": "2026-11-27T20:58:36.858816+00:00",
+      "pid": 185045,
+      "start_ticks": "252373640",
+      "tunnels": [
+        {
+          "session": "dac6c265565a87c8",
+          "streams": 3,
+          "direct": true
+        }
+      ],
+      "tunnel_tx": 50051763,
+      "tunnel_rx": 257077664,
+      "application_connections": {
+        "26321094a2f38a1c": {
+          "local_port": 55904,
+          "remote_port": 12500,
+          "bytes_sent": 8267054,
+          "bytes_received": 173949
+        },
+        "71969fa47a3d6ca7": {
+          "local_port": 12551,
+          "remote_port": 56986,
+          "bytes_sent": 572245,
+          "bytes_received": 875629
+        }
+      },
+      "hwm_bytes": 80371712
+    }
+  },
+  "production_cutover": false,
+  "post_cutover_soak_started_utc": null,
+  "windows_native_cutover": false,
+  "open": "A real application session and its streams are still held by the current Python process. Retirement and preservation of established streams must be demonstrated before switching live traffic."
+}

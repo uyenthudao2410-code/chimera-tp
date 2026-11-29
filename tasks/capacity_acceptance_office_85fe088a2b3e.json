@@ -1,0 +1,342 @@
+{
+  "schema": "chimera.capacity.acceptance.v5",
+  "observed_utc": "2026-11-27T18:27:16.986300+00:00",
+  "status": "five_apps_verified_office_deployed_goal_active",
+  "full_capacity_verified": false,
+  "windows_ram_rollback": {
+    "utc": "2026-11-27T18:38:02.6380302+00:00",
+    "failed_release": "capacity_db95fcbb70d7",
+    "failed_pid": 65296,
+    "windows_get_process_memory_info_and_psutil_peak_bytes": 89993216,
+    "limit_bytes": 83886080,
+    "restored_release": "capacity_7fa4b7c97b1c",
+    "new_pid": 57208,
+    "restored_listeners": [9780, 9781],
+    "startup_mode": "TAILSCALE_FALLBACK",
+    "confirmed_utc": "2026-11-27T18:38:38.9536755+00:00",
+    "confirmed_mode": "PHANTOM_5MS_DIRECT",
+    "confirmed_rtt_ms": 7.85,
+    "peer_beacon_pid": 166481,
+    "post_rollback_host_commit_pct": 70.907,
+    "post_rollback_windows_daemon_peak_mib": 46.523
+  },
+  "windows_post_print_observation": {
+    "raw_path": "C:/Users/Admin/AppData/Local/chimera/maintenance/office-85fe088a2b3e49d1a0704e4704ecc86c/post-deployment-commit.jsonl",
+    "raw_sha256": "f4b43a9e7f8524b14e46b9ce87fbfc3451be64b8ffd30807736fd218da95ef04",
+    "samples": 31,
+    "interval_s": 5,
+    "duration_s": 150,
+    "host_commit_min_pct": 65.856,
+    "host_commit_max_pct": 77.904,
+    "final_run_below_73": {"consecutive_samples": 27, "duration_s": 130, "min_pct": 65.856, "max_pct": 68.815},
+    "last_pct": 66.662,
+    "office_children_last": 0,
+    "scope": "Other applications and the host denominator are observed, not controlled. Only the print processes' private commit is causally isolated."
+  },
+  "previous_receipt": {
+    "path": "tasks/capacity_acceptance_db95fcbb70d7.json",
+    "sha256": "92aad25d4a7bc30063a589b387f20f4241a6af1bf964dccc749b69cc05f2e33c"
+  },
+  "package_version": "18.0.0",
+  "office": {
+    "maintenance_bundle": "C:/Users/Admin/AppData/Local/chimera/maintenance/office-85fe088a2b3e49d1a0704e4704ecc86c",
+    "files": {
+      "office_print_on_demand.py": {
+        "previous": "b96887f31cb9ea6ba17b0ab318dae03b691f868e615fdb5818697bf393257d63",
+        "installed": "8135167e87337d00d3d80ae59008b24a52e21de5587659439c92a432b221b0ca"
+      },
+      "office_print.py": {
+        "previous": "9fca2ffb9aaeb68484421b106409ad7e27937019f11ab2c032bc5878747732d6",
+        "installed": "7be920f034efe7f5e0ca6314da580bc24070879e61315584e536f6bae7a9139f"
+      },
+      "office_dashboard.py": {
+        "previous": "dfa586dabe3b40e1cce1044ded3da7736399e59981a16bd650ae04a29b7abd99",
+        "installed": "3fa657debf2ed2164664f787a9352e786e0ac82fd9961504c8ee5b18c45d80bc"
+      }
+    },
+    "path": "C:/Users/Admin/.t3/projects/windown",
+    "policy": "OPENBLAS_NUM_THREADS defaults to 1 only on office_print.py worker and office_dashboard.py serve. Page parallelism remains up to 6. No system or user-wide settings changed.",
+    "dispatcher": {
+      "task": "RicohMP3352_OfficeDispatch",
+      "pid_before": 32300,
+      "pid_after": 58016,
+      "private_before_mib": 396.301,
+      "private_after_mib": 43.395,
+      "heartbeat_age_s": 0.33,
+      "children": 0,
+      "open_jobs": 0
+    },
+    "dashboard": {
+      "task": "RicohMP3352_PrintDashboard",
+      "pid_before": 37656,
+      "pid_after": 72448,
+      "private_before_mib": 412.883,
+      "private_after_mib": 57.723,
+      "loopback_admin": 200,
+      "lan_tls_with_office_ca": 200
+    },
+    "combined_private_reduction_mib": 708.066,
+    "rollback_helper": "C:/Users/Admin/AppData/Local/chimera/maintenance/office-85fe088a2b3e49d1a0704e4704ecc86c/maintenance.py",
+    "rollback_arguments": {
+      "dispatcher": "dispatcher rollback",
+      "dashboard": "dashboard rollback"
+    },
+    "prior_pool_private_reduction_mib": 2328.79,
+    "production_operational_reduction_mib": 3036.856,
+    "orphan_cleanup": {
+      "pids": [
+        21324,
+        29184
+      ],
+      "fixture_parent_pid": 10144,
+      "private_mib": 788.914,
+      "commit_before_pct": 79.143,
+      "commit_after_pct": 77.883,
+      "production_dispatcher_children": 0,
+      "accounting": "These processes belonged to an earlier print test. Their release is separate from the original production baseline."
+    },
+    "tests": {
+      "command": "python -m pytest -q tests/test_office_document_workflows.py",
+      "exit_code": 0,
+      "passed": 8
+    },
+    "pcl": {
+      "fixture_sha256": "f96a4be7409ad4063697c58075738f9b1317e27db1019e4c6bf16b10317cbe36",
+      "output_sha256": "9e2e835925e79411071f98321912689f33b32fe05d742b0a8548dbbda31395a8",
+      "bytes": 9761,
+      "physical_prints": 0,
+      "concurrent_submits": 2,
+      "queued_copies": 1,
+      "workers_observed": 2,
+      "idle_timeout_s": 300,
+      "children_after_idle": 0,
+      "first_page_ms": 671.92
+    },
+    "openblas_ab": {
+      "numpy": "1.26.4",
+      "four_runs": [
+        {
+          "threads_config": null,
+          "dispatcher_peak_private_mib": 402.754,
+          "workers_private_mib": 788.95,
+          "first_page_ms": 698.9
+        },
+        {
+          "threads_config": 1,
+          "dispatcher_peak_private_mib": 48.797,
+          "workers_private_mib": 83.63,
+          "first_page_ms": 914.48
+        },
+        {
+          "threads_config": 1,
+          "dispatcher_peak_private_mib": 48.934,
+          "workers_private_mib": 83.39,
+          "first_page_ms": 559.16
+        },
+        {
+          "threads_config": null,
+          "dispatcher_peak_private_mib": 402.719,
+          "workers_private_mib": 789.68,
+          "first_page_ms": 621.75
+        }
+      ],
+      "all_four_pcl_outputs_match": true
+    }
+  },
+  "colab": {
+    "submitted_runs": 1,
+    "endpoint": "POST /v1/vgpu/colab/exec",
+    "session": "chimera-capacity-741ecfc6ae",
+    "requested": "L4",
+    "allocated": "T4",
+    "gpu_name": "Tesla T4",
+    "device": "cuda",
+    "n": 64,
+    "checksum": 10.475,
+    "kernel_ms": 57.687,
+    "reported_vram_gib": 14.56,
+    "total_elapsed_s": 146.42,
+    "completed_utc": "2026-11-27T18:05:14.658966+00:00",
+    "auto_stopped_cu_guard": true,
+    "before": {
+      "balance_cu": 389.1,
+      "active_assignments": 0,
+      "cu_per_hour": 0
+    },
+    "after": {
+      "balance_cu": 389.1,
+      "active_assignments": 0,
+      "cu_per_hour": 0,
+      "sessions": 0
+    },
+    "verified_l4": false
+  },
+  "apps": {
+    "checked_utc": "2026-11-27T18:27:16.986300+00:00",
+    "windows_egress_port": 9781,
+    "linux_egress_via_phantom_port": 9791,
+    "rows": [
+      {
+        "app": "dgnl-web",
+        "node": "svhome",
+        "port": 8091,
+        "online": true,
+        "linked": true,
+        "egress_http": 200,
+        "anchor_virtual_host_http": 200
+      },
+      {
+        "app": "m365-hub",
+        "node": "svhome",
+        "port": 8090,
+        "online": true,
+        "linked": true,
+        "egress_http": 200,
+        "anchor_virtual_host_http": 200
+      },
+      {
+        "app": "thu-vien-phap-ly-reader",
+        "node": "svhome",
+        "port": 18761,
+        "online": true,
+        "linked": true,
+        "egress_http": 200,
+        "anchor_virtual_host_http": 200
+      },
+      {
+        "app": "lavitak",
+        "project": "webSK",
+        "node": "win-desktop",
+        "port": 8780,
+        "online": true,
+        "linked": true,
+        "egress_http": 200,
+        "anchor_virtual_host_http": 200,
+        "health_service": "lavitak-engine",
+        "app_version": "1.0.0",
+        "egress_first": "MISS",
+        "egress_repeat": "HIT",
+        "egress_requests_delta": 2,
+        "egress_cache_hits_delta": 1,
+        "egress_saved_bytes_delta": 279
+      },
+      {
+        "app": "office-dashboard",
+        "node": "win-desktop",
+        "port": 8463,
+        "online": true,
+        "linked": true,
+        "egress_https_connect": 200,
+        "ca_verified": true
+      }
+    ],
+    "limitations": [
+      "The print virtual-host alias previously returned 404. The production TLS origin works through CONNECT.",
+      "Sending the lavitak.chimera.local hostname directly to the Egress resolver returned 502. The anchor virtual host and the Egress origin URL each returned 200."
+    ]
+  },
+  "transport": {
+    "mode": "PHANTOM_5MS_DIRECT",
+    "observed_rtt_ms": 5.12,
+    "reconnect_count": 0,
+    "forwards": {
+      "22": 2222,
+      "9780": 9789,
+      "9781": 9791,
+      "12500": 12550
+    }
+  },
+  "memory": {
+    "windows_daemon": {
+      "pid": 65296,
+      "observed_peak_mib": 79.715
+    },
+    "linux_daemon": {
+      "pid": 166481,
+      "rss_kib": 58588,
+      "peak_kib": 63324
+    },
+    "radar": {
+      "pid": 4164938,
+      "rss_kib": 937172,
+      "swap_kib": 77152,
+      "python": "/usr/bin/python3.14",
+      "tracemalloc_enabled": false,
+      "smaps_rollup_followup": {"epoch": 1795804748.820185, "rss_kib": 990208, "anonymous_kib": 914140, "private_dirty_kib": 914140, "swap_kib": 77104},
+      "perf_event_paranoid": 4,
+      "ptrace_scope": 1
+    }
+  },
+  "windows_cosmos_shadow": {
+    "command": "python -I -B -S mcp_peak_replay.py --package <isolated-release> --repo E:/DEV/chimera-tp --second C:/Users/Admin/.t3/projects/windown",
+    "exit_code": 0,
+    "probe": "C:/Users/Admin/AppData/Local/chimera/measurements/mcp_capacity_85fe/mcp_peak_replay.py",
+    "sequence": "Two fresh processes per arm with production-style status queries, two concurrently requested symbols, additional symbols, four dry-run Python syntax gates, another repository, and overlapping queries. Kernel peak WorkingSetSize read by the external client.",
+    "runs": [
+      {
+        "arm": "rolled_back_candidate",
+        "log": "shadow-fc099b8f87c142fdb48e0a20aaf532c0.json",
+        "peak_mib": 99.391
+      },
+      {
+        "arm": "cosmos_telemetry_only",
+        "log": "shadow-519b895471f241799adbf32a592462bb.json",
+        "peak_mib": 78.879
+      },
+      {
+        "arm": "cosmos_telemetry_only",
+        "log": "shadow-fb45a599f8f34da090b100042c5572ef.json",
+        "peak_mib": 79.191
+      },
+      {
+        "arm": "rolled_back_candidate",
+        "log": "shadow-8c22fd87903a489ba1f1ea1a6abe81ec.json",
+        "peak_mib": 100.258
+      }
+    ],
+    "changed_file": "chimera_tp/platform/cosmos_entity.py",
+    "changed_file_sha256": "b7320f167ba7cebb529ec1eee099dd617df850f6acf3224ff2af9cc73e1d25b1",
+    "test_file": "tests/test_v19_v21_omega_entity.py",
+    "test_command": "python -m pytest -q tests/test_v19_v21_omega_entity.py -k cosmos_status_uses_gpu_telemetry",
+    "test_exit": 0,
+    "regression": "One loopback HTTP test checked temperature propagation and that the CUDA driver probe was never invoked. GPU execution routes continue to use their existing diagnostics.",
+    "production": "awaiting separate deployment approval"
+  },
+  "traffic_metering_shadow": {
+    "production": "not deployed",
+    "windows": {
+      "command": "python -m pytest -q tests/test_evidence_traffic.py tests/test_v16_platform_connect.py tests/test_v25_hydra_stream.py tests/test_omega_spine_mcp_hooks.py tests/test_guarded_build.py -k \"not dotnet\"",
+      "exit_code": 0,
+      "tests": 33,
+      "subtests": 11,
+      "deselected": 1
+    },
+    "linux": {
+      "attempt_id": "d162003158e74607b65d95f8318e0434",
+      "cwd": "/mnt/chimera-dev/.chimera-jobs-1000/job-2lcesf3u",
+      "scratch": "unique /dev/shm test directory",
+      "transport": "phantom_ssh",
+      "suite": "test_evidence_traffic",
+      "tests": 10,
+      "skips": 0,
+      "errors": 0,
+      "failures": 0,
+      "exit_code": 0,
+      "elapsed_ms": 2578
+    },
+    "interrupted_attempt": {
+      "id": "d65b1239a21a42d19f59d3a188ad33fb",
+      "reason": "running_guard_io_pressure",
+      "exit_code": -9
+    },
+    "scope": "The MCU-sized test fixtures did not allocate provider sessions. Count only completed CUDA result amounts, completed tunnel handshakes and executed MCP batches."
+  },
+  "pending": {
+    "host_commit": "Commit stayed below 73 percent for the final 130 seconds of a 150-second window. Longer operation and the full 3.5–4.2 GB causal recovery remain unverified.",
+    "codex_hooks": "hooks/list reported both enabled but untrusted. User review in /hooks is pending.",
+    "colab": "L4 was not allocated. Central ownership of all independent assignments and the historical balance difference are unverified.",
+    "radar": "Live retaining allocation sites have not been established.",
+    "native": "C11 promotes to Python on first traffic and failed latency and service-time RSS A/B. No cutover or 24-hour production soak has started.",
+    "windows_rust": "Pending Linux parity and soak."
+  }
+}

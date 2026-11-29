@@ -267,6 +267,8 @@ class OpsConfig:
     phantom_reverse_egress_port: int = 9792
     phantom_allowed_ports: list[int] = field(default_factory=lambda: [22, 8787, 9780, 9781, 12500, 12504])
     phantom_reverse_allowed_ports: list[int] = field(default_factory=lambda: [9780, 9781, 12500, 12504])
+    # None preserves the existing local proxy behavior. An empty mapping exports discovery only.
+    phantom_peer_egress_origins: dict[str, str] | None = None
     peer_egress_proxy_url: str = ""
     drop_ttl_s: int = 600
     tquota_admin_url: str = "http://127.0.0.1:12504"

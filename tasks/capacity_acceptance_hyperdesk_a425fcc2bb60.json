@@ -1,0 +1,121 @@
+{
+  "schema": "chimera.capacity.acceptance.v1",
+  "recorded_utc": "2026-11-28T01:25:44.416144+00:00",
+  "full_capacity_verified": false,
+  "previous_receipt": {
+    "path": "tasks/capacity_acceptance_native_health_c0b73c596259.json",
+    "sha256": "38d695480ebf6c4c5caed0083067f884ac3a269f3246684f05c7a3b2ff8c95b6"
+  },
+  "worktree_base": "1496edeaeaa6c77d4870f8cae40cff0982ff90cb",
+  "package_version": "18.0.0",
+  "files": {
+    "chimera_tp/platform/hyper_desk.py": {
+      "bytes": 131414,
+      "sha256": "a425fcc2bb6066527bdcbee84a37c7d1a9607f40b00b0ccad3206e06e05aee4e"
+    },
+    "chimera_tp/platform/evidence.py": {
+      "bytes": 13688,
+      "sha256": "51cca429f144dd071fe173718fef0e1edcbf5b1a2092d921c4672cf310e09860"
+    },
+    "chimera_tp/platform/substrate.py": {
+      "bytes": 207781,
+      "sha256": "9e37330f61222be6190e933fbdb0bd7b8ecaaeb72489e9ca7b906659825847cb"
+    },
+    "tests/test_evidence_traffic.py": {
+      "bytes": 17899,
+      "sha256": "d30ef0e2249a4e01185e3ca4c779bab1412d4f9f30fbe39172347c8349ece7fb"
+    }
+  },
+  "test": {
+    "command": "python -B -m pytest -q tests/test_evidence_traffic.py tests/test_aether_workstation.py tests/test_agent_symbiont.py::TestAgentSymbiont::test_09_soft_priority_batch_shield_and_35_mcp_tools",
+    "exit": 0,
+    "summary": "22 passed, 5 subtests passed in 7.06s",
+    "git_diff_check_exit": 0
+  },
+  "verification": {
+    "host": "win-desktop",
+    "method": "Daemon HTTP POST /v1/hyperdesk/soft-shield and GET /.well-known/chimera.json in a temporary ops directory. The process inventory was restricted to a single real child after verifying its parent. Priority and CPU affinity were read from the kernel using the child process handle.",
+    "build": "Python source executed directly with CPython 3.11.7",
+    "exit": 0,
+    "utc": "2026-11-28T01:25:44.416144+00:00",
+    "port": 52249,
+    "daemon_pid": 83860,
+    "stages": [
+      {
+        "stage": "before",
+        "priority_class": 32,
+        "affinity": 4095,
+        "system_affinity": 4095,
+        "sample_count": 0,
+        "receipt_id": null,
+        "source": null,
+        "metrics": null,
+        "batch_demoted": null,
+        "restored": null
+      },
+      {
+        "stage": "dry_run",
+        "priority_class": 32,
+        "affinity": 4095,
+        "system_affinity": 4095,
+        "sample_count": 0,
+        "receipt_id": null,
+        "source": null,
+        "metrics": null,
+        "batch_demoted": 1,
+        "restored": null
+      },
+      {
+        "stage": "apply",
+        "priority_class": 16384,
+        "affinity": 4095,
+        "system_affinity": 4095,
+        "sample_count": 1,
+        "receipt_id": "118a3e29bdc36cc7f72754f1b21d62eddbc44278f1ea8ab2b6f115ac4cb04b71",
+        "source": "fixture_traffic",
+        "metrics": {
+          "operation": "hyperdesk.batch_priority",
+          "successful": true,
+          "cpu_class_demotions": 1
+        },
+        "batch_demoted": 1,
+        "restored": null
+      },
+      {
+        "stage": "repeat",
+        "priority_class": 16384,
+        "affinity": 4095,
+        "system_affinity": 4095,
+        "sample_count": 1,
+        "receipt_id": "118a3e29bdc36cc7f72754f1b21d62eddbc44278f1ea8ab2b6f115ac4cb04b71",
+        "source": "fixture_traffic",
+        "metrics": {
+          "operation": "hyperdesk.batch_priority",
+          "successful": true,
+          "cpu_class_demotions": 1
+        },
+        "batch_demoted": 0,
+        "restored": null
+      },
+      {
+        "stage": "restore",
+        "priority_class": 32,
+        "affinity": 4095,
+        "system_affinity": 4095,
+        "sample_count": 1,
+        "receipt_id": "118a3e29bdc36cc7f72754f1b21d62eddbc44278f1ea8ab2b6f115ac4cb04b71",
+        "source": "fixture_traffic",
+        "metrics": {
+          "operation": "hyperdesk.batch_priority",
+          "successful": true,
+          "cpu_class_demotions": 1
+        },
+        "batch_demoted": null,
+        "restored": 1
+      }
+    ],
+    "child_pid": 58732,
+    "child_exit": 0
+  },
+  "production_promoted": false
+}

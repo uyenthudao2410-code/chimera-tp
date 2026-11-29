@@ -1,0 +1,578 @@
+{
+  "schema": "chimera.capacity.activation/1",
+  "verified_at_utc": "2026-11-27 15:18:47 UTC",
+  "overall": "partial_acceptance",
+  "full_capacity_verified": false,
+  "release": {
+    "epoch": "capacity_9c7f13e1cdad",
+    "python_files": 150,
+    "tree_sha256": "9c7f13e1cdad2547191a07098f03cb0c8d9611792c42b44ea8297362780e8857",
+    "package_version": "18.0.0",
+    "linux_daemon_pid": 143131,
+    "windows_daemon_pid": 47316,
+    "windows_serving_root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_9c7f13e1cdad",
+    "linux_serving_root": "/home/svhome/.local/share/chimera/releases/capacity_9c7f13e1cdad"
+  },
+  "rollback": {
+    "previous_epoch": "capacity_c695a74a0126",
+    "windows_task": "ChimeraHyperDashboard",
+    "windows_action": {
+      "executable": "C:/Program Files/Python311/pythonw.exe",
+      "arguments": "-m chimera_tp daemon",
+      "working_directory": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\capacity_c695a74a0126"
+    },
+    "linux_service": "chimera-hyper-daemon.service",
+    "linux_latest_override": "~/.config/systemd/user/chimera-hyper-daemon.service.d/zzzzzz-vhost-capacity-20261127.conf",
+    "linux_previous_override": "~/.config/systemd/user/chimera-hyper-daemon.service.d/zzzzzz-browser-health-20261127.conf",
+    "method": "Windows: stop the named task, wait until its recorded PID exits and its listeners close, restore only the working directory, start and verify the beacon. Linux: move only the latest override outside the drop-in directory, reload the user manager, restart this service and verify the prior release on its beacon.",
+    "prior_configuration_backups": "C:/Users/Admin/.chimera/activation-backups/20261127-1795781478854"
+  },
+  "transport": {
+    "windows_phantom_mode": "PHANTOM_5MS_DIRECT",
+    "connected": true,
+    "sampled_rtt_ms": 5.34,
+    "linux_listeners": {
+      "tcp": [
+        9780,
+        9781,
+        9790,
+        9792,
+        12551
+      ],
+      "tcp6": [],
+      "udp": [
+        9700,
+        9702,
+        9704,
+        9705,
+        9706,
+        9710,
+        36711,
+        47498
+      ],
+      "udp6": [
+        9703,
+        9707
+      ]
+    },
+    "windows_registry": [
+      {
+        "app": "lavitak",
+        "online": false,
+        "pid": 0,
+        "port": 8780
+      },
+      {
+        "app": "office-dashboard",
+        "online": true,
+        "pid": 37656,
+        "port": 8463
+      },
+      {
+        "app": "radar",
+        "online": false,
+        "pid": 0,
+        "port": 8787
+      },
+      {
+        "app": "tqouta",
+        "online": true,
+        "pid": 67296,
+        "port": 12500
+      },
+      {
+        "app": "workbuddy2api-hub",
+        "online": true,
+        "pid": 9184,
+        "port": 8788
+      }
+    ],
+    "linux_registry": [
+      {
+        "app": "dgnl-web",
+        "online": true,
+        "port": 8091,
+        "pid": 86800
+      },
+      {
+        "app": "halo_competition",
+        "online": false,
+        "port": 0,
+        "pid": 0
+      },
+      {
+        "app": "m365-hub",
+        "online": true,
+        "port": 8090,
+        "pid": 86875
+      },
+      {
+        "app": "radar",
+        "online": true,
+        "port": 8787,
+        "pid": 4164938
+      },
+      {
+        "app": "thu-vien-phap-ly-reader",
+        "online": true,
+        "port": 18761,
+        "pid": 86947
+      },
+      {
+        "app": "tqouta",
+        "online": true,
+        "port": 12500,
+        "pid": 140044
+      }
+    ],
+    "cross_host_from_windows_anchor": {
+      "dgnl-web": {
+        "status": 200,
+        "body_bytes_read": 12000,
+        "ms": 1313
+      },
+      "m365-hub": {
+        "status": 200,
+        "body_bytes_read": 2025,
+        "ms": 31
+      },
+      "thu-vien-phap-ly-reader": {
+        "status": 200,
+        "body_bytes_read": 9408,
+        "ms": 78
+      },
+      "radar": {
+        "status": 200,
+        "body_bytes_read": 12000,
+        "ms": 2141
+      }
+    },
+    "linux_http": {
+      "dgnl-web": {
+        "direct": [
+          200,
+          true
+        ],
+        "egress": [
+          200,
+          true
+        ],
+        "vhost": [
+          200,
+          true
+        ]
+      },
+      "m365-hub": {
+        "direct": [
+          200,
+          true
+        ],
+        "egress": [
+          200,
+          true
+        ],
+        "vhost": [
+          200,
+          true
+        ]
+      },
+      "thu-vien-phap-ly-reader": {
+        "direct": [
+          200,
+          true
+        ],
+        "egress": [
+          200,
+          true
+        ],
+        "vhost": [
+          200,
+          true
+        ]
+      }
+    },
+    "windows_print_https": {
+      "direct": {
+        "status": 200,
+        "body_received": true
+      },
+      "egress_connect": {
+        "status": 200,
+        "body_received": true
+      },
+      "ca_file": "C:/Users/Admin/AppData/Local/RicohMP3352/Backup/Office/dashboard-tls/VanPhong-In-CA.cer"
+    },
+    "other_protocols": {
+      "PostgreSQL": {
+        "connect": true,
+        "postgres_ssl_reply": "N"
+      },
+      "Firebird": {
+        "connect": true
+      },
+      "scan_ftp_server": {
+        "connect": true,
+        "ftp_greeting": "220",
+        "ftp_quit": "221"
+      }
+    },
+    "database_test_scope": "PostgreSQL SSL negotiation and Firebird TCP only. FTP greeting and clean QUIT. No database login or FTP data transfer."
+  },
+  "memory": {
+    "windows_at_epoch": 1795792570,
+    "windows_working_mib": 35.93,
+    "windows_peak_working_mib": 51.63,
+    "linux_rss_mib": 54.64453125,
+    "linux_peak_rss_mib": 58.46484375,
+    "windows_commit_pct": 68.275,
+    "commit_window": {
+      "start": 1795791727,
+      "end": 1795791791,
+      "window_seconds": 64,
+      "samples": 13,
+      "min_pct": 68.056,
+      "max_pct": 68.792
+    },
+    "acceptance": "Both running daemons below 80 MiB at measurement. Commit window is 64 seconds."
+  },
+  "headless": {
+    "canonical_chromium_version": "158.0.8127.36",
+    "snap_revision": 3604,
+    "playwright_version": "1.65.2",
+    "http_endpoint": "/v1/browser/session",
+    "route": "phantom_ssh",
+    "default_target_explicitly_omitted": true,
+    "elapsed_end_to_end_ms": 4765,
+    "process_wall_ms": 4109.694,
+    "service_guard": {
+      "completed_samples": 7,
+      "worst_service_p95_ms": {
+        "http://127.0.0.1:9780/.well-known/chimera.json": 73.90419626608491
+      }
+    },
+    "sandbox": [
+      "Layer 1 Sandbox\tNamespace",
+      "Seccomp-BPF sandbox\tYes",
+      "Seccomp-BPF sandbox supports TSYNC\tYes",
+      "You are adequately sandboxed."
+    ],
+    "limits": {
+      "cpu.max": "100000 100000",
+      "memory.high": "429494272",
+      "memory.max": "536870912",
+      "memory.swap.max": "0",
+      "pids.max": "128"
+    },
+    "aggregate_cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/app-chimeraguest_m512_c100_t128.slice",
+    "aggregate_memory_peak_bytes_since_slice_start": 312885248,
+    "pages_visited": 2,
+    "text_ok": true,
+    "after": {
+      "sessions": 0,
+      "running": false,
+      "tasks": 0
+    },
+    "success_receipt": "V:\\shadows\\exec_logs\\exec_1795792388_4b51ed.log",
+    "private_job_cancellation": {
+      "timeout_receipt": "V:\\shadows\\exec_logs\\exec_1795790467_b66477.log",
+      "post_cancel": {
+        "scope": "snap.chromium.chromium-b18a6f52-26d9-4d63-8356-687d39a170a1.scope",
+        "scope_present": false,
+        "unit_state": "inactive",
+        "tcp_open": false,
+        "remaining_pids": [],
+        "aggregate_tasks": 0,
+        "profile_left": false,
+        "personal_chromium": "active"
+      }
+    },
+    "serving_client_expiry": {
+      "timeout_receipt": "V:\\shadows\\exec_logs\\exec_1795791736_69ccc8.log",
+      "lease_seconds": 10,
+      "configured_idle_s": 120,
+      "prior_sessions": 0,
+      "active_after_expiry": 0,
+      "running_after_idle": false,
+      "aggregate_populated_after_idle": false,
+      "observation_epoch": 1795791885
+    },
+    "retained_pdf": {
+      "file": "tasks/capacity_browser_guarded_20261127.pdf",
+      "bytes": 13506,
+      "sha256": "99ea0c2d87a621b57a448a4839e85a5e51a9e40b8ac3a70d37c54323127593ec",
+      "text_checked_locally": [
+        "CHIMERA on svhome",
+        "13 sockets"
+      ],
+      "receipt": "V:\\shadows\\exec_logs\\exec_1795791204_1e9fdb.log"
+    }
+  },
+  "workloads": {
+    "print": {
+      "sink": "local_pcl_file",
+      "physical_printer_jobs": 0,
+      "request_to_first_pcl_page_ms": 501.9,
+      "raster_children_seen": 2,
+      "raster_private_mib": 789.55,
+      "pcl_sha256": "9e2e835925e79411071f98321912689f33b32fe05d742b0a8548dbbda31395a8",
+      "pcl_bytes": 9761,
+      "request_to_queue_receipt_ms": 540.42,
+      "concurrent_submits": 2,
+      "queued_copies": 1,
+      "sink_verified": true,
+      "interrupted_send_state": "uncertain",
+      "children_after_idle": 0,
+      "idle_seconds": 300,
+      "idle_children_later": 0,
+      "baseline_private_mib": 2724.9,
+      "after_private_mib": 396.11,
+      "receipt": "C:/Users/Admin/AppData/Local/Temp/tool-log-VNu9CO/stdout.log"
+    },
+    "placement": {
+      "swarm_default": "svhome",
+      "receiver_scratch": "/mnt/chimera-dev/.chimera-jobs-1000",
+      "runtime_guard": true,
+      "selected_by_existing_clients_only": true,
+      "paired_light_build": "tasks/build_placement_profile.json",
+      "parallel_build": "tasks/swarm_placement_trials.json",
+      "six_build_sets": {
+        "windows_local_median_s": 9.065,
+        "peer_median_s": 11.333,
+        "windows_process_tree_cpu_s_local": 17.016,
+        "windows_process_tree_cpu_s_peer": 1.938
+      }
+    },
+    "tquota": {
+      "production_ports": [
+        12500,
+        12504
+      ],
+      "chimera_connected": true,
+      "ghost_ring_ingests_dispatched_in_current_process": 7,
+      "previous_process_sample": 27,
+      "old_relay_ports_closed": [
+        11500,
+        11504
+      ]
+    },
+    "colab": {
+      "visible_to_chimera": true,
+      "balance_cu": 2349.08,
+      "active_assignments": 0,
+      "cu_per_hour": 0
+    },
+    "radar_memory": {
+      "rss_kib": 621016,
+      "private_dirty_kib": 603300,
+      "arena_regions": 18,
+      "arena_rss_kib": 345272,
+      "arena_dirty_kib": 345272,
+      "big_groups": [
+        [
+          "[aligned glibc-size arena]",
+          345272
+        ],
+        [
+          "[anon]",
+          245596
+        ],
+        [
+          "[heap]",
+          11140
+        ],
+        [
+          "python3.14",
+          5920
+        ],
+        [
+          "libcrypto.so.3",
+          4628
+        ],
+        [
+          "libc.so.6",
+          1980
+        ],
+        [
+          "libsqlite3.so.0.8.6",
+          1116
+        ],
+        [
+          "libssl.so.3",
+          864
+        ]
+      ],
+      "threads": 8,
+      "anon_rw_count": 78,
+      "exe": "/usr/bin/python3.14",
+      "service": "radar-dashboard.service",
+      "active": "active",
+      "tasks": "53",
+      "start": "Fri 2026-11-27 16:04:51 +07",
+      "fds_total": 9,
+      "sqlite": [],
+      "allocator_settings": {},
+      "interpretation": "smaps shows resident private anonymous allocations. Aligned regions are consistent with allocator arenas. Live allocation sites and the reclaimable fraction are undetermined."
+    },
+    "svhome_desktop": {
+      "live_named_processes": {
+        "chatgpt": 13,
+        "codex": 1
+      },
+      "desktop_scope": "active"
+    }
+  },
+  "native_wave3": {
+    "decision": "shadow",
+    "soak_24h_started": false,
+    "windows_rust_promoted": false,
+    "reason": "The fast resident C11 listener calls exec on first traffic. Under load the same Python service remains. Native activation increased first-response latency and did not reduce active RSS in these measurements.",
+    "socket_parity": {
+      "receipt": "V:\\shadows\\exec_logs\\exec_1795787129_dbadf2.log",
+      "result": "{\"first\": \"udp\", \"captured\": 13, \"cold_kib\": 1892, \"active_kib\": 56524, \"first_response_ms\": 1464.0}\n{\"first\": \"egress\", \"captured\": 13, \"cold_kib\": 1896, \"active_kib\": 56516, \"first_response_ms\": 744.1}"
+    },
+    "baseline": {
+      "receipt": "V:\\shadows\\exec_logs\\exec_1795787546_b1a0e4.log",
+      "sha256": "f812d8cd9b2c128a8e45a73dd43eb7f94dcbb78946d6c389737fd055098ca03b",
+      "rows": [
+        {
+          "mode": "python",
+          "idle_kib": 52428,
+          "serving_median_kib": 56724,
+          "first_ms": 140.78,
+          "warm_p95_ms": 24.7
+        },
+        {
+          "mode": "native",
+          "idle_kib": 1892,
+          "serving_median_kib": 56716,
+          "first_ms": 1223.31,
+          "warm_p95_ms": 53.98
+        },
+        {
+          "mode": "native",
+          "idle_kib": 1892,
+          "serving_median_kib": 56580,
+          "first_ms": 1249.77,
+          "warm_p95_ms": 39.25
+        },
+        {
+          "mode": "python",
+          "idle_kib": 55608,
+          "serving_median_kib": 56760,
+          "first_ms": 6,
+          "warm_p95_ms": 25.97
+        }
+      ]
+    },
+    "precompiled_python": {
+      "receipt": "V:\\shadows\\exec_logs\\exec_1795792540_3dd33c.log",
+      "sha256": "852575699865521ee2aa136ad0103cff3eb5bf103974138399d2c39421db5e13",
+      "rows": [
+        {
+          "mode": "python",
+          "idle_kib": 43192,
+          "serving_median_kib": 43330,
+          "first_ms": 6.2,
+          "warm_p95_ms": 32.5
+        },
+        {
+          "mode": "native",
+          "idle_kib": 1880,
+          "serving_median_kib": 43578,
+          "first_ms": 731.39,
+          "warm_p95_ms": 37.69
+        }
+      ]
+    },
+    "precompiled_python_two_arenas": {
+      "receipt": "V:\\shadows\\exec_logs\\exec_1795792459_206d49.log",
+      "sha256": "13ffc2f3a0c0cc0fcca66d3eb046910dde41cfe96b3088413a89b04640ea0bb6",
+      "rows": [
+        {
+          "mode": "native",
+          "idle_kib": 1876,
+          "serving_median_kib": 43228,
+          "first_ms": 814.26,
+          "warm_p95_ms": 46.49
+        },
+        {
+          "mode": "python",
+          "idle_kib": 43012,
+          "serving_median_kib": 43142,
+          "first_ms": 5.18,
+          "warm_p95_ms": 26.36
+        }
+      ]
+    },
+    "aborted_tuning_run_reason": "running_guard_io_pressure"
+  },
+  "remaining": {
+    "websk": {
+      "local_registry_entry": "lavitak",
+      "port": 8780,
+      "backend": "127.0.0.1:8780",
+      "tailscale_https_frontend_present": true,
+      "live_backend_verified": false,
+      "previously_returned_200": true,
+      "operator_action": "Restore the local webSK backend through its approved launcher. Automated approval review rejected the background Start-Process action with 'blocked by policy'."
+    },
+    "codex_hooks": {
+      "events": [
+        "PreToolUse",
+        "PostToolUse"
+      ],
+      "feature_enabled": true,
+      "app_server_method": "hooks/list",
+      "trust_status": "untrusted",
+      "source": "user",
+      "makefun_entries_stale_project_blocks": 0,
+      "manual_step": "Review both hook definitions in the Codex /hooks UI.",
+      "reference": "https://developers.openai.com/codex/hooks/"
+    },
+    "sync_dam": {
+      "active": false,
+      "profile": "aether",
+      "autonomic_active": true,
+      "soft_priority_shield_running": true,
+      "cad_actual_root": "C:/.chimera_nvme_tier/Autocad_f45dd7ab",
+      "onedrive_root": "E:/DRIVE/OneDrive - Stargroup",
+      "onedrive_cad_scan_observed": false
+    },
+    "cartridges": {
+      "windows_beacon_samples": {
+        "connect": 75,
+        "egress_membrane": 82,
+        "pulse": 1720,
+        "hybrid_search": 0,
+        "blackbox": 0,
+        "diskless_secrets": 0,
+        "vgpu_pareto": 0,
+        "immortal_jobs": 2,
+        "browser_grid": 0,
+        "zygote_canary": 0,
+        "vault_sql": 0,
+        "ghost_bubble": 0,
+        "hyper_desk": 0,
+        "cosmos_entity": 0,
+        "omega_entity": 0,
+        "agent_hyper_bus": 522,
+        "bios": 0,
+        "prometheus": 0
+      },
+      "mass_disable_performed": false,
+      "reason": "A per-node zero count is insufficient to establish ecosystem-wide inactivity. On Windows browser_grid was zero during a period with verified Chromium production traffic on Linux."
+    }
+  },
+  "tests": {
+    "windows": {
+      "passed": 38,
+      "skipped_linux_only": 3,
+      "passing_subtests": 44
+    },
+    "linux": {
+      "passed": 18,
+      "receipt": "V:\\shadows\\exec_logs\\exec_1795792411_4a9265.log"
+    },
+    "repo_pushed": false
+  }
+}

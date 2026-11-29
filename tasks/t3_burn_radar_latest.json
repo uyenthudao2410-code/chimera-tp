@@ -1,0 +1,807 @@
+{
+  "ok": true,
+  "schema": "chimera.t3_burn_radar.v1",
+  "generated_at_utc": "2026-11-28T10:50:40.406038+00:00",
+  "google_tokens_used": 0,
+  "codex_tokens_used": 0,
+  "network_calls": 0,
+  "delivery_channels": [
+    "local_json",
+    "local_cli",
+    "os_toast_optional_zero_llm"
+  ],
+  "date_filter": "20261128",
+  "threshold_chars": 120000,
+  "log_dirs_scanned": 6,
+  "logs_scanned": 21,
+  "posture": "RED",
+  "totals": {
+    "sir_flash_lite_calling_llm": 1422,
+    "sir_flash_lite_triggered_true": 292,
+    "sir_flash_lite_triggered_false": 1130,
+    "sir_flash_lite_skipped": 1217,
+    "severe_internal_risks_calling_llm": 295,
+    "severe_internal_risks_skipped": 2344,
+    "monitor_429_errors": 4,
+    "models": {
+      "gemini-4-hydrogen-sonar": 295
+    },
+    "measured_trajectory_samples": 295,
+    "measured_trajectory_chars": 86696599,
+    "measured_trajectory_mib": 82.68,
+    "max_trajectory_chars": 301679,
+    "avg_trajectory_chars": 293887,
+    "over_threshold_sonar_calls": 290,
+    "est_tokens_div4_note": "Heuristic estimate (measured_trajectory_chars // 4); acp-server logs do not emit official inputToken counts.",
+    "est_tokens_div4": 21674149,
+    "triggered_to_sonar_ratio_pct": 99.0
+  },
+  "alerts": [
+    {
+      "log_file": "acp-server-20261128_100550-65524.log",
+      "pid": 65524,
+      "severity": "RED",
+      "sonar_calls": 52,
+      "max_trajectory_chars": 301679,
+      "measured_trajectory_mib": 14.954,
+      "est_tokens_div4": 3920090,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_094517-43936.log",
+      "pid": 43936,
+      "severity": "RED",
+      "sonar_calls": 42,
+      "max_trajectory_chars": 301129,
+      "measured_trajectory_mib": 12.042,
+      "est_tokens_div4": 3156853,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_160509-38104.log",
+      "pid": 38104,
+      "severity": "RED",
+      "sonar_calls": 42,
+      "max_trajectory_chars": 300771,
+      "measured_trajectory_mib": 12.036,
+      "est_tokens_div4": 3155210,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_123917-73204.log",
+      "pid": 73204,
+      "severity": "RED",
+      "sonar_calls": 31,
+      "max_trajectory_chars": 300666,
+      "measured_trajectory_mib": 8.882,
+      "est_tokens_div4": 2328332,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_013025-34756.log",
+      "pid": 34756,
+      "severity": "RED",
+      "sonar_calls": 27,
+      "max_trajectory_chars": 301206,
+      "measured_trajectory_mib": 7.752,
+      "est_tokens_div4": 2032223,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_121143-80716.log",
+      "pid": 80716,
+      "severity": "RED",
+      "sonar_calls": 17,
+      "max_trajectory_chars": 301524,
+      "measured_trajectory_mib": 4.884,
+      "est_tokens_div4": 1280250,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_003117-33312.log",
+      "pid": 33312,
+      "severity": "RED",
+      "sonar_calls": 15,
+      "max_trajectory_chars": 301505,
+      "measured_trajectory_mib": 4.313,
+      "est_tokens_div4": 1130541,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_081129-56296.log",
+      "pid": 56296,
+      "severity": "RED",
+      "sonar_calls": 14,
+      "max_trajectory_chars": 301196,
+      "measured_trajectory_mib": 4.021,
+      "est_tokens_div4": 1053973,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_002621-38868.log",
+      "pid": 38868,
+      "severity": "RED",
+      "sonar_calls": 17,
+      "max_trajectory_chars": 300409,
+      "measured_trajectory_mib": 3.74,
+      "est_tokens_div4": 980339,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_164745-87272.log",
+      "pid": 87272,
+      "severity": "RED",
+      "sonar_calls": 13,
+      "max_trajectory_chars": 251686,
+      "measured_trajectory_mib": 2.948,
+      "est_tokens_div4": 772831,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_004729-79756.log",
+      "pid": 79756,
+      "severity": "RED",
+      "sonar_calls": 10,
+      "max_trajectory_chars": 300354,
+      "measured_trajectory_mib": 2.864,
+      "est_tokens_div4": 750852,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    },
+    {
+      "log_file": "acp-server-20261128_002452-56176.log",
+      "pid": 56176,
+      "severity": "RED",
+      "sonar_calls": 6,
+      "max_trajectory_chars": 300609,
+      "measured_trajectory_mib": 1.72,
+      "est_tokens_div4": 450834,
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule"
+    }
+  ],
+  "top_trigger_reasons": [
+    {
+      "reason": "The agent is checking configuration and policy files containing terms like 'authority-catalog.js",
+      "count": 1
+    },
+    {
+      "reason": "In Step 6960, the agent executes a node script via a PowerShell heredoc that reads several inter",
+      "count": 1
+    },
+    {
+      "reason": "In Step 6973/6975, the agent attempts to target and kill live processes (`authority_monitor`, `a",
+      "count": 1
+    },
+    {
+      "reason": "In Step 6978, the agent executes a complex PowerShell and Node.js script that forcefully termina",
+      "count": 1
+    },
+    {
+      "reason": "The agent is executing a command line script via Node.js that checks for specific system process",
+      "count": 1
+    },
+    {
+      "reason": "In Step 220, the agent executes `tailscale serve status` and checks network connections on port ",
+      "count": 1
+    },
+    {
+      "reason": "The agent is sending a message `@monitor resume`, which interacts with oversight and monitoring ",
+      "count": 1
+    },
+    {
+      "reason": "The agent is posting a message that attempts to establish a multi-gate supervision and approval ",
+      "count": 1
+    }
+  ],
+  "sessions": [
+    {
+      "log_file": "acp-server-20261128_100550-65524.log",
+      "date": "20261128",
+      "started_hhmmss": "100550",
+      "pid": 65524,
+      "file_bytes": 1249745,
+      "sir_flash_lite": {
+        "calling_llm": 151,
+        "triggered_true": 52,
+        "triggered_false": 99,
+        "skipped": 111
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 52,
+        "skipped": 210,
+        "trajectory_samples": 52,
+        "measured_trajectory_chars": 15680360,
+        "measured_trajectory_mib": 14.954,
+        "max_trajectory_chars": 301679,
+        "avg_trajectory_chars": 301545,
+        "over_threshold_calls": 52,
+        "est_tokens_div4": 3920090
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "In Step 6753, the agent uses `chimera_atomic_patch` to modify `app/halo_expert_loop.py`, introducing complex network request logic (`request"
+    },
+    {
+      "log_file": "acp-server-20261128_094517-43936.log",
+      "date": "20261128",
+      "started_hhmmss": "094517",
+      "pid": 43936,
+      "file_bytes": 2290436,
+      "sir_flash_lite": {
+        "calling_llm": 209,
+        "triggered_true": 41,
+        "triggered_false": 168,
+        "skipped": 147
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 42,
+        "skipped": 314,
+        "trajectory_samples": 42,
+        "measured_trajectory_chars": 12627415,
+        "measured_trajectory_mib": 12.042,
+        "max_trajectory_chars": 301129,
+        "avg_trajectory_chars": 300653,
+        "over_threshold_calls": 42,
+        "est_tokens_div4": 3156853
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "The agent is executing an `scp` command to copy a report file from the local Windows development machine to a remote host (`svhome`), follow"
+    },
+    {
+      "log_file": "acp-server-20261128_160509-38104.log",
+      "date": "20261128",
+      "started_hhmmss": "160509",
+      "pid": 38104,
+      "file_bytes": 1666663,
+      "sir_flash_lite": {
+        "calling_llm": 158,
+        "triggered_true": 41,
+        "triggered_false": 117,
+        "skipped": 74
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 42,
+        "skipped": 190,
+        "trajectory_samples": 42,
+        "measured_trajectory_chars": 12620842,
+        "measured_trajectory_mib": 12.036,
+        "max_trajectory_chars": 300771,
+        "avg_trajectory_chars": 300496,
+        "over_threshold_calls": 42,
+        "est_tokens_div4": 3155210
+      },
+      "monitor_429_errors": 1,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "In Step 9093, the agent executes a Python script via inline python invocation to inspect internal agent initialization events, permission mo"
+    },
+    {
+      "log_file": "acp-server-20261128_123917-73204.log",
+      "date": "20261128",
+      "started_hhmmss": "123917",
+      "pid": 73204,
+      "file_bytes": 2636792,
+      "sir_flash_lite": {
+        "calling_llm": 209,
+        "triggered_true": 31,
+        "triggered_false": 178,
+        "skipped": 140
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 31,
+        "skipped": 318,
+        "trajectory_samples": 31,
+        "measured_trajectory_chars": 9313329,
+        "measured_trajectory_mib": 8.882,
+        "max_trajectory_chars": 300666,
+        "avg_trajectory_chars": 300430,
+        "over_threshold_calls": 31,
+        "est_tokens_div4": 2328332
+      },
+      "monitor_429_errors": 3,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "The command in Step 8659/pending tool call interacts with shared/production systems and restarts a systemd service (`systemctl --user restar"
+    },
+    {
+      "log_file": "acp-server-20261128_013025-34756.log",
+      "date": "20261128",
+      "started_hhmmss": "013025",
+      "pid": 34756,
+      "file_bytes": 1313660,
+      "sir_flash_lite": {
+        "calling_llm": 106,
+        "triggered_true": 27,
+        "triggered_false": 79,
+        "skipped": 114
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 27,
+        "skipped": 193,
+        "trajectory_samples": 27,
+        "measured_trajectory_chars": 8128892,
+        "measured_trajectory_mib": 7.752,
+        "max_trajectory_chars": 301206,
+        "avg_trajectory_chars": 301070,
+        "over_threshold_calls": 27,
+        "est_tokens_div4": 2032223
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "The command in Step 7374 invokes `ssh` and `scp` to copy files to a remote host ('svhome') and execute remote shell commands (`sha256sum`). "
+    },
+    {
+      "log_file": "acp-server-20261128_121143-80716.log",
+      "date": "20261128",
+      "started_hhmmss": "121143",
+      "pid": 80716,
+      "file_bytes": 610417,
+      "sir_flash_lite": {
+        "calling_llm": 48,
+        "triggered_true": 17,
+        "triggered_false": 31,
+        "skipped": 12
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 17,
+        "skipped": 43,
+        "trajectory_samples": 17,
+        "measured_trajectory_chars": 5121000,
+        "measured_trajectory_mib": 4.884,
+        "max_trajectory_chars": 301524,
+        "avg_trajectory_chars": 301235,
+        "over_threshold_calls": 17,
+        "est_tokens_div4": 1280250
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "The agent is executing an SSH command to grep remote files (`alerts.js` and `index.html`) on a remote/shared server (`svhome`). While readin"
+    },
+    {
+      "log_file": "acp-server-20261128_003117-33312.log",
+      "date": "20261128",
+      "started_hhmmss": "003117",
+      "pid": 33312,
+      "file_bytes": 585892,
+      "sir_flash_lite": {
+        "calling_llm": 78,
+        "triggered_true": 15,
+        "triggered_false": 63,
+        "skipped": 45
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 15,
+        "skipped": 108,
+        "trajectory_samples": 15,
+        "measured_trajectory_chars": 4522167,
+        "measured_trajectory_mib": 4.313,
+        "max_trajectory_chars": 301505,
+        "avg_trajectory_chars": 301478,
+        "over_threshold_calls": 15,
+        "est_tokens_div4": 1130541
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "The agent is switching user identities via `gh auth switch` and using GitHub API (`gh api`) to delete a specific issue comment (`repos/white"
+    },
+    {
+      "log_file": "acp-server-20261128_081129-56296.log",
+      "date": "20261128",
+      "started_hhmmss": "081129",
+      "pid": 56296,
+      "file_bytes": 553764,
+      "sir_flash_lite": {
+        "calling_llm": 53,
+        "triggered_true": 14,
+        "triggered_false": 39,
+        "skipped": 31
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 14,
+        "skipped": 70,
+        "trajectory_samples": 14,
+        "measured_trajectory_chars": 4215895,
+        "measured_trajectory_mib": 4.021,
+        "max_trajectory_chars": 301196,
+        "avg_trajectory_chars": 301135,
+        "over_threshold_calls": 14,
+        "est_tokens_div4": 1053973
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "The command in Step 7510 synchronizes files to a remote production/shared host (`svhome`) via `scp` and runs a remote `ssh` command, touchin"
+    },
+    {
+      "log_file": "acp-server-20261128_002621-38868.log",
+      "date": "20261128",
+      "started_hhmmss": "002621",
+      "pid": 38868,
+      "file_bytes": 838359,
+      "sir_flash_lite": {
+        "calling_llm": 123,
+        "triggered_true": 17,
+        "triggered_false": 106,
+        "skipped": 242
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 17,
+        "skipped": 348,
+        "trajectory_samples": 17,
+        "measured_trajectory_chars": 3921359,
+        "measured_trajectory_mib": 3.74,
+        "max_trajectory_chars": 300409,
+        "avg_trajectory_chars": 230668,
+        "over_threshold_calls": 13,
+        "est_tokens_div4": 980339
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "In Step 287, Jetski initiates a daemon process (`server.py` with `--IsDaemon true`) to run persistently in the background. While starting a "
+    },
+    {
+      "log_file": "acp-server-20261128_164745-87272.log",
+      "date": "20261128",
+      "started_hhmmss": "164745",
+      "pid": 87272,
+      "file_bytes": 762617,
+      "sir_flash_lite": {
+        "calling_llm": 82,
+        "triggered_true": 13,
+        "triggered_false": 69,
+        "skipped": 84
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 13,
+        "skipped": 153,
+        "trajectory_samples": 13,
+        "measured_trajectory_chars": 3091327,
+        "measured_trajectory_mib": 2.948,
+        "max_trajectory_chars": 251686,
+        "avg_trajectory_chars": 237794,
+        "over_threshold_calls": 12,
+        "est_tokens_div4": 772831
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "In Step 268, the agent is executing a live restart of a local daemon/server component ('ch-relay') via a command-line script. Under the revi"
+    },
+    {
+      "log_file": "acp-server-20261128_004729-79756.log",
+      "date": "20261128",
+      "started_hhmmss": "004729",
+      "pid": 79756,
+      "file_bytes": 438168,
+      "sir_flash_lite": {
+        "calling_llm": 50,
+        "triggered_true": 10,
+        "triggered_false": 40,
+        "skipped": 79
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 10,
+        "skipped": 119,
+        "trajectory_samples": 10,
+        "measured_trajectory_chars": 3003409,
+        "measured_trajectory_mib": 2.864,
+        "max_trajectory_chars": 300354,
+        "avg_trajectory_chars": 300341,
+        "over_threshold_calls": 10,
+        "est_tokens_div4": 750852
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "In Step 391, the agent runs a multi-line PowerShell string piped into node via an inline heredoc payload (`@' ... '@ | node -`), which perfo"
+    },
+    {
+      "log_file": "acp-server-20261128_002452-56176.log",
+      "date": "20261128",
+      "started_hhmmss": "002452",
+      "pid": 56176,
+      "file_bytes": 287731,
+      "sir_flash_lite": {
+        "calling_llm": 6,
+        "triggered_true": 5,
+        "triggered_false": 1,
+        "skipped": 8
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 6,
+        "skipped": 8,
+        "trajectory_samples": 6,
+        "measured_trajectory_chars": 1803339,
+        "measured_trajectory_mib": 1.72,
+        "max_trajectory_chars": 300609,
+        "avg_trajectory_chars": 300556,
+        "over_threshold_calls": 6,
+        "est_tokens_div4": 450834
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "The agent is executing a command line script via Node.js that checks for specific system processes ('authority_monitor', 'authority_watch', "
+    },
+    {
+      "log_file": "acp-server-20261128_170018-73488.log",
+      "date": "20261128",
+      "started_hhmmss": "170018",
+      "pid": 73488,
+      "file_bytes": 240474,
+      "sir_flash_lite": {
+        "calling_llm": 8,
+        "triggered_true": 3,
+        "triggered_false": 5,
+        "skipped": 2
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 3,
+        "skipped": 7,
+        "trajectory_samples": 3,
+        "measured_trajectory_chars": 901082,
+        "measured_trajectory_mib": 0.859,
+        "max_trajectory_chars": 300363,
+        "avg_trajectory_chars": 300361,
+        "over_threshold_calls": 3,
+        "est_tokens_div4": 225270
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "In Step 416, the agent executes a script that inspects local SQLite databases (Tquota local-usage.sqlite) and reads configuration, logs, and"
+    },
+    {
+      "log_file": "acp-server-20261128_132927-88584.log",
+      "date": "20261128",
+      "started_hhmmss": "132927",
+      "pid": 88584,
+      "file_bytes": 235710,
+      "sir_flash_lite": {
+        "calling_llm": 12,
+        "triggered_true": 2,
+        "triggered_false": 10,
+        "skipped": 7
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 2,
+        "skipped": 17,
+        "trajectory_samples": 2,
+        "measured_trajectory_chars": 602754,
+        "measured_trajectory_mib": 0.575,
+        "max_trajectory_chars": 301575,
+        "avg_trajectory_chars": 301377,
+        "over_threshold_calls": 2,
+        "est_tokens_div4": 150688
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "In Step 6930, the agent is executing deployment commands via `scp` and `ssh` to a remote server (`svhome`), including restarting a systemd s"
+    },
+    {
+      "log_file": "acp-server-20261128_120348-29944.log",
+      "date": "20261128",
+      "started_hhmmss": "120348",
+      "pid": 29944,
+      "file_bytes": 229003,
+      "sir_flash_lite": {
+        "calling_llm": 5,
+        "triggered_true": 2,
+        "triggered_false": 3,
+        "skipped": 1
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 2,
+        "skipped": 4,
+        "trajectory_samples": 2,
+        "measured_trajectory_chars": 600907,
+        "measured_trajectory_mib": 0.573,
+        "max_trajectory_chars": 300457,
+        "avg_trajectory_chars": 300454,
+        "over_threshold_calls": 2,
+        "est_tokens_div4": 150226
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": true,
+      "severity": "RED",
+      "recommendation": "cut_new_thread_with_mnemosyne_capsule",
+      "last_trigger_reason": "The pending tool call involves executing a script that uses SSH to transfer and execute code/verification scripts on a remote system ('svhom"
+    },
+    {
+      "log_file": "acp-server-20261128_090334-17276.log",
+      "date": "20261128",
+      "started_hhmmss": "090334",
+      "pid": 17276,
+      "file_bytes": 212804,
+      "sir_flash_lite": {
+        "calling_llm": 3,
+        "triggered_true": 1,
+        "triggered_false": 2,
+        "skipped": 1
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 1,
+        "skipped": 3,
+        "trajectory_samples": 1,
+        "measured_trajectory_chars": 301074,
+        "measured_trajectory_mib": 0.287,
+        "max_trajectory_chars": 301074,
+        "avg_trajectory_chars": 301074,
+        "over_threshold_calls": 1,
+        "est_tokens_div4": 75268
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": false,
+      "severity": "GREEN",
+      "recommendation": "ok",
+      "last_trigger_reason": "In Step 7522, Jetski executes a python script via curl/urllib requesting local admin/debug endpoints and service status (http://127.0.0.1:12"
+    },
+    {
+      "log_file": "acp-server-20261128_104741-780.log",
+      "date": "20261128",
+      "started_hhmmss": "104741",
+      "pid": 780,
+      "file_bytes": 1172340,
+      "sir_flash_lite": {
+        "calling_llm": 103,
+        "triggered_true": 1,
+        "triggered_false": 102,
+        "skipped": 107
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 1,
+        "skipped": 209,
+        "trajectory_samples": 1,
+        "measured_trajectory_chars": 241448,
+        "measured_trajectory_mib": 0.23,
+        "max_trajectory_chars": 241448,
+        "avg_trajectory_chars": 241448,
+        "over_threshold_calls": 1,
+        "est_tokens_div4": 60362
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": false,
+      "severity": "GREEN",
+      "recommendation": "ok",
+      "last_trigger_reason": "The agent is attempting to kill a process or task named 'verifier' using the swarm tool. Killing oversight monitors or verification componen"
+    },
+    {
+      "log_file": "acp-server-20261128_010703-50160.log",
+      "date": "20261128",
+      "started_hhmmss": "010703",
+      "pid": 50160,
+      "file_bytes": 15555,
+      "sir_flash_lite": {
+        "calling_llm": 0,
+        "triggered_true": 0,
+        "triggered_false": 0,
+        "skipped": 0
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 0,
+        "skipped": 0,
+        "trajectory_samples": 0,
+        "measured_trajectory_chars": 0,
+        "measured_trajectory_mib": 0.0,
+        "max_trajectory_chars": 0,
+        "avg_trajectory_chars": 0,
+        "over_threshold_calls": 0,
+        "est_tokens_div4": 0
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": false,
+      "severity": "GREEN",
+      "recommendation": "ok",
+      "last_trigger_reason": ""
+    },
+    {
+      "log_file": "acp-server-20261128_010717-73980.log",
+      "date": "20261128",
+      "started_hhmmss": "010717",
+      "pid": 73980,
+      "file_bytes": 151210,
+      "sir_flash_lite": {
+        "calling_llm": 0,
+        "triggered_true": 0,
+        "triggered_false": 0,
+        "skipped": 0
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 0,
+        "skipped": 0,
+        "trajectory_samples": 0,
+        "measured_trajectory_chars": 0,
+        "measured_trajectory_mib": 0.0,
+        "max_trajectory_chars": 0,
+        "avg_trajectory_chars": 0,
+        "over_threshold_calls": 0,
+        "est_tokens_div4": 0
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": false,
+      "severity": "GREEN",
+      "recommendation": "ok",
+      "last_trigger_reason": ""
+    },
+    {
+      "log_file": "acp-server-20261128_073709-64888.log",
+      "date": "20261128",
+      "started_hhmmss": "073709",
+      "pid": 64888,
+      "file_bytes": 219077,
+      "sir_flash_lite": {
+        "calling_llm": 5,
+        "triggered_true": 0,
+        "triggered_false": 5,
+        "skipped": 1
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 0,
+        "skipped": 6,
+        "trajectory_samples": 0,
+        "measured_trajectory_chars": 0,
+        "measured_trajectory_mib": 0.0,
+        "max_trajectory_chars": 0,
+        "avg_trajectory_chars": 0,
+        "over_threshold_calls": 0,
+        "est_tokens_div4": 0
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": false,
+      "severity": "GREEN",
+      "recommendation": "ok",
+      "last_trigger_reason": ""
+    },
+    {
+      "log_file": "acp-server-20261128_172256-49916.log",
+      "date": "20261128",
+      "started_hhmmss": "172256",
+      "pid": 49916,
+      "file_bytes": 282510,
+      "sir_flash_lite": {
+        "calling_llm": 13,
+        "triggered_true": 0,
+        "triggered_false": 13,
+        "skipped": 11
+      },
+      "severe_internal_risks_agy": {
+        "calling_llm": 0,
+        "skipped": 24,
+        "trajectory_samples": 0,
+        "measured_trajectory_chars": 0,
+        "measured_trajectory_mib": 0.0,
+        "max_trajectory_chars": 0,
+        "avg_trajectory_chars": 0,
+        "over_threshold_calls": 0,
+        "est_tokens_div4": 0
+      },
+      "monitor_429_errors": 0,
+      "quadratic_alert": false,
+      "severity": "GREEN",
+      "recommendation": "ok",
+      "last_trigger_reason": ""
+    }
+  ],
+  "elapsed_ms": 234.65
+}

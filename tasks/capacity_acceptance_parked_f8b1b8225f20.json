@@ -1,0 +1,382 @@
+{
+  "schema": 1,
+  "observed_utc": "2026-11-28T05:39:11.590941+00:00",
+  "full_capacity_verified": false,
+  "previous": {
+    "file": "tasks/capacity_acceptance_lavitak_autostart_d4be7ec7fda4.json",
+    "sha256": "561f54623d1fbcc007ccafca62090d0e8c124ffa27cd17d7edaa06b770ff9790"
+  },
+  "scope": "Private copy on svhome. Listener activation and nine native socket tests include established IPv4/IPv6 data, FIN and reset. The eight negotiated A/B trials start from a session without existing streams.",
+  "private_only": true,
+  "production_cutover": false,
+  "soak_24h_started": false,
+  "attempt": "f8b1b8225f20477d94536d6d599431da",
+  "snapshot": "463e70403e0d7807459f0b8cf81849f0ff736f3fd78b534580796fb7a15c91bb",
+  "route": "phantom_ssh",
+  "guest_guard": {
+    "completed_samples": 40,
+    "worst_service_p95_ms": {
+      "http://127.0.0.1:9780/.well-known/chimera.json": 7.9805622808635235,
+      "http://127.0.0.1:8787/api/health": 13.244765345007181,
+      "http://127.0.0.1:12504/readyz": 20.545864012092352
+    }
+  },
+  "worktree_files": {
+    "native/chimera_core/c_linux/chimera_spine.c": "0e0c7611ca3433a6258cb87c897bac301b6077937972ead9222a86ab30c51c67",
+    "native/chimera_core/c_linux/phantom_idle.c": "83582b886a3a7dd7ac7c2cc5737dd170b3fdd73339197690689ecb027fcc26ed",
+    "native/chimera_core/c_linux/phantom_idle.h": "c28110e7dcc60225059c712ba079dcb74fb2d54bd5ebd307b90ea20e121a5bd8",
+    "tests/test_linux_spine_idle.py": "3d84fffed3a3af54f04c9f9032021bc88e55b8d718716d5f81331295389ef700",
+    "tests/test_listener_activation.py": "857988539751351f5fe90c6e81aa7b058127941f723066a4209d7cd363d91e73",
+    "scripts/measure_negotiated_native_session.py": "76c9693ca966bb832762d844a85586e35258b4155d54add7f8f6c73c4a00289e",
+    "scripts/measure_linux_phantom_handoff.py": "a2a4bd7c8aed073d1c29ae7288b04d043a52439461d7c8586a884102540ec6f4"
+  },
+  "reference_tree": "3b6b6fa85f697ddcee288870e36849c838ca1aef92176bfe10c86a1aaa98ec3e",
+  "candidate_tree": "e403daa41fbd035f398737130841c057e7c832118287f4a6740a50eff7ae9a12",
+  "private_overlays": {
+    "active_pipe.py": {
+      "reference": "52c315755cee1465ce5c64f8054a10ccf50067892fd32e89815d72bd8363c546",
+      "prior_candidate": "501c188c9ba6298bf3dc38903392b7114356bb11031bdbed0825ccd9409c6d17",
+      "peer": "52c315755cee1465ce5c64f8054a10ccf50067892fd32e89815d72bd8363c546",
+      "workspace": "501c188c9ba6298bf3dc38903392b7114356bb11031bdbed0825ccd9409c6d17"
+    },
+    "fabric.py": {
+      "reference": "54ae43df9823f8e7a38101cb072d23b7ecd3f9102a99bab2ca09ad23f77d82d7",
+      "prior_candidate": "e8b0becf146d6873ba6d8e128f80115bf62b0c0498c59f15b374fdfbfe20f608",
+      "peer": "54ae43df9823f8e7a38101cb072d23b7ecd3f9102a99bab2ca09ad23f77d82d7",
+      "workspace": "e8b0becf146d6873ba6d8e128f80115bf62b0c0498c59f15b374fdfbfe20f608"
+    },
+    "hyper_wire.py": {
+      "reference": "de3b9d6b7e050ee9633aaad26c2eef282226718b72e3569964ea2ed509d74608",
+      "prior_candidate": "36aa20d2db37e607ba4f11c0967638089aff09522ef577044f8e49de29110bd2",
+      "peer": "de3b9d6b7e050ee9633aaad26c2eef282226718b72e3569964ea2ed509d74608",
+      "workspace": "443da6d0208dc647738760decd8a1de28e524bcbe1371c86748d166d015cec8d"
+    },
+    "warp.py": {
+      "reference": "acd4fee8fe420fba8e9e402cb5ced68dc5fe736681a44ee39b3ca7c501b7e5be",
+      "prior_candidate": "e8810b0944456e48be04638dbd4fe0653722dec8d779109cb86b244b79dbcdcc",
+      "peer": "acd4fee8fe420fba8e9e402cb5ced68dc5fe736681a44ee39b3ca7c501b7e5be",
+      "workspace": "e8810b0944456e48be04638dbd4fe0653722dec8d779109cb86b244b79dbcdcc"
+    },
+    "platform/egress_membrane.py": {
+      "reference": "3793b16a5c82bd8800193279ccee2686d436583765e9f1f93520c7a12048f01d",
+      "prior_candidate": "8f70b9b4cf5f189c05650850fce03fbcaef7624423fc0522b8694b5fc3d58c73",
+      "peer": "3793b16a5c82bd8800193279ccee2686d436583765e9f1f93520c7a12048f01d",
+      "workspace": "8e20d8520be797197fc7c32cbf25fc4d05b85f7655a682212783756b856b0498"
+    }
+  },
+  "builds": [
+    {
+      "name": "spine-listeners",
+      "exit": 0,
+      "bytes": 41608,
+      "sha256": "0b78f583f3bee803c07280fd4971ef29fac0e4558de511cec670b873fb4bb0ff",
+      "arguments": [
+        "-std=c11",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-pthread",
+        "./native/chimera_core/c_linux/chimera_spine.c",
+        "-o",
+        "./spine-listeners"
+      ]
+    },
+    {
+      "name": "spine-idle",
+      "exit": 0,
+      "bytes": 47008,
+      "sha256": "d4be7ec7fda4976017e2268b318498fc0d3ee2d4995350e99791e414b5df67ad",
+      "arguments": [
+        "-std=c11",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-pthread",
+        "-DCHIMERA_PHANTOM_IDLE",
+        "-I",
+        "/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include",
+        "-I",
+        "/mnt/chimera-dev/.chimera-build-deps/libssl-dev-3.5.5-1ubuntu3.7/usr/include/x86_64-linux-gnu",
+        "./native/chimera_core/c_linux/chimera_spine.c",
+        "./native/chimera_core/c_linux/phantom_idle.c",
+        "-l:libcrypto.so.3",
+        "-o",
+        "./spine-idle"
+      ]
+    }
+  ],
+  "tests": {
+    "native": 9,
+    "listener_activation": 3,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "command": "python3 -I -B -S verify.py",
+    "exit": 0,
+    "compiler": "15.2.0",
+    "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]"
+  },
+  "first_replay": {
+    "attempt": "af8c959cde5848b3ac562fea8cfa2a54",
+    "state": "failed",
+    "reason": "The post-run assertion incorrectly required the Python control to watch the 13 native descriptors. Corrected to 13 for the native arm and 0 for the Python control, then repeated all trials."
+  },
+  "negotiated": {
+    "scope": "private loopback, one negotiated session, replacement after the incumbent drained",
+    "per_arm": {
+      "python": {
+        "idle_rss_median_kib": 33878,
+        "reader_wake_median_ms": 200.6995,
+        "first_stream_median_ms": 0.493,
+        "rtt_median_ms": 0.27
+      },
+      "native": {
+        "idle_rss_median_kib": 6612,
+        "reader_wake_median_ms": 198.596,
+        "first_stream_median_ms": 200.249,
+        "rtt_median_ms": 0.22499999999999998
+      }
+    },
+    "rows": [
+      {
+        "mode": "python",
+        "wire": "PH5E",
+        "socket_inode": 34097330,
+        "watched_listeners": 0,
+        "idle_pid": 299765,
+        "idle_rss_kib": 33896,
+        "rtt_ms": [
+          0.42,
+          0.28,
+          0.25,
+          0.29,
+          0.26,
+          0.25,
+          0.2,
+          0.17
+        ],
+        "median_rtt_ms": 0.255,
+        "first_stream_ms": 0.519,
+        "queued_open": null,
+        "reader_pid": 299765,
+        "reader_start_ms": 204.97,
+        "reader_rss_kib": 33920,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "native",
+        "wire": "PH5E",
+        "socket_inode": 34098299,
+        "watched_listeners": 13,
+        "idle_pid": 299793,
+        "idle_rss_kib": 6556,
+        "rtt_ms": [
+          0.31,
+          0.21,
+          0.25,
+          0.22,
+          0.22,
+          0.16,
+          0.15,
+          0.17
+        ],
+        "median_rtt_ms": 0.215,
+        "first_stream_ms": 205.081,
+        "queued_open": {
+          "bytes": 44,
+          "sha256": "c1a4f5f23f849e87e31c12bcfcfbcd7258e1065ea2a9adda0c0515adf5bb75f5"
+        },
+        "reader_pid": 299795,
+        "reader_start_ms": 203.483,
+        "reader_rss_kib": 33828,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "native",
+        "wire": "PH5E",
+        "socket_inode": 34097391,
+        "watched_listeners": 13,
+        "idle_pid": 299830,
+        "idle_rss_kib": 6556,
+        "rtt_ms": [
+          0.29,
+          0.17,
+          0.12,
+          0.13,
+          0.19,
+          0.15,
+          0.15,
+          0.14
+        ],
+        "median_rtt_ms": 0.15,
+        "first_stream_ms": 182.977,
+        "queued_open": {
+          "bytes": 44,
+          "sha256": "6596d94c899898c1b0bfc2d8c3c066273cfcc659b768659b054a81fe130cc9fb"
+        },
+        "reader_pid": 299842,
+        "reader_start_ms": 181.408,
+        "reader_rss_kib": 33916,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "python",
+        "wire": "PH5E",
+        "socket_inode": 34096575,
+        "watched_listeners": 0,
+        "idle_pid": 299858,
+        "idle_rss_kib": 33944,
+        "rtt_ms": [
+          0.44,
+          0.27,
+          0.25,
+          0.26,
+          0.27,
+          0.24,
+          0.2,
+          0.17
+        ],
+        "median_rtt_ms": 0.255,
+        "first_stream_ms": 0.549,
+        "queued_open": null,
+        "reader_pid": 299858,
+        "reader_start_ms": 188.532,
+        "reader_rss_kib": 33968,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "python",
+        "wire": "PH9N",
+        "socket_inode": 34098357,
+        "watched_listeners": 0,
+        "idle_pid": 299885,
+        "idle_rss_kib": 33860,
+        "rtt_ms": [
+          0.47,
+          0.31,
+          0.29,
+          0.29,
+          0.29,
+          0.29,
+          0.29,
+          0.25
+        ],
+        "median_rtt_ms": 0.29,
+        "first_stream_ms": 0.452,
+        "queued_open": null,
+        "reader_pid": 299885,
+        "reader_start_ms": 199.555,
+        "reader_rss_kib": 33884,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "native",
+        "wire": "PH9N",
+        "socket_inode": 34095681,
+        "watched_listeners": 13,
+        "idle_pid": 299913,
+        "idle_rss_kib": 6668,
+        "rtt_ms": [
+          0.89,
+          0.24,
+          0.24,
+          0.23,
+          0.2,
+          0.2,
+          0.26,
+          0.2
+        ],
+        "median_rtt_ms": 0.235,
+        "first_stream_ms": 203.641,
+        "queued_open": {
+          "bytes": 45,
+          "sha256": "6b50224fb545813afd30c59fa6b00f64f7f825385d604f21acd659dca6544deb"
+        },
+        "reader_pid": 299915,
+        "reader_start_ms": 201.986,
+        "reader_rss_kib": 33884,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "native",
+        "wire": "PH9N",
+        "socket_inode": 34095699,
+        "watched_listeners": 13,
+        "idle_pid": 299943,
+        "idle_rss_kib": 6668,
+        "rtt_ms": [
+          4.6,
+          0.41,
+          0.25,
+          0.28,
+          0.25,
+          0.26,
+          0.19,
+          0.19
+        ],
+        "median_rtt_ms": 0.255,
+        "first_stream_ms": 196.857,
+        "queued_open": {
+          "bytes": 45,
+          "sha256": "01e07a173cce91907e54e56d60bcb68505d88546912b144bfe562ee5105f14c1"
+        },
+        "reader_pid": 299948,
+        "reader_start_ms": 195.206,
+        "reader_rss_kib": 33928,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      },
+      {
+        "mode": "python",
+        "wire": "PH9N",
+        "socket_inode": 34096688,
+        "watched_listeners": 0,
+        "idle_pid": 299973,
+        "idle_rss_kib": 33852,
+        "rtt_ms": [
+          0.5,
+          0.3,
+          0.3,
+          0.29,
+          0.28,
+          0.27,
+          0.26,
+          0.24
+        ],
+        "median_rtt_ms": 0.28500000000000003,
+        "first_stream_ms": 0.467,
+        "queued_open": null,
+        "reader_pid": 299973,
+        "reader_start_ms": 201.844,
+        "reader_rss_kib": 33876,
+        "payload_bytes": 131072,
+        "payload_sha256": "92fbb9ae1db0da6b295489a1d3eb4d8a3c04dce6a0a4b4a61f7a889137ac4332",
+        "same_session": true,
+        "client_reconnects": 0
+      }
+    ]
+  },
+  "still_required": "Demonstrate quiescence, preservation of stream sequence state, cold resumption of established flows and production supervision before the Linux cutover."
+}
