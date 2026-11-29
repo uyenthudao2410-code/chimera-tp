@@ -9,14 +9,17 @@ Hive/Akashic/Tournament integration.
 
 from __future__ import annotations
 
+import ast
 import collections
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
 import sys
+import textwrap
 import threading
 import time
 import uuid
@@ -931,7 +934,12 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "repo": {"type": "string", "description": "Repository root path."},
                 "edits": {
                     "type": "array",
-                    "description": "Edits: [{path, content} | {path, old, new, replace_all?} | {path, delete: true}].",
+                    "description": (
+                        "Edits: [{path, content} | {path, old, new, replace_all?} | {path, delete: true} | "
+                        "Program-as-Patch: {path, regex_sub: {pattern, repl, count?, flags?}} | "
+                        "{path, line_ops: [{op: replace|insert_before|insert_after|delete, start_line, end_line?, text?}]} | "
+                        "{path, py_transform: 'def transform(src): ...'} (sandboxed pure AST/string transform)]."
+                    ),
                     "items": {"type": "object"},
                 },
                 "agent_id": {"type": "string"},
@@ -1011,6 +1019,10 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                         "auto_scout",
                         "verify_shadow",
                         "synapse_status",
+                        "vsa_recall",
+                        "vsa_record",
+                        "vsa_status",
+                        "cla_worker",
                     ],
                 },
                 "repo": {"type": "string"},
@@ -1191,6 +1203,181 @@ def _atomic_write_bytes(path: Path, data: bytes) -> None:
 # ---------------------------------------------------------------------------
 # Streamable HTTP MCP Server
 # ---------------------------------------------------------------------------
+
+_SAFE_PY_TRANSFORM_BUILTINS: dict[str, Any] = {
+    "abs": abs,
+    "all": all,
+    "any": any,
+    "bool": bool,
+    "chr": chr,
+    "dict": dict,
+    "enumerate": enumerate,
+    "filter": filter,
+    "float": float,
+    "frozenset": frozenset,
+    "int": int,
+    "isinstance": isinstance,
+    "len": len,
+    "list": list,
+    "map": map,
+    "max": max,
+    "min": min,
+    "ord": ord,
+    "range": range,
+    "reversed": reversed,
+    "round": round,
+    "set": set,
+    "sorted": sorted,
+    "str": str,
+    "sum": sum,
+    "tuple": tuple,
+    "zip": zip,
+    "ValueError": ValueError,
+    "KeyError": KeyError,
+    "IndexError": IndexError,
+}
+
+_FORBIDDEN_TRANSFORM_NAMES = frozenset({
+    "__import__",
+    "eval",
+    "exec",
+    "compile",
+    "open",
+    "getattr",
+    "setattr",
+    "delattr",
+    "vars",
+    "locals",
+    "globals",
+    "breakpoint",
+    "input",
+    "type",
+    "object",
+    "super",
+})
+
+
+def _validate_py_transform_ast(code: str) -> str | None:
+    if len(code) > 24_000:
+        return "py_transform exceeds 24 KB limit"
+    try:
+        tree = ast.parse(code, mode="exec")
+    except SyntaxError as exc:
+        return f"py_transform syntax error at line {exc.lineno}: {exc.msg}"
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal, ast.Delete, ast.Await, ast.AsyncFunctionDef)):
+            return f"py_transform forbids {type(node).__name__}"
+        if isinstance(node, ast.Attribute) and str(node.attr).startswith("_"):
+            return f"py_transform forbids private/dunder attribute `{node.attr}`"
+        if isinstance(node, ast.Name) and (str(node.id).startswith("__") or str(node.id) in _FORBIDDEN_TRANSFORM_NAMES):
+            return f"py_transform forbids identifier `{node.id}`"
+    return None
+
+
+def _apply_program_patch(ed: dict[str, Any], cur_txt: str, rel: str, *, file_exists: bool) -> tuple[str | None, str | None, int]:
+    """Execute deterministic zero-LLM Program-as-Patch (`regex_sub`, `line_ops`, or sandboxed `py_transform`).
+    Returns `(new_text, error_msg, spec_chars)`.
+    """
+    if "regex_sub" in ed and isinstance(ed["regex_sub"], dict):
+        if not file_exists:
+            return None, f"Cannot regex_sub in missing file: {rel}", 0
+        spec = ed["regex_sub"]
+        pat = str(spec.get("pattern") or "")
+        repl = str(spec.get("repl") if spec.get("repl") is not None else "")
+        if not pat:
+            return None, f"regex_sub missing `pattern` for {rel}", 0
+        flags_raw = str(spec.get("flags") or "")
+        fl = 0
+        if "i" in flags_raw:
+            fl |= re.IGNORECASE
+        if "m" in flags_raw:
+            fl |= re.MULTILINE
+        if "s" in flags_raw:
+            fl |= re.DOTALL
+        count = max(0, int(spec.get("count") or 0))
+        try:
+            updated, n_subs = re.subn(pat, repl, cur_txt, count=count, flags=fl)
+        except re.error as exc:
+            return None, f"Invalid regex_sub pattern in {rel}: {exc}", 0
+        if n_subs == 0 and not bool(spec.get("allow_noop", False)):
+            return None, f"regex_sub matched 0 occurrences in {rel}", 0
+        return updated, None, len(json.dumps(spec, ensure_ascii=False))
+
+    if "line_ops" in ed and isinstance(ed["line_ops"], list):
+        if not file_exists:
+            return None, f"Cannot apply line_ops to missing file: {rel}", 0
+        ops_in = [op for op in ed["line_ops"] if isinstance(op, dict)]
+        if not ops_in:
+            return None, f"line_ops must be non-empty for {rel}", 0
+        nl = "\r\n" if "\r\n" in cur_txt else "\n"
+        had_trailing_nl = cur_txt.endswith("\n")
+        lines = cur_txt.splitlines()
+        try:
+            ordered = sorted(ops_in, key=lambda o: int(o.get("start_line") or 0), reverse=True)
+        except Exception:
+            return None, f"Invalid start_line in line_ops for {rel}", 0
+        for op_item in ordered:
+            kind = str(op_item.get("op") or "replace").strip().lower()
+            s_ln = int(op_item.get("start_line") or 0)
+            e_ln = int(op_item.get("end_line") or s_ln)
+            if s_ln < 1 or s_ln > max(1, len(lines) + 1) or e_ln < s_ln:
+                return None, f"line_ops out-of-range ({s_ln}..{e_ln}) for {rel} ({len(lines)} lines)", 0
+            text_val = op_item.get("text")
+            rep_lines = str(text_val).splitlines() if text_val is not None else []
+            idx0 = s_ln - 1
+            if kind == "replace":
+                if e_ln > len(lines):
+                    return None, f"line_ops replace end_line {e_ln} > {len(lines)} in {rel}", 0
+                lines[idx0:e_ln] = rep_lines
+            elif kind == "delete":
+                if e_ln > len(lines):
+                    return None, f"line_ops delete end_line {e_ln} > {len(lines)} in {rel}", 0
+                del lines[idx0:e_ln]
+            elif kind == "insert_before":
+                lines[idx0:idx0] = rep_lines
+            elif kind == "insert_after":
+                ins_at = min(len(lines), e_ln)
+                lines[ins_at:ins_at] = rep_lines
+            else:
+                return None, f"Unsupported line_ops op `{kind}` in {rel}", 0
+        updated = nl.join(lines) + (nl if (had_trailing_nl and lines) else "")
+        return updated, None, len(json.dumps(ops_in, ensure_ascii=False))
+
+    if "py_transform" in ed and isinstance(ed["py_transform"], str):
+        code = ed["py_transform"].strip()
+        if not code:
+            return None, f"Empty py_transform for {rel}", 0
+        err = _validate_py_transform_ast(code)
+        if err:
+            return None, err, 0
+        env: dict[str, Any] = {
+            "__builtins__": _SAFE_PY_TRANSFORM_BUILTINS,
+            "src": cur_txt,
+            "re": re,
+            "json": json,
+            "ast": ast,
+            "math": math,
+            "textwrap": textwrap,
+        }
+        try:
+            compiled = compile(code, f"<chimera_py_transform:{rel}>", "exec")
+            exec(compiled, env, env)
+            if callable(env.get("transform")):
+                result = env["transform"](cur_txt)
+            elif "out" in env:
+                result = env["out"]
+            else:
+                return None, f"py_transform for {rel} must define `transform(src)` or set `out`", 0
+        except Exception as exc:
+            return None, f"py_transform runtime error in {rel}: {type(exc).__name__}: {exc}", 0
+        if not isinstance(result, str):
+            return None, f"py_transform for {rel} must return str, got {type(result).__name__}", 0
+        if len(result) > 2_000_000:
+            return None, f"py_transform output exceeds 2 MB cap for {rel}", 0
+        return result, None, len(code)
+
+    return None, None, 0
+
 
 class StreamableMcpServer:
     """MCP 2025-03-26 Streamable HTTP protocol handler + 6 Eager Super-Tools."""
@@ -1780,6 +1967,9 @@ class StreamableMcpServer:
         staged: dict[Path, bytes | None] = {}
         rel_map: dict[Path, str] = {}
         orig_map: dict[Path, bytes | None] = {}
+        prog_spec_chars = 0
+        prog_materialized_chars = 0
+        prog_edit_count = 0
 
         for idx, ed in enumerate(edits):
             if not isinstance(ed, dict):
@@ -1796,6 +1986,21 @@ class StreamableMcpServer:
 
             if ed.get("delete"):
                 staged[target] = None
+            elif any(k in ed for k in ("regex_sub", "line_ops", "py_transform")):
+                cur_txt = cur_bytes.decode("utf-8", errors="replace") if cur_bytes is not None else ""
+                updated, prog_err, spec_ch = _apply_program_patch(ed, cur_txt, rel, file_exists=cur_bytes is not None)
+                if prog_err is not None or updated is None:
+                    return {
+                        "ok": False,
+                        "stage": "program_patch",
+                        "error": prog_err or f"Program-as-Patch failed for {rel}",
+                        "written": [],
+                        "rolled_back": False,
+                    }
+                staged[target] = updated.encode("utf-8")
+                prog_edit_count += 1
+                prog_spec_chars += spec_ch
+                prog_materialized_chars += len(updated)
             elif "content" in ed and ed["content"] is not None:
                 staged[target] = str(ed["content"]).encode("utf-8")
             elif "old" in ed and "new" in ed:
@@ -1821,7 +2026,9 @@ class StreamableMcpServer:
                 updated = cur_txt.replace(old, new) if ed.get("replace_all") else cur_txt.replace(old, new, 1)
                 staged[target] = updated.encode("utf-8")
             else:
-                raise ValueError(f"Edit #{idx} ({rel}) requires `content`, `old`+`new`, or `delete: true`")
+                raise ValueError(
+                    f"Edit #{idx} ({rel}) requires `content`, `old`+`new`, `delete: true`, or Program-as-Patch (`regex_sub`|`line_ops`|`py_transform`)"
+                )
 
         # Phase 1b: In-RAM Syntax Gate BEFORE touching disk!
         syntax_errors: list[dict[str, Any]] = []
@@ -1922,6 +2129,14 @@ class StreamableMcpServer:
             "sha256": sha_out,
             "rolled_back": False,
         }
+        if prog_edit_count > 0:
+            out_patch["program_patch_metrics"] = {
+                "program_edits": prog_edit_count,
+                "input_spec_chars": prog_spec_chars,
+                "materialized_chars": prog_materialized_chars,
+                "expansion_ratio": round(prog_materialized_chars / max(1, prog_spec_chars), 2),
+                "google_tokens_saved_est": max(0, (prog_materialized_chars - prog_spec_chars) // 4),
+            }
         if bool(args.get("auto_verify", False)):
             verify_args: dict[str, Any] = {
                 "repo": nrepo,
@@ -2544,7 +2759,37 @@ class StreamableMcpServer:
                 "sessions": self.sessions.status(),
             }
 
-        if action in ("run_pipeline", "codex_scout", "codex_fix", "auto_scout", "verify_shadow", "synapse_status"):
+        if action in ("vsa_recall", "vsa_record", "vsa_status"):
+            rt = getattr(self, "_runtime_ref", None)
+            sz = getattr(rt, "singularity_zero", None) if rt is not None else None
+            if sz is None:
+                sz = getattr(self, "_singularity_zero_local", None)
+                if sz is None:
+                    from .singularity_zero import SingularityZeroEngine
+                    sz = SingularityZeroEngine(mcp_server=self, runtime_ref=rt)
+                    self._singularity_zero_local = sz
+            if action == "vsa_status":
+                return sz.vsa_status()
+            repo = self._resolve_repo_for_call(args)
+            if action == "vsa_record":
+                return sz.vsa_record_episode(
+                    repo,
+                    str(args.get("query") or args.get("symptom") or ""),
+                    files=list(args.get("files") or []),
+                    symbols=list(args.get("symbols") or []),
+                    resolution=str(args.get("resolution") or args.get("summary") or ""),
+                    verify_cmd=str(args.get("verify_cmd") or ""),
+                    reward=float(args.get("reward") or 1.0),
+                )
+            return sz.vsa_recall_episode(
+                repo,
+                str(args.get("query") or args.get("prompt") or ""),
+                top_k=int(args.get("top_k") or args.get("limit") or 3),
+                min_similarity=float(args.get("min_similarity") or 0.525),
+                max_chars=int(args.get("max_chars") or 1300),
+            )
+
+        if action in ("run_pipeline", "codex_scout", "codex_fix", "auto_scout", "verify_shadow", "synapse_status", "cla_worker"):
             rt = getattr(self, "_runtime_ref", None)
             hs = getattr(rt, "hyper_synapse", None) if rt is not None else None
             if hs is None:
@@ -2556,6 +2801,18 @@ class StreamableMcpServer:
             if action == "synapse_status":
                 return hs.thermal_status(
                     tquota_admin_url=str(args.get("tquota_admin_url") or "").strip() or None,
+                )
+            if action == "cla_worker":
+                repo = self._resolve_repo_for_call(args)
+                return hs.cla_worker(
+                    repo,
+                    str(args.get("task") or args.get("query") or ""),
+                    files=list(args.get("files") or []),
+                    symbols=list(args.get("symbols") or []),
+                    target_model=str(args.get("target_model") or "claude-sonnet-4-6"),
+                    relay_url=str(args.get("relay_url") or "").strip() or None,
+                    timeout_s=float(args.get("timeout_s") or 25.0),
+                    max_chars=int(args.get("max_chars") or 4000),
                 )
             if action == "run_pipeline":
                 repo = self._resolve_repo_for_call(args)

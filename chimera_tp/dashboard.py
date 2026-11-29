@@ -1542,6 +1542,24 @@ class ChimeraDaemon:
                             symbols=list(syms_arg) if isinstance(syms_arg, list) else [],
                             sync=bool(body.get("sync", False)),
                         )
+                        # Close the open EAGLE feedback loop: also stage compact precog stash for next turn!
+                        sid_arg = str(body.get("session_id") or body.get("sessionId") or "").strip()
+                        if sid_arg and isinstance(paths_arg, list) and paths_arg:
+                            try:
+                                sz = getattr(daemon_ref.omega_spine, "singularity_zero", None)
+                                if sz is not None:
+                                    st_res = sz.materialize_eagle_stash(
+                                        repo_arg,
+                                        sid_arg,
+                                        list(paths_arg)[:4],
+                                        symbols=list(syms_arg)[:4] if isinstance(syms_arg, list) else [],
+                                        max_chars=1200,
+                                    )
+                                    if isinstance(res, dict) and st_res.get("staged"):
+                                        res["eagle_staged"] = True
+                                        res["eagle_bundle_chars"] = st_res.get("bundle_chars", 0)
+                            except Exception:
+                                pass
                         self._send_json(200 if res.get("ok") else 400, res)
                     except Exception as exc:
                         self._send_json(400, {"ok": False, "error": str(exc)})
@@ -1843,6 +1861,59 @@ class ChimeraDaemon:
                                 list(body.get("paths") or body.get("files") or []),
                                 symbols=list(body.get("symbols") or []),
                                 max_chars=int(body.get("max_chars") or 1100),
+                            )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/singularity/piggyback":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                        res = daemon_ref.omega_spine.singularity_zero.piggyback_tool_response(
+                            repo_arg,
+                            tool_name=str(body.get("tool_name") or body.get("toolName") or ""),
+                            tool_args=body.get("tool_args") if isinstance(body.get("tool_args"), dict) else {},
+                            tool_output=str(body.get("tool_output") or body.get("toolOutput") or ""),
+                            is_error=bool(body.get("is_error") or body.get("isError", False)),
+                            session_id=str(body.get("session_id") or body.get("sessionId") or ""),
+                            max_chars=int(body.get("max_chars") or 2200),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/singularity/vsa":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                        act = str(body.get("action") or "recall").strip().lower()
+                        sz = daemon_ref.omega_spine.singularity_zero
+                        if act == "record":
+                            res = sz.vsa_record_episode(
+                                repo_arg,
+                                str(body.get("query") or body.get("symptom") or ""),
+                                files=list(body.get("files") or []),
+                                symbols=list(body.get("symbols") or []),
+                                resolution=str(body.get("resolution") or ""),
+                                verify_cmd=str(body.get("verify_cmd") or ""),
+                                reward=float(body.get("reward") or 1.0),
+                            )
+                        elif act == "status":
+                            res = sz.vsa_status()
+                        else:
+                            res = sz.vsa_recall_episode(
+                                repo_arg,
+                                str(body.get("query") or body.get("prompt") or ""),
+                                top_k=int(body.get("top_k") or 3),
+                                min_similarity=float(body.get("min_similarity") or 0.525),
+                                max_chars=int(body.get("max_chars") or 1300),
                             )
                         self._send_json(200 if res.get("ok") else 400, res)
                     except Exception as exc:

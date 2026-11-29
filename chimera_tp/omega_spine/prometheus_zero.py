@@ -76,6 +76,77 @@ def _safe_resolve_under(repo: Path, raw_path: str) -> tuple[Path, str] | None:
     return None
 
 
+def _resolve_repo_file_smart(repo: Path, raw_path: str, *, max_dirs: int = 350, max_depth: int = 5) -> tuple[Path, str] | None:
+    """Resolve direct relative/abs path first, then fall back to bounded suffix/basename search under repo."""
+    direct = _safe_resolve_under(repo, raw_path)
+    if direct is not None:
+        return direct
+    s = str(raw_path or "").strip().replace("\\", "/").lstrip("./")
+    if not s or ".." in s.split("/"):
+        return None
+    target_suffix = s.lower()
+    target_name = os.path.basename(target_suffix)
+    if not target_name or "." not in target_name:
+        return None
+    try:
+        repo_r = repo.resolve()
+        repo_depth = len(repo_r.parts)
+    except Exception:
+        return None
+    suffix_hits: list[tuple[Path, str]] = []
+    name_hits: list[tuple[Path, str]] = []
+    dirs_scanned = 0
+    for root, dirs, files in os.walk(repo_r):
+        dirs[:] = [d for d in dirs if d not in _SKIP_DIRS and not d.startswith(".")]
+        cur_p = Path(root)
+        if len(cur_p.parts) - repo_depth >= max_depth:
+            dirs[:] = []
+        dirs_scanned += 1
+        if dirs_scanned > max_dirs:
+            break
+        for fn in files:
+            if fn.lower() != target_name:
+                continue
+            cand = cur_p / fn
+            try:
+                rel = cand.resolve().relative_to(repo_r).as_posix()
+            except Exception:
+                continue
+            rel_low = rel.lower()
+            if rel_low == target_suffix or rel_low.endswith("/" + target_suffix):
+                suffix_hits.append((cand.resolve(), rel))
+            else:
+                name_hits.append((cand.resolve(), rel))
+    if suffix_hits:
+        suffix_hits.sort(key=lambda item: len(item[1]))
+        return suffix_hits[0]
+    if len(name_hits) == 1:
+        return name_hits[0]
+    if name_hits:
+        name_hits.sort(key=lambda item: (item[1].count("/"), len(item[1])))
+        return name_hits[0]
+    return None
+
+
+def _infer_repo_root_from_paths(paths: list[str]) -> Path | None:
+    """Infer nearest repo root containing `.git`, `package.json`, or `pyproject.toml` from absolute file paths."""
+    for rp in paths or []:
+        try:
+            p = Path(str(rp or "").strip()).expanduser()
+            if not p.is_absolute():
+                continue
+            cur = p.parent if p.is_file() or p.suffix else p
+            for _ in range(8):
+                if cur.is_dir() and any((cur / m).exists() for m in (".git", "package.json", "pyproject.toml")):
+                    return cur.resolve()
+                if cur.parent == cur:
+                    break
+                cur = cur.parent
+        except Exception:
+            continue
+    return None
+
+
 def _read_snippet(fp: Path, line_no: int, radius: int = 4) -> str:
     try:
         lines = fp.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -233,24 +304,42 @@ class PrometheusZeroEngine:
         paths: list[str] | None = None,
         *,
         symbols: list[str] | None = None,
-        max_chars: int = 1200,
+        line_hints: dict[str, int] | None = None,
+        max_chars: int = 1400,
     ) -> dict[str, Any]:
-        """Build <=1.2 KB <chimera_precog_bundle> from local SpeculativeCache + AST outlines (0 LLM)."""
+        """Build <=1.4 KB <chimera_precog_bundle> from local SpeculativeCache + AST outlines + line snippets (0 LLM)."""
         t0 = time.perf_counter()
-        repo_p = Path(str(repo or os.getcwd())).expanduser().resolve()
-        cap = max(256, min(2400, int(max_chars or 1200)))
+        raw_repo_str = str(repo or "").strip()
+        repo_p = Path(raw_repo_str).expanduser().resolve() if raw_repo_str else Path(os.getcwd()).resolve()
+        if not repo_p.is_dir():
+            inferred = _infer_repo_root_from_paths(list(paths or []))
+            if inferred is not None:
+                repo_p = inferred
+        cap = max(256, min(2800, int(max_chars or 1400)))
         if not repo_p.is_dir():
             return {"ok": False, "error": f"repo_not_found:{repo_p}"}
 
         entries: list[str] = []
+        resolved_files: list[str] = []
         spec_cache = getattr(self._runtime, "speculative_cache", None) if self._runtime is not None else None
         nrepo = str(repo_p).replace("\\", "/")
+        hints_norm: dict[str, int] = {}
+        for hk, hv in (line_hints or {}).items():
+            try:
+                ln = int(hv)
+                if ln > 0:
+                    k_clean = str(hk or "").replace("\\", "/").lower()
+                    hints_norm[k_clean] = ln
+                    hints_norm[os.path.basename(k_clean)] = ln
+            except Exception:
+                pass
 
         for rp in (paths or [])[:4]:
-            res = _safe_resolve_under(repo_p, rp)
+            res = _resolve_repo_file_smart(repo_p, rp)
             if res is None:
                 continue
             fp_abs, rel = res
+            resolved_files.append(rel)
             syms: list[str] = []
             if spec_cache is not None:
                 try:
@@ -261,7 +350,7 @@ class PrometheusZeroEngine:
                     pass
             if not syms:
                 try:
-                    txt = fp_abs.read_text(encoding="utf-8", errors="replace")[:32_768]
+                    txt = fp_abs.read_text(encoding="utf-8", errors="replace")[:49_152]
                     for m in re.finditer(r"(?m)^(?:export\s+(?:async\s+)?function|function|class|def|async\s+def)\s+([A-Za-z_][A-Za-z0-9_]*)", txt):
                         line_num = txt.count("\n", 0, m.start()) + 1
                         syms.append(f"{m.group(1)}@L{line_num}")
@@ -271,6 +360,11 @@ class PrometheusZeroEngine:
                     pass
             if syms:
                 entries.append(f"{rel}: {', '.join(syms)}")
+            hint_ln = hints_norm.get(rel.lower()) or hints_norm.get(os.path.basename(rel.lower()))
+            if hint_ln:
+                snip = _read_snippet(fp_abs, hint_ln, radius=7)
+                if snip:
+                    entries.append(f"--- {rel}:L{hint_ln} ---\n{snip}")
 
         for sym in (symbols or [])[:3]:
             s = str(sym or "").strip()
@@ -294,6 +388,7 @@ class PrometheusZeroEngine:
             "ok": True,
             "google_tokens_used": 0,
             "codex_tokens_used": 0,
+            "resolved_files": resolved_files,
             "bundle_chars": len(bundle_tag),
             "bundle": bundle_tag,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),

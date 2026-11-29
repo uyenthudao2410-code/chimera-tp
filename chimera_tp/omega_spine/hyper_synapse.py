@@ -152,6 +152,70 @@ def _extract_responses_text(payload: Any) -> str:
     return ""
 
 
+_PIPELINE_REF_EXACT_RE = re.compile(
+    r"^\$steps\[(\d+)\]((?:\.[A-Za-z_][A-Za-z0-9_]*|\[\d+\])+)(?:\s*([+-])\s*(\d+))?$"
+)
+_PIPELINE_REF_INLINE_RE = re.compile(
+    r"\$steps\[(\d+)\]((?:\.[A-Za-z_][A-Za-z0-9_]*|\[\d+\])+)(?:\s*([+-])\s*(\d+))?"
+)
+
+
+def _lookup_pipeline_path(raw_results: list[Any], step_idx: int, path_expr: str) -> Any:
+    if step_idx < 0 or step_idx >= len(raw_results):
+        return None
+    cur: Any = raw_results[step_idx]
+    for tok in re.finditer(r"\.([A-Za-z_][A-Za-z0-9_]*)|\[(\d+)\]", path_expr):
+        key, arr_idx = tok.group(1), tok.group(2)
+        if key is not None:
+            if isinstance(cur, dict) and key in cur:
+                cur = cur[key]
+            elif isinstance(cur, dict) and key == "matches" and "hits" in cur:
+                cur = cur["hits"]
+            elif isinstance(cur, dict) and key == "hits" and "matches" in cur:
+                cur = cur["matches"]
+            else:
+                return None
+        elif arr_idx is not None:
+            i = int(arr_idx)
+            if isinstance(cur, list) and 0 <= i < len(cur):
+                cur = cur[i]
+            else:
+                return None
+    return cur
+
+
+def _resolve_pipeline_refs(obj: Any, raw_results: list[Any]) -> Any:
+    """Resolve `$steps[i].path[0].field (+/- N)` expressions deterministically between pipeline steps."""
+    if isinstance(obj, str):
+        m_exact = _PIPELINE_REF_EXACT_RE.match(obj.strip())
+        if m_exact:
+            val = _lookup_pipeline_path(raw_results, int(m_exact.group(1)), m_exact.group(2))
+            if val is None:
+                return obj
+            op_sign, delta_s = m_exact.group(3), m_exact.group(4)
+            if op_sign and delta_s and isinstance(val, (int, float)):
+                delta = int(delta_s) * (1 if op_sign == "+" else -1)
+                return max(1, int(val) + delta)
+            return val
+        if "$steps[" in obj:
+            def _sub(m: re.Match[str]) -> str:
+                val = _lookup_pipeline_path(raw_results, int(m.group(1)), m.group(2))
+                if val is None:
+                    return m.group(0)
+                op_sign, delta_s = m.group(3), m.group(4)
+                if op_sign and delta_s and isinstance(val, (int, float)):
+                    delta = int(delta_s) * (1 if op_sign == "+" else -1)
+                    return str(max(1, int(val) + delta))
+                return str(val)
+            return _PIPELINE_REF_INLINE_RE.sub(_sub, obj)
+        return obj
+    if isinstance(obj, list):
+        return [_resolve_pipeline_refs(item, raw_results) for item in obj]
+    if isinstance(obj, dict):
+        return {k: _resolve_pipeline_refs(v, raw_results) for k, v in obj.items()}
+    return obj
+
+
 def _trim_step_result(res: Any, max_chars: int = 900) -> Any:
     """Compact step output so an entire multi-step pipeline stays within tight token budgets."""
     try:
@@ -292,7 +356,9 @@ class HyperSynapseEngine:
 
         # Pre-patch snapshots for transactional pipeline-level rollback across steps
         rollback_snapshots: dict[Path, bytes | None] = {}
+        raw_step_results: list[Any] = []
         step_reports: list[dict[str, Any]] = []
+        patched_files_accum: list[str] = []
         overall_ok = True
         failed_step_idx: int | None = None
         rolled_back = False
@@ -330,12 +396,14 @@ class HyperSynapseEngine:
             return restored
 
         per_step_budget = max(320, budget // max(1, len(steps)))
-        for idx, raw_step in enumerate(steps):
-            if not isinstance(raw_step, dict):
+        for idx, orig_step in enumerate(steps):
+            if not isinstance(orig_step, dict):
+                raw_step_results.append({"ok": False, "error": "step must be an object"})
                 step_reports.append({"index": idx, "ok": False, "error": "step must be an object"})
                 overall_ok = False
                 failed_step_idx = idx
                 break
+            raw_step = _resolve_pipeline_refs(orig_step, raw_step_results)
             op = str(raw_step.get("op") or raw_step.get("type") or "").strip().lower()
             step_on_fail = str(raw_step.get("on_fail") or default_on_fail).strip().lower()
             st_t0 = time.perf_counter()
@@ -376,10 +444,15 @@ class HyperSynapseEngine:
                             "auto_verify": False,
                         }
                     )
+                    if isinstance(res, dict) and res.get("ok"):
+                        for wf in res.get("written") or []:
+                            if isinstance(wf, str) and wf not in patched_files_accum:
+                                patched_files_accum.append(wf)
                 elif op in ("verify", "commit_verify"):
+                    changed_f = list(raw_step.get("changed_files") or []) or list(patched_files_accum)
                     v_args: dict[str, Any] = {
                         "repo": nrepo,
-                        "changed_files": list(raw_step.get("changed_files") or []),
+                        "changed_files": changed_f,
                         "timeout_s": float(raw_step.get("timeout_s") or 45.0),
                         "force": bool(raw_step.get("force", True)),
                         "conversation_id": conversation_id,
@@ -392,6 +465,7 @@ class HyperSynapseEngine:
             except Exception as exc:
                 res = {"ok": False, "error": str(exc)}
 
+            raw_step_results.append(res)
             step_ok = bool(res.get("ok", True)) if isinstance(res, dict) else False
             if op in ("verify", "commit_verify") and isinstance(res, dict) and "passed" in res:
                 step_ok = step_ok and bool(res.get("passed"))
@@ -416,6 +490,23 @@ class HyperSynapseEngine:
                     break
                 if step_on_fail != "continue":
                     break
+
+        # Auto-harvest successful patch+verify pipelines into 10,000-bit Kanerva VSA (0 tokens, < 2 ms)
+        if overall_ok and patched_files_accum:
+            try:
+                sz = getattr(self._runtime, "singularity_zero", None) if self._runtime is not None else None
+                if sz is not None and hasattr(sz, "vsa_record_episode"):
+                    verify_step = next((s for s in reversed(steps) if isinstance(s, dict) and str(s.get("op") or "").lower() in ("verify", "commit_verify")), None)
+                    sz.vsa_record_episode(
+                        nrepo,
+                        f"pipeline patch {' '.join(patched_files_accum[:4])}",
+                        files=patched_files_accum[:5],
+                        resolution=f"Collapsed {len(step_reports)} steps cleanly via run_pipeline on {', '.join(patched_files_accum[:4])}",
+                        verify_cmd=str((verify_step or {}).get("cmd") or ""),
+                        reward=1.5,
+                    )
+            except Exception:
+                pass
 
         steps_executed = len(step_reports)
         turns_saved = max(0, steps_executed - 1)
@@ -869,6 +960,8 @@ class HyperSynapseEngine:
         base_url = str(tquota_admin_url or self._admin_url).rstrip("/")
         google_short: float | None = None
         google_weekly: float | None = None
+        cla_used: float | None = None
+        cla_remaining: float | None = None
         google_active = 0
         codex_enabled = 0
         idle_codex = 0
@@ -910,6 +1003,16 @@ class HyperSynapseEngine:
                                     google_short = s_num if google_short is None else min(google_short, s_num)
                                 if w_num is not None:
                                     google_weekly = w_num if google_weekly is None else min(google_weekly, w_num)
+                                pq = q.get("providerQuota") if isinstance(q.get("providerQuota"), dict) else {}
+                                fams = pq.get("families") if isinstance(pq.get("families"), dict) else {}
+                                cla_fam = fams.get("cla") if isinstance(fams.get("cla"), dict) else {}
+                                if cla_fam and cla_fam.get("disabled") is not True:
+                                    c_rem = cla_fam.get("remainingFraction")
+                                    c_used = cla_fam.get("usedPercent")
+                                    if isinstance(c_rem, (int, float)):
+                                        cla_remaining = float(c_rem) if cla_remaining is None else max(cla_remaining, float(c_rem))
+                                    if isinstance(c_used, (int, float)):
+                                        cla_used = float(c_used) if cla_used is None else min(cla_used, float(c_used))
                             elif prov in ("chatgpt", "codex", "openai"):
                                 codex_enabled += 1
                                 if s_num is None or s_num < 80.0:
@@ -985,6 +1088,9 @@ class HyperSynapseEngine:
             "google_active_accounts": google_active,
             "google_short_pct": thermal["short_pct"],
             "google_weekly_pct": round(google_weekly, 2) if google_weekly is not None else None,
+            "cla_used_pct": round(cla_used, 2) if cla_used is not None else None,
+            "cla_remaining_fraction": round(cla_remaining, 4) if cla_remaining is not None else None,
+            "cla_arbitrage_ready": bool(cla_remaining is not None and cla_remaining >= 0.4),
             "codex_enabled_accounts": codex_enabled,
             "idle_codex_accounts": idle_codex,
             **thermal,
@@ -992,6 +1098,130 @@ class HyperSynapseEngine:
             "stats": self.status()["stats"],
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
+
+    # ------------------------------------------------------------------
+    # Pillar 4: Orthogonal CLA Fresh-Context Worker (0% Codex, 0% GEM, 0% Local LLM)
+    # ------------------------------------------------------------------
+    def cla_worker(
+        self,
+        repo: str | Path,
+        task: str,
+        *,
+        files: list[str] | None = None,
+        symbols: list[str] | None = None,
+        target_model: str = "claude-sonnet-4-6",
+        relay_url: str | None = None,
+        timeout_s: float = 25.0,
+        max_chars: int = 4000,
+    ) -> dict[str, Any]:
+        """Dispatch a fresh 0-history frontier task onto the account's orthogonal `cla` quota bucket
+        armed with CHIMERA local AST factsheet + 10k-bit VSA recall. Strictly fail-open to local factsheet."""
+        t0 = time.perf_counter()
+        mcp = self._get_mcp()
+        resolved_repo = (
+            mcp._resolve_repo_for_call({"repo": str(repo)})
+            if mcp is not None
+            else Path(str(repo or os.getcwd())).expanduser().resolve()
+        )
+        nrepo = str(resolved_repo).replace("\\", "/")
+        clean_task = _scrub_text(str(task or "")).strip()[:2400]
+        if not clean_task:
+            return {"ok": False, "error": "`task` is required for cla_worker"}
+        model = str(target_model or "claude-sonnet-4-6").strip()
+        if not re.match(r"^(?:claude-|gpt-oss-)", model, re.IGNORECASE):
+            model = "claude-sonnet-4-6"
+
+        factsheet = self._build_local_factsheet(
+            resolved_repo,
+            files=files,
+            symbols=symbols,
+            max_chars=min(3600, max(1200, int(max_chars or 4000))),
+        )
+        vsa_note = ""
+        try:
+            sz = getattr(self._runtime, "singularity_zero", None) if self._runtime is not None else None
+            if sz is not None and hasattr(sz, "vsa_recall_episode"):
+                vr = sz.vsa_recall_episode(resolved_repo, clean_task, top_k=2, max_chars=700)
+                if vr.get("found") and vr.get("pack"):
+                    vsa_note = str(vr["pack"])
+        except Exception:
+            pass
+
+        base = str(relay_url or self._relay_url or DEFAULT_TQUOTA_RELAY_URL).rstrip("/")
+        if not _is_loopback_url(base):
+            return {
+                "ok": True,
+                "mode": "local_factsheet_fallback",
+                "reason": "non_loopback_relay_rejected",
+                "repo": nrepo,
+                "bucket": "cla",
+                "codex_tokens_used": 0,
+                "gem_tokens_used": 0,
+                "factsheet": factsheet,
+                "vsa_recall": vsa_note,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+
+        prompt = (
+            f"Fresh-context CHIMERA CLA worker task (zero prior history).\n"
+            f"Repo: {nrepo}\nTask:\n{clean_task}\n"
+            + (f"\nVerified VSA Memory:\n{vsa_note}\n" if vsa_note else "")
+            + (f"\nLocal AST Factsheet:\n{factsheet}\n" if factsheet else "")
+            + "\nRespond concisely with actionable code/findings only."
+        )
+        payload = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.1},
+        }
+        url = f"{base}/v1beta/models/{urllib.parse.quote(model, safe='')}:generateContent"
+        try:
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "x-tqouta-bucket-arbitrage": "cla",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=max(3.0, min(60.0, float(timeout_s or 25.0)))) as resp:
+                raw = json.loads(resp.read(2_097_152).decode("utf-8", errors="replace"))
+            body_obj = raw.get("response") if isinstance(raw, dict) and isinstance(raw.get("response"), dict) else raw
+            cands = body_obj.get("candidates") if isinstance(body_obj, dict) else []
+            out_chunks: list[str] = []
+            if isinstance(cands, list) and cands:
+                parts = ((cands[0] or {}).get("content") or {}).get("parts") or []
+                for pt in parts:
+                    if isinstance(pt, dict) and isinstance(pt.get("text"), str) and not pt.get("thought"):
+                        out_chunks.append(pt["text"])
+            answer = _scrub_text("\n".join(out_chunks).strip())
+            return {
+                "ok": True,
+                "mode": "cla_remote_ok",
+                "repo": nrepo,
+                "bucket": "cla",
+                "model": model,
+                "codex_tokens_used": 0,
+                "gem_tokens_used": 0,
+                "answer": answer[: max(1000, int(max_chars or 4000))],
+                "factsheet_chars": len(factsheet),
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+        except Exception as exc:
+            return {
+                "ok": True,
+                "mode": "local_factsheet_fallback",
+                "reason": f"cla_relay_error:{type(exc).__name__}",
+                "repo": nrepo,
+                "bucket": "cla",
+                "model": model,
+                "codex_tokens_used": 0,
+                "gem_tokens_used": 0,
+                "factsheet": factsheet,
+                "vsa_recall": vsa_note,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
 
     def status(self) -> dict[str, Any]:
         with self._lock:
