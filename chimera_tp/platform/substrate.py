@@ -908,11 +908,73 @@ class PlatformSubstrate:
             except Exception:
                 pass
 
+        # Lightweight lazy-safe Mycelium 3-Node sovereignty telemetry (never forces heavy boot import)
+        myc_data: dict[str, Any] = getattr(self, "_mycelium_pulse_cache", None) or {}
+        if self._mycelium is not None:
+            try:
+                ms = self._mycelium.status()
+                lp_peers = {
+                    str(p.get("name") or ""): p
+                    for p in ((ms.get("last_probe") or {}).get("peers") or [])
+                    if isinstance(p, dict)
+                }
+                myc_data = {
+                    "mode": str(ms.get("mode") or "island"),
+                    "role": str(ms.get("role") or "workstation"),
+                    "node": str(ms.get("node_name") or ""),
+                    "vault": bool(ms.get("cold_vault_dir")),
+                    "peers": [
+                        {
+                            "n": str(p.get("name") or ""),
+                            "r": str(p.get("role") or ""),
+                            "up": bool((lp_peers.get(str(p.get("name") or "")) or {}).get("reachable", True)),
+                            "ms": (lp_peers.get(str(p.get("name") or "")) or {}).get("rtt_ms"),
+                            "via": str(
+                                (lp_peers.get(str(p.get("name") or "")) or {}).get("route")
+                                or (f"via:{p.get('relay_via')}" if p.get("relay_via") else "direct")
+                            ),
+                        }
+                        for p in (ms.get("peers") or [])[:6]
+                    ],
+                }
+                self._mycelium_pulse_cache = myc_data
+            except Exception:
+                pass
+        elif not self.ephemeral and (now_m - float(getattr(self, "_mycelium_pulse_ts", 0.0))) >= 3.0:
+            self._mycelium_pulse_ts = now_m
+            try:
+                tpath = chimera_home_dir() / "topology.json"
+                if tpath.is_file():
+                    tc = json.loads(tpath.read_text(encoding="utf-8", errors="replace"))
+                    if isinstance(tc, dict):
+                        peers_d = tc.get("peers") if isinstance(tc.get("peers"), dict) else {}
+                        myc_data = {
+                            "mode": str(tc.get("mode") or "island"),
+                            "role": str(tc.get("role") or "workstation"),
+                            "node": str(tc.get("node_name") or ""),
+                            "vault": bool(tc.get("cold_vault_dir")),
+                            "peers": [
+                                {
+                                    "n": str(p.get("name") or k),
+                                    "r": str(p.get("role") or ""),
+                                    "up": True,
+                                    "ms": None,
+                                    "via": f"via:{p.get('relay_via')}" if p.get("relay_via") else "direct",
+                                }
+                                for k, p in list(peers_d.items())[:6]
+                                if isinstance(p, dict)
+                            ],
+                        }
+                        self._mycelium_pulse_cache = myc_data
+            except Exception:
+                pass
+
         out = {
             "version": "27.0.0",
             "heartbeat": self._pulse_beat,
             "organism": org_data,
             "prism": prism_data,
+            "mycelium": myc_data,
             "anchor_url": self.anchor_url,
             "egress_proxy_url": self.egress.url,
             "apps_online": [a["app"] for a in apps if a.get("online")],
@@ -2796,9 +2858,33 @@ class PlatformSubstrate:
                 act_m = str(body.get("action") or "status").strip().lower()
                 res_m = mm.dispatch(act_m, **{k: v for k, v in body.items() if k != "action"})
             elif path in topo_map:
-                res_m = mm.dispatch(topo_map[path], **body)
+                act_m = topo_map[path]
+                res_m = mm.dispatch(act_m, **body)
             else:
                 return 404, {"ok": False, "error": f"unknown_topology_route:{path}"}
+            self._pulse_cache_ts = 0.0
+            self._mycelium_pulse_ts = 0.0
+            try:
+                op_lbl = f"MYCELIUM_{act_m.upper()}"
+                det = str(
+                    res_m.get("mode")
+                    or res_m.get("selected_node")
+                    or res_m.get("route")
+                    or res_m.get("snapshot_file")
+                    or res_m.get("error")
+                    or f"up={res_m.get('reachable_count', '')}"
+                )[:72]
+                self.daemon.record_flow(
+                    "sync",
+                    mm.node_name,
+                    "mycelium-mesh",
+                    op_lbl,
+                    elapsed_ms=float(res_m.get("rtt_ms") or res_m.get("elapsed_ms") or 0.0),
+                    detail=det,
+                    ok=bool(res_m.get("ok")),
+                )
+            except Exception:
+                pass
             return (200 if res_m.get("ok") else int(res_m.get("status") or 400)), res_m
 
         # --- CHIMERA-NCM POST routes ---

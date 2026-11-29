@@ -225,6 +225,62 @@ class TestMyceliumMesh(unittest.TestCase):
         self.assertNotIn("peer.secret", snap["packed_files"])
         self.assertIn("teleport_inbox.json", snap["packed_files"])
 
+        # 6) 1-Click UI default target_peer auto-picks primary peer
+        tp_auto = self.win.teleport_sync()
+        self.assertTrue(tp_auto["ok"])
+        self.assertEqual(tp_auto["route"], "phantom_triangle_via:svhome")
+
+    def test_04_dashboard_ui_markers_and_live_mode_switch_flow(self) -> None:
+        import urllib.request
+
+        from chimera_tp.autopilot import OpsConfig
+        from chimera_tp.dashboard import ChimeraDaemon
+        from chimera_tp.universe_ui import UNIVERSE_DASHBOARD_HTML
+
+        for marker in ("h-mode", "m-bar", "pane-mesh", "m-modes", "m-peers", "setMode", "mprobe", "msolar", "mtp", "mvault", "mspore"):
+            self.assertIn(marker, UNIVERSE_DASHBOARD_HTML)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            work = root / "work"
+            work.mkdir()
+            cfg = OpsConfig(
+                role="server",
+                node_name="mycelium_ui_unit",
+                dashboard_bind="127.0.0.1:0",
+                beam_port=0,
+                rpc_v4_port=0,
+                rpc_v6_port=-1,
+                query_port=0,
+                warp_port=-1,
+                edge_proxy_port=-1,
+                allowed_query_roots=[str(work)],
+                search_roots=[str(work)],
+                edge_targets={},
+                phantom_enabled=False,
+            )
+            daemon = ChimeraDaemon(config=cfg, ops_dir=root / "ops", auto_seed_on_empty=False).start()
+            base = f"http://127.0.0.1:{daemon.http_addr[1]}"
+            try:
+                # Toggle mode via loopback dashboard endpoint (uses ephemeral mycelium in ops_dir!)
+                req = urllib.request.Request(
+                    f"{base}/v1/topology/mode",
+                    data=json.dumps({"mode": "spore_only", "reason": "ui_test"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                res = json.loads(urllib.request.urlopen(req, timeout=5.0).read().decode("utf-8"))
+                self.assertTrue(res["ok"])
+                self.assertEqual(res["mode"], "spore_only")
+
+                pulse = json.loads(urllib.request.urlopen(f"{base}/api/pulse", timeout=5.0).read().decode("utf-8"))
+                myc = (pulse.get("platform") or {}).get("mycelium") or {}
+                self.assertEqual(myc.get("mode"), "spore_only")
+                ops = {f["op"] for f in pulse.get("flows", [])}
+                self.assertIn("MYCELIUM_SET_MODE", ops)
+            finally:
+                daemon.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -811,15 +811,22 @@ class MyceliumMeshEngine:
             "inbox_path": str(self.inbox_path),
         }
 
-    def teleport_sync(self, *, target_peer: str, timeout_s: float = 4.0) -> dict[str, Any]:
+    def teleport_sync(self, *, target_peer: str = "", timeout_s: float = 4.0) -> dict[str, Any]:
         """Push local Akashic-Teleport capsule to a federated peer (direct or via PHANTOM-TRIANGLE hub)."""
         if self.mode != "federated":
             return {"ok": False, "status": 403, "error": f"sovereign_{self.mode}_blocked"}
         cap = self.export_teleport_capsule()["capsule"]
+        tgt = str(target_peer or "").strip()
         with self._lock:
-            peer = (self._cfg.get("peers") or {}).get(str(target_peer or "").strip())
+            peers_map = dict(self._cfg.get("peers") or {})
+            if not tgt and peers_map:
+                # Auto-pick primary peer for 1-click UI sync: prefer non-hub forge/workstation, else first peer
+                non_hub = [k for k, v in peers_map.items() if str(v.get("role") or "") != "hub"]
+                tgt = non_hub[0] if non_hub else next(iter(peers_map))
+            peer = peers_map.get(tgt)
         if not peer:
-            return {"ok": False, "status": 404, "error": f"unknown_peer:{target_peer}"}
+            return {"ok": False, "status": 404, "error": f"unknown_peer:{tgt}"}
+        target_peer = tgt
 
         # Try direct endpoints first
         for ep in peer.get("endpoints") or []:
@@ -902,6 +909,16 @@ class MyceliumMeshEngine:
                 "hint": "Switch to `spore_only` or `federated` mode to enable one-way spore updates.",
             }
         src = str(source_url or self._cfg.get("spore_source_url") or "").strip().rstrip("/")
+        if not src:
+            with self._lock:
+                peers_vals = list((self._cfg.get("peers") or {}).values())
+            # Prefer hub peer endpoint, else first peer endpoint for 1-click Spore Pull
+            ordered = sorted(peers_vals, key=lambda p: 0 if str(p.get("role") or "") == "hub" else 1)
+            for p in ordered:
+                eps = p.get("endpoints") or []
+                if eps:
+                    src = str(eps[0]).strip().rstrip("/")
+                    break
         if not src:
             return {"ok": False, "status": 400, "error": "spore_source_url_required"}
         url = src if src.endswith("/v1/topology/spore/download") else f"{src}/v1/topology/spore/download"
