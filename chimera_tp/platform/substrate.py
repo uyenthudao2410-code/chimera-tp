@@ -923,7 +923,7 @@ class PlatformSubstrate:
             except Exception:
                 pass
 
-        # Lightweight lazy-safe Mycelium 3-Node sovereignty telemetry (never forces heavy boot import)
+        # Lightweight lazy-safe Mycelium 3-Node sovereignty & hardware telemetry (0 B boot cost)
         myc_data: dict[str, Any] = getattr(self, "_mycelium_pulse_cache", None) or {}
         if self._mycelium is not None:
             try:
@@ -937,7 +937,12 @@ class PlatformSubstrate:
                     "mode": str(ms.get("mode") or "island"),
                     "role": str(ms.get("role") or "workstation"),
                     "node": str(ms.get("node_name") or ""),
-                    "vault": bool(ms.get("cold_vault_dir")),
+                    "os": str(ms.get("os") or ""),
+                    "lan": str(ms.get("lan_ip") or ""),
+                    "ip": str(ms.get("tailscale_ip") or ""),
+                    "cpu_t": int(ms.get("local_cpu_threads") or os.cpu_count() or 4),
+                    "ram_gb": round(float(ms.get("local_ram_total_gb") or 0.0), 1),
+                    "vault": str(ms.get("cold_vault_dir") or ""),
                     "peers": [
                         {
                             "n": str(p.get("name") or ""),
@@ -948,10 +953,21 @@ class PlatformSubstrate:
                                 (lp_peers.get(str(p.get("name") or "")) or {}).get("route")
                                 or (f"via:{p.get('relay_via')}" if p.get("relay_via") else "direct")
                             ),
+                            "ip": str(p.get("tailscale_ip") or ""),
+                            "lan": str(p.get("lan_ip") or ""),
+                            "cpu_t": int(p.get("cpu_threads") or 0),
+                            "ram_gb": round(float(p.get("ram_gb") or 0.0), 1),
+                            "vault": bool(p.get("cold_vault_dir")),
+                            "caps": list(p.get("capabilities") or [])[:4],
                         }
                         for p in (ms.get("peers") or [])[:6]
                     ],
                 }
+                if self._hyperion is not None:
+                    try:
+                        myc_data["imm"] = len(self._hyperion._load_immune_swarm())
+                    except Exception:
+                        pass
                 self._mycelium_pulse_cache = myc_data
             except Exception:
                 pass
@@ -963,11 +979,24 @@ class PlatformSubstrate:
                     tc = json.loads(tpath.read_text(encoding="utf-8", errors="replace"))
                     if isinstance(tc, dict):
                         peers_d = tc.get("peers") if isinstance(tc.get("peers"), dict) else {}
+                        imm_cnt = 0
+                        imp = chimera_home_dir() / "immune_swarm.json"
+                        if imp.is_file():
+                            try:
+                                imm_cnt = len((json.loads(imp.read_text(encoding="utf-8", errors="replace")).get("antibodies") or []))
+                            except Exception:
+                                pass
                         myc_data = {
                             "mode": str(tc.get("mode") or "island"),
                             "role": str(tc.get("role") or "workstation"),
                             "node": str(tc.get("node_name") or ""),
-                            "vault": bool(tc.get("cold_vault_dir")),
+                            "os": platform.system().lower(),
+                            "lan": str(tc.get("lan_ip") or ""),
+                            "ip": str(tc.get("tailscale_ip") or ""),
+                            "cpu_t": int(os.cpu_count() or 4),
+                            "ram_gb": round(float(hm.get("total_ram_gb") or 0.0), 1),
+                            "vault": str(tc.get("cold_vault_dir") or ""),
+                            "imm": imm_cnt,
                             "peers": [
                                 {
                                     "n": str(p.get("name") or k),
@@ -975,6 +1004,12 @@ class PlatformSubstrate:
                                     "up": True,
                                     "ms": None,
                                     "via": f"via:{p.get('relay_via')}" if p.get("relay_via") else "direct",
+                                    "ip": str(p.get("tailscale_ip") or ""),
+                                    "lan": str(p.get("lan_ip") or ""),
+                                    "cpu_t": int(p.get("cpu_threads") or 0),
+                                    "ram_gb": round(float(p.get("ram_gb") or 0.0), 1),
+                                    "vault": bool(p.get("cold_vault_dir")),
+                                    "caps": list(p.get("capabilities") or [])[:4],
                                 }
                                 for k, p in list(peers_d.items())[:6]
                                 if isinstance(p, dict)
