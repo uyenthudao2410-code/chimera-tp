@@ -1757,6 +1757,16 @@ class HookRouter:
         if antibodies:
             asum = "; ".join(f"{a.get('error_sig', '')[:60]} -> {a.get('fix_hint', '')[:80]}" for a in antibodies[:3])
             parts.append(f"Immune antibodies: {asum}")
+        try:
+            sw_p = Path.home() / ".chimera" / "immune_swarm.json"
+            if sw_p.is_file():
+                sw_data = json.loads(sw_p.read_text(encoding="utf-8", errors="replace"))
+                sw_abs = [a for a in (sw_data.get("antibodies") or []) if isinstance(a, dict) and a.get("zk_clean")][:2]
+                if sw_abs:
+                    ssum = "; ".join(f"[{a.get('domain','zk')}] {str(a.get('error_sig',''))[:55]} -> {str(a.get('fix_hint',''))[:70]}" for a in sw_abs)
+                    parts.append(f"Swarm ZK-Immunity: {ssum}")
+        except Exception:
+            pass
 
         # CHIMERA-MNEMOSYNE BirthPrimer (<20ms Env + Docs + Top-K Akashic Raw + Swarm Bulletin + Pacing)
         mn = self._get_mnemosyne()
@@ -2579,6 +2589,35 @@ class HookRouter:
                     badge_bits.append(f"Coords:{coord_cnt}")
                     with self._lock:
                         self._stats["pinned_coord_injects"] += 1
+
+        # (a5) One-shot Bifrost Shadow-Forge Precog alert (ONLY if unseen fresh <10m failure exists!)
+        try:
+            bv_path = Path.home() / ".chimera" / "bifrost_verdicts.json"
+            if bv_path.is_file():
+                bv_raw = json.loads(bv_path.read_text(encoding="utf-8", errors="replace"))
+                vlist = bv_raw.get("verdicts") if isinstance(bv_raw, dict) else None
+                if isinstance(vlist, list):
+                    now_bv = time.time()
+                    unseen_fail = [
+                        v for v in vlist
+                        if isinstance(v, dict)
+                        and not v.get("ok")
+                        and not v.get("seen_by_hook")
+                        and (now_bv - float(v.get("ts") or 0.0)) <= 600.0
+                    ]
+                    if unseen_fail:
+                        top = unseen_fail[0]
+                        errs = "; ".join(f"L{e.get('line',0)}:{str(e.get('msg',''))[:90]}" for e in (top.get("errors") or [])[:2])
+                        sections.append(
+                            f"[CHIMERA BIFROST PRECOG ({top.get('executed_on','forge')})]: "
+                            f"{top.get('rel_path','file')} FAILED shadow check ({errs or 'syntax/test error'})"
+                        )
+                        badge_bits.append("Bifrost:FAIL")
+                        for v in unseen_fail:
+                            v["seen_by_hook"] = True
+                        bv_path.write_text(json.dumps({"verdicts": vlist[:16]}, indent=2), encoding="utf-8")
+        except Exception:
+            pass
 
         # (b) Turn 0 of a fresh conversationId -> Slot A Genesis Capsule ONCE (0 warm-cache drift!)
         with self._lock:

@@ -234,6 +234,7 @@ class PlatformSubstrate:
         self._agent_bus: Any = None
         self._prometheus: Any = None
         self._mycelium: Any = None
+        self._hyperion: Any = None
         self._ncm: Any = None
 
         self._cart_cfg_path = Path(daemon.ops_dir) / "cartridges.json"
@@ -285,6 +286,20 @@ class PlatformSubstrate:
             else:
                 self._mycelium = get_mycelium_mesh()
         return self._mycelium
+
+    @property
+    def hyperion(self) -> Any:
+        if self._hyperion is None:
+            from .hyperion_mesh import HyperionEvolutionEngine, get_hyperion_engine
+
+            if self.ephemeral:
+                self._hyperion = HyperionEvolutionEngine(
+                    mesh=self.mycelium,
+                    chimera_dir=self.mycelium.chimera_dir,
+                )
+            else:
+                self._hyperion = get_hyperion_engine()
+        return self._hyperion
 
     @property
     def prometheus(self) -> Any:
@@ -1485,6 +1500,45 @@ class PlatformSubstrate:
             if path == "/v1/topology/teleport/export":
                 return 200, mm.export_teleport_capsule()
             return 404, {"ok": False, "error": f"unknown_topology_route:{path}"}
+
+        # --- CHIMERA-HYPERION (6-Organ 3-Node Evolutionary Fabric) GET routes ---
+        if path == "/v1/hyperion" or path.startswith("/v1/hyperion/"):
+            hy = self.hyperion
+            mm = self.mycelium
+            hdr_ci = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            host_hdr = str(hdr_ci.get("host") or "").split(":", 1)[0].strip().lower()
+            is_local_host = host_hdr in ("127.0.0.1", "localhost", "::1", "")
+            tok = hdr_ci.get("x-chimera-peer-auth") or hdr_ci.get("authorization")
+            if path == "/v1/hyperion/immune/pack":
+                if not is_local_host and not mm.verify_peer_auth(tok, is_loopback=False):
+                    if mm.mode != "federated":
+                        return 403, {"ok": False, "error": f"sovereign_{mm.mode}_blocked"}
+                res_im = hy.immune_export_pack()
+                return (200 if res_im.get("ok") else int(res_im.get("status") or 403)), res_im
+            if not is_local_host and not mm.verify_peer_auth(tok, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path in ("/v1/hyperion", "/v1/hyperion/status"):
+                return 200, hy.status()
+            if path == "/v1/hyperion/cas/stats":
+                return 200, hy.cas_stats()
+            if path == "/v1/hyperion/cas/get":
+                dg = (qs.get("digest") or [""])[0]
+                fb = (qs.get("peer") or [""])[0]
+                res_c = hy.cas_get(digest=dg, fallback_peer=fb, include_data=True)
+                return (200 if res_c.get("ok") else int(res_c.get("status") or 404)), res_c
+            if path == "/v1/hyperion/hydra/probe":
+                tu = (qs.get("test_url") or [""])[0]
+                al = (qs.get("allow_loopback") or ["0"])[0].lower() in ("1", "true", "yes")
+                res_hp = hy.hydra_probe_local(test_url=tu, allow_loopback=al)
+                return (200 if res_hp.get("ok") else int(res_hp.get("status") or 400)), res_hp
+            if path == "/v1/hyperion/hydra/grid":
+                tu = (qs.get("test_url") or [""])[0]
+                al = (qs.get("allow_loopback") or ["0"])[0].lower() in ("1", "true", "yes")
+                return 200, hy.hydra_probe_grid(test_url=tu, allow_loopback=al)
+            if path == "/v1/hyperion/benchmark":
+                rp = (qs.get("repo_dir") or [""])[0]
+                return 200, hy.benchmark_all_six(repo_dir=rp)
+            return 404, {"ok": False, "error": f"unknown_hyperion_route:{path}"}
 
         # --- CHIMERA-NCM (Next-Concept Modeling Waves 1-3, 0 B boot RSS) GET routes ---
         if path == "/v1/ncm" or path.startswith("/v1/ncm/"):
@@ -2886,6 +2940,70 @@ class PlatformSubstrate:
             except Exception:
                 pass
             return (200 if res_m.get("ok") else int(res_m.get("status") or 400)), res_m
+
+        # --- CHIMERA-HYPERION (6-Organ 3-Node Evolutionary Fabric) POST routes ---
+        if path.startswith("/v1/hyperion/"):
+            hy = self.hyperion
+            mm = self.mycelium
+            is_lb = client_ip in ("127.0.0.1", "::1", "localhost")
+            hdr_ci = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            tok = hdr_ci.get("x-chimera-peer-auth") or hdr_ci.get("authorization")
+            # Authenticated federated peer execution endpoints (also callable from loopback)
+            peer_exec_map = {
+                "/v1/hyperion/bifrost/exec": "bifrost_exec",
+                "/v1/hyperion/continuum/receive": "continuum_receive",
+                "/v1/hyperion/darwin/exec": "darwin_exec",
+                "/v1/hyperion/cas/put": "cas_put",
+                "/v1/hyperion/hydra/fetch": "hydra_fetch",
+            }
+            local_ctrl_map = {
+                "/v1/hyperion/bifrost/verify": "bifrost_verify",
+                "/v1/hyperion/continuum/capture": "continuum_capture",
+                "/v1/hyperion/continuum/push": "continuum_push",
+                "/v1/hyperion/darwin/run": "darwin_run",
+                "/v1/hyperion/hydra/grid": "hydra_grid",
+                "/v1/hyperion/hydra/offload": "hydra_offload",
+                "/v1/hyperion/immune/distill": "immune_distill",
+                "/v1/hyperion/immune/pull": "immune_pull",
+                "/v1/hyperion/benchmark": "benchmark",
+            }
+            if path in peer_exec_map:
+                if not is_lb and not mm.verify_peer_auth(tok, is_loopback=False):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                act_h = peer_exec_map[path]
+                res_h = hy.dispatch(act_h, **body)
+            elif path in local_ctrl_map or path == "/v1/hyperion/dispatch":
+                if not is_lb:
+                    return 403, {"ok": False, "error": "loopback_only"}
+                if path == "/v1/hyperion/dispatch":
+                    act_h = str(body.get("action") or "status").strip().lower()
+                    res_h = hy.dispatch(act_h, **{k: v for k, v in body.items() if k != "action"})
+                else:
+                    act_h = local_ctrl_map[path]
+                    res_h = hy.dispatch(act_h, **body)
+            else:
+                return 404, {"ok": False, "error": f"unknown_hyperion_route:{path}"}
+            try:
+                det_h = str(
+                    res_h.get("executed_on")
+                    or res_h.get("route")
+                    or res_h.get("recommended_browser_node")
+                    or res_h.get("digest")
+                    or res_h.get("error")
+                    or "ok"
+                )[:72]
+                self.daemon.record_flow(
+                    "sync",
+                    mm.node_name,
+                    "hyperion-6x",
+                    f"HYPERION_{act_h.upper()}",
+                    elapsed_ms=float(res_h.get("total_ms") or res_h.get("elapsed_ms") or res_h.get("rtt_ms") or 0.0),
+                    detail=det_h,
+                    ok=bool(res_h.get("ok")),
+                )
+            except Exception:
+                pass
+            return (200 if res_h.get("ok") else int(res_h.get("status") or 400)), res_h
 
         # --- CHIMERA-NCM POST routes ---
         if path.startswith("/v1/ncm/"):

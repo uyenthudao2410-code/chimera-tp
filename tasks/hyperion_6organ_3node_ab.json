@@ -1,0 +1,84 @@
+{
+  "timestamp": "2026-11-29T09:30:56+0700",
+  "zero_drift_3nodes": true,
+  "rss_mb": {
+    "win-desktop": 57.7,
+    "svhome": 62.49,
+    "DaoChienThang": 11.7
+  },
+  "organs": {
+    "1_bifrost": {
+      "ok": true,
+      "executed_on": "DaoChienThang",
+      "route": "phantom_triangle_via:svhome",
+      "tests_ok": true,
+      "cold_ms": 241.93,
+      "dedup_hit": true,
+      "dedup_ms": 27.53,
+      "local_cpu_burned_pct": 0.0
+    },
+    "2_continuum": {
+      "ok": true,
+      "target_peer": "DaoChienThang",
+      "route": "phantom_triangle_via:svhome",
+      "rtt_ms": 96.89,
+      "branch": "codex/workstation-integration-20261127",
+      "diff_bytes": 79613,
+      "dirty_working_tree_touched": false
+    },
+    "3_darwin": {
+      "ok": true,
+      "executed_on": "DaoChienThang",
+      "route": "phantom_triangle_via:svhome",
+      "events_replayed": 64,
+      "token_reduction_pct": 46.09,
+      "latency_reduction_pct": 55.12,
+      "llm_tokens_burned": 0,
+      "promotion_ready": true,
+      "auto_activated": false,
+      "champion": "radar_800_hijack_400"
+    },
+    "4_mirage_cas": {
+      "ok": true,
+      "digest": "f2f99870135cc79b",
+      "raw_bytes": 4440,
+      "stored_bytes": 76,
+      "ratio": 58.42,
+      "replicated": {
+        "peer": "DaoChienThang",
+        "route": "phantom_triangle_via:svhome",
+        "rtt_ms": 92.9
+      },
+      "rehydrate_source": "L3_vault:DaoChienThang",
+      "rehydrate_rtt_ms": 34.88,
+      "rehydrated_exact_match": true
+    },
+    "5_hydra_multi_isp": {
+      "ok": true,
+      "nodes_probed": 3,
+      "healthy_paths": 1,
+      "recommended_browser_node": "win-desktop",
+      "fetch_executed_on": "svhome",
+      "fetch_gpu": "cpu_only",
+      "fetch_route": "direct",
+      "fetch_http_status": 200,
+      "fetch_title": "Example Domain",
+      "fetch_ms": 263.43
+    },
+    "6_immune_swarm": {
+      "ok": true,
+      "distilled_zk_sig": "PowerShell 5.1 fails on && in <redacted> at <redacted>",
+      "zk_clean": true,
+      "win_pull": {
+        "source": "svhome",
+        "rtt_ms": 51.46,
+        "private_bytes_uploaded": 0
+      },
+      "home_pull": {
+        "source": "svhome",
+        "rtt_ms": 28.97,
+        "private_bytes_uploaded": 0
+      }
+    }
+  }
+}

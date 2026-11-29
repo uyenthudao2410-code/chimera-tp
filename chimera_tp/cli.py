@@ -573,6 +573,24 @@ def main(argv: list[str] | None = None) -> int:
     p_topo.add_argument("--workload", default="heavy_test", help="Workload kind for solar placement")
     p_topo.add_argument("--label", default="cli", help="Snapshot label for cold-vault")
 
+    p_hy = sub.add_parser(
+        "hyperion",
+        help="CHIMERA-HYPERION 6-Organ Evolution (status, bifrost, continuum, darwin, cas-put, cas-get, cas-stats, hydra-grid, hydra-fetch, immune-distill, immune-pull, bench)",
+    )
+    p_hy.add_argument(
+        "action",
+        choices=("status", "bifrost", "continuum", "darwin", "cas-put", "cas-get", "cas-stats", "hydra-grid", "hydra-fetch", "immune-distill", "immune-pull", "bench"),
+    )
+    p_hy.add_argument("--file", default="", help="Source file path for bifrost or cas-put")
+    p_hy.add_argument("--peer", default="", help="Target peer name override")
+    p_hy.add_argument("--repo", default="", help="Repository path for continuum or bench")
+    p_hy.add_argument("--digest", default="", help="BLAKE2s digest for cas-get")
+    p_hy.add_argument("--url", default="", help="Target URL for hydra-fetch / hydra-grid / immune-pull")
+    p_hy.add_argument("--sig", default="", help="Error signature for immune-distill")
+    p_hy.add_argument("--hint", default="", help="Fix hint for immune-distill")
+    p_hy.add_argument("--domain", default="general", help="Domain tag for immune-distill")
+    p_hy.add_argument("--note", default="", help="Optional note for continuum teleport")
+
     p_bios = sub.add_parser(
         "bios",
         help="CHIMERA-BIOS 10-organ living ecosystem hub (status, abi, hormones, pulse, predict, autophagy, parasite, ganglia, pheromone, umwelt, hgt, spore, soul, sync)",
@@ -2297,6 +2315,43 @@ def main(argv: list[str] | None = None) -> int:
             res = mesh.pull_spore_oneway(source_url=args.source_url, hatch=True)
         else:
             res = mesh.snapshot_cold_vault(vault_dir=args.cold_vault, label=args.label)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("ok") else 1
+
+    if args.command == "hyperion":
+        from .platform.hyperion_mesh import get_hyperion_engine
+
+        hy = get_hyperion_engine()
+        act = args.action
+        if act == "status":
+            res = hy.status()
+        elif act == "bifrost":
+            res = hy.bifrost_verify(file_path=args.file, target_peer=args.peer, repo_hint=args.repo)
+        elif act == "continuum":
+            res = hy.continuum_push(repo_dir=args.repo, target_peer=args.peer, note=args.note)
+        elif act == "darwin":
+            res = hy.darwin_run(target_peer=args.peer)
+        elif act == "cas-put":
+            import base64
+            fp = Path(args.file) if args.file else None
+            if fp and fp.is_file():
+                res = hy.cas_put(data_b64=base64.b64encode(fp.read_bytes()).decode("ascii"), logical_name=fp.name)
+            else:
+                res = hy.cas_put(text=args.note or "chimera-cas-cli", logical_name="cli_note.txt")
+        elif act == "cas-get":
+            res = hy.cas_get(digest=args.digest, fallback_peer=args.peer, include_data=False)
+        elif act == "cas-stats":
+            res = hy.cas_stats()
+        elif act == "hydra-grid":
+            res = hy.hydra_probe_grid(test_url=args.url)
+        elif act == "hydra-fetch":
+            res = hy.hydra_offload_fetch(url=args.url, target_peer=args.peer)
+        elif act == "immune-distill":
+            res = hy.immune_distill(error_sig=args.sig, fix_hint=args.hint, domain=args.domain)
+        elif act == "immune-pull":
+            res = hy.immune_pull_pack(source_url=args.url)
+        else:
+            res = hy.benchmark_all_six(repo_dir=args.repo)
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("ok") else 1
 

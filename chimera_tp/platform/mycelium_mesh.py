@@ -40,6 +40,7 @@ _RELAY_ALLOWED_PREFIXES = (
     "/api/pulse",
     "/v1/prometheus",
     "/v1/topology",
+    "/v1/hyperion",
     "/v1/bios",
     "/v1/spore/inspect",
     "/v1/agent/probe-stats",
