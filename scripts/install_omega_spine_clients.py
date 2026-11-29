@@ -112,7 +112,7 @@ def _build_hooks_json(hook_bin: Path) -> dict[str, Any]:
             ],
             "PostToolUse": [
                 {
-                    "matcher": "edit_file|write_file|run_command",
+                    "matcher": "edit_file|write_file|run_command|read_file|view_file",
                     "hooks": [
                         {
                             "type": "command",
@@ -143,12 +143,12 @@ def _build_hooks_json(hook_bin: Path) -> dict[str, Any]:
 def _build_omega_routing_rule(mcp_url: str) -> str:
     return (
         "## CHIMERA Omega-Spine Cognitive Hypervisor (Streamable HTTP MCP + Hooks)\n\n"
-        f"When MCP server `chimera` (`{mcp_url}`) is active, use its 6 Eager Super-Tools with an explicit absolute `repo` path:\n"
-        "- **Cold-start orientation (1 call, `<25 ms`):** Call `chimera_bootstrap(repo=...)` instead of serial `ls`/`git status` turns.\n"
-        "- **C#/Py/JS Surgical Teleport BEFORE slicing large files:** Call `chimera_surgical_bundle(repo=..., symbol=...)` (`<= 8 KB`: definition + 2-hop callers/callees + related types + tests).\n"
-        "- **Zero-spawn batch inspection:** Batch `outline`, `list_files`, `regex_search`, `file_slice`, `git_status`, and `surgical_bundle` into one `chimera_xray_batch(repo=..., ops=[...])` call.\n"
-        "- **Atomic edits + Iron-Cage verify:** Use `chimera_atomic_patch` (in-RAM syntax gate + rollback) and `chimera_commit_verify` (BLAKE2s-cached impacted `dotnet test`/`pytest`/`node --test`).\n"
-        "- **Swarm memory & safety:** Use `chimera_hive_cortex` (`lease`, `put_capsule`, `recall_capsules`, `antibodies`, `tournament_run`, `cage_status`)."
+        f"When MCP server `chimera` (`{mcp_url}`) is active, call `call_mcp_tool(ServerName=\"chimera\", ...)` directly WITHOUT reading schema files first (explicit absolute `repo` path):\n"
+        "- **Surgical Teleport BEFORE reading `>800`-line files:** `chimera_surgical_bundle({repo, symbol, hops: 2})` (`<= 8 KB`: definition + 2-hop callers/callees + tests).\n"
+        "- **Zero-spawn batch inspection (replaces PowerShell `Select-String`):** `chimera_xray_batch({repo, ops: [{op: \"outline|regex_search|file_slice|list_files|git_status\", path, pattern, start_line, end_line}]})`.\n"
+        "- **Cold-start orientation (1 call, `<25 ms`):** `chimera_bootstrap({repo})`.\n"
+        "- **Atomic edits + Iron-Cage verify:** `chimera_atomic_patch({repo, edits: [{path, old, new}], auto_verify: true})` and `chimera_commit_verify({repo, changed_files})`.\n"
+        "- **Swarm memory & safety:** `chimera_hive_cortex({action: \"lease|put_capsule|recall_capsules|antibodies|cage_status\", ...})`."
     )
 
 
@@ -281,8 +281,10 @@ def _plan_plugin_install(
                 "status": "needs_update" if dst_bin.is_file() else "missing",
             })
 
-    # Dynamic JSON manifests rendered with active URL & hook binary path
-    mcp_cfg_text = json.dumps({"mcpServers": {"chimera": {"url": mcp_url}}}, indent=2) + "\n"
+    # Dynamic JSON manifests rendered with active URL & hook binary path.
+    # Global config/mcp_config.json already registers `chimera`; keep plugin mcp_config.json
+    # empty so Antigravity does not mount a duplicate `chimera-cortex_chimera` server.
+    mcp_cfg_text = json.dumps({"mcpServers": {}}, indent=2) + "\n"
     hooks_cfg_text = json.dumps(_build_hooks_json(effective_hook_bin), indent=2) + "\n"
 
     static_files = [

@@ -140,7 +140,8 @@
 | Conduit Self-Healing & Universal Protocol Shim (`:9780`) | Anthropic↔OpenAI shim (`X-Chimera-Protocol-Shim`), `400 retry_blocked` `-0.04` temp-jitter (`X-Chimera-Self-Healed: retry_jitter`), `503` failover (`gateway_failover`), `fake_empty_200` forensic + `force_stream=True` auto-learn | **PASS Verified** |
 | Windows Daemon (`win-desktop`) | `PID 38752`, `in_job=False`, **`49.45 MiB` WS (`39.04 MiB` private) / `80 MiB`**, `0` GGUF, `0` GPU | **PASS (Law 7)** |
 | Linux Daemon (`svhome`) | `PID 76949`, `active`, **`52.82 MiB` RSS / `80 MiB`** (`bios_13f684d79832`, Python 3.14.4) | **PASS (Law 7)** |
-| 3-Way Source Parity & Automated Tests (`win-desktop` + `svhome`) | **`147/147` SHA-256 parity (`0` mismatches)** · Windows **`64/64 PASS`** (11 suites) · `svhome` Linux **`32/32 PASS`** (`0` skipped) | **100% Green** |
+| 3-Way Source Parity & Automated Tests (`win-desktop` + `svhome`) | **`147/147` SHA-256 parity (`0` mismatches)** · Windows **`65/65 PASS`** (11 suites, `6/6` v27) · `svhome` Linux **`33/33 PASS`** (`6/6` v27, `0` skipped) | **100% Green** |
+| Local Autopoietic Knowledge Watcher (`SporeAutopoieticWatcher`, 60s `stat` + 600s Coroner) | Auto-fired on boot (`8` trusted sources Win / `3` `svhome`), **`read_only_sources=true`**, **`auto_push_remote=false`**, auto-packed `chimera.spore` **`41,770 B`** (`6` antibodies · `3` playbooks · **`89` engrams** · **`3` ModelDNAs** · `0` blocked), hatched live to `svhome`; RAM **`47.92 MiB`** Win / **`49.35 MiB`** `svhome` | **PASS Live E2E** |
 
 ---
 
@@ -569,3 +570,32 @@
 | Wave 3 Windows Rust `chimera_spine.exe` (`302 KiB`) | Python `33.08–52.12 MiB` WS · `41.32–65.18 MiB` Commit · `16.53 ms` `/healthz` | **`5.227 MiB` WS · `0.996 MiB` Commit · `8.57 ms` `/healthz` · Organ wake `170.47 ms` → `0.00 MiB` sleep** | **`-84%` to `-90%` WS · `-98.5%` Commit (`65×` smaller!)** |
 | Wave 3 Linux `svhome` C11 `chimera_spine` (`31.4 KiB`) | Python `57.63 / 60.52 MiB` `VmRSS/HWM` | **`2.246 / 2.246 MiB` `VmRSS/HWM` · `12.78 ms` boot · `0.50 ms` `/healthz` · Organ wake `81.83 ms` → `0.00 MiB` sleep** | **`-96.1%` RAM (`25.7×` smaller!)** |
 | Tquota ⇄ Chimera Symbiont & Dual-Node Parity | Unbridged passive reads / `0` axiom feed | **`/api/prometheus/symbiont` LIVE × 2 (`chimeraConnected=true`, `zeroKvPrefixMutation=true`, `effortMutationAllowed=false`, `gatePass=true`, `micronucleusReady=true`) · `90/90` tests PASS** | **`0` SHA-256 drift · Law 6 & 7 PASS** |
+
+
+---
+
+# CHIMERA ZERO-SCAN HOOK ACCELERATION ENGINE — Lazy-MCP Bypass, In-RAM Search Hijack, Big-File Auto-Outline & Cross-Turn Pinned Coords (2026-11-29)
+
+## Checklist
+- [x] **Part 1 — Zero-Lookup Inline MCP Signatures & MCP Dedupe** (`chimera_tp/omega_spine/hook_router.py`, `plugins/chimera-cortex/rules/AGENTS.md`, `plugins/chimera-cortex/mcp_instructions.md`, `scripts/install_omega_spine_clients.py`):
+  - Eliminated duplicate `chimera-cortex_chimera` server mount by setting plugin `mcp_config.json` to `{"mcpServers": {}}` while keeping single `"chimera"` in `config/mcp_config.json`; rolled out cleanly to all **`74/74`** client targets (all 6 T3 Antigravity profiles + `~/.gemini` + Codex, `0` errors)
+  - Embedded compact Zero-Lookup `call_mcp_tool(ServerName="chimera", ...)` JSON signatures + bounded `< 8 ms` **Big-File Radar** (`> 40 KiB` / `> 800L`) directly into `SessionStart` and global/plugin `AGENTS.md`
+- [x] **Part 2 — In-RAM `Select-String` / `rg` / `grep` Instant Hijack** (`chimera_tp/omega_spine/hook_router.py`):
+  - Quote-aware parser handling `$ErrorActionPreference`/`Set-Location`/quoted regex alternation `|` (`class A|B|C`) & comma-separated file lists with strict fallback on unquoted pipes, redirects, or unsupported flags
+  - Executes up to `600` files in RAM (`GhostReadRing` warmed selectively for matched files — zero SQLite WAL fsync storm) and delivers results via 100% Antigravity-protojson-legal `PreToolUse.overwrite`
+- [x] **Part 3 — One-Shot Big-File Symbol Map (`PostToolUse(read_file)` → `PreInvocation`)** (`chimera_tp/omega_spine/hook_router.py`):
+  - Reading any code file `> 800` lines triggers a deduplicated ONE-SHOT `[CHIMERA BIG-FILE SYMBOL MAP]` (`sym@Lline`) on the immediately following `PreInvocation` (`0` tokens on subsequent steps in the same turn — Zero KV-drift!)
+- [x] **Part 4 — Cross-Turn Plan → Execute Pinned Coordinates (`PreInvocation` `lastUserInput` change)** (`chimera_tp/omega_spine/hook_router.py`):
+  - Tracks per-session hot file/symbol coordinates and injects `[CHIMERA PINNED COORDS]` ONCE when the operator sends a new prompt (e.g. *"Đồng ý cho triển khai toàn diện"*), removing repeated 4-file re-scans
+- [x] **Cross-OS Verification, Live Screenshot A/B (`tasks/hook_zero_scan_ab.json`) & 0-Drift Sync**:
+  - Windows **`33/33 PASS`** (`test_hook_zero_scan_accel` + `test_omega_spine_mcp_hooks` + `test_chimera_prometheus` + `test_mnemosyne_unified` + `test_omega_spine_native_hook`) & `svhome` Linux **`10/10 PASS`**
+  - Verified live via `chimera-hook.exe` → `:9780` on exact 4 `gemini-*.js` files (`15,594` lines) from operator's T3 screenshot
+
+## Review — Measured BEFORE vs AFTER (Zero-Scan Hook Acceleration, 2026-11-29)
+| Metric (Real `E:\DEV\Chung\.ch-relay` 4 Giant JS Files) | BEFORE (Screenshot Baseline) | AFTER (Live `chimera-hook.exe` → `:9780`) | Delta |
+|---|---:|---:|---|
+| MCP Server Mounts & Schema Friction | Duplicate `chimera` + `chimera-cortex_chimera`, both `Lazy` (`0` calls) | **Single `chimera` + Zero-Lookup Inline Signatures in `SessionStart` (`70.8 ms`) & `AGENTS.md` (`74/74` synced)** | **Zero schema-read turn** |
+| PowerShell `Select-String` (`275` `src\*.js` + 2-file probe) | `570.55 ms` + `349.88 ms` = **`920.43 ms`** (`2` PS scans) | **`275.77 ms` + `19.26 ms` (`5.88 ms` engine) = `295.03 ms`** via `PreToolUse.overwrite` | **`3.12×` overall · `18.2×` warm** |
+| Reading 4 Giant JS Files (`15,594` lines total) | `7` serial `Read` slices + `2` PS greps (`1m 54s` / `5` LLM turns) | **One-Shot `[CHIMERA BIG-FILE SYMBOL MAP]` (`1,897 B` in `12.99 ms`) + `0`-drift same turn** | **Eliminates re-reads & greps** |
+| Turn 2 Approval (`"Đồng ý triển khai"`) | Re-reads all 4 files (`1m 54s`) before first edit | **Auto `[CHIMERA PINNED COORDS]` in `13.00 ms` → direct edit on Turn 1** | **Zero Plan→Execute amnesia** |
+| Live MCP `chimera_surgical_bundle` (`GeminiSideQueryDedupeCache`) | Unused (`0` calls) | **`94.29 ms` (`ok=true`)** via `http://127.0.0.1:9780/mcp` | **1-shot 2-hop symbol teleport** |

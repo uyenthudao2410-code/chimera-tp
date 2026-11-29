@@ -12,6 +12,7 @@ Always pass an explicit absolute `repo` path. Never rely on implicit CWD.
 | `chimera_hive_cortex` | Hive leases, capsules, antibodies, Shadow Tournament, Iron Cage, **`raw_recall`**, **`raw_ingest`**, **`raw_slice`**, **`warm_repl`**, **`entropy_audit`**, **`raw_arena`**, **`swarm_watchdog`**, **`shell_guard_status`** | `action`, `repo?`, ... |
 
 ## Quick Rules (Zero-Loss Raw Bus · Zero-Shell)
-- **Never** run serial `Get-ChildItem`, `Get-Content`, `Get-FileHash`, `--version`, or `ssh svhome` loops — use `chimera_xray_batch` (`file_hash`, `win_probe`, `remote_xray`, `watch_until`, `doc_page`) or `chimera_hive_cortex(action="warm_repl", code=...)`.
+- **Zero-Lookup Call Pattern:** Call `call_mcp_tool(ServerName="chimera", ToolName="chimera_surgical_bundle", Arguments={"repo":"<abs>","symbol":"<fn>","hops":2})` or `chimera_xray_batch` directly without reading schema `.json` files first.
+- **Never** run serial `Select-String`, `Get-ChildItem`, `Get-Content`, `Get-FileHash`, `--version`, or `ssh svhome` loops — use `chimera_xray_batch` (`outline`, `regex_search`, `file_slice`, `file_hash`, `win_probe`, `remote_xray`, `doc_page`) or `chimera_hive_cortex(action="warm_repl", code=...)`.
 - **Recall verbatim history before guessing:** call `raw_recall` (`CAUSAL-RAW-RAG` + `Live Reality Stamp`) across Codex + Antigravity + T3 raw logs.
-- **Duplicate read-only shells** are automatically short-circuited in `PreToolUse`; large `>4 KB` outputs are stored 100% verbatim in `AKASHIC-RAW` with a `raw_ref_id`.
+- **Duplicate read-only shells & `Select-String` probes** are automatically short-circuited in RAM in `PreToolUse`; large `>4 KB` outputs are stored 100% verbatim in `AKASHIC-RAW` with a `raw_ref_id`.

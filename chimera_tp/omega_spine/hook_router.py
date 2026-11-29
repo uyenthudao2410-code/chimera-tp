@@ -16,6 +16,7 @@ Handles all 6 Antigravity 2.0 lifecycle hooks in `< 10 ms`:
 
 from __future__ import annotations
 
+import collections
 import hashlib
 import json
 import os
@@ -23,16 +24,20 @@ import re
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from .iron_cage import IronCage, get_iron_cage
-from .precog_tournament import PrecogVerifier, ShadowTournament
+from .iron_cage import IronCage, compute_workspace_fingerprint, get_iron_cage
+from .precog_tournament import PrecogVerifier, ShadowTournament, syntax_gate_content
 from .streamable_mcp import (
     OmegaHiveStore,
     OmegaSessionRegistry,
     StreamableMcpServer,
+    _call_outline_file,
+    _call_surgical_bundle,
+    _confine_path,
     _fast_git_summary,
     _is_chimera_release_dir,
+    _sha256_file as _sha256_file_safe,
     resolve_akashic_cortex,
 )
 
@@ -45,6 +50,26 @@ _EDIT_TOOLS = frozenset({
     "chimera_atomic_patch",
 })
 
+_READ_TOOLS = frozenset({
+    "read_file",
+    "view_file",
+    "view_file_outline",
+    "view_code_item",
+    "open_file",
+    "read",
+})
+
+_CODE_EXTS = frozenset({
+    ".py",
+    ".cs",
+    ".js",
+    ".mjs",
+    ".cjs",
+    ".ts",
+    ".tsx",
+    ".jsx",
+})
+
 _CMD_TOOLS = frozenset({
     "run_command",
     "bash",
@@ -55,9 +80,32 @@ _CMD_TOOLS = frozenset({
 
 _HEAVY_CMD_RE = re.compile(r"(?i)^\s*(dotnet\s+(?:build|test)|pytest|python\s+-m\s+pytest|cargo\s+(?:build|test))\b")
 _SHELL_META_RE = re.compile(r"[;&|><`\r\n]")
+_READONLY_CMD_RE = re.compile(
+    r"(?i)^\s*(?:"
+    r"git\s+(?:--no-optional-locks\s+)?(?:status|diff|log|branch|rev-parse|show)\b|"
+    r"(?:python|python3|py)\s+-m\s+(?:pytest|unittest)\b|"
+    r"pytest\b|"
+    r"dotnet\s+test\b|"
+    r"node\s+--test\b|"
+    r"(?:ls|dir|get-childitem|gci|pwd|get-location)\b"
+    r")"
+)
+# Codex sends every Bash call to a matching hook, including interactive shells.
+# Only short, unambiguous metadata probes are eligible for cached answers.
+_VERSION_PROBE = re.compile(
+    r"(?:git|node|python3?|py|dotnet|rustc|cargo|rg)\s+--version"
+    r"|ssh\s+svhome\s+python3\s+--version", re.I,
+)
+_DIRECTORY_PROBE = re.compile(
+    r"(?:pwd|get-location|(?:ls|dir|gci|get-childitem)(?:\s+(?:-Name|-1))?)", re.I,
+)
+_MUTATING_FLAG_RE = re.compile(
+    r"(?i)(?:\s|^)(?:commit|push|pull|reset|checkout|clean|rebase|merge|rm|del|remove-item|mv|move-item|cp|copy-item|set-content|--fix|--write|-i\b)"
+)
 _POLICY_BLOCK_RE = re.compile(
     r"(?i)(tool call denied by pre-tool hook|security policy|all further execution must stop immediately|blocked due to potential violation)"
 )
+_SYMBOL_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{1,80}$")
 
 _EVENT_ALIASES = {
     "session_start": "session_start",
@@ -77,6 +125,680 @@ _EVENT_ALIASES = {
     "post-invocation": "post_invocation",
     "stop": "stop",
 }
+
+# Strict Antigravity 2.0 Go protojson field whitelist (DiscardUnknown: false).
+# Emitting ANY unknown top-level key aborts the tool call in Antigravity!
+ANTIGRAVITY_PROTOJSON_FIELDS: dict[str, frozenset[str]] = {
+    "pre_tool_use": frozenset({"decision", "reason", "permissionOverrides", "overwrite"}),
+    "post_tool_use": frozenset(),
+    "session_start": frozenset({"injectSteps"}),
+    "pre_invocation": frozenset({"injectSteps", "terminationBehavior"}),
+    "post_invocation": frozenset({"injectSteps", "terminationBehavior"}),
+    "stop": frozenset({"decision", "reason"}),
+}
+_VALID_PRE_DECISIONS = frozenset({"allow", "deny", "ask", "force_ask"})
+_VALID_INJECT_STEP_KEYS = frozenset({"systemMessage", "userMessage", "ephemeralMessage", "errorMessage"})
+_GIT_READONLY_SUB_RE = re.compile(r"(?i)^git\s+(status|diff|log|branch|show|rev-parse)\b")
+_PS51_UNSAFE_WRAP_RE = re.compile(r"(?i)(?:@['\"]|\b(?:bash|sh|ssh|wsl|cmd\s+/c)\b|['\"`])")
+
+
+def _detect_command_arg_key(args: dict[str, Any]) -> str:
+    for k in ("CommandLine", "command", "cmd", "command_line", "input"):
+        if isinstance(args.get(k), str) and args[k].strip():
+            return k
+    return ""
+
+
+def _auto_heal_command_overwrite(cmd: str, args: dict[str, Any]) -> tuple[dict[str, str], str] | None:
+    """Surgical, 100%-protojson-legal PreToolUse.overwrite command auto-healer (0-turn error prevention)."""
+    key = _detect_command_arg_key(args)
+    raw = str(cmd or "").strip()
+    if not key or not raw:
+        return None
+
+    # 1) Auto-add --no-optional-locks to bare read-only git commands (prevents .git/index lock contention)
+    if (
+        _GIT_READONLY_SUB_RE.match(raw)
+        and "--no-optional-locks" not in raw
+        and not _SHELL_META_RE.search(raw)
+        and not _MUTATING_FLAG_RE.search(raw)
+    ):
+        healed = re.sub(r"(?i)^git\s+", "git --no-optional-locks ", raw, count=1)
+        return ({key: healed}, "git_no_optional_locks")
+
+    # 2) Windows PS 5.1 bare `a && b` trap (antibody PS51:invalid-statement-separator-&&)
+    if os.name == "nt" and " && " in raw and not _PS51_UNSAFE_WRAP_RE.search(raw):
+        parts = [p.strip() for p in raw.split(" && ") if p.strip()]
+        if len(parts) == 2 and all(not re.search(r"[|<>`\r\n]", p) for p in parts):
+            healed = f"{parts[0]}; if ($?) {{ {parts[1]} }}"
+            return ({key: healed}, "ps51_and_chain_heal")
+
+    return None
+
+
+def _build_cache_hit_overwrite(args: dict[str, Any], age_s: float, preview: str) -> dict[str, str] | None:
+    """Zero-Deny RAM Short-Circuit via PreToolUse.overwrite: exits 0 cleanly without spawning heavy tools."""
+    key = _detect_command_arg_key(args)
+    if not key:
+        return None
+    flat = re.sub(r"[\r\n\t]+", " ", str(preview or "").strip())
+    flat = re.sub(r"[\x00-\x1f\x7f]", "", flat)[:240]
+    msg = f"[CHIMERA RAM HIT {age_s:.1f}s ago] {flat}" if flat else f"[CHIMERA RAM HIT {age_s:.1f}s ago]"
+    if os.name == "nt":
+        escaped = msg.replace("'", "''")
+        return {key: f"Write-Output '{escaped}'"}
+    escaped = msg.replace("'", "'\"'\"'")
+    return {key: f"printf '%s\\n' '{escaped}'"}
+
+
+_CHIMERA_MCP_INLINE_SIG = (
+    "CHIMERA MCP (call_mcp_tool ServerName='chimera', NO schema read): "
+    "chimera_surgical_bundle({repo,symbol,hops:2}) | "
+    "chimera_xray_batch({repo,ops:[{op:'outline|regex_search|file_slice|list_files',path,pattern,start_line,end_line}]}) | "
+    "chimera_atomic_patch({repo,edits:[{path,old,new}],auto_verify:true}) | "
+    "chimera_commit_verify({repo,changed_files})"
+)
+
+_BIG_FILE_SKIP_DIRS = frozenset({
+    ".git", "node_modules", "__pycache__", ".venv", "venv", "target",
+    "dist", "build", ".next", ".mypy_cache", ".pytest_cache", "obj", "bin",
+})
+_BIG_FILE_BYTES_THRESHOLD = 40 * 1024
+_BIG_FILE_LINES_THRESHOLD = 800
+
+_UNSUPPORTED_SELECT_STRING_FLAGS = frozenset({
+    "-context", "-notmatch", "-raw", "-list", "-quiet", "-allmatches",
+    "-encoding", "-exclude", "-include", "-inputobject", "-stream", "-culture",
+})
+_SUPPORTED_RG_GREP_FLAGS = frozenset({"-n", "--line-number", "-i", "--ignore-case", "-f", "--fixed-strings", "-e", "--extended-regexp", "-r", "-R", "-h", "-H"})
+
+
+def _scan_big_code_files(
+    repo_p: Path,
+    *,
+    max_depth: int = 3,
+    max_results: int = 5,
+    max_walk: int = 350,
+) -> list[tuple[str, int]]:
+    """Bounded <8ms BFS scan surfacing large code files (>40KiB / ~800L) in SessionStart."""
+    if not repo_p.is_dir():
+        return []
+    found: list[tuple[int, str]] = []
+    q: collections.deque[tuple[Path, int]] = collections.deque([(repo_p, 0)])
+    visited = 0
+    try:
+        root_res = repo_p.resolve()
+    except OSError:
+        root_res = repo_p
+    while q and visited < max_walk:
+        cur, depth = q.popleft()
+        try:
+            with os.scandir(cur) as it:
+                for ent in it:
+                    visited += 1
+                    if visited > max_walk:
+                        break
+                    name = ent.name
+                    if name.startswith(".") or name in _BIG_FILE_SKIP_DIRS:
+                        continue
+                    try:
+                        if ent.is_dir(follow_symlinks=False):
+                            if depth < max_depth:
+                                q.append((Path(ent.path), depth + 1))
+                            continue
+                        if not ent.is_file(follow_symlinks=False):
+                            continue
+                        ext = os.path.splitext(name)[1].lower()
+                        if ext not in _CODE_EXTS:
+                            continue
+                        sz = ent.stat(follow_symlinks=False).st_size
+                        if sz >= _BIG_FILE_BYTES_THRESHOLD:
+                            rel = Path(ent.path).resolve().relative_to(root_res).as_posix()
+                            found.append((sz, rel))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    found.sort(key=lambda t: (-t[0], t[1]))
+    return [(rel, max(1, int(round(sz / 1024.0)))) for sz, rel in found[:max_results]]
+
+
+def _format_compact_symbol_map(
+    rel: str,
+    outline: dict[str, Any],
+    *,
+    max_syms: int = 28,
+    max_chars: int = 850,
+) -> str:
+    """Build a compact `sym@Lline` map for files exceeding read_file's 800-line slice cap."""
+    syms = list(outline.get("symbols") or [])
+    total_lines = int(outline.get("lines") or 0)
+    if not syms:
+        return ""
+    classes = [s for s in syms if str(s.get("kind") or "").lower() in ("class", "interface", "struct", "enum")]
+    others = [s for s in syms if s not in classes]
+    ordered = classes[:10] + others[: max(0, max_syms - min(10, len(classes)))]
+    ordered.sort(key=lambda s: int(s.get("start_line") or 0))
+    prefix = f"{rel} ({total_lines}L, {len(syms)} syms): "
+    items: list[str] = []
+    used = len(prefix)
+    for s in ordered:
+        name = str(s.get("name") or "").strip()
+        line = int(s.get("start_line") or 0)
+        if not name or line <= 0:
+            continue
+        kind = str(s.get("kind") or "").lower()
+        tag = f"class {name}@L{line}" if kind in ("class", "interface", "struct") else f"{name}@L{line}"
+        add_len = len(tag) + (2 if items else 0)
+        if used + add_len > max_chars:
+            break
+        items.append(tag)
+        used += add_len
+    if not items:
+        return ""
+    suffix = f" (+{len(syms) - len(items)} more)" if len(syms) > len(items) else ""
+    return prefix + ", ".join(items) + suffix
+
+
+def _has_unquoted_shell_ops(s: str) -> bool:
+    """Detect pipes, redirects, or subshell expansion outside single/double quotes."""
+    in_sq = False
+    in_dq = False
+    n = len(s)
+    i = 0
+    while i < n:
+        ch = s[i]
+        if in_sq:
+            if ch == "'":
+                if i + 1 < n and s[i + 1] == "'":
+                    i += 2
+                    continue
+                in_sq = False
+            i += 1
+            continue
+        if in_dq:
+            if ch == "`" or (ch == "$" and i + 1 < n and s[i + 1] == "("):
+                return True
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+            i += 1
+            continue
+        if ch == "'":
+            in_sq = True
+        elif ch == '"':
+            in_dq = True
+        elif ch in ("|", ">", "<", "`"):
+            return True
+        elif ch == "&" and i + 1 < n and s[i + 1] == "&":
+            return True
+        elif ch == "$" and i + 1 < n and s[i + 1] == "(":
+            return True
+        i += 1
+    return in_sq or in_dq
+
+
+def _split_statements_quote_aware(s: str) -> list[str]:
+    """Split shell statements on unquoted `;` or newlines."""
+    out: list[str] = []
+    buf: list[str] = []
+    in_sq = False
+    in_dq = False
+    i = 0
+    n = len(s)
+    while i < n:
+        ch = s[i]
+        if in_sq:
+            buf.append(ch)
+            if ch == "'":
+                if i + 1 < n and s[i + 1] == "'":
+                    buf.append("'")
+                    i += 2
+                    continue
+                in_sq = False
+        elif in_dq:
+            buf.append(ch)
+            if ch == "\\" and i + 1 < n:
+                buf.append(s[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+        else:
+            if ch == "'":
+                in_sq = True
+                buf.append(ch)
+            elif ch == '"':
+                in_dq = True
+                buf.append(ch)
+            elif ch in (";", "\n", "\r"):
+                stmt = "".join(buf).strip()
+                if stmt:
+                    out.append(stmt)
+                buf = []
+            else:
+                buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        out.append(tail)
+    return out
+
+
+def _tokenize_ps_args(s: str) -> list[str]:
+    """Lightweight quote-preserving tokenizer for PowerShell / CLI search commands."""
+    tokens: list[str] = []
+    buf: list[str] = []
+    in_sq = False
+    in_dq = False
+    i = 0
+    n = len(s)
+    while i < n:
+        ch = s[i]
+        if in_sq:
+            if ch == "'":
+                if i + 1 < n and s[i + 1] == "'":
+                    buf.append("'")
+                    i += 2
+                    continue
+                in_sq = False
+            else:
+                buf.append(ch)
+        elif in_dq:
+            if ch == "\\" and i + 1 < n and s[i + 1] in ('"', "\\"):
+                buf.append(s[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+            else:
+                buf.append(ch)
+        else:
+            if ch == "'":
+                in_sq = True
+            elif ch == '"':
+                in_dq = True
+            elif ch.isspace():
+                if buf:
+                    tokens.append("".join(buf))
+                    buf = []
+            else:
+                buf.append(ch)
+        i += 1
+    if buf:
+        tokens.append("".join(buf))
+    return tokens
+
+
+def _parse_readonly_search_cmd(cmd: str, default_ws: str) -> dict[str, Any] | None:
+    """Safely parse pure read-only Select-String / rg / grep commands for instant in-RAM execution.
+
+    Returns None on ANY unsupported flag, pipe, redirect, or ambiguous construct (100% safe fallback).
+    """
+    raw = str(cmd or "").strip()
+    if not raw or len(raw) > 2400 or _has_unquoted_shell_ops(raw):
+        return None
+    stmts = _split_statements_quote_aware(raw)
+    if not stmts or len(stmts) > 4:
+        return None
+
+    base_dir = Path(default_ws).expanduser() if default_ws else None
+    for prefix in stmts[:-1]:
+        if re.match(r"(?i)^\$ErrorActionPreference\s*=\s*['\"]?(?:Stop|Continue|SilentlyContinue)['\"]?$", prefix):
+            continue
+        m_cd = re.match(r"(?i)^(?:Set-Location|cd|sl)(?:\s+-Path)?\s+(.+)$", prefix)
+        if m_cd:
+            toks = _tokenize_ps_args(m_cd.group(1).strip())
+            if len(toks) != 1:
+                return None
+            cand = Path(toks[0]).expanduser()
+            if not cand.is_absolute() and base_dir is not None:
+                cand = base_dir / cand
+            base_dir = cand
+            continue
+        return None
+
+    if base_dir is None or not base_dir.is_dir():
+        return None
+
+    last = stmts[-1]
+    tokens = _tokenize_ps_args(last)
+    if len(tokens) < 3:
+        return None
+    head = tokens[0].lower()
+
+    if head in ("select-string", "sls"):
+        path_specs: list[str] = []
+        pattern = ""
+        case_sensitive = False
+        literal = False
+        i = 1
+        while i < len(tokens):
+            t = tokens[i]
+            tl = t.lower()
+            if tl in _UNSUPPORTED_SELECT_STRING_FLAGS:
+                return None
+            if tl in ("-path", "-literalpath"):
+                i += 1
+                while i < len(tokens) and not tokens[i].startswith("-"):
+                    for part in tokens[i].split(","):
+                        sp = part.strip().strip("'\"")
+                        if sp:
+                            path_specs.append(sp)
+                    i += 1
+                continue
+            if tl == "-pattern":
+                if i + 1 >= len(tokens):
+                    return None
+                pattern = tokens[i + 1]
+                i += 2
+                continue
+            if tl == "-casesensitive":
+                case_sensitive = True
+                i += 1
+                continue
+            if tl == "-simplematch":
+                literal = True
+                i += 1
+                continue
+            if tl.startswith("-"):
+                return None
+            if not pattern:
+                pattern = t
+            else:
+                for part in t.split(","):
+                    sp = part.strip()
+                    if sp:
+                        path_specs.append(sp)
+            i += 1
+        if not pattern or not path_specs:
+            return None
+        return {
+            "tool": "select-string",
+            "base_dir": base_dir,
+            "path_specs": path_specs,
+            "pattern": pattern,
+            "case_sensitive": case_sensitive,
+            "literal": literal,
+        }
+
+    if head in ("rg", "grep"):
+        case_sensitive = True
+        literal = False
+        pos: list[str] = []
+        for t in tokens[1:]:
+            if t.startswith("-"):
+                if t in ("-i", "--ignore-case"):
+                    case_sensitive = False
+                elif t in ("-F", "--fixed-strings"):
+                    literal = True
+                elif t.lower() in _SUPPORTED_RG_GREP_FLAGS or re.fullmatch(r"-[niFErH]+", t):
+                    if "i" in t:
+                        case_sensitive = False
+                    if "F" in t:
+                        literal = True
+                else:
+                    return None
+            else:
+                pos.append(t)
+        if not pos:
+            return None
+        pattern = pos[0]
+        path_specs = pos[1:] if len(pos) > 1 else ["."]
+        return {
+            "tool": head,
+            "base_dir": base_dir,
+            "path_specs": path_specs,
+            "pattern": pattern,
+            "case_sensitive": case_sensitive,
+            "literal": literal,
+        }
+
+    return None
+
+
+def _execute_inram_search(
+    spec: dict[str, Any],
+    *,
+    ghost_ring: Any = None,
+    max_files: int = 600,
+    max_matches: int = 35,
+    max_output_chars: int = 2900,
+) -> dict[str, Any] | None:
+    """Execute a parsed read-only regex search in RAM (warming GhostReadRing ONLY for matched files)."""
+    t0 = time.perf_counter()
+    base_dir: Path = spec["base_dir"].resolve()
+    raw_pat = str(spec.get("pattern") or "")
+    if not raw_pat:
+        return None
+    flags = 0 if spec.get("case_sensitive") else re.IGNORECASE
+    try:
+        rx = re.compile(re.escape(raw_pat) if spec.get("literal") else raw_pat, flags)
+    except re.error:
+        return None
+
+    files: list[Path] = []
+    seen: set[str] = set()
+    for pspec in spec.get("path_specs") or []:
+        norm_spec = str(pspec).replace("\\", "/").strip()
+        if not norm_spec or ".." in Path(norm_spec).parts:
+            return None
+        cand_list: list[Path] = []
+        if any(ch in norm_spec for ch in ("*", "?", "[")):
+            try:
+                cand_list = sorted(base_dir.glob(norm_spec))
+            except Exception:
+                return None
+        else:
+            p = Path(norm_spec)
+            p = p if p.is_absolute() else (base_dir / p)
+            if p.is_file():
+                cand_list = [p]
+            elif p.is_dir():
+                for root, dirs, fnames in os.walk(p):
+                    dirs[:] = [d for d in dirs if not d.startswith(".") and d not in _BIG_FILE_SKIP_DIRS]
+                    for fn in sorted(fnames):
+                        cand_list.append(Path(root) / fn)
+                        if len(cand_list) >= max_files:
+                            break
+                    if len(cand_list) >= max_files:
+                        break
+        for c in cand_list:
+            try:
+                rc = c.resolve()
+            except OSError:
+                continue
+            if not rc.is_file():
+                continue
+            key = str(rc).lower() if os.name == "nt" else str(rc)
+            if key in seen:
+                continue
+            seen.add(key)
+            files.append(rc)
+            if len(files) >= max_files:
+                break
+        if len(files) >= max_files:
+            break
+
+    if not files:
+        return None
+
+    hits: list[str] = []
+    matched_coords: dict[str, list[int]] = {}
+    matched_abs: list[str] = []
+    total_matches = 0
+    files_scanned = 0
+    # Avoid N SQLite WAL commits on cold bulk glob scans: use GhostReadRing directly only on <=12 targeted files,
+    # otherwise scan via fast OS page cache and passively ingest ONLY matched files at the end.
+    use_ring_read = ghost_ring is not None and len(files) <= 12
+    for fp in files:
+        try:
+            st = fp.stat()
+            if st.st_size > 1_500_000:
+                continue
+        except OSError:
+            continue
+        raw_bytes: bytes | None = None
+        if use_ring_read:
+            try:
+                raw_bytes, _meta = ghost_ring.get_or_read(str(fp))
+            except Exception:
+                raw_bytes = None
+        if raw_bytes is None:
+            try:
+                raw_bytes = fp.read_bytes()
+            except OSError:
+                continue
+        if b"\x00" in raw_bytes[:4096]:
+            continue
+        files_scanned += 1
+        try:
+            rel = fp.relative_to(base_dir).as_posix()
+        except ValueError:
+            rel = fp.name
+        text = raw_bytes.decode("utf-8", errors="replace")
+        file_had_match = False
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            if rx.search(line):
+                total_matches += 1
+                file_had_match = True
+                matched_coords.setdefault(rel, [])
+                if len(matched_coords[rel]) < 12:
+                    matched_coords[rel].append(lineno)
+                if len(hits) < max_matches:
+                    snippet = line.strip()[:150]
+                    hits.append(f"{rel}:{lineno}: {snippet}")
+        if file_had_match and len(matched_abs) < 6:
+            matched_abs.append(str(fp))
+
+    if ghost_ring is not None and not use_ring_read and matched_abs:
+        try:
+            ghost_ring.ingest_paths(matched_abs, source="hook:inram_search")
+        except Exception:
+            pass
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    header = (
+        f"[CHIMERA IN-RAM SEARCH: {total_matches} matches (showing {len(hits)}) in {files_scanned} files, {elapsed_ms}ms | "
+        f"TIP: use read_file(StartLine,EndLine) or chimera_surgical_bundle]"
+    )
+    out_lines = [header]
+    used = len(header)
+    for h in hits:
+        if used + len(h) + 1 > max_output_chars:
+            out_lines.append(f"... ({total_matches - (len(out_lines) - 1)} more matches truncated)")
+            break
+        out_lines.append(h)
+        used += len(h) + 1
+    return {
+        "ok": True,
+        "files_scanned": files_scanned,
+        "total_matches": total_matches,
+        "shown": len(hits),
+        "elapsed_ms": elapsed_ms,
+        "matched_coords": matched_coords,
+        "output": "\n".join(out_lines),
+    }
+
+
+def _build_inram_search_overwrite(args: dict[str, Any], output_text: str) -> dict[str, str] | None:
+    """Emit a safe, zero-disk-scan PreToolUse.overwrite command printing Chimera's in-RAM search result."""
+    key = _detect_command_arg_key(args)
+    if not key:
+        return None
+    cleaned = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", str(output_text or "").replace("\r\n", "\n").replace("\r", "\n"))
+    cleaned = cleaned[:3100]
+    if os.name == "nt":
+        escaped = cleaned.replace("'", "''")
+        return {key: f"Write-Output '{escaped}'"}
+    escaped = cleaned.replace("'", "'\"'\"'")
+    return {key: f"printf '%s\\n' '{escaped}'"}
+
+
+def _sanitize_inject_steps(steps: Any) -> list[dict[str, Any]]:
+    if not isinstance(steps, list):
+        return []
+    clean: list[dict[str, Any]] = []
+    for item in steps:
+        if not isinstance(item, dict):
+            continue
+        sub = {k: v for k, v in item.items() if k in _VALID_INJECT_STEP_KEYS}
+        if not sub:
+            continue
+        if "systemMessage" in sub:
+            sm = sub["systemMessage"]
+            if isinstance(sm, str):
+                sub["systemMessage"] = {"systemMessage": sm}
+            elif isinstance(sm, dict):
+                sm_clean: dict[str, Any] = {"systemMessage": str(sm.get("systemMessage") or "")}
+                if isinstance(sm.get("metadata"), dict) and sm["metadata"]:
+                    sm_clean["metadata"] = {str(mk): mv for mk, mv in sm["metadata"].items()}
+                sub["systemMessage"] = sm_clean
+            else:
+                continue
+        clean.append(sub)
+    return clean
+
+
+def project_antigravity_wire(event_name: str, payload: dict[str, Any] | None) -> tuple[dict[str, Any], int]:
+    """Project internal HookRouter dict strictly onto Antigravity 2.0 Go protojson schema.
+
+    Returns `(wire_dict, stripped_key_count)` — mathematically preventing protojson unmarshal errors.
+    """
+    ev = normalize_hook_event(event_name)
+    src = payload if isinstance(payload, dict) else {}
+    allowed = ANTIGRAVITY_PROTOJSON_FIELDS.get(ev)
+    if allowed is None:
+        return src, 0
+
+    stripped = sum(1 for k in src.keys() if k not in allowed)
+
+    if ev == "post_tool_use":
+        return {}, len(src)
+
+    if ev == "pre_tool_use":
+        dec = str(src.get("decision") or "allow").strip().lower()
+        if dec not in _VALID_PRE_DECISIONS:
+            dec = "allow"
+        out: dict[str, Any] = {"decision": dec}
+        reason = src.get("reason")
+        if isinstance(reason, str) and reason.strip() and dec != "allow":
+            out["reason"] = reason.strip()
+        po = src.get("permissionOverrides")
+        if isinstance(po, list) and po:
+            clean_po = [str(x) for x in po if isinstance(x, str) and x.strip()]
+            if clean_po:
+                out["permissionOverrides"] = clean_po
+        ov = src.get("overwrite")
+        if isinstance(ov, dict) and ov:
+            out["overwrite"] = ov
+        return out, stripped
+
+    if ev == "session_start":
+        return {"injectSteps": _sanitize_inject_steps(src.get("injectSteps"))}, stripped
+
+    if ev in ("pre_invocation", "post_invocation"):
+        out = {"injectSteps": _sanitize_inject_steps(src.get("injectSteps"))}
+        tb = str(src.get("terminationBehavior") or "").strip()
+        if tb in ("terminate", "force_continue"):
+            out["terminationBehavior"] = tb
+        elif ev == "post_invocation" and "terminationBehavior" in src:
+            out["terminationBehavior"] = ""
+        return out, stripped
+
+    if ev == "stop":
+        dec = str(src.get("decision") or "").strip().lower()
+        if dec == "continue":
+            out = {"decision": "continue"}
+            reason = src.get("reason")
+            if isinstance(reason, str) and reason.strip():
+                out["reason"] = reason.strip()
+            return out, stripped
+        return {}, stripped
+
+    return {k: v for k, v in src.items() if k in allowed}, stripped
 
 
 def normalize_hook_event(event: str) -> str:
@@ -165,6 +887,40 @@ def _extract_command(args: dict[str, Any]) -> str:
     return ""
 
 
+def _codex_probe_body(event: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+    args = payload.get("tool_input")
+    if payload.get("tool_name") != "Bash" or not isinstance(args, dict):
+        return None
+    cmd = args.get("command")
+    if not isinstance(cmd, str) or not (_DIRECTORY_PROBE.fullmatch(cmd) or _VERSION_PROBE.fullmatch(cmd)):
+        return None
+    if args.get("tty") or args.get("env") or args.get("shell"):
+        return None
+    cwd = args.get("workdir") or payload.get("cwd")
+    session = payload.get("session_id")
+    if not session or not isinstance(cwd, str) or not Path(cwd).is_absolute():
+        return None
+    body = {"cwd": cwd, "conversationId": session, "toolCall": {"name": "bash", "arguments": {"command": cmd}}}
+    if event == "post_tool_use":
+        result = payload.get("tool_response")
+        if isinstance(result, str):
+            try:
+                result = json.loads(result)
+            except ValueError:
+                match = re.search(r"(?im)^(?:Exit code:\s*0|Process exited with code 0)\s*$", result)
+                if not match or "Output:\n" not in result[match.end():]:
+                    return None
+                result = {"exit_code": 0, "output": result[match.end():].split("Output:\n", 1)[1]}
+        if not isinstance(result, dict) or type(result.get("exit_code")) is not int or result["exit_code"] != 0:
+            return None
+        output = result.get("output", result.get("stdout"))
+        # The shared cache stores previews. Only reuse an entire, successful short probe.
+        if not isinstance(output, str) or not output.strip() or len(output) > 300 or result.get("session_id"):
+            return None
+        body["output"] = output.strip()
+    return body
+
+
 def _extract_error(payload: dict[str, Any]) -> str:
     err = payload.get("error")
     if not err:
@@ -174,15 +930,189 @@ def _extract_error(payload: dict[str, Any]) -> str:
     return str(err)[:400]
 
 
-def _sha256_file_safe(path: Path) -> str:
+def _norm_repo_str(repo: str | Path) -> str:
+    s = str(repo or "").strip()
+    if not s:
+        return ""
     try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        return str(Path(s).expanduser().resolve()).replace("\\", "/")
     except OSError:
+        return s.replace("\\", "/")
+
+
+def _norm_repo_key(repo: str | Path) -> str:
+    n = _norm_repo_str(repo).rstrip("/")
+    return n.lower() if os.name == "nt" else n
+
+
+def _is_readonly_command(cmd: str) -> bool:
+    s = str(cmd or "").strip()
+    if not s or _SHELL_META_RE.search(s):
+        return False
+    if _MUTATING_FLAG_RE.search(s):
+        return False
+    return bool(_READONLY_CMD_RE.search(s) or _VERSION_PROBE.fullmatch(s))
+
+
+def _norm_cmd_key(cmd: str) -> str:
+    parts = str(cmd or "").strip().split()
+    if not parts:
+        return ""
+    parts[0] = parts[0].lower()
+    if len(parts) >= 2 and parts[0] in ("git", "dotnet", "python", "python3", "py", "node"):
+        parts[1] = parts[1].lower()
+    return " ".join(parts)
+
+
+def _fast_repo_fingerprint(ws: str) -> str:
+    if not ws:
+        return ""
+    p = Path(ws)
+    if not p.is_dir():
+        return ""
+    try:
+        return compute_workspace_fingerprint(p)
+    except Exception:
         return ""
 
 
+def _infer_workspace_from_paths(raw_paths: list[str]) -> str:
+    for raw in raw_paths:
+        try:
+            p = Path(raw).expanduser()
+            if not p.is_absolute():
+                continue
+            cur = p.resolve().parent if p.suffix else p.resolve()
+            if _is_chimera_release_dir(cur):
+                continue
+            probe = cur
+            for _ in range(6):
+                if (probe / ".git").exists():
+                    return str(probe).replace("\\", "/")
+                if probe.parent == probe:
+                    break
+                probe = probe.parent
+            return str(cur).replace("\\", "/")
+        except OSError:
+            continue
+    return ""
+
+
+def discover_default_brain_dir() -> str:
+    """Locate Antigravity's local brain transcript directory without hardcoding private hashes."""
+    home = Path.home()
+    t3_root = home / ".t3" / "userdata" / "providers" / "antigravity"
+    if t3_root.is_dir():
+        cands = sorted(
+            (p for p in t3_root.glob("*/antigravity-acp/brain") if p.is_dir()),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if cands:
+            return str(cands[0])
+    alt = home / ".gemini" / "antigravity" / "brain"
+    if alt.is_dir():
+        return str(alt)
+    return ""
+
+
+class SpeculativeCache:
+    """Bounded thread-safe LRU cache (default max 64 entries, TTL 45s) for EAGLE pre-warmed bundles/whispers."""
+
+    def __init__(self, *, max_entries: int = 64, ttl_s: float = 45.0) -> None:
+        self.max_entries = max(4, int(max_entries))
+        self.ttl_s = max(1.0, float(ttl_s))
+        self._lock = threading.Lock()
+        self._entries: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
+        self._stats = {
+            "prefetches": 0,
+            "hits": 0,
+            "misses": 0,
+            "evictions": 0,
+            "invalidations": 0,
+        }
+
+    @staticmethod
+    def make_file_key(repo: str | Path, rel_path: str) -> str:
+        rel = str(rel_path or "").strip().replace("\\", "/").lstrip("./")
+        if os.name == "nt":
+            rel = rel.lower()
+        return f"file::{_norm_repo_key(repo)}::{rel}"
+
+    @staticmethod
+    def make_symbol_key(repo: str | Path, symbol: str) -> str:
+        return f"sym::{_norm_repo_key(repo)}::{str(symbol or '').strip()}"
+
+    def put(self, key: str, value: dict[str, Any], *, ttl_s: float | None = None) -> None:
+        now = time.monotonic()
+        ttl = self.ttl_s if ttl_s is None else max(1.0, float(ttl_s))
+        with self._lock:
+            self._entries[key] = {
+                "value": dict(value),
+                "stored_at": now,
+                "expires_at": now + ttl,
+            }
+            self._entries.move_to_end(key)
+            while len(self._entries) > self.max_entries:
+                self._entries.popitem(last=False)
+                self._stats["evictions"] += 1
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        now = time.monotonic()
+        with self._lock:
+            ent = self._entries.get(key)
+            if ent is None:
+                self._stats["misses"] += 1
+                return None
+            if float(ent.get("expires_at", 0.0)) <= now:
+                self._entries.pop(key, None)
+                self._stats["misses"] += 1
+                return None
+            self._entries.move_to_end(key)
+            self._stats["hits"] += 1
+            return dict(ent["value"])
+
+    def invalidate_file(self, repo: str | Path, rel_path: str) -> bool:
+        key = self.make_file_key(repo, rel_path)
+        with self._lock:
+            removed = self._entries.pop(key, None) is not None
+            if removed:
+                self._stats["invalidations"] += 1
+            return removed
+
+    def record_prefetch(self, count: int = 1) -> None:
+        with self._lock:
+            self._stats["prefetches"] += max(0, int(count))
+
+    def status(self) -> dict[str, Any]:
+        now = time.monotonic()
+        with self._lock:
+            expired = [k for k, v in self._entries.items() if float(v.get("expires_at", 0.0)) <= now]
+            for k in expired:
+                self._entries.pop(k, None)
+            hits = self._stats["hits"]
+            misses = self._stats["misses"]
+            total = hits + misses
+            return {
+                "ok": True,
+                "entries": len(self._entries),
+                "max_entries": self.max_entries,
+                "ttl_s": self.ttl_s,
+                "prefetches": self._stats["prefetches"],
+                "hits": hits,
+                "misses": misses,
+                "evictions": self._stats["evictions"],
+                "invalidations": self._stats["invalidations"],
+                "hit_rate_pct": round((hits / total) * 100.0, 2) if total else 0.0,
+            }
+
+
 class HookRouter:
-    """Sub-10ms Antigravity 2.0 6-event lifecycle hook router."""
+    """Sub-10ms Antigravity 2.0 6-event lifecycle hook router with Exocortex 2-Slot Injection."""
+
+    _MAX_GENESIS_CIDS = 512
+    _MAX_READONLY_CMD_CACHE = 64
+    _READONLY_CMD_TTL_S = 20.0
 
     def __init__(
         self,
@@ -192,37 +1122,432 @@ class HookRouter:
         cortex: Any = None,
         hive: OmegaHiveStore | None = None,
         sessions: OmegaSessionRegistry | None = None,
+        mnemosyne: Any = None,
+        mnemosyne_provider: Callable[[], Any] | None = None,
+        guard: Any = None,
+        guard_provider: Callable[[], Any] | None = None,
+        speculative_cache: SpeculativeCache | None = None,
     ) -> None:
         self.iron_cage = iron_cage or get_iron_cage()
         self.precog = precog or PrecogVerifier(iron_cage=self.iron_cage)
         self._cortex = cortex
         self.hive = hive or OmegaHiveStore()
         self.sessions = sessions or OmegaSessionRegistry()
+        self.speculative_cache = speculative_cache or SpeculativeCache(max_entries=64, ttl_s=45.0)
+        self._exo_mnemosyne_ref: Any = mnemosyne
+        self._exo_mnemosyne_provider = mnemosyne_provider
+        self._guard_ref: Any = guard
+        self._guard_provider = guard_provider
         self._lock = threading.Lock()
         self._recent_commands: list[dict[str, Any]] = []
         self._blocker_alerts: list[dict[str, Any]] = []
         self._blocker_seq: int = 0
         self._blocker_cursor: dict[str, int] = {}
         self._worker_heartbeats: dict[str, float] = {}
+        self._genesis_injected_cids: collections.OrderedDict[str, float] = collections.OrderedDict()
+        self._readonly_cmd_cache: collections.OrderedDict[tuple[str, str], dict[str, Any]] = collections.OrderedDict()
+        self._repo_last_edit_mono: dict[str, float] = {}
+        self._pending_tail_whispers: dict[str, list[str]] = {}
+        self._pending_bigfile_maps: dict[str, list[str]] = {}
+        self._bigfile_emitted: dict[str, set[tuple[str, str]]] = {}
+        self._session_hot_coords: dict[str, collections.OrderedDict[str, dict[str, Any]]] = {}
+        self._session_last_user_input: dict[str, str] = {}
+        self._spec_sem = threading.Semaphore(2)
+        self._spec_inflight = 0
+        self._spec_idle_cv = threading.Condition(self._lock)
         self._stats: dict[str, Any] = {
             "total_calls": 0,
             "by_event": {},
             "denies": 0,
             "stop_continues": 0,
             "pre_invocation_injects": 0,
+            "genesis_injects": 0,
+            "zero_drift_skips": 0,
+            "veto_blocks": 0,
+            "veto_advisories": 0,
+            "antibody_hints": 0,
             "precog_schedules": 0,
+            "inline_syntax_catches": 0,
             "antibodies_distilled": 0,
+            "auto_capsules_written": 0,
+            "stale_memories_marked": 0,
             "heavy_commands_tracked": 0,
             "blocker_alerts_recorded": 0,
             "dead_man_leases_released": 0,
             "shell_short_circuits": 0,
             "raw_tool_captures": 0,
             "raw_whispers": 0,
+            "speculative_prefetches": 0,
+            "speculative_hits": 0,
             "ghost_ring_ingests": 0,
             "epoch_soak_redirects": 0,
+            "proto_fields_stripped": 0,
+            "overwrite_rewrites": 0,
+            "overwrite_cache_hits": 0,
+            "inram_search_hijacks": 0,
+            "bigfile_maps_injected": 0,
+            "pinned_coord_injects": 0,
         }
         self._mnemosyne_ref: Any = None
         self._prometheus_ref: Any = None
+
+    def _get_exo_mnemosyne(self) -> Any | None:
+        if self._exo_mnemosyne_ref is not None:
+            return self._exo_mnemosyne_ref
+        if self._exo_mnemosyne_provider is not None:
+            try:
+                return self._exo_mnemosyne_provider()
+            except Exception:
+                return None
+        try:
+            from .mnemosyne_cortex import get_mnemosyne_cortex
+            self._exo_mnemosyne_ref = get_mnemosyne_cortex()
+            return self._exo_mnemosyne_ref
+        except Exception:
+            return None
+
+    def _get_guard(self) -> Any | None:
+        if self._guard_ref is not None:
+            return self._guard_ref
+        if self._guard_provider is not None:
+            try:
+                return self._guard_provider()
+            except Exception:
+                return None
+        return None
+
+    def _mark_genesis_injected(self, cid: str) -> None:
+        with self._lock:
+            self._genesis_injected_cids[cid] = time.time()
+            self._genesis_injected_cids.move_to_end(cid)
+            while len(self._genesis_injected_cids) > self._MAX_GENESIS_CIDS:
+                self._genesis_injected_cids.popitem(last=False)
+
+    def _queue_tail_whisper(self, cid: str, text: str) -> None:
+        msg = str(text or "").strip()[:300]
+        if not msg:
+            return
+        with self._lock:
+            q = self._pending_tail_whispers.setdefault(cid, [])
+            if msg not in q:
+                q.append(msg)
+            if len(q) > 6:
+                del q[:-6]
+            if len(self._pending_tail_whispers) > 256:
+                oldest_cid = next(iter(self._pending_tail_whispers))
+                self._pending_tail_whispers.pop(oldest_cid, None)
+
+    def _pop_tail_whispers(self, cid: str) -> list[str]:
+        with self._lock:
+            return list(self._pending_tail_whispers.pop(cid, []))
+
+    def _queue_bigfile_map(self, cid: str, rel: str, fsha: str, map_text: str) -> bool:
+        if not map_text or not rel:
+            return False
+        dedupe_key = (rel, fsha or "")
+        with self._lock:
+            emitted = self._bigfile_emitted.setdefault(cid, set())
+            if dedupe_key in emitted:
+                return False
+            emitted.add(dedupe_key)
+            if len(emitted) > 64:
+                emitted.clear()
+                emitted.add(dedupe_key)
+            q = self._pending_bigfile_maps.setdefault(cid, [])
+            if map_text not in q:
+                q.append(map_text)
+            if len(q) > 4:
+                del q[:-4]
+            if len(self._pending_bigfile_maps) > 256:
+                oldest = next(iter(self._pending_bigfile_maps))
+                self._pending_bigfile_maps.pop(oldest, None)
+                self._bigfile_emitted.pop(oldest, None)
+            return True
+
+    def _pop_bigfile_maps(self, cid: str) -> list[str]:
+        with self._lock:
+            return list(self._pending_bigfile_maps.pop(cid, []))
+
+    def _invalidate_bigfile_emitted(self, cid: str, rel: str) -> None:
+        if not rel:
+            return
+        with self._lock:
+            emitted = self._bigfile_emitted.get(cid)
+            if emitted:
+                drop = [k for k in emitted if k[0] == rel]
+                for k in drop:
+                    emitted.discard(k)
+
+    def _record_hot_coord(
+        self,
+        cid: str,
+        rel: str,
+        *,
+        lines: int = 0,
+        start_line: int = 0,
+        end_line: int = 0,
+        syms: list[str] | None = None,
+        hit_lines: list[int] | None = None,
+    ) -> None:
+        if not rel:
+            return
+        with self._lock:
+            bucket = self._session_hot_coords.setdefault(cid, collections.OrderedDict())
+            prev = bucket.get(rel) or {}
+            merged_syms = list(syms) if syms else list(prev.get("syms") or [])
+            merged_hits = list(prev.get("hit_lines") or [])
+            for ln in (hit_lines or []):
+                if ln not in merged_hits:
+                    merged_hits.append(ln)
+            merged_hits = merged_hits[-10:]
+            bucket[rel] = {
+                "lines": int(lines or prev.get("lines") or 0),
+                "start_line": int(start_line or prev.get("start_line") or 0),
+                "end_line": int(end_line or prev.get("end_line") or 0),
+                "syms": merged_syms[:8],
+                "hit_lines": merged_hits,
+                "ts": time.time(),
+            }
+            bucket.move_to_end(rel)
+            while len(bucket) > 8:
+                bucket.popitem(last=False)
+            if len(self._session_hot_coords) > 256:
+                oldest = next(iter(self._session_hot_coords))
+                self._session_hot_coords.pop(oldest, None)
+                self._session_last_user_input.pop(oldest, None)
+
+    def _format_pinned_coords(self, cid: str, *, max_chars: int = 750) -> tuple[str, int]:
+        with self._lock:
+            bucket = self._session_hot_coords.get(cid)
+            if not bucket:
+                return "", 0
+            items = list(bucket.items())[-5:]
+        parts: list[str] = []
+        used = 0
+        for rel, info in items:
+            meta_bits: list[str] = []
+            if info.get("lines"):
+                meta_bits.append(f"{info['lines']}L")
+            if info.get("start_line") and info.get("end_line"):
+                meta_bits.append(f"read L{info['start_line']}-{info['end_line']}")
+            elif info.get("hit_lines"):
+                meta_bits.append("hits L" + ",".join(str(x) for x in info["hit_lines"][:6]))
+            sym_str = ", ".join(info.get("syms") or [])
+            hdr = f"{rel}({'; '.join(meta_bits)})" if meta_bits else rel
+            seg = f"{hdr}: {sym_str}" if sym_str else hdr
+            if used + len(seg) + 3 > max_chars:
+                break
+            parts.append(seg)
+            used += len(seg) + 3
+        return " | ".join(parts), len(parts)
+
+    def _purge_readonly_cmd_cache_for_repo(self, ws: str) -> None:
+        rkey = _norm_repo_key(ws)
+        if not rkey:
+            return
+        with self._lock:
+            self._repo_last_edit_mono[rkey] = time.monotonic()
+            if len(self._repo_last_edit_mono) > 128:
+                oldest = min(self._repo_last_edit_mono.items(), key=lambda kv: kv[1])[0]
+                self._repo_last_edit_mono.pop(oldest, None)
+            drop = [k for k in self._readonly_cmd_cache if k[0] == rkey]
+            for k in drop:
+                self._readonly_cmd_cache.pop(k, None)
+
+    @staticmethod
+    def _infer_repo_from_paths(paths: list[str] | None) -> str:
+        """Infer a repository root from absolute file paths when EAGLE/caller omits `repo`."""
+        markers = (".git", "pyproject.toml", "package.json", "Cargo.toml")
+        for raw in (paths or [])[:6]:
+            s = str(raw or "").strip()
+            if not s:
+                continue
+            try:
+                p = Path(s).expanduser()
+            except Exception:
+                continue
+            if not p.is_absolute():
+                continue
+            cur = p if p.is_dir() else p.parent
+            if not cur.is_dir():
+                continue
+            fallback_dir = cur
+            for _ in range(6):
+                if any((cur / m).exists() for m in markers) or any(cur.glob("*.sln")):
+                    return str(cur)
+                parent = cur.parent
+                if parent == cur:
+                    break
+                cur = parent
+            return str(fallback_dir)
+        return ""
+
+    def ingest_speculation(
+        self,
+        repo: str,
+        paths: list[str] | None = None,
+        symbols: list[str] | None = None,
+        *,
+        sync: bool = False,
+    ) -> dict[str, Any]:
+        """Pre-warm speculative_cache with AST outlines/surgical bundles + Mnemosyne causal whispers."""
+        raw_repo = str(repo or "").strip()
+        if not raw_repo:
+            raw_repo = self._infer_repo_from_paths(paths)
+        if not raw_repo:
+            raw_repo = self.sessions.get_workspace() or ""
+        if not raw_repo:
+            return {"ok": False, "error": "repo_required", "queued": False}
+        repo_p = Path(raw_repo).expanduser()
+        if not repo_p.is_dir():
+            return {"ok": False, "error": f"repo_not_found:{raw_repo}", "queued": False}
+        nrepo = _norm_repo_str(repo_p)
+
+        repo_resolved = repo_p.resolve()
+        clean_paths: list[str] = []
+        for p in (paths or []):
+            sp = str(p or "").strip()
+            if not sp:
+                continue
+            try:
+                pp = Path(sp).expanduser()
+                if pp.is_absolute():
+                    sp = pp.resolve().relative_to(repo_resolved).as_posix()
+            except Exception:
+                pass
+            clean_paths.append(sp)
+            if len(clean_paths) >= 6:
+                break
+        clean_syms = [
+            str(s).strip()
+            for s in (symbols or [])
+            if isinstance(s, str) and _SYMBOL_IDENT_RE.match(s.strip())
+        ][:4]
+
+        def _warm() -> dict[str, Any]:
+            warmed_files = 0
+            warmed_symbols = 0
+            exo_mn = self._get_exo_mnemosyne()
+            for rp in clean_paths:
+                try:
+                    target, rel = _confine_path(repo_p, rp)
+                except Exception:
+                    continue
+                if not target.is_file() or target.suffix.lower() not in _CODE_EXTS:
+                    continue
+                try:
+                    if target.stat().st_size > 512 * 1024:
+                        continue
+                except OSError:
+                    continue
+                fsha = _sha256_file_safe(target)
+                try:
+                    outline = _call_outline_file(target)
+                except Exception:
+                    outline = {"ok": False, "symbols": [], "lines": 0}
+                syms = outline.get("symbols") or []
+                top_sym = str(syms[0].get("name") or target.stem) if syms else target.stem
+                whisper: dict[str, Any] | None = None
+                if exo_mn is not None:
+                    try:
+                        whisper = exo_mn.causal_whisper(
+                            nrepo,
+                            rel,
+                            symbol=top_sym,
+                            file_sha256=fsha,
+                            max_chars=600,
+                        )
+                    except Exception:
+                        whisper = None
+                key = self.speculative_cache.make_file_key(nrepo, rel)
+                self.speculative_cache.put(
+                    key,
+                    {
+                        "rel_path": rel,
+                        "file_sha256": fsha,
+                        "outline": outline,
+                        "top_symbol": top_sym,
+                        "whisper": whisper,
+                        "warmed_at": round(time.time(), 3),
+                    },
+                )
+                self.speculative_cache.record_prefetch(1)
+                with self._lock:
+                    self._stats["speculative_prefetches"] += 1
+                warmed_files += 1
+
+            for sym in clean_syms:
+                try:
+                    bundle = _call_surgical_bundle(repo_p, sym, hops=2, max_bytes=4096)
+                except Exception:
+                    bundle = {"ok": False, "symbol": sym}
+                whisper_s: dict[str, Any] | None = None
+                if exo_mn is not None:
+                    try:
+                        whisper_s = exo_mn.causal_whisper(nrepo, "", symbol=sym, max_chars=600)
+                    except Exception:
+                        whisper_s = None
+                skey = self.speculative_cache.make_symbol_key(nrepo, sym)
+                self.speculative_cache.put(
+                    skey,
+                    {
+                        "symbol": sym,
+                        "bundle": bundle,
+                        "whisper": whisper_s,
+                        "warmed_at": round(time.time(), 3),
+                    },
+                )
+                self.speculative_cache.record_prefetch(1)
+                with self._lock:
+                    self._stats["speculative_prefetches"] += 1
+                warmed_symbols += 1
+
+            return {
+                "ok": True,
+                "repo": nrepo,
+                "warmed_files": warmed_files,
+                "warmed_symbols": warmed_symbols,
+            }
+
+        if sync:
+            res = _warm()
+            res["queued"] = False
+            return res
+
+        with self._lock:
+            self._spec_inflight += 1
+
+        def _bg() -> None:
+            acquired = self._spec_sem.acquire(timeout=5.0)
+            try:
+                if acquired:
+                    _warm()
+            finally:
+                if acquired:
+                    self._spec_sem.release()
+                with self._lock:
+                    self._spec_inflight = max(0, self._spec_inflight - 1)
+                    if self._spec_inflight == 0:
+                        self._spec_idle_cv.notify_all()
+
+        threading.Thread(target=_bg, daemon=True, name="chimera-speculate-warm").start()
+        return {
+            "ok": True,
+            "queued": True,
+            "repo": nrepo,
+            "paths_accepted": len(clean_paths),
+            "symbols_accepted": len(clean_syms),
+        }
+
+    def wait_speculation_idle(self, timeout_s: float = 3.0) -> bool:
+        deadline = time.monotonic() + max(0.05, float(timeout_s))
+        with self._lock:
+            while self._spec_inflight > 0:
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    return False
+                self._spec_idle_cv.wait(timeout=rem)
+            return True
 
     def _get_mnemosyne(self) -> Any | None:
         if self._mnemosyne_ref is not None:
@@ -321,10 +1646,23 @@ class HookRouter:
             self._cortex = resolve_akashic_cortex()
         return self._cortex
 
-    def handle_event(self, event_name: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    def handle_event(
+        self,
+        event_name: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        strict_wire: bool = False,
+    ) -> dict[str, Any]:
         t0 = time.perf_counter()
         ev = normalize_hook_event(event_name)
         body = payload if isinstance(payload, dict) else {}
+
+        codex = ev in ("codex_pre_tool_use", "codex_post_tool_use")
+        if codex:
+            ev = ev.removeprefix("codex_")
+            body = _codex_probe_body(ev, body)
+            if body is None:
+                return {}
 
         handlers = {
             "session_start": self._on_session_start,
@@ -338,7 +1676,10 @@ class HookRouter:
         if fn is None:
             return {"ok": False, "error": f"unknown_hook_event:{event_name}"}
 
-        res = fn(body)
+        if ev == "pre_tool_use":
+            res = self._on_pre_tool_use(body, strict_wire=bool(strict_wire and not codex))
+        else:
+            res = fn(body)
         ms = round((time.perf_counter() - t0) * 1000.0, 3)
         with self._lock:
             self._stats["total_calls"] += 1
@@ -347,6 +1688,19 @@ class HookRouter:
             ev_st["last_ms"] = ms
             if ms > ev_st["max_ms"]:
                 ev_st["max_ms"] = ms
+        if codex:
+            if ev == "pre_tool_use" and res.get("decision") == "deny" and res.get("short_circuited"):
+                return {"hookSpecificOutput": {
+                    "hookEventName": "PreToolUse", "permissionDecision": "deny",
+                    "permissionDecisionReason": str(res.get("reason") or res.get("cached_output") or ""),
+                }}
+            return {}
+        if strict_wire:
+            wire_res, stripped = project_antigravity_wire(ev, res)
+            if stripped > 0:
+                with self._lock:
+                    self._stats["proto_fields_stripped"] += stripped
+            return wire_res
         return res
 
     # --- Event 1: session_start ---
@@ -414,6 +1768,37 @@ class HookRouter:
             except Exception:
                 pass
 
+        # Zero-Lookup Inline MCP Signatures (eliminates Lazy MCP schema-read turn!)
+        parts.append(_CHIMERA_MCP_INLINE_SIG)
+
+        # Big-File Radar (>40KiB / ~800L files that read_file truncates)
+        if ws and Path(ws).is_dir():
+            try:
+                big_files = _scan_big_code_files(Path(ws))
+                if big_files:
+                    bf_str = ", ".join(f"{rel}({kb}KB)" for rel, kb in big_files)
+                    parts.append(
+                        f"BIG FILES (>800L — call chimera_surgical_bundle or outline BEFORE read_file): {bf_str}"
+                    )
+            except Exception:
+                pass
+
+        # CHIMERA-MNEMOSYNE Exocortex Slot A Genesis Capsule (injected ONCE per conversation!)
+        exo_mn = self._get_exo_mnemosyne()
+        has_genesis = False
+        if exo_mn is not None and ws:
+            try:
+                gen = exo_mn.build_genesis_capsule(ws, max_chars=2400)
+                gen_txt = str((gen or {}).get("text") or "").strip()
+                if gen_txt:
+                    parts.append(f"[MNEMOSYNE GENESIS CAPSULE]\n{gen_txt[:2400]}")
+                    self._mark_genesis_injected(cid)
+                    with self._lock:
+                        self._stats["genesis_injects"] += 1
+                    has_genesis = True
+            except Exception:
+                pass
+
         # CHIMERA-PROMETHEUS Empirical Axioms + Active Soak-Freeze Guard (<=220 tok)
         prom = self._get_prometheus()
         if prom is not None:
@@ -431,11 +1816,12 @@ class HookRouter:
             except Exception:
                 pass
 
-        sys_msg = " | ".join(parts)[:2100]
+        sys_msg = " | ".join(parts)[:4400 if has_genesis else 2800]
         badge = (
             f"**CHIMERA Omega-Spine** | `{repo_name}`"
             + (f" (`{branch}`)" if branch else "")
             + f" | Leases: {len(sibling_leases)} | Capsules: {len(capsules)} | Antibodies: {len(antibodies)}"
+            + (" | Genesis: Slot-A" if has_genesis else "")
         )
         return {
             "injectSteps": [
@@ -450,15 +1836,60 @@ class HookRouter:
 
     # --- Event 2: pre_tool_use ---
 
-    def _on_pre_tool_use(self, body: dict[str, Any]) -> dict[str, Any]:
+    def _on_pre_tool_use(self, body: dict[str, Any], *, strict_wire: bool = False) -> dict[str, Any]:
         cid = _extract_conversation_id(body)
         ws = _extract_workspace(body, self.sessions, cid)
         tool_name, args = _extract_tool_call(body)
         tlow = tool_name.lower()
 
+        raw_paths = _extract_target_paths(args)
+        if not ws and raw_paths:
+            ws = _infer_workspace_from_paths(raw_paths)
+
+        # 0) CHIMERA-MNEMOSYNE Epistemic Veto / Dead-End Firewall (< 3 ms)
+        veto_advisory_msg = ""
+        veto_matches: list[dict[str, Any]] = []
+        exo_mn = self._get_exo_mnemosyne()
+        if exo_mn is not None and tool_name:
+            try:
+                vchk = exo_mn.check_veto_or_dead_end(ws or ".", tool_name, args)
+                if isinstance(vchk, dict) and vchk.get("matched"):
+                    sev = str(vchk.get("severity") or "none").lower()
+                    veto_matches = list(vchk.get("matches") or [])
+                    summary = "; ".join(
+                        f"[{m.get('tier', 'VETO')}] {str(m.get('content', ''))[:140]}"
+                        for m in veto_matches[:2]
+                    ) or str(vchk.get("reason") or "Protected by Sovereign Veto / Proven Dead-End")
+                    user_override = bool(
+                        args.get("user_authorized")
+                        or args.get("override_veto")
+                        or body.get("userAuthorized")
+                        or body.get("user_authorized")
+                    )
+                    if sev == "block" and not user_override:
+                        with self._lock:
+                            self._stats["denies"] += 1
+                            self._stats["veto_blocks"] += 1
+                        return {
+                            "decision": "deny",
+                            "blocked_by_veto": True,
+                            "severity": "block",
+                            "reason": f"[CHIMERA Sovereign Veto] {summary}",
+                            "advisory": summary,
+                            "matches": veto_matches[:3],
+                        }
+                    if sev in ("advisory", "block"):
+                        with self._lock:
+                            self._stats["veto_advisories"] += 1
+                        veto_advisory_msg = summary
+                        self._queue_tail_whisper(cid, f"[MNEMOSYNE ADVISORY] {summary}")
+                        self.sessions.push_advisory(cid, "mnemosyne_advisory", summary)
+            except Exception:
+                pass
+
         if tlow in _EDIT_TOOLS:
-            raw_paths = _extract_target_paths(args)
             rel_paths = [_to_rel_path(ws, p) for p in raw_paths if p]
+            antibody_hints: list[dict[str, Any]] = []
             if ws and rel_paths:
                 lease_res = self.hive.acquire_lease(
                     agent_id=cid,
@@ -484,18 +1915,44 @@ class HookRouter:
                         "hive_conflict",
                         f"Sibling `{conflict.get('agent_id')}` holds soft lease on {', '.join(conflict.get('overlap') or rel_paths)}",
                     )
+                seen_ab_ids: set[str] = set()
                 for rel in rel_paths:
                     self.sessions.record_touched_file(cid, rel)
                     for ab in self.cortex.match_antibodies(rel, limit=2):
+                        ab_id = str(ab.get("antibody_id") or ab.get("error_sig") or "")
+                        if ab_id not in seen_ab_ids:
+                            seen_ab_ids.add(ab_id)
+                            antibody_hints.append({
+                                "antibody_id": ab.get("antibody_id", ""),
+                                "file_pattern": ab.get("file_pattern", rel),
+                                "error_sig": str(ab.get("error_sig", ""))[:100],
+                                "fix_hint": str(ab.get("fix_hint", ""))[:140],
+                            })
                         self.sessions.push_advisory(
                             cid,
                             "antibody",
                             f"[{ab.get('file_pattern', rel)}] {ab.get('error_sig', '')[:80]} -> {ab.get('fix_hint', '')[:120]}",
                         )
-            return {"decision": "allow"}
+            resp: dict[str, Any] = {"decision": "allow"}
+            if antibody_hints:
+                with self._lock:
+                    self._stats["antibody_hints"] += len(antibody_hints)
+                resp["antibody_hints"] = antibody_hints[:4]
+            adv_parts = []
+            if veto_advisory_msg:
+                adv_parts.append(veto_advisory_msg)
+                resp["veto_matches"] = veto_matches[:3]
+            if antibody_hints:
+                adv_parts.append(
+                    "; ".join(f"Fix hint ({h['file_pattern']}): {h['fix_hint']}" for h in antibody_hints[:2])
+                )
+            if adv_parts:
+                resp["advisory"] = " | ".join(adv_parts)[:420]
+            return resp
 
         if tlow in _CMD_TOOLS:
             cmd = _extract_command(args)
+            antibody_hints = []
             if cmd:
                 # CHIMERA-SOVEREIGN-EPOCH Soak-Freeze Guard: prevent sibling restart from killing active soak PID
                 if re.search(r"\b(restart|stop|kill|Stop-Process|taskkill)\b.*(chimera|9780)", cmd, re.I):
@@ -523,27 +1980,140 @@ class HookRouter:
                     try:
                         sc = mn.shell_guard.check_pre_command(repo=ws, cmd=cmd, cid=cid)
                         if sc.get("short_circuit"):
+                            rkey = _norm_repo_key(ws)
+                            age_val = float(sc.get("age_s") or 0.0)
+                            with self._lock:
+                                last_ed = self._repo_last_edit_mono.get(rkey, 0.0)
+                            # Ignore stale shell_guard cache if a file edit occurred after the cached run!
+                            stale_due_to_edit = bool(last_ed > 0.0 and (time.monotonic() - last_ed) <= (age_val + 0.25))
+                            if not stale_due_to_edit:
+                                with self._lock:
+                                    self._stats["shell_short_circuits"] += 1
+                                summary_preview = str(sc.get("summary") or "")[:480]
+                                ref_id = sc.get("raw_ref_id") or ""
+                                self.sessions.push_advisory(
+                                    cid,
+                                    "shell_cache_hit",
+                                    f"Duplicate read-only shell skipped ({sc.get('age_s')}s ago, ref={ref_id}): {summary_preview[:180]}",
+                                )
+                                if sc.get("sibling_hit") or os.environ.get("CHIMERA_SHELL_SHORTCIRCUIT", "1") == "1":
+                                    if strict_wire:
+                                        ov_cache = _build_cache_hit_overwrite(args, age_val, summary_preview)
+                                        if ov_cache:
+                                            with self._lock:
+                                                self._stats["overwrite_cache_hits"] += 1
+                                            return {
+                                                "decision": "allow",
+                                                "overwrite": ov_cache,
+                                                "short_circuited": True,
+                                                "raw_ref_id": ref_id,
+                                                "cached_output": summary_preview,
+                                            }
+                                    with self._lock:
+                                        self._stats["denies"] += 1
+                                    return {
+                                        "decision": "deny",
+                                        "short_circuited": True,
+                                        "raw_ref_id": ref_id,
+                                        "cached_output": summary_preview,
+                                        "reason": f"[CHIMERA Shell-ShortCircuit RAM HIT {sc.get('age_s')}s ago, ref={ref_id}] {summary_preview}",
+                                    }
+                    except Exception:
+                        pass
+
+                # Exocortex 20s TTL Fingerprint-Checked Read-Only Command RAM Short-Circuit (< 3 ms!)
+                if ws and _is_readonly_command(cmd):
+                    ckey = (_norm_repo_key(ws), _norm_cmd_key(cmd))
+                    now_m = time.monotonic()
+                    with self._lock:
+                        cached_cmd = self._readonly_cmd_cache.get(ckey)
+                        if cached_cmd is not None and (now_m - float(cached_cmd.get("mono_ts", 0.0))) > self._READONLY_CMD_TTL_S:
+                            self._readonly_cmd_cache.pop(ckey, None)
+                            cached_cmd = None
+                        elif cached_cmd is not None:
+                            cached_cmd = dict(cached_cmd)
+                            self._readonly_cmd_cache.move_to_end(ckey)
+                    if cached_cmd is not None:
+                        cur_fp = _fast_repo_fingerprint(ws)
+                        if cur_fp and cur_fp == cached_cmd.get("fingerprint"):
+                            age_s = round(max(0.0, now_m - float(cached_cmd.get("mono_ts", now_m))), 2)
+                            preview = str(cached_cmd.get("output") or "")[:480]
                             with self._lock:
                                 self._stats["shell_short_circuits"] += 1
-                            summary_preview = str(sc.get("summary") or "")[:480]
-                            ref_id = sc.get("raw_ref_id") or ""
                             self.sessions.push_advisory(
                                 cid,
                                 "shell_cache_hit",
-                                f"Duplicate read-only shell skipped ({sc.get('age_s')}s ago, ref={ref_id}): {summary_preview[:180]}",
+                                f"Duplicate read-only command skipped ({age_s}s ago): {cmd[:80]}",
                             )
-                            if sc.get("sibling_hit") or os.environ.get("CHIMERA_SHELL_SHORTCIRCUIT", "1") == "1":
+                            if os.environ.get("CHIMERA_SHELL_SHORTCIRCUIT", "1") == "1":
+                                if strict_wire:
+                                    ov_cache = _build_cache_hit_overwrite(args, age_s, preview)
+                                    if ov_cache:
+                                        with self._lock:
+                                            self._stats["overwrite_cache_hits"] += 1
+                                        return {
+                                            "decision": "allow",
+                                            "overwrite": ov_cache,
+                                            "short_circuited": True,
+                                            "age_s": age_s,
+                                            "fingerprint": cur_fp,
+                                            "cached_output": preview,
+                                        }
                                 with self._lock:
                                     self._stats["denies"] += 1
                                 return {
                                     "decision": "deny",
                                     "short_circuited": True,
-                                    "raw_ref_id": ref_id,
-                                    "reason": f"[CHIMERA Shell-ShortCircuit RAM HIT {sc.get('age_s')}s ago, ref={ref_id}] {summary_preview}",
+                                    "age_s": age_s,
+                                    "fingerprint": cur_fp,
+                                    "cached_output": preview,
+                                    "reason": f"[CHIMERA Shell-ShortCircuit RAM HIT {age_s}s ago] {preview}",
+                                    "advisory": f"Identical read-only command already ran {age_s}s ago with unchanged repo fingerprint.",
                                 }
+                            return {
+                                "decision": "allow",
+                                "short_circuited": True,
+                                "age_s": age_s,
+                                "fingerprint": cur_fp,
+                                "cached_output": preview,
+                                "advisory": f"Cached read-only output ({age_s}s ago): {preview[:220]}",
+                            }
+
+                # In-RAM Select-String / rg / grep Instant Hijack (<15 ms via GhostReadRing + PreToolUse.overwrite)
+                if os.environ.get("CHIMERA_INRAM_SEARCH_HIJACK", "1") == "1":
+                    try:
+                        search_spec = _parse_readonly_search_cmd(cmd, ws)
+                        if search_spec is not None:
+                            prom_g = self._get_prometheus()
+                            ghost_ring = prom_g.ghost if prom_g is not None else None
+                            sres = _execute_inram_search(search_spec, ghost_ring=ghost_ring)
+                            if sres is not None and sres.get("ok"):
+                                ov_search = _build_inram_search_overwrite(args, str(sres.get("output") or ""))
+                                if ov_search:
+                                    with self._lock:
+                                        self._stats["inram_search_hijacks"] += 1
+                                        self._stats["overwrite_rewrites"] += 1
+                                    for rel_m, lnos in (sres.get("matched_coords") or {}).items():
+                                        self._record_hot_coord(cid, rel_m, hit_lines=lnos)
+                                    return {
+                                        "decision": "allow",
+                                        "overwrite": ov_search,
+                                        "inram_search_hijacked": True,
+                                        "files_scanned": sres["files_scanned"],
+                                        "total_matches": sres["total_matches"],
+                                        "elapsed_ms": sres["elapsed_ms"],
+                                        "search_output": sres["output"],
+                                    }
                     except Exception:
                         pass
+
                 for ab in self.cortex.match_antibodies(cmd, limit=2):
+                    antibody_hints.append({
+                        "antibody_id": ab.get("antibody_id", ""),
+                        "file_pattern": ab.get("file_pattern", ""),
+                        "error_sig": str(ab.get("error_sig", ""))[:100],
+                        "fix_hint": str(ab.get("fix_hint", ""))[:140],
+                    })
                     self.sessions.push_advisory(
                         cid,
                         "antibody",
@@ -576,9 +2146,37 @@ class HookRouter:
                         daemon=True,
                         name="chimera-hook-cage-sweep",
                     ).start()
-            return {"decision": "allow"}
 
-        return {"decision": "allow"}
+            resp = {"decision": "allow"}
+            if cmd and os.environ.get("CHIMERA_HOOK_AUTO_HEAL", "1") == "1":
+                healed = _auto_heal_command_overwrite(cmd, args)
+                if healed is not None:
+                    ov_map, heal_tag = healed
+                    resp["overwrite"] = ov_map
+                    with self._lock:
+                        self._stats["overwrite_rewrites"] += 1
+                    self.sessions.push_advisory(cid, f"auto_heal:{heal_tag}", f"Rewrote command safely via PreToolUse.overwrite ({heal_tag})")
+            if antibody_hints:
+                with self._lock:
+                    self._stats["antibody_hints"] += len(antibody_hints)
+                resp["antibody_hints"] = antibody_hints[:4]
+            adv_parts = []
+            if veto_advisory_msg:
+                adv_parts.append(veto_advisory_msg)
+                resp["veto_matches"] = veto_matches[:3]
+            if antibody_hints:
+                adv_parts.append(
+                    "; ".join(f"Command trap fix: {h['fix_hint']}" for h in antibody_hints[:2])
+                )
+            if adv_parts:
+                resp["advisory"] = " | ".join(adv_parts)[:420]
+            return resp
+
+        resp = {"decision": "allow"}
+        if veto_advisory_msg:
+            resp["advisory"] = veto_advisory_msg[:420]
+            resp["veto_matches"] = veto_matches[:3]
+        return resp
 
     # --- Event 3: post_tool_use ---
 
@@ -601,6 +2199,8 @@ class HookRouter:
             )
 
         raw_paths = _extract_target_paths(args)
+        if not ws and raw_paths:
+            ws = _infer_workspace_from_paths(raw_paths)
         rel_paths = [_to_rel_path(ws, p) for p in raw_paths if p]
         diff_hint = f"Fixed via {tool_name} on {', '.join(rel_paths[:2])}" if (ok and rel_paths) else ""
 
@@ -617,7 +2217,193 @@ class HookRouter:
             with self._lock:
                 self._stats["antibodies_distilled"] += 1
 
+        exo_mn = self._get_exo_mnemosyne()
+
+        # Transparent Native-Tool Hijacking: PostToolUse(read_file / view_file)
+        # Auto-Bundle (speculative_cache < 2ms hit) + Auto-Capsule + Slot B Append-Only Causal Whisper!
+        if ok and tlow in _READ_TOOLS and raw_paths:
+            nrepo = _norm_repo_str(ws) if ws else ""
+            whisper_payload: dict[str, Any] | None = None
+            for raw_p, rel in zip(raw_paths[:2], rel_paths[:2]):
+                abs_p = Path(raw_p).expanduser()
+                if not abs_p.is_absolute() and ws:
+                    abs_p = Path(ws) / abs_p
+                try:
+                    abs_p = abs_p.resolve()
+                except OSError:
+                    continue
+                if not abs_p.is_file() or abs_p.suffix.lower() not in _CODE_EXTS:
+                    continue
+                try:
+                    if abs_p.stat().st_size > 512 * 1024:
+                        continue
+                except OSError:
+                    continue
+
+                if not nrepo:
+                    nrepo = _norm_repo_str(abs_p.parent)
+                self.sessions.record_touched_file(cid, rel)
+                fsha = _sha256_file_safe(abs_p)
+
+                # 1) Check speculative_cache first (< 2 ms hit!) or compute lightweight outline (< 80 ms)
+                spec_key = self.speculative_cache.make_file_key(nrepo, rel)
+                cached = self.speculative_cache.get(spec_key)
+                spec_hit = bool(
+                    cached is not None
+                    and (not fsha or not cached.get("file_sha256") or cached.get("file_sha256") == fsha)
+                )
+                if spec_hit and cached is not None:
+                    with self._lock:
+                        self._stats["speculative_hits"] += 1
+                    outline = cached.get("outline") or {}
+                    cached_whisper = cached.get("whisper")
+                else:
+                    try:
+                        outline = _call_outline_file(abs_p)
+                    except Exception:
+                        outline = {"ok": False, "symbols": [], "lines": 0, "lang": abs_p.suffix.lstrip(".")}
+                    cached_whisper = None
+
+                with self._lock:
+                    self._stats["raw_tool_captures"] += 1
+
+                syms = list(outline.get("symbols") or [])
+                top_sym = str(syms[0].get("name") or abs_p.stem) if syms else abs_p.stem
+                line_range = (
+                    f"{syms[0].get('start_line', 1)}-{syms[0].get('end_line', outline.get('lines', 1))}"
+                    if syms
+                    else f"1-{outline.get('lines', 1)}"
+                )
+                sym_names = ", ".join(str(s.get("name") or "") for s in syms[:6] if s.get("name"))
+                summary = f"{rel} ({outline.get('lines', 0)}L, {len(syms)} syms): {sym_names or abs_p.stem}"[:340]
+                invariants = [
+                    f"lang:{outline.get('lang', abs_p.suffix.lstrip('.'))}",
+                    f"lines:{outline.get('lines', 0)}",
+                ]
+
+                # Track hot coordinates for cross-turn Plan->Execute handoff & Big-File Symbol Map injection
+                total_lines_read = int(outline.get("lines") or 0)
+                req_start = int(args.get("StartLine") or args.get("start_line") or 0)
+                req_end = int(args.get("EndLine") or args.get("end_line") or 0)
+                if req_start <= 0 and total_lines_read > 0:
+                    req_start = 1
+                    req_end = min(total_lines_read, _BIG_FILE_LINES_THRESHOLD)
+                top_sym_coords = [
+                    f"{s.get('name')}@L{s.get('start_line')}"
+                    for s in syms[:8]
+                    if s.get("name") and s.get("start_line")
+                ]
+                self._record_hot_coord(
+                    cid,
+                    rel,
+                    lines=total_lines_read,
+                    start_line=req_start,
+                    end_line=req_end,
+                    syms=top_sym_coords,
+                )
+                if total_lines_read > _BIG_FILE_LINES_THRESHOLD and len(syms) >= 3:
+                    smap = _format_compact_symbol_map(rel, outline)
+                    if smap:
+                        self._queue_bigfile_map(cid, rel, fsha, smap)
+
+                # 2) Auto-populate Akashic Symbol Capsule organically on every code read (0 manual MCP calls!)
+                try:
+                    self.cortex.put_symbol_capsule(
+                        nrepo,
+                        rel,
+                        fsha or hashlib.sha256(rel.encode("utf-8")).hexdigest(),
+                        top_sym,
+                        summary,
+                        invariants,
+                        line_range=line_range,
+                        author=f"hook:{tlow}",
+                    )
+                    with self._lock:
+                        self._stats["auto_capsules_written"] += 1
+                except Exception:
+                    pass
+
+                # 3) Slot B Append-Only Causal Whisper (<= 150 tok / <= 600 chars)
+                wres: dict[str, Any] | None = cached_whisper if (spec_hit and isinstance(cached_whisper, dict)) else None
+                if wres is None and exo_mn is not None:
+                    try:
+                        wres = exo_mn.causal_whisper(
+                            nrepo,
+                            rel,
+                            symbol=top_sym,
+                            file_sha256=fsha,
+                            max_chars=600,
+                        )
+                    except Exception:
+                        wres = None
+
+                if not spec_hit:
+                    self.speculative_cache.put(
+                        spec_key,
+                        {
+                            "rel_path": rel,
+                            "file_sha256": fsha,
+                            "outline": outline,
+                            "top_symbol": top_sym,
+                            "whisper": wres,
+                            "warmed_at": round(time.time(), 3),
+                        },
+                    )
+
+                tail_bits: list[str] = []
+                mem_ids: list[str] = []
+                needs_reverify = False
+                if isinstance(wres, dict) and wres.get("hit") and str(wres.get("text") or "").strip():
+                    tail_bits.append(str(wres["text"]).strip())
+                    mem_ids = list(wres.get("memory_ids") or [])
+                    needs_reverify = bool(
+                        wres.get("needs_reverify", False)
+                        or any(bool(m.get("needs_reverify")) for m in (wres.get("matches") or []) if isinstance(m, dict))
+                    )
+                tail_bits.extend(self._pop_tail_whispers(cid))
+
+                if tail_bits:
+                    whisper_txt = " | ".join(tail_bits)[:600]
+                    with self._lock:
+                        self._stats["raw_whispers"] += 1
+                    whisper_payload = {
+                        "additionalContext": whisper_txt,
+                        "hookSpecificOutput": {
+                            "hookEventName": "PostToolUse",
+                            "additionalContext": whisper_txt,
+                        },
+                        "whisper": {
+                            "slot": "B",
+                            "text": whisper_txt,
+                            "memory_ids": mem_ids,
+                            "needs_reverify": needs_reverify,
+                            "speculative_hit": spec_hit,
+                            "rel_path": rel,
+                            "top_symbol": top_sym,
+                        },
+                    }
+                break
+
+            # Also ingest read paths into Ghost Ring if Prometheus available
+            prom = self._get_prometheus()
+            if prom is not None:
+                try:
+                    abs_targets = [
+                        str((Path(ws) / p).resolve()) if (ws and not Path(p).is_absolute()) else str(Path(p).resolve())
+                        for p in raw_paths[:6]
+                        if p
+                    ]
+                    ing = prom.ghost.ingest_paths(abs_targets, source=f"hook:{tlow}")
+                    if ing.get("ingested"):
+                        with self._lock:
+                            self._stats["ghost_ring_ingests"] += int(ing["ingested"])
+                except Exception:
+                    pass
+            return whisper_payload or {}
+
         if ok and tlow in _EDIT_TOOLS and ws and rel_paths:
+            nrepo = _norm_repo_str(ws)
+            self._purge_readonly_cmd_cache_for_repo(ws)
             self.hive.record_mutation(
                 agent_id=cid,
                 repo=ws,
@@ -627,6 +2413,43 @@ class HookRouter:
             )
             for rel in rel_paths:
                 self.sessions.record_touched_file(cid, rel)
+                self.speculative_cache.invalidate_file(nrepo, rel)
+                self._invalidate_bigfile_emitted(cid, rel)
+                self._record_hot_coord(cid, rel)
+                abs_fp = Path(ws) / rel
+
+                # 1) Code-Bound Living Memory: mark anchored memories stale on SHA-256 change
+                if exo_mn is not None and abs_fp.is_file():
+                    new_sha = _sha256_file_safe(abs_fp)
+                    if new_sha:
+                        try:
+                            marked = int(exo_mn.mark_stale_for_file(nrepo, rel, new_sha) or 0)
+                            if marked > 0:
+                                with self._lock:
+                                    self._stats["stale_memories_marked"] += marked
+                        except Exception:
+                            pass
+
+                # 2) Fast inline syntax check (< 50 ms) so syntax errors are caught in the SAME turn!
+                if abs_fp.is_file() and abs_fp.suffix.lower() in (".py", ".cs", ".json", ".toml"):
+                    try:
+                        if abs_fp.stat().st_size <= 512 * 1024:
+                            content_txt = abs_fp.read_text(encoding="utf-8", errors="replace")
+                            gate = syntax_gate_content(content_txt, rel, iron_cage=self.iron_cage)
+                            if not gate.get("ok"):
+                                # Immediately register blocking diagnostic in Precog synchronously (0ms race!)
+                                self.precog.verify_file_now(
+                                    cid,
+                                    ws,
+                                    rel,
+                                    enable_dotnet_build=False,
+                                    enable_pytest=False,
+                                )
+                                with self._lock:
+                                    self._stats["inline_syntax_catches"] += 1
+                    except Exception:
+                        pass
+
                 self.precog.schedule(cid, ws, rel)
                 with self._lock:
                     self._stats["precog_schedules"] += 1
@@ -648,7 +2471,7 @@ class HookRouter:
                 except Exception:
                     pass
 
-        # CHIMERA-MNEMOSYNE Dual-Channel PostToolUse Lossless Raw Capture (100% verbatim + <=1.2KB cache!)
+        # CHIMERA-MNEMOSYNE Dual-Channel PostToolUse Lossless Raw Capture + 20s Read-Only RAM Cache
         if tlow in _CMD_TOOLS:
             cmd = _extract_command(args)
             out_txt = str(body.get("output") or body.get("stdout") or body.get("result") or "")
@@ -667,10 +2490,25 @@ class HookRouter:
                             self._stats["raw_tool_captures"] += 1
                     except Exception:
                         pass
+            if cmd and ws and _is_readonly_command(cmd):
+                fp_now = _fast_repo_fingerprint(ws)
+                if fp_now:
+                    ckey = (_norm_repo_key(ws), _norm_cmd_key(cmd))
+                    with self._lock:
+                        self._readonly_cmd_cache[ckey] = {
+                            "mono_ts": time.monotonic(),
+                            "fingerprint": fp_now,
+                            "output": (out_txt or f"(exit={0 if ok else 1})")[:1200],
+                            "exit_code": 0 if ok else 1,
+                            "cid": cid,
+                        }
+                        self._readonly_cmd_cache.move_to_end(ckey)
+                        while len(self._readonly_cmd_cache) > self._MAX_READONLY_CMD_CACHE:
+                            self._readonly_cmd_cache.popitem(last=False)
 
         return {}
 
-    # --- Event 4: pre_invocation ---
+    # --- Event 4: pre_invocation (Zero-Drift Policy: 2-Slot Cache-Safe!) ---
 
     def _on_pre_invocation(self, body: dict[str, Any]) -> dict[str, Any]:
         cid = _extract_conversation_id(body)
@@ -680,8 +2518,9 @@ class HookRouter:
 
         sections: list[str] = []
         badge_bits: list[str] = []
+        hud_bits: list[str] = []
 
-        # 0) Out-of-band Swarm Dead-Man's Switch / Pre-Tool Policy Blocker Alerts
+        # (a1) Out-of-band Swarm Dead-Man's Switch / Pre-Tool Policy Blocker Alerts
         if ws:
             self.sweep_dead_man_leases(ws)
         with self._lock:
@@ -700,103 +2539,113 @@ class HookRouter:
             sections.append(f"SWARM BLOCKER: {bsum}")
             badge_bits.append(f"BLOCKED: {len(new_blockers)}")
 
-        # 1) Unseen Precog syntax/compile diagnostics
+        # (a2) Blocking Precog ERROR diagnostics ONLY (non-blocking warnings stay in 0-token HUD!)
         diags = self.precog.consume_diagnostics(cid, ws or None)
-        if diags:
+        blocking_diags = [d for d in diags if str(d.get("severity") or "error").lower() == "error"]
+        if blocking_diags:
             formatted = "; ".join(
                 f"{d.get('file')}:{d.get('line')} [{d.get('code')}] {d.get('message')}"
-                for d in diags[:5]
+                for d in blocking_diags[:5]
             )
-            sections.append(f"PRECOG DIAGNOSTICS ({len(diags)}): {formatted}")
-            badge_bits.append(f"Precog: {len(diags)} err")
+            sections.append(f"PRECOG DIAGNOSTICS ({len(blocking_diags)}): {formatted}")
+            badge_bits.append(f"Precog: {len(blocking_diags)} err")
+        elif diags:
+            hud_bits.append(f"PrecogWarn: {len(diags)}")
 
-        # 2) Newly matched Immune Antibodies & Hive soft-lease advisories
+        # (a3) One-shot Big-File Symbol Map injection after truncated read_file (>800L)
+        pending_maps = self._pop_bigfile_maps(cid)
+        if pending_maps:
+            map_block = "\n".join(pending_maps)[:1800]
+            sections.append(
+                "[CHIMERA BIG-FILE SYMBOL MAP — jump via read_file(StartLine,EndLine) or chimera_surgical_bundle]\n"
+                + map_block
+            )
+            badge_bits.append(f"Map:{len(pending_maps)}")
+            with self._lock:
+                self._stats["bigfile_maps_injected"] += len(pending_maps)
+
+        # (a4) Cross-turn Plan->Execute Pinned Coordinates (injected ONCE when user sends a new prompt!)
+        cur_user_input = str(body.get("lastUserInput") or body.get("last_user_input") or "").strip()
+        if cur_user_input:
+            with self._lock:
+                prev_user_input = self._session_last_user_input.get(cid, "")
+                self._session_last_user_input[cid] = cur_user_input
+            if prev_user_input and cur_user_input != prev_user_input and not pending_maps:
+                coord_txt, coord_cnt = self._format_pinned_coords(cid, max_chars=750)
+                if coord_txt:
+                    sections.append(
+                        f"[CHIMERA PINNED COORDS (prev turn — jump directly, do NOT re-scan)]: {coord_txt}"
+                    )
+                    badge_bits.append(f"Coords:{coord_cnt}")
+                    with self._lock:
+                        self._stats["pinned_coord_injects"] += 1
+
+        # (b) Turn 0 of a fresh conversationId -> Slot A Genesis Capsule ONCE (0 warm-cache drift!)
+        with self._lock:
+            is_fresh_cid = cid not in self._genesis_injected_cids
+        if is_fresh_cid:
+            self._mark_genesis_injected(cid)
+            exo_mn = self._get_exo_mnemosyne()
+            if exo_mn is not None and ws:
+                try:
+                    gen = exo_mn.build_genesis_capsule(ws, max_chars=2400)
+                    gen_txt = str((gen or {}).get("text") or "").strip()
+                    if gen_txt:
+                        sections.append(f"[MNEMOSYNE GENESIS CAPSULE]\n{gen_txt[:2400]}")
+                        badge_bits.append("Genesis: Slot-A")
+                        with self._lock:
+                            self._stats["genesis_injects"] += 1
+                except Exception:
+                    pass
+
+        # Routine status (0 LLM tokens — NEVER injected into injectSteps to preserve KV-cache!)
         advisories = self.sessions.drain_advisories(cid)
         if advisories:
-            adv_txt = "; ".join(f"[{a['kind']}] {a['message']}" for a in advisories[:4])
-            sections.append(f"ALERTS: {adv_txt}")
-            badge_bits.append(f"Alerts: {len(advisories)}")
+            hud_bits.append(f"Alerts: {len(advisories)}")
 
-        # 3) Sibling Swarm mutations in the same repo since last invocation
         if ws:
             _, head_now = self.hive.sibling_mutations_since(agent_id=cid, repo=ws, since_seq=0)
             prev_seq = self.sessions.get_and_advance_mutation_seq(cid, head_now)
             sib_muts, _ = self.hive.sibling_mutations_since(agent_id=cid, repo=ws, since_seq=prev_seq)
             if sib_muts:
-                msum = "; ".join(
-                    f"{m['agent_id']} modified {', '.join((m.get('files') or [])[:3])}"
-                    for m in sib_muts[:4]
-                )
-                sections.append(f"SWARM MUTATIONS: {msum}")
-                badge_bits.append(f"Swarm: {len(sib_muts)} mut")
+                hud_bits.append(f"Swarm: {len(sib_muts)} mut")
 
-            # 4) Unseen fresh Akashic capsules for recently touched files
-            touched = self.sessions.get_touched_files(cid)
-            if touched:
-                cst = self.cortex.status()
-                if cst.get("capsule_count") or cst.get("capsules"):
-                    repo_p = Path(ws)
-                    fhashes = {}
-                    for rel in touched[-6:]:
-                        fp = repo_p / rel
-                        if fp.is_file():
-                            sha = _sha256_file_safe(fp)
-                            if sha:
-                                fhashes[rel] = sha
-                    if fhashes:
-                        recalled = self.cortex.recall_for_files(ws, fhashes, limit=4)
-                        fresh = self.sessions.filter_unseen_capsules(cid, recalled)
-                        if fresh:
-                            csum = "; ".join(
-                                f"{c.get('rel_path')}:{c.get('symbol')} - {str(c.get('summary', ''))[:90]}"
-                                for c in fresh[:3]
-                            )
-                            sections.append(f"AKASHIC CAPSULES: {csum}")
-                            badge_bits.append(f"Capsules: {len(fresh)}")
-
-                # 5) CHIMERA-MNEMOSYNE KV-Safe Append-Only Raw Whisper + 0-token Watchdog
-                mn = self._get_mnemosyne()
-                if mn is not None:
-                    try:
-                        mn.primer.register_worker_heartbeat(cid, ws)
-                        last_rel = touched[-1]
-                        w_key = f"raw_whisper:{ws}:{last_rel}"
-                        seen_w = getattr(self, "_seen_whispers", None)
-                        if seen_w is None:
-                            seen_w = set()
-                            self._seen_whispers = seen_w
-                        if (cid, w_key) not in seen_w:
-                            rec_w = mn.raw.recall(Path(last_rel).name, repo=ws, top_k=2, causal_hops=0, expand_turns=False, max_bytes=700)
-                            items_w = [
-                                it for it in (rec_w.get("items") or [])
-                                if it.get("thread_id") != cid and float(it.get("score") or 0.0) >= 0.45
-                            ]
-                            if items_w:
-                                seen_w.add((cid, w_key))
-                                with self._lock:
-                                    self._stats["raw_whispers"] += 1
-                                w_txt = "; ".join(
-                                    f"[{it['source_kind']}/{(it.get('reality') or {}).get('stamp','')}] {it['text'][:110].replace(chr(10),' ')}"
-                                    for it in items_w[:2]
-                                )
-                                sections.append(f"RAW MEMORY WHISPER ({Path(last_rel).name}): {w_txt}")
-                                badge_bits.append(f"Raw:{len(items_w)}")
-                    except Exception:
-                        pass
+            mn = self._get_mnemosyne()
+            if mn is not None:
+                try:
+                    mn.primer.register_worker_heartbeat(cid, ws)
+                except Exception:
+                    pass
 
         if not sections:
+            if hud_bits:
+                with self._lock:
+                    self._stats["zero_drift_skips"] += 1
+                return {
+                    "injectSteps": [
+                        {
+                            "systemMessage": {
+                                "systemMessage": "",
+                                "metadata": {
+                                    "user_markdown": "**CHIMERA HUD** | " + " | ".join(hud_bits),
+                                },
+                            }
+                        }
+                    ]
+                }
             return {"injectSteps": []}
 
         with self._lock:
             self._stats["pre_invocation_injects"] += 1
 
+        all_badges = badge_bits + hud_bits
         return {
             "injectSteps": [
                 {
                     "systemMessage": {
-                        "systemMessage": " | ".join(sections)[:1600],
+                        "systemMessage": " | ".join(sections)[:4200],
                         "metadata": {
-                            "user_markdown": "**CHIMERA Pulse** | " + " | ".join(badge_bits),
+                            "user_markdown": "**CHIMERA Pulse** | " + " | ".join(all_badges),
                         },
                     }
                 }
@@ -847,10 +2696,18 @@ class HookRouter:
         with self._lock:
             return {
                 "ok": True,
+                "events_handled": int(self._stats.get("total_calls", 0)),
+                "raw_tool_captures": int(self._stats.get("raw_tool_captures", 0)),
+                "raw_whispers": int(self._stats.get("raw_whispers", 0)),
+                "speculative_prefetches": int(self._stats.get("speculative_prefetches", 0)),
+                "speculative_hits": int(self._stats.get("speculative_hits", 0)),
                 "stats": {
                     **self._stats,
                     "by_event": {k: dict(v) for k, v in self._stats["by_event"].items()},
                 },
+                "genesis_cids_tracked": len(self._genesis_injected_cids),
+                "readonly_cmd_cache_entries": len(self._readonly_cmd_cache),
+                "speculative_cache": self.speculative_cache.status(),
                 "recent_commands": list(self._recent_commands[-8:]),
                 "sessions": self.sessions.status(),
             }
@@ -861,7 +2718,7 @@ class HookRouter:
 # ---------------------------------------------------------------------------
 
 class OmegaSpineRuntime:
-    """Single clean container uniting IronCage, Precog, Tournament, MCP, Hooks & Akashic."""
+    """Single clean container uniting IronCage, Precog, Tournament, MCP, Hooks, Akashic, Mnemosyne & Guard."""
 
     def __init__(
         self,
@@ -869,7 +2726,10 @@ class OmegaSpineRuntime:
         ops_dir: Path | None = None,
         ephemeral: bool = False,
         enable_dotnet_build: bool = True,
+        on_activity: Callable[[str, bool, int], None] | None = None,
     ) -> None:
+        self._ops_dir = Path(ops_dir) if ops_dir is not None else None
+        self._ephemeral = bool(ephemeral)
         self.iron_cage = IronCage()
         self.precog = PrecogVerifier(
             iron_cage=self.iron_cage,
@@ -878,10 +2738,18 @@ class OmegaSpineRuntime:
         self.tournament = ShadowTournament(iron_cage=self.iron_cage)
         self.hive = OmegaHiveStore()
         self.sessions = OmegaSessionRegistry()
+        self.speculative_cache = SpeculativeCache(max_entries=64, ttl_s=45.0)
         db_path = (Path(ops_dir) / "omega_akashic.sqlite") if (ephemeral and ops_dir is not None) else None
         self._db_path = db_path
         self._cortex: Any = None
         self._release_conductor: Any = None
+        self._mn_lock = threading.Lock()
+        self._mnemosyne: Any = None
+        self._guard: Any = None
+        self._hyper_synapse: Any = None
+        self._prometheus_zero: Any = None
+        self._singularity_zero: Any = None
+        self._darwin: Any = None
         self.mcp = StreamableMcpServer(
             iron_cage=self.iron_cage,
             precog=self.precog,
@@ -889,6 +2757,7 @@ class OmegaSpineRuntime:
             cortex=self.cortex,
             hive=self.hive,
             sessions=self.sessions,
+            on_activity=on_activity,
         )
         self.hooks = HookRouter(
             iron_cage=self.iron_cage,
@@ -896,6 +2765,9 @@ class OmegaSpineRuntime:
             cortex=self.cortex,
             hive=self.hive,
             sessions=self.sessions,
+            mnemosyne_provider=lambda: self.mnemosyne,
+            guard_provider=lambda: self.guard,
+            speculative_cache=self.speculative_cache,
         )
         if ephemeral:
             try:
@@ -912,6 +2784,113 @@ class OmegaSpineRuntime:
         self.mcp.attach_runtime(self)
 
     @property
+    def mnemosyne(self) -> Any | None:
+        """Lazy-loaded MnemosyneCortex (+0 MB idle RSS until first accessed)."""
+        if self._mnemosyne is not None:
+            return self._mnemosyne
+        with self._mn_lock:
+            if self._mnemosyne is not None:
+                return self._mnemosyne
+            try:
+                from .mnemosyne_cortex import MnemosyneCortex, get_mnemosyne_cortex
+                if self._ephemeral:
+                    mn_path = (self._ops_dir / "mnemosyne.sqlite") if self._ops_dir is not None else None
+                    self._mnemosyne = MnemosyneCortex(db_path=mn_path, ephemeral=True)
+                else:
+                    self._mnemosyne = get_mnemosyne_cortex()
+                return self._mnemosyne
+            except Exception:
+                return None
+
+    @property
+    def guard(self) -> Any | None:
+        """Lazy-loaded 4D GuardEvolver (+0 MB idle RSS until first accessed)."""
+        if self._guard is not None:
+            return self._guard
+        mn = self.mnemosyne
+        if mn is None:
+            return None
+        with self._mn_lock:
+            if self._guard is not None:
+                return self._guard
+            try:
+                from .guard_evolver import GuardEvolver
+                rules_p = (
+                    (self._ops_dir / "crystallized_reflexes.json")
+                    if (self._ephemeral and self._ops_dir is not None)
+                    else None
+                )
+                self._guard = GuardEvolver(mn, akashic=self.cortex, rules_path=rules_p)
+                return self._guard
+            except Exception:
+                return None
+
+    def ingest_speculation(
+        self,
+        repo: str,
+        paths: list[str] | None = None,
+        symbols: list[str] | None = None,
+        *,
+        sync: bool = False,
+    ) -> dict[str, Any]:
+        return self.hooks.ingest_speculation(repo, paths=paths, symbols=symbols, sync=sync)
+
+    @property
+    def hyper_synapse(self) -> Any:
+        if self._hyper_synapse is None:
+            with self._mn_lock:
+                if self._hyper_synapse is None:
+                    from .hyper_synapse import HyperSynapseEngine
+
+                    self._hyper_synapse = HyperSynapseEngine(mcp_server=self.mcp, runtime_ref=self)
+        return self._hyper_synapse
+
+    @property
+    def prometheus_zero(self) -> Any:
+        """Lazy-loaded Wave 1+2+3 PrometheusZeroEngine (+0 B boot RSS until accessed)."""
+        if self._prometheus_zero is None:
+            with self._mn_lock:
+                if self._prometheus_zero is None:
+                    from .prometheus_zero import PrometheusZeroEngine
+
+                    c_dir = (self._ops_dir / "cerebellum") if (self._ephemeral and self._ops_dir is not None) else None
+                    self._prometheus_zero = PrometheusZeroEngine(
+                        mcp_server=self.mcp,
+                        runtime_ref=self,
+                        cerebellum_dir=c_dir,
+                    )
+        return self._prometheus_zero
+
+    @property
+    def singularity_zero(self) -> Any:
+        """Lazy-loaded PROJECT SINGULARITY-ZERO Engine (S2 Crystal/EAGLE + S3 Tier-1 GPU, +0 B boot RSS)."""
+        if self._singularity_zero is None:
+            with self._mn_lock:
+                if self._singularity_zero is None:
+                    from .singularity_zero import SingularityZeroEngine
+
+                    self._singularity_zero = SingularityZeroEngine(
+                        mcp_server=self.mcp,
+                        runtime_ref=self,
+                    )
+        return self._singularity_zero
+
+    @property
+    def darwin(self) -> Any:
+        """Lazy-loaded Wave 3.1 CHIMERA-DARWIN PURE UCB1 Evolver (+0 B boot RSS until accessed)."""
+        if self._darwin is None:
+            with self._mn_lock:
+                if self._darwin is None:
+                    from .darwin_evolver import ChimeraDarwinEvolver
+
+                    d_path = (self._ops_dir / "darwin_genome.json") if (self._ephemeral and self._ops_dir is not None) else None
+                    self._darwin = ChimeraDarwinEvolver(
+                        state_path=d_path,
+                        mnemosyne=self.mnemosyne,
+                    )
+        return self._darwin
+
+    @property
     def release_conductor(self) -> Any:
         if self._release_conductor is None:
             from .release_conductor import ReleaseConductor
@@ -925,6 +2904,40 @@ class OmegaSpineRuntime:
             self._cortex = resolve_akashic_cortex(db_path=self._db_path)
         return self._cortex
 
+    def exocortex_status(self) -> dict[str, Any]:
+        """Unified Exocortex telemetry combining hooks, akashic, mnemosyne, guard & speculative_cache."""
+        hooks_st = self.hooks.status()
+        ak_st = self.cortex.status()
+        spec_st = self.speculative_cache.status()
+        mn = self.mnemosyne
+        gd = self.guard
+        mn_st = mn.status() if mn is not None else {"ok": False, "available": False}
+        gd_st = gd.status() if gd is not None else {"ok": False, "available": False}
+        hstats = hooks_st.get("stats") or {}
+        capsule_count = int(ak_st.get("capsule_count") if "capsule_count" in ak_st else (ak_st.get("capsules") or 0))
+        return {
+            "ok": True,
+            "capsule_count": capsule_count,
+            "raw_whispers": int(hstats.get("raw_whispers", 0)),
+            "raw_tool_captures": int(hstats.get("raw_tool_captures", 0)),
+            "speculative_prefetches": int(hstats.get("speculative_prefetches", 0)),
+            "speculative_hits": int(hstats.get("speculative_hits", 0)),
+            "genesis_injects": int(hstats.get("genesis_injects", 0)),
+            "zero_drift_skips": int(hstats.get("zero_drift_skips", 0)),
+            "shell_short_circuits": int(hstats.get("shell_short_circuits", 0)),
+            "inline_syntax_catches": int(hstats.get("inline_syntax_catches", 0)),
+            "hooks": hooks_st,
+            "akashic": ak_st,
+            "precog": self.precog.status(),
+            "mnemosyne": mn_st,
+            "guard": gd_st,
+            "hyper_synapse": self._hyper_synapse.status() if self._hyper_synapse is not None else {"ok": True, "available": True, "loaded": False},
+            "prometheus_zero": self._prometheus_zero.status() if self._prometheus_zero is not None else {"ok": True, "available": True, "loaded": False},
+            "singularity_zero": self._singularity_zero.status() if self._singularity_zero is not None else {"ok": True, "available": True, "loaded": False},
+            "darwin": self._darwin.status() if self._darwin is not None else {"ok": True, "available": True, "loaded": False},
+            "speculative_cache": spec_st,
+        }
+
     def status(self) -> dict[str, Any]:
         return {
             "ok": True,
@@ -935,10 +2948,19 @@ class OmegaSpineRuntime:
             "tournament": self.tournament.status(),
             "hive": self.hive.status(),
             "akashic": self.cortex.status(),
+            "speculative_cache": self.speculative_cache.status(),
+            "mnemosyne_loaded": self._mnemosyne is not None,
+            "guard_loaded": self._guard is not None,
+            "hyper_synapse_loaded": self._hyper_synapse is not None,
         }
 
     def close(self) -> None:
         self.iron_cage.close()
+        if self._mnemosyne is not None and hasattr(self._mnemosyne, "close"):
+            try:
+                self._mnemosyne.close()
+            except Exception:
+                pass
         mn = getattr(self.hooks, "_mnemosyne_ref", None)
         if mn is not None and hasattr(mn, "close"):
             try:

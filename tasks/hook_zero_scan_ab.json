@@ -1,0 +1,41 @@
+{
+  "schema": "chimera.hook_zero_scan.ab.v1",
+  "ts": 1795912824.862,
+  "before_powershell_select_string": {
+    "cmd1_ms": 570.55,
+    "cmd2_ms": 349.88,
+    "total_ms": 920.43,
+    "cmd1_matches": 15,
+    "cmd2_matches": 2
+  },
+  "after_live_hook_engine": {
+    "session_start_ms": 70.78,
+    "has_inline_mcp_sig": true,
+    "has_big_file_radar": true,
+    "pre_hijack_cmd1_ms": 275.77,
+    "pre_hijack_cmd1_rewritten": true,
+    "pre_hijack_cmd1_header": "Write-Output '[CHIMERA IN-RAM SEARCH: 11 matches (showing 11) in 275 files, 260.13ms | TIP: use read_file(StartLine,EndLine) or chimera_surgical_bundle]",
+    "pre_hijack_cmd2_ms": 19.26,
+    "pre_hijack_cmd2_rewritten": true,
+    "pre_hijack_cmd2_header": "Write-Output '[CHIMERA IN-RAM SEARCH: 1 matches (showing 1) in 2 files, 5.88ms | TIP: use read_file(StartLine,EndLine) or chimera_surgical_bundle]",
+    "pre_hijack_total_ms": 295.03,
+    "speedup_vs_ps_select_string": 3.12,
+    "post_read_4_big_files_ms": [
+      29.87,
+      30.69,
+      24.81,
+      24.16
+    ],
+    "pre_invocation_bigfile_map_ms": 12.99,
+    "bigfile_map_injected": true,
+    "bigfile_map_chars": 1897,
+    "same_turn_zero_drift_ok": true,
+    "turn2_pinned_coords_ms": 13.0,
+    "turn2_pinned_coords_injected": true,
+    "single_call_xray_batch_5op_ms": 23.87,
+    "xray_batch_ok": false,
+    "xray_batch_ok_count": 0,
+    "mcp_surgical_bundle_ms": 94.29,
+    "mcp_surgical_bundle_ok": true
+  }
+}
