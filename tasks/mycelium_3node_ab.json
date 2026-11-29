@@ -1,0 +1,90 @@
+{
+  "schema": "chimera.mycelium_3node.ab.v1",
+  "ts": 1795916471.749,
+  "before_direct_tailscale_derp": {
+    "target": "http://100.87.148.30:9780 (via DERP sin)",
+    "samples_ms": [
+      214.57,
+      196.29,
+      214.22
+    ],
+    "median_ms": 214.22
+  },
+  "after_phantom_triangle": {
+    "win_to_home_route": "phantom_triangle_via:svhome",
+    "win_to_home_samples_ms": [
+      1730.44,
+      53.08,
+      75.95
+    ],
+    "win_to_home_median_ms": 75.95,
+    "speedup_vs_derp": 2.82,
+    "win_reachable": "2/2",
+    "svhome_reachable": "2/2",
+    "home_reachable": "2/2",
+    "svhome_to_home_rtt_ms": 34.12,
+    "svhome_to_win_rtt_ms": 39.84,
+    "home_to_win_route": "phantom_triangle_via:svhome",
+    "home_to_win_rtt_ms": 62.31
+  },
+  "solar_shift_live": {
+    "heavy_test_selected": "DaoChienThang",
+    "heavy_test_reason": "solar_shift_offload_to_DaoChienThang",
+    "cold_archive_selected": "DaoChienThang",
+    "plan_ms": 25.78
+  },
+  "akashic_teleport_live": {
+    "win_to_home_ok": true,
+    "win_to_home_route": "phantom_triangle_via:svhome",
+    "win_to_home_ms": 78.1,
+    "home_to_win_ok": true,
+    "home_to_win_route": "phantom_triangle_via:svhome",
+    "home_to_win_ms": 60.66,
+    "home_inbox_sources": [
+      "win-desktop"
+    ],
+    "win_inbox_sources": [
+      "DaoChienThang"
+    ]
+  },
+  "cold_vault_live": {
+    "ok": true,
+    "vault_dir": "F:\\ChimeraColdVault",
+    "snapshot_file": "F:\\ChimeraColdVault\\chimera_vault_DaoChienThang_mycelium_3node_live_20261129_084110.zip",
+    "bytes": 31210,
+    "sha256": "f2f57dec1e452112ee16606b667a7fbbdd4a63d62c39cca52fd8170957823a2f",
+    "packed_files": [
+      "chimera.spore",
+      "antibodies.json",
+      "playbooks.json",
+      "teleport_inbox.json",
+      "noosphere_vitals.json",
+      "topology.json"
+    ],
+    "pruned_old": 0,
+    "vault_free_gb": 340.32
+  },
+  "nodes_live": {
+    "win_desktop": {
+      "pid": 19400,
+      "ram_mb": 45.39,
+      "micronucleus_ready": true
+    },
+    "svhome": {
+      "pid": 455316,
+      "ram_mb": 52.98,
+      "micronucleus_ready": true
+    },
+    "DaoChienThang": {
+      "pid": 15544,
+      "ram_mb": 42.54,
+      "micronucleus_ready": true
+    }
+  },
+  "parity_3node": {
+    "svhome_dev_mismatches": 0,
+    "svhome_rel_mismatches": 0,
+    "home_dev_mismatches": 0,
+    "zero_drift_3nodes": true
+  }
+}

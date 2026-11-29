@@ -591,3 +591,18 @@ Các lệnh dưới nhóm `chimera-tp aether` hoạt động theo yêu cầu tr�
    - **Windows:** binary Rust thuần `std` (`native/chimera_core/src/bin/chimera_spine.rs` → `chimera_spine.exe`, `0` crate ngoài).
    - **Linux `svhome`:** binary C11 POSIX thuần (`native/chimera_core/c_linux/chimera_spine.c` → `chimera_spine`, biên dịch `gcc -O2 -pthread`).
    - Phục vụ trực tiếp đường nóng (`/healthz`, `/.well-known/chimera.json`, `/v1/nixl/hormones`, `/v1/peer/telemetry`, `/v1/ghost/get|put`) ở mức **`~2–8 MiB` RSS** (`0 B` Python lúc nghỉ), tự đánh thức Ephemeral Python Organ khi có route phức tạp rồi giải phóng về **`0 B`** sau khi rảnh; kết nối mạch kín KV-safe với `Tquota` (`/api/prometheus/symbiont`).
+
+
+---
+
+## Phần XXX — `CHIMERA-MYCELIUM` (Hệ Sinh Thái Đa Máy 3 Bán Cầu `win-desktop ⇄ svhome Hub ⇄ DaoChienThang` & Công Tắc Chủ Quyền `federated | island | spore_only` — Triển Khai 2026-11-29)
+
+*Mở rộng CHIMERA-TP từ cặp 2 máy lên mạng lưới N-node hình tam giác qua thân não 24/7 `svhome` (`chimera_tp/platform/mycelium_mesh.py`, pure stdlib, lazy-loaded `0 B` boot RSS), đồng thời bảo toàn tuyệt đối quyền độc lập cho người dùng không muốn chia sẻ hạ tầng:*
+
+1. **Công Tắc Chủ Quyền 3 Chế Độ (`~/.chimera/topology.json` — `chimera-tp topology mode --mode <...>`):**
+   - **`island` (Mặc định Zero-Trust cho máy mới):** Khóa chặt `127.0.0.1`, chặn `100%` inbound/outbound mesh & spore pull; tiến hóa nội sinh 100% cục bộ (`Zero-Scan Hooks`, `Akashic`, `Axioms`, `Friston`, `Egress :9781`).
+   - **`spore_only` (Độc Lập Mạng + Bào Tử 1 Chiều):** Vẫn khóa chặt `127.0.0.1` và chặn mọi đẩy dữ liệu ra ngoài, chỉ cho phép `GET /v1/topology/spore/download` kéo 1 chiều tệp `chimera.spore` (~27 KB đã tẩy sạch PII/secret bởi `QuarantineGuard`).
+   - **`federated` (Tam Giác Dùng Chung Xác Thực `peer.secret`):** Mở liên kết giữa `win-desktop` (Workstation ban ngày), `svhome` (Hub 24/7 ở LAN `192.168.1.2`), và `DaoChienThang` (`192.168.1.7` / `100.87.148.30`, Ryzen 5 3600 12T + kho lạnh `F:\ChimeraColdVault` `340 GB`) với xác thực constant-time `X-Chimera-Peer-Auth` và chống SSRF.
+2. **`PHANTOM-TRIANGLE` Relay (`POST /v1/topology/relay`):** Nhảy cóc `win-desktop → PHANTOM-5MS (5.7 ms) → svhome Hub → LAN (2.8 ms) → DaoChienThang`, vượt qua đường vòng Tailscale DERP Singapore (`~103 ms`).
+3. **`SOLAR-SHIFT` Scheduler (`GET /v1/topology/solar-plan`):** Tự động điều phối tác vụ nặng theo giờ/trạng thái người dùng và cầu chì Law 3 (`svhome` RAM headroom), ưu tiên 12 luồng Ryzen trên `DaoChienThang` vào ban ngày và dùng chung `Tquota` của `svhome` qua LAN vào ban đêm.
+4. **`AKASHIC-TELEPORT` & `COLD-VAULT` (`/v1/topology/teleport/*`, `/v1/topology/cold-vault/snapshot`):** Đồng bộ liền mạch kháng thể + tiên đề đã tẩy sạch secret giữa máy công ty ⇄ nhà `< 1s`, và lưu trữ nén có kiểm SHA-256 trên `F:\ChimeraColdVault` (tự động xoay vòng giữ 14 bản, tuyệt đối không đóng gói `peer.secret`).

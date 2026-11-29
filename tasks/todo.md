@@ -599,3 +599,66 @@
 | Reading 4 Giant JS Files (`15,594` lines total) | `7` serial `Read` slices + `2` PS greps (`1m 54s` / `5` LLM turns) | **One-Shot `[CHIMERA BIG-FILE SYMBOL MAP]` (`1,897 B` in `12.99 ms`) + `0`-drift same turn** | **Eliminates re-reads & greps** |
 | Turn 2 Approval (`"Đồng ý triển khai"`) | Re-reads all 4 files (`1m 54s`) before first edit | **Auto `[CHIMERA PINNED COORDS]` in `13.00 ms` → direct edit on Turn 1** | **Zero Plan→Execute amnesia** |
 | Live MCP `chimera_surgical_bundle` (`GeminiSideQueryDedupeCache`) | Unused (`0` calls) | **`94.29 ms` (`ok=true`)** via `http://127.0.0.1:9780/mcp` | **1-shot 2-hop symbol teleport** |
+
+
+---
+
+# CHIMERA-MYCELIUM — 3-Node Sovereign Mesh (`win-desktop ⇄ svhome Hub ⇄ DaoChienThang`) & Dual-Mode Switch (`federated | island | spore_only`, 2026-11-29)
+
+## Checklist
+- [x] **Core Engine (`chimera_tp/platform/mycelium_mesh.py`, pure stdlib, lazy-loaded `0 B` boot RSS)**:
+  - 3 explicit sovereignty modes persisted in `~/.chimera/topology.json` (`0o600`): **`island`** (Zero-Trust loopback default blocking 100% mesh/spore), **`spore_only`** (loopback + one-way PII-scrubbed `chimera.spore` pull only), **`federated`** (authenticated multi-node hub-and-spoke mesh with constant-time `X-Chimera-Peer-Auth` + anti-SSRF path whitelist)
+  - `PHANTOM-TRIANGLE` single-hop relay (`win-desktop ↔ svhome Hub ↔ DaoChienThang LAN 192.168.1.7`), `SOLAR-SHIFT` day/night compute placement scheduler, `AKASHIC-TELEPORT` SHA-256 cognitive continuity handoff, `SPORE-PULL` one-way read-only DNA updater, and `COLD-VAULT` rolling SHA-256 archival snapshots (`max_keep=14`, zero secrets)
+- [x] **Substrate, Dashboard Auth, CLI & Docs Wiring (`substrate.py`, `dashboard.py`, `cli.py`, `docs/MOONSHOT_VAULT.md`)**:
+  - Mounted `/v1/topology/*` GET & POST routes with loopback-only operator mutation locks + case-insensitive `hdr_ci` peer auth; preserved `X-Chimera-Peer-Auth` on `/v1/topology/` in `dashboard.py`; added `chimera-tp topology <status|mode|register-peer|remove-peer|probe|solar|teleport|spore-pull|cold-vault>` CLI
+- [x] **Full 3-Node Provisioning (`win-desktop` + `svhome` + `DaoChienThang` `100.87.148.30`)**:
+  - Provisioned `bin/chimera-hook.exe`, `~/.chimera/bin/chimera_spine.exe`, shared `peer.secret`, hatched latest `chimera.spore`, installed Zero-Scan Hooks + deduped MCP (`33/33`, `0` errors) on `DaoChienThang`, configured private Windows Firewall rule `Chimera-Mycelium-Private-9780` (`192.168.1.2, 100.64.0.0/10` only), initialized `F:\ChimeraColdVault` (`340.32 GB` free), and registered `svhome` reverse PHANTOM `:9790 → win-desktop`
+- [x] **3-Node Cross-OS Tests, Live Bidirectional E2E (`tasks/mycelium_3node_ab.json`) & 0-Drift Sync**:
+  - **`21/21 PASS` across all 3 physical machines** (`7/7` `win-desktop` + `7/7` `svhome` + `7/7` `DaoChienThang`), **`zero_drift_3nodes: true` (`0` mismatches)** across `win-desktop`, `svhome` DEV, `svhome` live release `peer_scope_bc6f6200c001bd99`, and `DaoChienThang`
+
+## Review — Measured Live 3-Node Results (CHIMERA-MYCELIUM, 2026-11-29)
+| Capability / Metric | BEFORE (Baseline) | AFTER (`CHIMERA-MYCELIUM` Live 3-Node) | Delta |
+|---|---:|---:|---|
+| `win-desktop → DaoChienThang` Latency | `214.22 ms` median (Tailscale DERP `sin`) | **`75.95 ms` median (`53.08 ms` warm)** via `PHANTOM-TRIANGLE` (`svhome` Hub) | **`2.82×` median · `4.04×` warm** |
+| 3-Node Mesh Reachability (`win` / `svhome` / `home`) | Isolated 1-to-1 pair (`DaoChienThang` unreachable) | **`2/2` Win · `2/2` `svhome` (`34.1`/`39.8 ms`) · `2/2` `DaoChienThang` (`62.3 ms`)** | **100% bidirectional 6/6 triangle** |
+| `SOLAR-SHIFT` Placement (`heavy_test` / `cold_archive`) | Everything stuck on `win-desktop` (`82%` Commit) | **Auto-selects `DaoChienThang` (12T Ryzen & `F:\` 340 GB) in `25.78 ms`** | **Day/Night compute & vault offload** |
+| `AKASHIC-TELEPORT` 2-Way Continuity | Manual re-scan between work & home | **`win → home` `78.10 ms` · `home → win` `60.66 ms` (`ok=true`, SHA-256 verified)** | **`< 0.1s` Work ⇄ Home brain sync** |
+| `COLD-VAULT` Archival Snapshot (`F:\ChimeraColdVault`) | No off-server cold vault (`svhome` disk `71%`) | **`31,210 B` zip (`6` non-secret files, `0` `peer.secret`, `340.32 GB` free)** | **Automated off-server SHA-256 vault** |
+| Sovereignty Isolation (`island` / `spore_only`) | Hardcoded peer assumptions | **`island` blocks 100% mesh/spore (`403`); `spore_only` 1-way DNA pull verified** | **Zero-Trust opt-out for any user** |
+| 3-Node Live Daemon RAM (`< 80 MiB` Law 7) & Parity | `DaoChienThang` missing hooks & binaries | **Win `45.39 MiB` · `svhome` `52.98 MiB` · `DaoChienThang` `42.54 MiB` (`micronucleusReady=true` × 3 · `0` drift)** | **All 3 nodes Law 7 PASS & 0-drift** |
+
+
+---
+
+## 2026-11-29 — CHIMERA-NCM Wave 1–3 Evolution (Next-Concept Modeling Substrate)
+
+### Architecture & Delivered Modules (`chimera_tp/platform/ncm/` — 9 modules, 3,488 LOC)
+- [x] `chimera_tp/platform/ncm/__init__.py` — Lazy public exports (`0` NCM modules imported at boot)
+- [x] `chimera_tp/platform/ncm/pyramid_context.py` — **Wave 1A:** 5-level (`L0..L4`) Recursive Pyramid Context Engine with SHA-256 bit-exact lossless `L4` zoom
+- [x] `chimera_tp/platform/ncm/concept_precog.py` — **Wave 1B:** 3-stage Zero-LLM Concept Pre-Cog Speculator (Coarse Domain -> Mid Symbol/File -> Fine Warm Cache)
+- [x] `chimera_tp/platform/ncm/vsa_rvq.py` — **Wave 2A:** 3-level Residual Vector Quantization over 10,000-D VSA (`1,280 B -> 6 B`, `213.33x` compression) + Multi-Scale Friston Surprise
+- [x] `chimera_tp/platform/ncm/concept_wire.py` — **Wave 2B:** Unequal Error Protection (`UEP`) + `RLNC` Concept Wire (`64 B` `L0` progressive gist + bit-exact `L2` recovery at `30%–40%` packet loss)
+- [x] `chimera_tp/platform/ncm/macro_swarm.py` — **Wave 3A:** 3-phase Macro-NCM Swarm Orchestrator with deterministic AST/signature Oracle drift detection (`requires_human_approval=True`)
+- [x] `chimera_tp/platform/ncm/adaptive_ncm.py` — **Wave 3B:** Galileo Adaptive Early-Exit + Micro-Backtracking engine (`160` paired A/B samples)
+- [x] `chimera_tp/platform/ncm/ncm_artillery.py` — **Wave 3C:** Concept Distiller + Speculative Draft + Minimum Bayes Risk (`MBR`) consensus selector + Law 3 `svhome` hard fuse
+- [x] `chimera_tp/platform/ncm/engine.py` — `ChimeraNcmEngine` facade (`threading.RLock()` re-entrant lazy initialization across all 7 subsystems + unified `dispatch()`)
+- [x] Substrate & Client wiring: `21` NCM HTTP routes on `chimera_tp.platform.substrate` (`GET /v1/ncm/status`, `POST /v1/ncm/dispatch`, etc.), `ncm` cartridge (`19` total cartridges in `/.well-known/chimera.json`), and `3` NCM methods on `chimera_tp.platform.client`
+- [x] `tests/test_ncm_evolution.py` — 10 end-to-end tests covering Law 1 zero-boot RSS, Waves 1–3, HTTP/client substrate integration, and `test_lazy_property_reentrancy_no_deadlock`
+
+### Verification & BEFORE vs AFTER Evidence (`tasks/ncm_after_verification.json`)
+- **Tests:** `pytest -q tests/test_ncm_evolution.py tests/test_bios_boot.py tests/test_prometheus_phase2.py tests/test_probe.py` -> **all passed (exit code `0`)**
+- **Re-entrancy Deadlock Fix Verified (`chimera_tp/platform/ncm/engine.py`):** Replaced `threading.Lock()` with `threading.RLock()` so accessing `precog` before `pyramid` never deadlocks; verified in `test_lazy_property_reentrancy_no_deadlock` AND live against `http://127.0.0.1:9780/v1/ncm/dispatch` (`200 OK`, `top_files[0] = chimera_tp/platform/ncm/adaptive_ncm.py`).
+- **RSS / Lazy-Load Budget (Law 1 — `< 80 MiB` Invariant, 5-run cold medians):**
+  - `chimera_tp` cold import: `23.69 MiB` WS (`ncm_loaded = 0`, `import_ms = 1.26 ms`)
+  - `chimera_tp.platform.substrate` cold import: `31.02 MiB` WS (`ncm_loaded = 0`)
+  - `chimera_tp.omega_spine.streamable_mcp` cold import: `28.33 MiB` WS (`ncm_loaded = 0`)
+  - All 7 NCM subsystems loaded (`__ncm_all7__`): `35.19 MiB` WS (`+4.17 MiB` vs substrate, zero heavy ML deps)
+  - Live `chimera-tp` daemon on `http://127.0.0.1:9780`: `50.34 MiB` WS (`has_ncm = true`, `19` cartridges, `ncm_boot_status = "lazy_ready"`)
+- **Measured Gains (BEFORE vs AFTER):**
+  - **Wave 1A — Recursive Pyramid Context (20 real files, `516,717 B` / `129,171` est. tokens):** `L0 = 1,852` tokens (**`-98.57%`**), `L0+L1 = 7,314` tokens (**`-94.34%`**), build time `185.21 ms`, `L4` SHA-256 bit-exact lossless = `true`
+  - **Wave 1B — Concept Pre-Cog Speculation:** Coarse domain hit `0% -> 100.0%` (`3/3`), Mid file hit `0% -> 66.7%` (`2/3`), avg speculate `26.21 ms`
+  - **Wave 2A — VSA-RVQ Compression:** `1,280 B -> 6 B` (**`213.33x` compression**), codebook RAM `39,040 B` (`38.1 KiB`, `< 512 KiB` budget), multi-scale Friston surprise (`L0=0.7959`, `L1=0.6701`, `L2=0.6031` on novel domain shift)
+  - **Wave 2B — Concept Wire (`UEP + RLNC`) under `30%` and `40%` packet loss:** `L0` first-gist arrives in `5.3 ms` vs `15.9 ms` flat all-or-nothing (**`3.0x` faster first-gist**, `64 B` L0 packet), with `100%` SHA-256 bit-exact `L2` recovery
+  - **Wave 3A — Macro-NCM Swarm (`6`-module Sudoku refactor A/B):** Sequential AR baseline `6 turns, 2 contradictions (coherent=false)` -> Macro-NCM Swarm `3 phases (2.0x turn reduction), 273 blueprint tokens, 0 contradictions (oracle_passed=true)`
+  - **Wave 3B — Galileo Adaptive Early-Exit + Micro-Backtracking (`160` paired A/B samples):** Fixed `12.0` NFE -> Adaptive `5.36` NFE (**`2.24x` NFE speedup / `36.26x` FLOPs speedup**), quality `0.8309 -> 0.9306` (`+0.0997`), unresolved contradictions `49 -> 2` (**`95.92%` contradiction recovery**)
+  - **Wave 3C — NCM Artillery Distiller + MBR Consensus:** Lossless `akashic://sha256/...` pointer distillation (`0.766 ms/doc`) + MBR consensus winner selection (`0.061 ms`, score `0.4444`)

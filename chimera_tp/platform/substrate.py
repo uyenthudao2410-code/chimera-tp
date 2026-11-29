@@ -233,6 +233,7 @@ class PlatformSubstrate:
         self._pulse_cache_val: dict[str, Any] | None = None
         self._agent_bus: Any = None
         self._prometheus: Any = None
+        self._mycelium: Any = None
         self._ncm: Any = None
 
         self._cart_cfg_path = Path(daemon.ops_dir) / "cartridges.json"
@@ -270,6 +271,20 @@ class PlatformSubstrate:
             else:
                 self._ncm = get_default_ncm()
         return self._ncm
+
+    @property
+    def mycelium(self) -> Any:
+        if self._mycelium is None:
+            from .mycelium_mesh import MyceliumMeshEngine, get_mycelium_mesh
+
+            if self.ephemeral:
+                self._mycelium = MyceliumMeshEngine(
+                    chimera_dir=Path(self.daemon.ops_dir) / "mycelium",
+                    node_name=str(getattr(self.daemon.config, "node_name", "") or "chimera-ephemeral"),
+                )
+            else:
+                self._mycelium = get_mycelium_mesh()
+        return self._mycelium
 
     @property
     def prometheus(self) -> Any:
@@ -1376,6 +1391,38 @@ class PlatformSubstrate:
             if path == "/v1/prometheus/spine/status":
                 return 200, pr.dispatch("spine_status")
             return 404, {"ok": False, "error": f"unknown_prometheus_route:{path}"}
+
+        # --- CHIMERA-MYCELIUM (3-Node Sovereign Mesh & Federation/Island Switch) GET routes ---
+        if path == "/v1/topology" or path.startswith("/v1/topology/"):
+            mm = self.mycelium
+            hdr_ci = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            host_hdr = str(hdr_ci.get("host") or "").split(":", 1)[0].strip().lower()
+            is_local_host = host_hdr in ("127.0.0.1", "localhost", "::1", "")
+            tok = hdr_ci.get("x-chimera-peer-auth") or hdr_ci.get("authorization")
+            if path == "/v1/topology/spore/download":
+                if not is_local_host and not mm.verify_peer_auth(tok, is_loopback=False):
+                    # Allow read-only sanitized spore pulls in federated mode or when peer auth matches
+                    if mm.mode != "federated":
+                        return 403, {"ok": False, "error": f"sovereign_{mm.mode}_blocked"}
+                res_s = mm.export_spore_b64()
+                return (200 if res_s.get("ok") else int(res_s.get("status") or 404)), res_s
+            if not is_local_host and not mm.verify_peer_auth(tok, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path in ("/v1/topology", "/v1/topology/status"):
+                return 200, mm.status()
+            if path == "/v1/topology/peers":
+                return 200, {"ok": True, "mode": mm.mode, "peers": mm.list_peers()}
+            if path == "/v1/topology/probe":
+                to_s = float((qs.get("timeout_s") or ["2.5"])[0])
+                return 200, mm.probe_mesh(timeout_s=to_s)
+            if path == "/v1/topology/solar-plan":
+                wl = (qs.get("workload") or ["heavy_test"])[0]
+                act_u = (qs.get("user_active") or ["1"])[0].lower() not in ("0", "false", "no")
+                ref = (qs.get("refresh") or ["0"])[0].lower() in ("1", "true", "yes")
+                return 200, mm.plan_solar_shift(workload=wl, local_user_active=act_u, refresh_probe=ref)
+            if path == "/v1/topology/teleport/export":
+                return 200, mm.export_teleport_capsule()
+            return 404, {"ok": False, "error": f"unknown_topology_route:{path}"}
 
         # --- CHIMERA-NCM (Next-Concept Modeling Waves 1-3, 0 B boot RSS) GET routes ---
         if path == "/v1/ncm" or path.startswith("/v1/ncm/"):
@@ -2707,6 +2754,52 @@ class PlatformSubstrate:
                 except Exception:
                     pass  # A telemetry failure must preserve the completed ingest response.
             return (200 if res_p.get("ok") else 400), res_p
+
+        # --- CHIMERA-MYCELIUM (3-Node Sovereign Mesh & Mode Switch) POST routes ---
+        if path.startswith("/v1/topology/"):
+            mm = self.mycelium
+            is_lb = client_ip in ("127.0.0.1", "::1", "localhost")
+            hdr_ci = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            tok = hdr_ci.get("x-chimera-peer-auth") or hdr_ci.get("authorization")
+            if path == "/v1/topology/relay":
+                if not mm.verify_peer_auth(tok, is_loopback=is_lb):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                hop = int(hdr_ci.get("x-chimera-relay-hop") or body.get("hop_count") or 0)
+                res_m = mm.relay_to_peer(
+                    target_peer=str(body.get("target_peer") or ""),
+                    method=str(body.get("method") or "GET"),
+                    path=str(body.get("path") or "/.well-known/chimera.json"),
+                    payload=body.get("payload") if isinstance(body.get("payload"), dict) else None,
+                    timeout_s=float(body.get("timeout_s") or 3.5),
+                    hop_count=hop,
+                )
+                return (200 if res_m.get("ok") else int(res_m.get("status") or 403)), res_m
+            if path == "/v1/topology/teleport/receive":
+                if not mm.verify_peer_auth(tok, is_loopback=is_lb):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                res_m = mm.apply_teleport_capsule(body.get("capsule") if isinstance(body.get("capsule"), dict) else body)
+                return (200 if res_m.get("ok") else int(res_m.get("status") or 403)), res_m
+            # Local operator control mutations are STRICTLY loopback-only!
+            if not is_lb:
+                return 403, {"ok": False, "error": "loopback_only"}
+            topo_map = {
+                "/v1/topology/mode": "set_mode",
+                "/v1/topology/peer/register": "register_peer",
+                "/v1/topology/peer/remove": "remove_peer",
+                "/v1/topology/probe": "probe",
+                "/v1/topology/solar-plan": "solar_plan",
+                "/v1/topology/teleport/sync": "teleport_sync",
+                "/v1/topology/spore/pull": "spore_pull",
+                "/v1/topology/cold-vault/snapshot": "cold_vault",
+            }
+            if path == "/v1/topology/dispatch":
+                act_m = str(body.get("action") or "status").strip().lower()
+                res_m = mm.dispatch(act_m, **{k: v for k, v in body.items() if k != "action"})
+            elif path in topo_map:
+                res_m = mm.dispatch(topo_map[path], **body)
+            else:
+                return 404, {"ok": False, "error": f"unknown_topology_route:{path}"}
+            return (200 if res_m.get("ok") else int(res_m.get("status") or 400)), res_m
 
         # --- CHIMERA-NCM POST routes ---
         if path.startswith("/v1/ncm/"):

@@ -765,7 +765,7 @@ class ChimeraDaemon:
                     return True
                 secret = load_peer_secret()
                 if secret and verify_peer_auth(self.headers.get("X-Chimera-Peer-Auth"), expected=secret):
-                    if path != "/api/phantom/offer":
+                    if path != "/api/phantom/offer" and not path.startswith("/v1/topology/"):
                         del self.headers["X-Chimera-Peer-Auth"]
                     return True
                 # A denied POST can still have an unread body on this connection.

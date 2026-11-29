@@ -550,6 +550,29 @@ def main(argv: list[str] | None = None) -> int:
     p_prom.add_argument("--execute-prune", action="store_true", help="Prune clean merged trial worktrees")
     p_prom.add_argument("--anchor", default="", help="Override CHIMERA anchor URL")
 
+    p_topo = sub.add_parser(
+        "topology",
+        help="CHIMERA-MYCELIUM 3-node Sovereign Mesh (status, mode, register-peer, remove-peer, probe, solar, teleport, spore-pull, cold-vault)",
+    )
+    p_topo.add_argument(
+        "action",
+        choices=("status", "mode", "register-peer", "remove-peer", "probe", "solar", "teleport", "spore-pull", "cold-vault"),
+    )
+    p_topo.add_argument("--mode", default="", help="Sovereignty mode: federated | island | spore_only")
+    p_topo.add_argument("--role", default="", help="Node role: workstation | hub | home_forge")
+    p_topo.add_argument("--name", default="", help="Node or peer name")
+    p_topo.add_argument("--endpoints", default="", help="Comma-separated peer HTTP URLs")
+    p_topo.add_argument("--lan-ip", default="", help="LAN IPv4 address")
+    p_topo.add_argument("--tailscale-ip", default="", help="Tailscale IPv4 address")
+    p_topo.add_argument("--relay-via", default="", help="Hub peer name for PHANTOM-TRIANGLE relay")
+    p_topo.add_argument("--cpu-threads", type=int, default=4, help="Peer logical CPU threads")
+    p_topo.add_argument("--ram-gb", type=float, default=8.0, help="Peer total RAM GB")
+    p_topo.add_argument("--cold-vault", default="", help="Cold-Vault archival directory (e.g. F:/ChimeraColdVault)")
+    p_topo.add_argument("--tquota-url", default="", help="Preferred Tquota base URL")
+    p_topo.add_argument("--source-url", default="", help="Source Chimera URL for one-way spore pull")
+    p_topo.add_argument("--workload", default="heavy_test", help="Workload kind for solar placement")
+    p_topo.add_argument("--label", default="cli", help="Snapshot label for cold-vault")
+
     p_bios = sub.add_parser(
         "bios",
         help="CHIMERA-BIOS 10-organ living ecosystem hub (status, abi, hormones, pulse, predict, autophagy, parasite, ganglia, pheromone, umwelt, hgt, spore, soul, sync)",
@@ -2227,6 +2250,53 @@ def main(argv: list[str] | None = None) -> int:
             res = prom.dispatch("ghost_status")
         else:
             res = prom.dispatch("spine_status")
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("ok") else 1
+
+    if args.command == "topology":
+        from .platform.mycelium_mesh import get_mycelium_mesh
+
+        mesh = get_mycelium_mesh()
+        act = args.action
+        if act == "status":
+            res = mesh.status()
+        elif act == "mode":
+            res = mesh.set_mode(
+                args.mode or "island",
+                role=(args.role or None),
+                node_name=(args.name or None),
+                lan_ip=(args.lan_ip or None),
+                tailscale_ip=(args.tailscale_ip or None),
+                preferred_tquota_url=(args.tquota_url or None),
+                cold_vault_dir=(args.cold_vault or None),
+                spore_source_url=(args.source_url or None),
+            )
+        elif act == "register-peer":
+            eps = [e.strip() for e in (args.endpoints or "").split(",") if e.strip()]
+            res = mesh.register_peer(
+                name=args.name,
+                endpoints=eps,
+                role=args.role or "peer",
+                lan_ip=args.lan_ip,
+                tailscale_ip=args.tailscale_ip,
+                relay_via=args.relay_via,
+                cpu_threads=args.cpu_threads,
+                ram_gb=args.ram_gb,
+                cold_vault_dir=args.cold_vault,
+                tquota_url=args.tquota_url,
+            )
+        elif act == "remove-peer":
+            res = mesh.remove_peer(args.name)
+        elif act == "probe":
+            res = mesh.probe_mesh()
+        elif act == "solar":
+            res = mesh.plan_solar_shift(workload=args.workload, refresh_probe=True)
+        elif act == "teleport":
+            res = mesh.teleport_sync(target_peer=args.name) if args.name else mesh.export_teleport_capsule()
+        elif act == "spore-pull":
+            res = mesh.pull_spore_oneway(source_url=args.source_url, hatch=True)
+        else:
+            res = mesh.snapshot_cold_vault(vault_dir=args.cold_vault, label=args.label)
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("ok") else 1
 
