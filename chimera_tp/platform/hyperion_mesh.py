@@ -17,11 +17,7 @@ Pure Python stdlib, lazy-loaded (0 B boot RSS until accessed), Law 1-7 compliant
 
 from __future__ import annotations
 
-import ast
 import base64
-import concurrent.futures
-import hashlib
-import html as _html
 import ipaddress
 import json
 import os
@@ -34,13 +30,12 @@ import sys
 import tempfile
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 import zlib
 from pathlib import Path
 from typing import Any
 
+from ._blake2 import blake2s
 from .mycelium_mesh import (
     MyceliumMeshEngine,
     _atomic_write_json,
@@ -88,12 +83,13 @@ def zk_sanitize(text: str, *, max_len: int = 240) -> str:
 
 
 def _blake2s_hex(data: bytes) -> str:
-    return hashlib.blake2s(data).hexdigest()
+    return blake2s(data).hexdigest()
 
 
 def _sha256_json(obj: Any) -> str:
     raw = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
+    from hashlib import sha256
+    return sha256(raw).hexdigest()
 
 
 def _is_public_http_url(url: str, *, allow_loopback: bool = False) -> tuple[bool, str]:
@@ -334,6 +330,7 @@ class HyperionEvolutionEngine:
 
         if ext in (".py", ""):
             try:
+                import ast
                 tree = ast.parse(src, filename=rel)
                 compile(tree, rel, "exec")
             except SyntaxError as exc:
@@ -796,8 +793,7 @@ class HyperionEvolutionEngine:
     # =========================================================================
 
     def _cas_root(self) -> Path:
-        st = self.mesh.status()
-        vdir = str(st.get("cold_vault_dir") or "").strip()
+        vdir = self.mesh.cold_vault_dir
         if vdir:
             p = Path(vdir) / "cas"
             try:
@@ -832,10 +828,13 @@ class HyperionEvolutionEngine:
         tag: str = "artifact",
         replicate_to_vault: bool = True,
         from_replication: bool = False,
+        raw_bytes: bytes | None = None,
     ) -> dict[str, Any]:
         """Store compressed BLAKE2s blob locally and optionally replicate to Cold Vault node."""
         t0 = time.perf_counter()
-        if data_b64:
+        if raw_bytes is not None:
+            raw = raw_bytes
+        elif data_b64:
             try:
                 raw = base64.b64decode(data_b64.encode("ascii"))
             except Exception:
@@ -855,11 +854,20 @@ class HyperionEvolutionEngine:
         if dedup_hit:
             comp_bytes = obj_path.stat().st_size
         else:
-            comp = zlib.compress(raw, level=6)
-            tmp = obj_dir / f".{digest}.tmp"
-            tmp.write_bytes(comp)
-            os.replace(tmp, obj_path)
-            comp_bytes = len(comp)
+            tmp = None
+            try:
+                with tempfile.NamedTemporaryFile(dir=obj_dir, delete=False) as stream:
+                    tmp = Path(stream.name)
+                    compressor = zlib.compressobj(level=6)
+                    view = memoryview(raw)
+                    for offset in range(0, len(view), 65536):
+                        stream.write(compressor.compress(view[offset:offset + 65536]))
+                    stream.write(compressor.flush())
+                    comp_bytes = stream.tell()
+                os.replace(tmp, obj_path)
+            finally:
+                if tmp is not None:
+                    tmp.unlink(missing_ok=True)
 
         with self._lock:
             idx = self._load_cas_index()
@@ -908,24 +916,53 @@ class HyperionEvolutionEngine:
             "stored_bytes": comp_bytes,
             "ratio": round(len(raw) / max(1, comp_bytes), 2),
             "dedup_hit": dedup_hit,
-            "tier": "L3_cold_vault" if self.mesh.status().get("cold_vault_dir") else "L1_local",
+            "tier": "L3_cold_vault" if self.mesh.cold_vault_dir else "L1_local",
             "replicated": replicated,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
-    def cas_get(self, *, digest: str, fallback_peer: str = "", include_data: bool = True) -> dict[str, Any]:
+    def cas_read_local(self, digest: str, *, maximum: int = 8 * 1024**2) -> bytes | None:
+        """Read a local Mirage object in bounded chunks and verify it before exposing bytes."""
+        if not re.fullmatch(r"[0-9a-f]{16,64}", digest) or not 0 <= maximum <= 8 * 1024**2:
+            raise ValueError("invalid_local_cas_read")
+        from io import BytesIO
+
+        path = self._cas_root() / digest[:2] / f"{digest}.z"
+        out = BytesIO()
+        inflater = zlib.decompressobj()
+        try:
+            stream = path.open("rb")
+        except FileNotFoundError:
+            return None
+        with stream:
+            while not inflater.eof:
+                chunk = inflater.unconsumed_tail or stream.read(32768)
+                if not chunk:
+                    raise ValueError("cas_truncated_object")
+                out.write(inflater.decompress(chunk, min(65536, maximum - out.tell() + 1)))
+                if out.tell() > maximum:
+                    raise ValueError("cas_object_too_large")
+            if inflater.unused_data or stream.read(1):
+                raise ValueError("cas_trailing_data")
+        raw = out.getvalue()
+        if _blake2s_hex(raw) != digest:
+            raise ValueError("cas_corrupt_digest")
+        with self._lock:
+            self._stats["cas_gets"] += 1
+        return raw
+
+    def cas_get(self, *, digest: str, fallback_peer: str = "", include_data: bool = True,
+                local_only: bool = False) -> dict[str, Any]:
         """Fetch content-addressed blob from L1 local CAS or fallback L3 Vault peer."""
         t0 = time.perf_counter()
         dg = re.sub(r"[^0-9a-f]", "", str(digest or "").lower())
         if len(dg) < 16:
             return {"ok": False, "status": 400, "error": "invalid_digest"}
-        obj_path = self._cas_root() / dg[:2] / f"{dg}.z"
-        if obj_path.is_file():
-            raw = zlib.decompress(obj_path.read_bytes())
-            if _blake2s_hex(raw) != dg:
-                return {"ok": False, "status": 500, "error": "cas_corrupt_digest"}
-            with self._lock:
-                self._stats["cas_gets"] += 1
+        try:
+            raw = self.cas_read_local(dg)
+        except (ValueError, zlib.error):
+            return {"ok": False, "status": 500, "error": "cas_corrupt_digest"}
+        if raw is not None:
             out: dict[str, Any] = {
                 "ok": True,
                 "source": "L1_local",
@@ -938,8 +975,8 @@ class HyperionEvolutionEngine:
                 out["data_b64"] = base64.b64encode(raw).decode("ascii")
             return out
 
-        # Fallback to L3 Cold Vault peer in federated mode
-        if self.mesh.mode == "federated":
+        # Local-only consumers perform their own scoped, authenticated blob transfer.
+        if not local_only and self.mesh.mode == "federated":
             tgt = fallback_peer.strip() or self._pick_vault_peer()
             if tgt and tgt != self.mesh.node_name:
                 rpc = self._call_peer(
@@ -1018,8 +1055,9 @@ class HyperionEvolutionEngine:
                 return {"ok": False, "status": 403, "error": why}
             et0 = time.perf_counter()
             try:
-                req = urllib.request.Request(test_url, headers={"User-Agent": "ChimeraHydra/1.0"})
-                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                from urllib import request as http_request
+                req = http_request.Request(test_url, headers={"User-Agent": "ChimeraHydra/1.0"})
+                opener = http_request.build_opener(http_request.ProxyHandler({}))
                 with opener.open(req, timeout=timeout_s) as resp:
                     http_status = int(resp.status)
                     resp.read(256)
@@ -1062,7 +1100,8 @@ class HyperionEvolutionEngine:
                 return {"ok": False, "node": pname, "error": rpc.get("error", "unreachable")}
 
             if peers:
-                with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(peers))) as ex:
+                from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=min(4, len(peers))) as ex:
                     for item in ex.map(_probe_one, peers):
                         results.append(item)
 
@@ -1095,8 +1134,10 @@ class HyperionEvolutionEngine:
         if not ok_u:
             return {"ok": False, "status": 403, "error": why}
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "ChimeraHydraBrowser/1.0"})
-            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            import html as _html
+            from urllib import request as http_request
+            req = http_request.Request(url, headers={"User-Agent": "ChimeraHydraBrowser/1.0"})
+            opener = http_request.build_opener(http_request.ProxyHandler({}))
             with opener.open(req, timeout=max(1.0, min(float(timeout_s), 12.0))) as resp:
                 status = int(resp.status)
                 ctype = str(resp.headers.get("Content-Type") or "")

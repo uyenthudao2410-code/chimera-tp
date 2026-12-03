@@ -27,7 +27,7 @@ class ChimeraNcmEngine:
     """Lazy-initialized unified coordinator for CHIMERA-NCM Waves 1-3."""
 
     def __init__(self, *, repo_root: str | Path | None = None) -> None:
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._repo_root = str(Path(repo_root).expanduser().resolve()) if repo_root else str(Path.cwd())
         self._created_at = time.time()
         self._pyramid: Any = None

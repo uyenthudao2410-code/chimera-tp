@@ -351,6 +351,60 @@ _VETO_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?i)\bsingle\s+account\s+only\b"),
 )
 
+_INTERROGATIVE_VETO_NOISE_RE = re.compile(
+    r"(?i)(?:\?|\b(?:như\s+(?:thế\s+)?nào|làm\s+như\s+nào|thì\s+sao|"
+    r"có\s+ý\s+tưởng\s+(?:điên\s+rồ|nào)|ý\s+tưởng\s+điên\s+rồ|"
+    r"kiểm\s+tra\s+hệ\s+thống\s+toàn\s+diện|phân\s+tích\s+quota|"
+    r"sao\s+lại\s+vẫn\s+hỏi|có\s+ảnh\s+hưởng\s+việc)\b)"
+)
+
+_HARD_IMPERATIVE_VETO_RE = re.compile(
+    r"(?i)\b(?:tuyệt\s+đối\s+không|nghiêm\s+cấm|cấm\s+tuyệt\s+đối|never\s+ever|"
+    r"effortmutationallowed\s*=\s*false|autonomic\s+pain\s+reflex|constitutional)\b"
+)
+
+_TOPIC_VETO_CLUSTERS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
+    (
+        re.compile(
+            r"(?i)\b(?:effort|efoxt|efort|xhigh|ultra|tquota|tqouta|sticky|"
+            r"prefix|append[\s-]?only|reasoning_effort|hụt\s+quota|mất\s+cache|cache[\s_-]?cliff)\b"
+        ),
+        ("effortmutationallowed", "effort", "xhigh", "append-only", "prefix", "cache", "quota", "tài khoản"),
+    ),
+    (
+        re.compile(r"(?i)\b(?:oauth|agy\b|antigravity\s+oauth|3501|reverse\s+oauth|air[\s-]?gap)\b"),
+        ("oauth", "agy", "3501", "air-gap", "tài khoản", "single account"),
+    ),
+    (
+        re.compile(r"(?i)\b(?:gemini\.md|agents\.md)\b"),
+        ("gemini.md", "agents.md"),
+    ),
+    (
+        re.compile(r"(?i)\b(?:autocad|acad\.exe|cpu\s+affinity|turbo\s+boost)\b"),
+        ("autocad", "acad", "affinity", "turbo", "cpu"),
+    ),
+)
+
+
+def _is_interrogative_veto_noise(text: str) -> bool:
+    s = str(text or "").strip()
+    if not s:
+        return True
+    if _HARD_IMPERATIVE_VETO_RE.search(s) and "?" not in s:
+        return False
+    return bool(_INTERROGATIVE_VETO_NOISE_RE.search(s))
+
+
+def _constitutional_dedup_sig(text: str) -> str:
+    low = str(text or "").lower()
+    if "effortmutationallowed" in low and "append-only" in low:
+        return "const:effort_append_only"
+    if "oauth" in low and ("agy" in low or "air-gap" in low):
+        return "const:oauth_airgap"
+    if "coroner saw" in low and "chimera_xray_batch" in low:
+        return "coroner:xray_batch"
+    return ""
+
 _DECISION_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?i)\b(?:architecture|architectural\s+decision|invariant|hard\s+invariant|law\s+[67])\s*[:\-]"),
     re.compile(r"(?i)\b(?:append-only|sqlite\s+wal|zero-?drift|shadow[_\s-]?only|auto_activated\s*=\s*false)\b"),
@@ -526,6 +580,16 @@ class MnemosyneCortex:
         self._guard_cache_version = -1
         self._version = 0
         self._guard_cache: list[dict[str, Any]] = []
+        self._chrono_graph: Any = None
+
+    @property
+    def chrono(self) -> Any:
+        """Lazy bi-temporal Chrono-Mnemosyne knowledge graph (0 B overhead until accessed)."""
+        if self._chrono_graph is None:
+            from .chrono_memory import ChronoMemoryGraph
+
+            self._chrono_graph = ChronoMemoryGraph(self)
+        return self._chrono_graph
 
     def _init_schema(self) -> None:
         with self._lock:
@@ -661,6 +725,7 @@ class MnemosyneCortex:
         symbol_sha256: str = "",
         source: str = "",
         pinned: bool | None = None,
+        weight: float | None = None,
         supersedes_id: str | None = None,
         tags: list[str] | None = None,
     ) -> dict[str, Any]:
@@ -702,7 +767,21 @@ class MnemosyneCortex:
             pin_int = 1 if (pinned or n_tier == TIER_SOVEREIGN_VETO) else 0
 
         ttl_s = _EPISODIC_DEFAULT_TTL_S if n_tier == TIER_EPISODIC_TRACE else 0.0
-        base_weight = 2.0 if n_tier == TIER_SOVEREIGN_VETO else (1.4 if n_tier == TIER_PROVEN_DEAD_END else 1.0)
+        is_constitutional = bool(
+            n_tier == TIER_SOVEREIGN_VETO
+            and (
+                ((n_repo_key == "global" or n_repo_key.startswith("global/")) and not clean_src.startswith("transcript:"))
+                or "effortmutationallowed" in clean_content.lower()
+                or "autonomic pain reflex" in clean_content.lower()
+                or "constitutional" in clean_content.lower()
+            )
+        )
+        if weight is not None:
+            base_weight = max(0.1, float(weight))
+        elif is_constitutional:
+            base_weight = 10.0
+        else:
+            base_weight = 2.0 if n_tier == TIER_SOVEREIGN_VETO else (1.4 if n_tier == TIER_PROVEN_DEAD_END else 1.0)
 
         with self._lock:
             existing = self._conn.execute(
@@ -729,13 +808,14 @@ class MnemosyneCortex:
                 new_sha = clean_sha or existing["symbol_sha256"]
                 new_reverify = 0 if (clean_sha and clean_sha != existing["symbol_sha256"]) else int(existing["needs_reverify"])
                 new_pin = 1 if (existing["pinned"] or pin_int) else 0
+                new_weight = max(float(existing["weight"]), base_weight)
 
                 self._conn.execute(
                     """
                     UPDATE memories
                     SET rationale = ?, file_path = ?, file_path_key = ?,
                         symbol = ?, symbol_sha256 = ?, tags_json = ?,
-                        pinned = ?, needs_reverify = ?,
+                        pinned = ?, weight = ?, needs_reverify = ?,
                         hit_count = hit_count + 1, updated_at = ?
                     WHERE memory_id = ?
                     """,
@@ -747,6 +827,7 @@ class MnemosyneCortex:
                         new_sha,
                         json.dumps(merged_tags, ensure_ascii=False),
                         new_pin,
+                        new_weight,
                         new_reverify,
                         now,
                         mem_id,
@@ -953,15 +1034,32 @@ class MnemosyneCortex:
                 SELECT * FROM memories
                 WHERE status = 'active'
                   AND tier IN (?, ?, ?, ?)
-                  AND repo_key IN (?, 'global')
+                  AND (
+                      repo_key IN (?, 'global')
+                      OR repo_key LIKE 'global/%'
+                      OR weight >= 8.0
+                      OR content LIKE '%Autonomic pain reflex%'
+                      OR content LIKE '%effortMutationAllowed%'
+                      OR content LIKE '%CONSTITUTIONAL%'
+                  )
                 ORDER BY
-                    CASE WHEN repo_key = ? THEN 0 ELSE 1 END,
+                    CASE
+                        WHEN weight >= 8.0
+                          OR content LIKE '%Autonomic pain reflex%'
+                          OR content LIKE '%effortMutationAllowed%'
+                          OR content LIKE '%CONSTITUTIONAL%'
+                          OR (tier = ? AND (repo_key = 'global' OR repo_key LIKE 'global/%') AND source NOT LIKE 'transcript:%')
+                        THEN 0
+                        WHEN repo_key = ? THEN 1
+                        WHEN repo_key = 'global' OR repo_key LIKE 'global/%' THEN 2
+                        ELSE 3
+                    END,
                     pinned DESC,
                     needs_reverify ASC,
                     weight DESC,
                     hit_count DESC,
                     updated_at DESC
-                LIMIT 120
+                LIMIT 160
                 """,
                 (
                     TIER_SOVEREIGN_VETO,
@@ -969,6 +1067,7 @@ class MnemosyneCortex:
                     TIER_PROVEN_DEAD_END,
                     TIER_CAUSAL_CHAIN,
                     rk,
+                    TIER_SOVEREIGN_VETO,
                     rk,
                 ),
             ).fetchall()
@@ -979,12 +1078,26 @@ class MnemosyneCortex:
             TIER_PROVEN_DEAD_END: [],
             TIER_CAUSAL_CHAIN: [],
         }
+        seen_const_sigs: dict[str, set[str]] = {k: set() for k in grouped}
         for r in rows:
             if not self._is_not_expired(r, now):
                 continue
             t = r["tier"]
-            if t in grouped:
-                grouped[t].append(r)
+            if t not in grouped:
+                continue
+            if (
+                t == TIER_SOVEREIGN_VETO
+                and float(r["weight"]) < 8.0
+                and str(r["source"] or "").startswith("transcript:")
+                and _is_interrogative_veto_noise(r["content"])
+            ):
+                continue
+            csig = _constitutional_dedup_sig(r["content"])
+            if csig:
+                if csig in seen_const_sigs[t]:
+                    continue
+                seen_const_sigs[t].add(csig)
+            grouped[t].append(r)
 
         sections = (
             (TIER_SOVEREIGN_VETO, "[SOVEREIGN_VETO]", 5),
@@ -1056,6 +1169,74 @@ class MnemosyneCortex:
             "memory_ids": included_ids,
             "cache_key": cache_key,
         }
+
+    def recall_topic_vetoes(self, query_text: str, repo: str = "", limit: int = 2) -> list[dict[str, Any]]:
+        """Sub-2ms topic-triggered Constitutional Veto recall for warm turns (0 tokens when unrelated)."""
+        q = str(query_text or "").strip()
+        if len(q) < 4:
+            return []
+        matched_terms: list[str] = []
+        for rx, terms in _TOPIC_VETO_CLUSTERS:
+            if rx.search(q):
+                for tm in terms:
+                    if tm not in matched_terms:
+                        matched_terms.append(tm)
+        if not matched_terms:
+            return []
+
+        rk = _norm_repo(repo).lower() if repo else "global"
+        now = time.time()
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT * FROM memories
+                WHERE status = 'active'
+                  AND tier IN (?, ?)
+                  AND (
+                      repo_key IN (?, 'global')
+                      OR repo_key LIKE 'global/%'
+                      OR weight >= 8.0
+                      OR content LIKE '%Autonomic pain reflex%'
+                      OR content LIKE '%effortMutationAllowed%'
+                  )
+                ORDER BY weight DESC, pinned DESC, hit_count DESC, updated_at DESC
+                LIMIT 80
+                """,
+                (TIER_SOVEREIGN_VETO, TIER_PROVEN_DEAD_END, rk),
+            ).fetchall()
+
+        scored: list[tuple[float, sqlite3.Row]] = []
+        seen_sigs: set[str] = set()
+        for r in rows:
+            if not self._is_not_expired(r, now):
+                continue
+            body = str(r["content"] or "")
+            if (
+                r["tier"] == TIER_SOVEREIGN_VETO
+                and float(r["weight"]) < 8.0
+                and str(r["source"] or "").startswith("transcript:")
+                and _is_interrogative_veto_noise(body)
+            ):
+                continue
+            low = f"{body} {r['rationale'] or ''}".lower()
+            hits = sum(1 for tm in matched_terms if tm in low)
+            if hits <= 0:
+                continue
+            csig = _constitutional_dedup_sig(body)
+            if csig:
+                if csig in seen_sigs:
+                    continue
+                seen_sigs.add(csig)
+            score = hits * 3.0 + min(6.0, float(r["weight"]) * 0.5)
+            if "effortmutationallowed" in low or "autonomic pain reflex" in low:
+                score += 4.0
+            if r["tier"] == TIER_SOVEREIGN_VETO:
+                score += 1.5
+            scored.append((score, r))
+
+        scored.sort(key=lambda item: item[0], reverse=True)
+        cap = max(1, int(limit))
+        return [self._row_to_dict(r) for _, r in scored[:cap]]
 
     # ------------------------------------------------------------------
     # 4. Slot B: Append-Only Causal Whisper (`causal_whisper`)
@@ -1138,7 +1319,17 @@ class MnemosyneCortex:
                 )
                 self._conn.commit()
 
-        if not chosen_rows:
+        # Rule-Shift Sentinel: warn immediately when a touched entity/file recently changed rules
+        recent_shifts: list[dict[str, Any]] = []
+        if self._chrono_graph is not None:
+            try:
+                recent_shifts = self._chrono_graph.rule_shift_whisper(
+                    n_repo, file_path=n_fp, symbol=n_sym, window_hours=72.0, limit=2
+                )
+            except Exception:
+                recent_shifts = []
+
+        if not chosen_rows and not recent_shifts:
             return {
                 "ok": True,
                 "hit": False,
@@ -1150,6 +1341,7 @@ class MnemosyneCortex:
                 "chars": 0,
                 "memory_ids": [],
                 "matches": [],
+                "rule_shifts": [],
             }
 
         header = f"[MNEMOSYNE WHISPER: {Path(n_fp).name if n_fp else n_sym}]"
@@ -1157,6 +1349,12 @@ class MnemosyneCortex:
         used = len(header)
         out_ids: list[str] = []
         out_matches: list[dict[str, Any]] = []
+
+        for sh in recent_shifts:
+            sh_line = f"- {sh.get('summary', '')}"
+            if used + len(sh_line) + 1 <= budget:
+                lines.append(sh_line)
+                used += len(sh_line) + 1
 
         for r in chosen_rows:
             reverify_tag = " [REVERIFY]" if int(r["needs_reverify"]) else ""
@@ -1182,13 +1380,13 @@ class MnemosyneCortex:
                 }
             )
 
-        text = "\n".join(lines) if out_ids else ""
+        text = "\n".join(lines) if (out_ids or recent_shifts) else ""
         if len(text) > budget:
             text = text[:budget].rstrip()
 
         return {
             "ok": True,
-            "hit": bool(out_ids),
+            "hit": bool(out_ids or recent_shifts),
             "repo": n_repo,
             "file_path": n_fp,
             "symbol": n_sym,
@@ -1197,6 +1395,7 @@ class MnemosyneCortex:
             "chars": len(text),
             "memory_ids": out_ids,
             "matches": out_matches,
+            "rule_shifts": recent_shifts,
         }
 
     # ------------------------------------------------------------------
@@ -1880,21 +2079,22 @@ class MnemosyneCortex:
                 if m:
                     matched_veto = m
                     break
-            if matched_veto and vetoes_stored < 4:
+            if matched_veto and vetoes_stored < 4 and not _is_interrogative_veto_noise(msg):
                 clause = _extract_focused_clause(msg, matched_veto.start(), max_len=240)
-                fm = _PROTECTED_FILE_REF_RE.search(clause)
-                tags = ["excavated:user_veto"]
-                if fm:
-                    tags.append(f"file:{fm.group(1)}")
-                _store(
-                    TIER_SOVEREIGN_VETO,
-                    clause,
-                    rationale=f"Extracted user veto from session {session_id[:12]}",
-                    file_path=fm.group(1) if fm else "",
-                    tags=tags,
-                )
-                vetoes_stored += 1
-                continue
+                if not _is_interrogative_veto_noise(clause):
+                    fm = _PROTECTED_FILE_REF_RE.search(clause)
+                    tags = ["excavated:user_veto"]
+                    if fm:
+                        tags.append(f"file:{fm.group(1)}")
+                    _store(
+                        TIER_SOVEREIGN_VETO,
+                        clause,
+                        rationale=f"Extracted user veto from session {session_id[:12]}",
+                        file_path=fm.group(1) if fm else "",
+                        tags=tags,
+                    )
+                    vetoes_stored += 1
+                    continue
 
             if decisions_stored < 3:
                 for dp in _DECISION_PATTERNS:

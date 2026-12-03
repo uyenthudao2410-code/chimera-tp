@@ -1105,6 +1105,11 @@ class OmniProbeBatchEngine:
                 if "repo" not in extra and base_dir:
                     extra["repo"] = str(base_dir)
                 res = get_default_ncm().dispatch(act_ncm, **extra)
+            elif op == "frontier_dispatch":
+                from .frontier.engine import get_default_frontier
+                act_fr = str(spec.get("action") or "status")
+                extra = {k: v for k, v in spec.items() if k not in ("op", "action")}
+                res = get_default_frontier().dispatch(act_fr, **extra)
             else:
                 res = {"ok": False, "error": f"unsupported_op:{op}"}
         except Exception as exc:

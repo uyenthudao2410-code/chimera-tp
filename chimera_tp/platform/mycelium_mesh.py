@@ -15,21 +15,16 @@ Supports three explicit sovereignty modes persisted in `~/.chimera/topology.json
 from __future__ import annotations
 
 import base64
-import concurrent.futures
-import hashlib
-import hmac
 import json
 import os
 import platform
+import re
 import shutil
 import socket
+import subprocess
 import tempfile
 import threading
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
-import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +42,92 @@ _RELAY_ALLOWED_PREFIXES = (
 )
 
 _SENSITIVE_KEY_WORDS = ("secret", "token", "password", "passwd", "api_key", "apikey", "cookie", "authorization")
+
+
+def _sha256(data: bytes):
+    from hashlib import sha256
+    return sha256(data)
+
+
+_MAC_HEX_RE = re.compile(r"^[0-9a-f]{12}$")
+_ARP_PAIR_RE = re.compile(
+    r"(\d{1,3}(?:\.\d{1,3}){3})\s+([0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5})"
+)
+
+
+def normalize_mac_address(mac: str | None) -> str:
+    """Normalize `AA:BB:CC:DD:EE:FF` / `AA-BB-CC-DD-EE-FF` / `AABBCCDDEEFF` -> `aa:bb:cc:dd:ee:ff`."""
+    raw = re.sub(r"[^0-9a-fA-F]", "", str(mac or "")).lower()
+    if not _MAC_HEX_RE.match(raw) or raw in ("000000000000", "ffffffffffff"):
+        return ""
+    return ":".join(raw[i : i + 2] for i in range(0, 12, 2))
+
+
+def build_wol_magic_packet(mac: str) -> bytes:
+    """Construct standard 102-byte IEEE 802.3 Wake-on-LAN Magic Packet (`6xFF + 16xMAC`)."""
+    norm = normalize_mac_address(mac)
+    if not norm:
+        raise ValueError(f"invalid_mac_address:{mac!r}")
+    mac_bytes = bytes.fromhex(norm.replace(":", ""))
+    return (b"\xff" * 6) + (mac_bytes * 16)
+
+
+def get_local_user_idle_seconds() -> float | None:
+    """Zero-spawn human input idle duration via Win32 `GetLastInputInfo` (< 0.02 ms)."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class _LastInputInfo(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+        lii = _LastInputInfo()
+        lii.cbSize = ctypes.sizeof(_LastInputInfo)
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(lii)):
+            return None
+        tick = int(ctypes.windll.kernel32.GetTickCount()) & 0xFFFFFFFF
+        elapsed_ms = (tick - int(lii.dwTime)) & 0xFFFFFFFF
+        return round(elapsed_ms / 1000.0, 2)
+    except Exception:
+        return None
+
+
+def read_system_arp_table() -> dict[str, str]:
+    """Return `{ipv4: normalized_mac}` from `/proc/net/arp` (Linux, 0 spawns) or `arp -a` (Windows)."""
+    out: dict[str, str] = {}
+    proc_arp = Path("/proc/net/arp")
+    if proc_arp.is_file():
+        try:
+            for line in proc_arp.read_text(encoding="ascii", errors="ignore").splitlines()[1:]:
+                parts = line.split()
+                if len(parts) >= 4:
+                    mac_n = normalize_mac_address(parts[3])
+                    if mac_n:
+                        out[parts[0]] = mac_n
+            return out
+        except OSError:
+            pass
+    if os.name == "nt":
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+        try:
+            res = subprocess.run(
+                ["arp", "-a"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="ignore",
+                timeout=3.0,
+                creationflags=flags,
+            )
+            for ip_s, mac_s in _ARP_PAIR_RE.findall(res.stdout or ""):
+                mac_n = normalize_mac_address(mac_s)
+                if mac_n:
+                    out[ip_s] = mac_n
+        except Exception:
+            pass
+    return out
 
 
 def _default_chimera_dir() -> Path:
@@ -201,6 +282,9 @@ def _http_json(
     timeout_s: float = 3.0,
 ) -> tuple[int, dict[str, Any], float]:
     t0 = time.perf_counter()
+    import urllib.error
+    import urllib.request
+
     hdrs = {"Accept": "application/json"}
     if headers:
         hdrs.update(headers)
@@ -310,6 +394,12 @@ class MyceliumMeshEngine:
         with self._lock:
             return str(self._cfg.get("node_name") or self._default_node)
 
+    @property
+    def cold_vault_dir(self) -> str:
+        """Return the local CAS/vault setting without polling hardware or reading peer credentials."""
+        with self._lock:
+            return str(self._cfg.get("cold_vault_dir") or "").strip()
+
     def get_peer_secret(self) -> str:
         env = os.environ.get("CHIMERA_PEER_SECRET", "").strip()
         if env:
@@ -325,7 +415,7 @@ class MyceliumMeshEngine:
         sec = self.get_peer_secret()
         if not sec:
             return ""
-        return hashlib.sha256(sec.encode("utf-8")).hexdigest()[:12]
+        return _sha256(sec.encode("utf-8")).hexdigest()[:12]
 
     def verify_peer_auth(self, provided_token: str | None, *, is_loopback: bool = False) -> bool:
         """Constant-time verification of `X-Chimera-Peer-Auth` for remote mesh requests."""
@@ -341,7 +431,8 @@ class MyceliumMeshEngine:
             with self._lock:
                 self._stats["auth_rejects"] += 1
             return False
-        ok = hmac.compare_digest(sec.encode("utf-8"), tok.encode("utf-8"))
+        from hmac import compare_digest
+        ok = compare_digest(sec.encode("utf-8"), tok.encode("utf-8"))
         if not ok:
             with self._lock:
                 self._stats["auth_rejects"] += 1
@@ -400,6 +491,7 @@ class MyceliumMeshEngine:
         role: str = "peer",
         lan_ip: str = "",
         tailscale_ip: str = "",
+        mac: str = "",
         relay_via: str = "",
         cpu_threads: int = 4,
         ram_gb: float = 8.0,
@@ -413,12 +505,18 @@ class MyceliumMeshEngine:
         clean_eps = [str(e).strip().rstrip("/") for e in (endpoints or []) if str(e).strip()]
         if not clean_eps and not relay_via:
             return {"ok": False, "error": "endpoints_or_relay_via_required"}
+        norm_mac = normalize_mac_address(mac)
+        with self._lock:
+            prev = dict((self._cfg.get("peers") or {}).get(clean_name) or {})
+        if not norm_mac:
+            norm_mac = normalize_mac_address(prev.get("mac"))
         entry = {
             "name": clean_name,
             "role": str(role or "peer").strip(),
             "endpoints": clean_eps,
             "lan_ip": str(lan_ip or "").strip(),
             "tailscale_ip": str(tailscale_ip or "").strip(),
+            "mac": norm_mac,
             "relay_via": str(relay_via or "").strip(),
             "cpu_threads": max(1, int(cpu_threads or 4)),
             "ram_gb": round(float(ram_gb or 8.0), 2),
@@ -540,7 +638,8 @@ class MyceliumMeshEngine:
         peers = self.list_peers()
         results: list[dict[str, Any]] = []
         if peers:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(peers))) as ex:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=min(6, len(peers))) as ex:
                 futs = [ex.submit(self._probe_single_peer, p, timeout_s=timeout_s) for p in peers]
                 for f in futs:
                     try:
@@ -560,7 +659,179 @@ class MyceliumMeshEngine:
         with self._lock:
             self._last_probe = snap
             self._stats["probes_run"] += 1
+        if snap["reachable_count"] > 0:
+            try:
+                self.harvest_arp_macs()
+            except Exception:
+                pass
         return snap
+
+    def harvest_arp_macs(self, arp_override: dict[str, str] | None = None) -> dict[str, Any]:
+        """Auto-learn and persist LAN MAC addresses for configured peers from OS ARP cache."""
+        arp = arp_override if arp_override is not None else read_system_arp_table()
+        updated: dict[str, str] = {}
+        if arp:
+            with self._lock:
+                peers = self._cfg.setdefault("peers", {})
+                dirty = False
+                for pname, pentry in peers.items():
+                    lip = str(pentry.get("lan_ip") or "").strip()
+                    if not lip:
+                        for ep in pentry.get("endpoints") or []:
+                            m_ip = re.search(r"//(\d{1,3}(?:\.\d{1,3}){3})(?::|/|$)", str(ep))
+                            if m_ip and not m_ip.group(1).startswith(("127.", "100.")):
+                                lip = m_ip.group(1)
+                                break
+                    if lip and lip in arp:
+                        mac_n = normalize_mac_address(arp[lip])
+                        if mac_n and pentry.get("mac") != mac_n:
+                            pentry["mac"] = mac_n
+                            updated[pname] = mac_n
+                            dirty = True
+                if dirty:
+                    self._save_config_locked()
+        return {"ok": True, "arp_entries": len(arp), "updated_peers": updated}
+
+    def wake_peer(
+        self,
+        *,
+        name: str = "",
+        mac: str = "",
+        lan_ip: str = "",
+        broadcast_ip: str = "",
+        port: int = 9,
+        relay_via_hub: bool = True,
+    ) -> dict[str, Any]:
+        """Wake a sleeping LAN peer via IEEE 802.3 Magic Packet + optional svhome L2 Hub Relay."""
+        target_name = str(name or "").strip()
+        peer_cfg: dict[str, Any] = {}
+        if target_name:
+            with self._lock:
+                peers = self._cfg.get("peers") or {}
+                if target_name in peers:
+                    peer_cfg = dict(peers[target_name])
+                else:
+                    tlow = target_name.lower()
+                    for k, v in peers.items():
+                        if k.lower() == tlow:
+                            peer_cfg = dict(v)
+                            target_name = k
+                            break
+
+        resolved_mac = normalize_mac_address(mac) or normalize_mac_address(peer_cfg.get("mac"))
+        resolved_lan_ip = str(lan_ip or peer_cfg.get("lan_ip") or "").strip()
+        if not resolved_mac:
+            self.harvest_arp_macs()
+            if target_name:
+                with self._lock:
+                    peer_cfg = dict((self._cfg.get("peers") or {}).get(target_name) or peer_cfg)
+                resolved_mac = normalize_mac_address(peer_cfg.get("mac"))
+            if not resolved_mac and resolved_lan_ip:
+                resolved_mac = normalize_mac_address(read_system_arp_table().get(resolved_lan_ip))
+
+        hub_name = str(peer_cfg.get("relay_via") or "").strip()
+        hub_result: dict[str, Any] | None = None
+
+        if not resolved_mac and relay_via_hub and hub_name and mode_policy(self.mode)["allow_outbound_relay"]:
+            with self._lock:
+                hub = dict((self._cfg.get("peers") or {}).get(hub_name) or {})
+            for hep in hub.get("endpoints") or []:
+                code, rdata, _ = _http_json(
+                    f"{hep}/v1/topology/wake",
+                    method="POST",
+                    payload={
+                        "name": target_name,
+                        "lan_ip": resolved_lan_ip,
+                        "port": int(port or 9),
+                        "relay_via_hub": False,
+                    },
+                    headers=self._auth_headers(),
+                    timeout_s=3.5,
+                )
+                if code == 200 and rdata.get("ok"):
+                    learned = normalize_mac_address(rdata.get("mac"))
+                    if learned and target_name:
+                        with self._lock:
+                            if target_name in (self._cfg.get("peers") or {}):
+                                self._cfg["peers"][target_name]["mac"] = learned
+                                self._save_config_locked()
+                    return {
+                        "ok": True,
+                        "name": target_name,
+                        "mac": learned or rdata.get("mac", ""),
+                        "sent_via": f"hub:{hub_name}",
+                        "hub_result": rdata,
+                    }
+                hub_result = rdata
+
+        if not resolved_mac:
+            return {
+                "ok": False,
+                "name": target_name,
+                "lan_ip": resolved_lan_ip,
+                "error": "mac_address_unknown_power_on_once_or_pass_mac",
+                "hint": "Turn on peer once so CHIMERA auto-harvests its MAC from ARP, or supply mac='AA:BB:CC:DD:EE:FF'.",
+                "hub_result": hub_result,
+            }
+
+        pkt = build_wol_magic_packet(resolved_mac)
+        bcast_targets: list[str] = []
+        if broadcast_ip:
+            bcast_targets.append(str(broadcast_ip).strip())
+        else:
+            if resolved_lan_ip and re.match(r"^\d{1,3}(?:\.\d{1,3}){3}$", resolved_lan_ip):
+                sub_bcast = ".".join(resolved_lan_ip.split(".")[:3] + ["255"])
+                if sub_bcast not in bcast_targets:
+                    bcast_targets.append(sub_bcast)
+            if "255.255.255.255" not in bcast_targets:
+                bcast_targets.append("255.255.255.255")
+
+        wol_port = int(port or 9)
+        local_sent: list[str] = []
+        local_errors: list[str] = []
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                for b_ip in bcast_targets:
+                    try:
+                        s.sendto(pkt, (b_ip, wol_port))
+                        local_sent.append(f"{b_ip}:{wol_port}")
+                    except OSError as exc:
+                        local_errors.append(f"{b_ip}:{exc}")
+        except OSError as exc:
+            local_errors.append(str(exc))
+
+        if relay_via_hub and hub_name and mode_policy(self.mode)["allow_outbound_relay"]:
+            with self._lock:
+                hub = dict((self._cfg.get("peers") or {}).get(hub_name) or {})
+            for hep in hub.get("endpoints") or []:
+                code, rdata, _ = _http_json(
+                    f"{hep}/v1/topology/wake",
+                    method="POST",
+                    payload={
+                        "name": target_name,
+                        "mac": resolved_mac,
+                        "lan_ip": resolved_lan_ip,
+                        "port": wol_port,
+                        "relay_via_hub": False,
+                    },
+                    headers=self._auth_headers(),
+                    timeout_s=3.5,
+                )
+                hub_result = rdata
+                if code == 200 and rdata.get("ok"):
+                    break
+
+        ok_any = bool(local_sent) or bool(hub_result and hub_result.get("ok"))
+        return {
+            "ok": ok_any,
+            "name": target_name,
+            "mac": resolved_mac,
+            "packet_bytes": len(pkt),
+            "local_broadcasts": local_sent,
+            "local_errors": local_errors,
+            "hub_relay": hub_result,
+        }
 
     def relay_to_peer(
         self,
@@ -709,6 +980,14 @@ class MyceliumMeshEngine:
 
         candidates.sort(key=lambda c: -float(c["score"]))
         winner = candidates[0]
+        elastic_wake = None
+        if (
+            self.mode == "federated"
+            and winner["name"] == self.node_name
+            and free_gb < 8.5
+            and workload in ("heavy_test", "build", "csharp_solution_build", "autocad_batch", "swarm_burst")
+        ):
+            elastic_wake = self.evaluate_elastic_forge(workload=workload, auto_wake=True)
         return {
             "ok": True,
             "mode": self.mode,
@@ -721,6 +1000,117 @@ class MyceliumMeshEngine:
                 else "local_best_available"
             ),
             "candidates": candidates,
+            "elastic_forge": elastic_wake,
+        }
+
+    # --- Mutation 4: Elastic Bare-Metal Serverless (DaoChienThang Auto-Wake / S3 Sleep Guard) ---
+
+    def evaluate_elastic_forge(
+        self,
+        *,
+        workload: str = "heavy_test",
+        cpu_pct: float | None = None,
+        auto_wake: bool = True,
+        wake_cooldown_s: float = 180.0,
+    ) -> dict[str, Any]:
+        """Auto-wake sleeping Windows Forge peers (`DaoChienThang`) when primary workstation is pressured."""
+        if self.mode != "federated":
+            return {"ok": True, "action": "noop_non_federated", "mode": self.mode}
+        free_gb, _ = _local_ram_gb()
+        pressured = (
+            free_gb < 8.5
+            or (cpu_pct is not None and float(cpu_pct) >= 65.0)
+            or workload in ("csharp_solution_build", "autocad_batch", "swarm_burst")
+        )
+        if not pressured:
+            return {"ok": True, "action": "local_headroom_sufficient", "free_ram_gb": free_gb}
+
+        probe = self._last_probe or self.probe_mesh(timeout_s=2.0)
+        online_names = {str(p.get("name")) for p in (probe.get("peers") or []) if p.get("reachable")}
+        with self._lock:
+            peers_map = dict(self._cfg.get("peers") or {})
+            wake_hist = self._stats.setdefault("elastic_wakes", {})
+
+        sleeping_forges: list[dict[str, Any]] = []
+        for pname, pcfg in peers_map.items():
+            if pname in online_names:
+                continue
+            role = str(pcfg.get("role") or "peer").lower()
+            # Prefer Windows/workstation/forge peers (not 24/7 hub) that have MAC or hub relay
+            if role in ("hub",):
+                continue
+            if pcfg.get("mac") or pcfg.get("relay_via") or pcfg.get("lan_ip"):
+                sleeping_forges.append(dict(pcfg))
+
+        if not sleeping_forges:
+            return {"ok": True, "action": "no_sleeping_forge_peers", "online_peers": sorted(online_names)}
+
+        target = sleeping_forges[0]
+        tname = target["name"]
+        now_s = time.time()
+        last_w = float((wake_hist.get(tname) if isinstance(wake_hist, dict) else 0.0) or 0.0)
+        if (now_s - last_w) < wake_cooldown_s:
+            return {
+                "ok": True,
+                "action": "wake_cooldown_active",
+                "target_peer": tname,
+                "cooldown_remaining_s": round(wake_cooldown_s - (now_s - last_w), 1),
+            }
+
+        if not auto_wake:
+            return {"ok": True, "action": "would_wake", "target_peer": tname}
+
+        wres = self.wake_peer(name=tname)
+        if wres.get("ok"):
+            with self._lock:
+                self._stats.setdefault("elastic_wakes", {})[tname] = round(now_s, 3)
+        return {
+            "ok": bool(wres.get("ok")),
+            "action": "wol_dispatched" if wres.get("ok") else "wol_failed",
+            "target_peer": tname,
+            "free_ram_gb": free_gb,
+            "wake_result": wres,
+        }
+
+    def evaluate_idle_sleep_guard(
+        self,
+        *,
+        idle_threshold_s: float = 900.0,
+        active_jobs: int = 0,
+        execute_sleep: bool = False,
+    ) -> dict[str, Any]:
+        """Guard S3 Modern/Suspend Sleep on opt-in elastic forge nodes (never sleeps primary operator host)."""
+        with self._lock:
+            allow_cfg = bool(self._cfg.get("elastic_auto_sleep", False))
+        idle_s = get_local_user_idle_seconds()
+        eligible = (
+            allow_cfg
+            and int(active_jobs) <= 0
+            and (idle_s is not None and idle_s >= float(idle_threshold_s))
+        )
+        slept = False
+        if eligible and execute_sleep and os.name == "nt":
+            try:
+                import ctypes
+
+                # SetSuspendState(bHibernate=0, bForce=0, bWakeupEventsDisabled=0) -> S3 Sleep with WoL armed!
+                slept = bool(ctypes.windll.powrprof.SetSuspendState(0, 0, 0))
+            except Exception as exc:
+                return {
+                    "ok": False,
+                    "eligible": eligible,
+                    "elastic_auto_sleep": allow_cfg,
+                    "user_idle_s": idle_s,
+                    "error": str(exc),
+                }
+        return {
+            "ok": True,
+            "eligible": eligible,
+            "slept": slept,
+            "elastic_auto_sleep": allow_cfg,
+            "user_idle_s": idle_s,
+            "idle_threshold_s": float(idle_threshold_s),
+            "active_jobs": int(active_jobs),
         }
 
     # --- AKASHIC-TELEPORT (Day <-> Night Cognitive Continuity <1s) ---
@@ -747,7 +1137,7 @@ class MyceliumMeshEngine:
         if spore_path.is_file():
             try:
                 b = spore_path.read_bytes()
-                spore_sha = hashlib.sha256(b).hexdigest()
+                spore_sha = _sha256(b).hexdigest()
                 spore_bytes = len(b)
             except OSError:
                 pass
@@ -770,7 +1160,7 @@ class MyceliumMeshEngine:
             "axioms_summary": axioms_summary,
             "antibodies": antibodies,
         }
-        digest = hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+        digest = _sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
         body["capsule_sha256"] = digest
         return {"ok": True, "capsule": body}
 
@@ -782,8 +1172,9 @@ class MyceliumMeshEngine:
             return {"ok": False, "status": 400, "error": "invalid_capsule"}
         given_sha = str(capsule.get("capsule_sha256") or "")
         check_obj = {k: v for k, v in capsule.items() if k != "capsule_sha256"}
-        calc_sha = hashlib.sha256(json.dumps(check_obj, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
-        if given_sha and not hmac.compare_digest(given_sha, calc_sha):
+        calc_sha = _sha256(json.dumps(check_obj, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+        from hmac import compare_digest
+        if given_sha and not compare_digest(given_sha, calc_sha):
             return {"ok": False, "status": 400, "error": "capsule_sha256_mismatch"}
 
         clean_cap = _scrub_dict(check_obj)
@@ -889,7 +1280,7 @@ class MyceliumMeshEngine:
             "ok": True,
             "source_node": self.node_name,
             "bytes": len(raw),
-            "sha256": hashlib.sha256(raw).hexdigest(),
+            "sha256": _sha256(raw).hexdigest(),
             "spore_b64": base64.b64encode(raw).decode("ascii"),
         }
 
@@ -927,8 +1318,9 @@ class MyceliumMeshEngine:
         if code != 200 or not data.get("ok") or not data.get("spore_b64"):
             return {"ok": False, "status": code or 502, "error": str(data.get("error") or f"pull_http_{code}")}
         raw = base64.b64decode(str(data["spore_b64"]).encode("ascii"))
-        calc_sha = hashlib.sha256(raw).hexdigest()
-        if data.get("sha256") and not hmac.compare_digest(str(data["sha256"]), calc_sha):
+        calc_sha = _sha256(raw).hexdigest()
+        from hmac import compare_digest
+        if data.get("sha256") and not compare_digest(str(data["sha256"]), calc_sha):
             return {"ok": False, "status": 400, "error": "spore_sha256_mismatch"}
 
         dst = self.chimera_dir / "chimera.spore"
@@ -990,6 +1382,8 @@ class MyceliumMeshEngine:
             "topology.json",
         ]
         packed: list[str] = []
+        import zipfile
+
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for rel in whitelist:
                 fp = self.chimera_dir / rel
@@ -1003,7 +1397,7 @@ class MyceliumMeshEngine:
                 packed.append("prometheus/axioms.sqlite")
 
         raw = zip_path.read_bytes()
-        sha = hashlib.sha256(raw).hexdigest()
+        sha = _sha256(raw).hexdigest()
         (vdir / "LATEST_MANIFEST.json").write_text(
             json.dumps(
                 {
@@ -1104,6 +1498,7 @@ class MyceliumMeshEngine:
                 role=str(kwargs.get("role") or "peer"),
                 lan_ip=str(kwargs.get("lan_ip") or ""),
                 tailscale_ip=str(kwargs.get("tailscale_ip") or ""),
+                mac=str(kwargs.get("mac") or ""),
                 relay_via=str(kwargs.get("relay_via") or ""),
                 cpu_threads=int(kwargs.get("cpu_threads") or 4),
                 ram_gb=float(kwargs.get("ram_gb") or 8.0),
@@ -1139,6 +1534,30 @@ class MyceliumMeshEngine:
             return self.snapshot_cold_vault(
                 vault_dir=str(kwargs.get("vault_dir") or ""),
                 label=str(kwargs.get("label") or "auto"),
+            )
+        if act == "wake":
+            return self.wake_peer(
+                name=str(kwargs.get("name") or kwargs.get("peer") or ""),
+                mac=str(kwargs.get("mac") or ""),
+                lan_ip=str(kwargs.get("lan_ip") or ""),
+                broadcast_ip=str(kwargs.get("broadcast_ip") or ""),
+                port=int(kwargs.get("port") or 9),
+                relay_via_hub=bool(kwargs.get("relay_via_hub", True)),
+            )
+        if act == "harvest_macs":
+            return self.harvest_arp_macs()
+        if act == "elastic_forge":
+            return self.evaluate_elastic_forge(
+                workload=str(kwargs.get("workload") or "heavy_test"),
+                cpu_pct=float(kwargs["cpu_pct"]) if kwargs.get("cpu_pct") is not None else None,
+                auto_wake=bool(kwargs.get("auto_wake", True)),
+                wake_cooldown_s=float(kwargs.get("wake_cooldown_s") or 180.0),
+            )
+        if act == "elastic_sleep":
+            return self.evaluate_idle_sleep_guard(
+                idle_threshold_s=float(kwargs.get("idle_threshold_s") or 900.0),
+                active_jobs=int(kwargs.get("active_jobs") or 0),
+                execute_sleep=bool(kwargs.get("execute_sleep", False)),
             )
         return {"ok": False, "error": f"unknown_topology_action:{act}"}
 

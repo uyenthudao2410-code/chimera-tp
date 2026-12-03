@@ -157,6 +157,123 @@ def _bond(a):
         rx.close()
 
 
+def _harness(a):
+    from .app_harness import UniversalAppHarnessEngine
+
+    eng = UniversalAppHarnessEngine(a.state / "app_harness")
+    if a.action == "status":
+        return eng.status()
+    if a.action == "discover":
+        return eng.discover_organs(index_kioxia=False)
+    if a.action == "undo":
+        return eng.undo(a.session)
+    if a.action == "redo":
+        return eng.redo(a.session)
+    if a.action == "history":
+        return eng.history(a.session)
+    if a.action == "macros":
+        return eng.list_macros()
+    if a.action == "assimilate":
+        return eng.assimilate_diff(a.name, a.before, a.after)
+    if a.action == "replay":
+        return eng.replay_macro(a.name, [str(p) for p in a.files], session_id=a.session)
+    params = json.loads(a.params) if a.params else {}
+    if a.file:
+        params["path"] = str(a.file)
+    if a.output:
+        params["output"] = str(a.output)
+    return eng.execute(a.organ, a.organ_action, params, session_id=a.session)
+
+
+def _memory(a):
+    from ..omega_spine.mnemosyne_cortex import get_mnemosyne_cortex
+
+    db_p = getattr(a, "db", None)
+    cortex = get_mnemosyne_cortex(db_path=db_p) if db_p else get_mnemosyne_cortex()
+    cg = cortex.chrono
+    if a.action == "status":
+        return cg.status()
+    if a.action == "remember":
+        return cg.remember(
+            a.content,
+            repo=a.repo,
+            scope_user=a.user,
+            scope_agent=a.agent,
+            subject=a.subject,
+            predicate=a.predicate,
+            obj=a.object,
+            index_kioxia=False,
+        )
+    if a.action == "recall":
+        return cg.recall(
+            a.query,
+            repo=a.repo,
+            scope_user=a.user or None,
+            as_of=a.as_of or None,
+            include_history=bool(a.history),
+            top_k=int(a.top_k),
+        )
+    if a.action == "timeline":
+        return cg.timeline(a.entity, repo=a.repo)
+    if a.action == "shifts":
+        shs = cg.rule_shift_whisper(a.repo, query_text=a.query, window_hours=float(a.hours), limit=int(a.limit))
+        return {"ok": True, "rule_shifts": shs, "count": len(shs)}
+    return cg.supersede(a.old_id, a.content, repo=a.repo)
+
+
+def _exorcist(a):
+    from .kernel_exorcist import KernelExorcistEngine
+
+    eng = KernelExorcistEngine(a.state / "kernel_exorcist")
+    try:
+        if a.action == "status":
+            return eng.status()
+        if a.action == "handles":
+            return eng.audit_handles(handle_threshold=int(a.threshold))
+        if a.action == "win32":
+            return eng.win32_native_snapshot()
+        if a.action == "enforce":
+            return eng.enforce_all(dry_run=bool(a.dry_run), trim_hydra=not bool(a.no_cryo))
+        if a.action == "release":
+            return eng.release_apartheid()
+        if a.action == "cryo":
+            return eng.hydra_cryo_sweep(dry_run=bool(a.dry_run))
+        if a.action == "hdd-hotspots":
+            return eng.scan_hdd_hotspots(dev_root=a.root or None)
+        return eng.admission.admit(a.command, agent_id=a.agent)
+    finally:
+        eng.close()
+
+
+def _apex(a):
+    from .apex_symbiont import ApexSymbiontEngine
+
+    apx = ApexSymbiontEngine(a.state / "apex_symbiont")
+    if a.action == "status":
+        return apx.status()
+    if a.action == "ttl":
+        return apx.immune.record_and_predict_ttl()
+    if a.action == "autopsy":
+        return apx.immune.autopsy_pid(int(a.pid or os.getpid()), sample_s=float(a.sample_s))
+    if a.action == "watch-vaccine":
+        return apx.immune.scan_watch_storm_repos(roots=[a.root] if a.root else None, apply=bool(a.apply))
+    if a.action == "phoenix-capture":
+        return apx.phoenix.capture_cryo_capsule(a.name)
+    if a.action == "phoenix-resurrect":
+        return apx.phoenix.resurrect_capsule(a.name, dry_run=bool(a.dry_run))
+    if a.action == "phoenix-hook":
+        return apx.phoenix.generate_boot_hook(a.name)
+    if a.action == "organs":
+        return {"ok": True, "organs": apx.organs.list_organs()}
+    if a.action == "hardlink":
+        return apx.thermal.hardlink_dedup(a.src, a.dst, dry_run=not bool(a.apply))
+    if a.action == "heat-map":
+        return apx.thermal.scan_io_heat_map(roots=[a.root] if a.root else None)
+    if a.action == "radar":
+        return apx.broker.radar_status()
+    return apx.broker.route_hardware_job(a.task_kind, requires_os=a.requires_os, requires_tool=a.requires_tool)
+
+
 def configure(parser):
     parser.add_argument("--state", type=Path, default=Path.home() / ".chimera" / "aether")
     groups = parser.add_subparsers(dest="feature", required=True)
@@ -299,6 +416,109 @@ def configure(parser):
     bond = group("bond", _bond, "Measure a CHIMERA transfer over two independent loopback UDP sockets")
     bond.add_argument("--cut", action="store_true", help="Cut the first logical lane after one generation")
     bond.add_argument("--source", nargs=2, metavar=("IP_A", "IP_B"), help="Bind the two test lanes to local IPv4 addresses")
+
+    har = group("harness", _harness, "Agent-native JSON organs (Excel, Word, AutoCAD headless/DXF) with cryptographic Ctrl+Z")
+    h_act = har.add_subparsers(dest="action", required=True)
+    for name in ("status", "discover", "macros"):
+        h_act.add_parser(name)
+    for name in ("undo", "redo", "history"):
+        p = h_act.add_parser(name)
+        p.add_argument("--session", default="default")
+    hx = h_act.add_parser("exec", help="Execute a structured JSON organ action")
+    hx.add_argument("organ")
+    hx.add_argument("organ_action")
+    hx.add_argument("--file", type=Path)
+    hx.add_argument("--output", type=Path)
+    hx.add_argument("--params", default="{}", help="JSON object of action parameters")
+    hx.add_argument("--session", default="default")
+    ha = h_act.add_parser("assimilate", help="Distill a reusable Macro Spore from before/after file diff")
+    ha.add_argument("name")
+    ha.add_argument("before", type=Path)
+    ha.add_argument("after", type=Path)
+    hr = h_act.add_parser("replay", help="Replay a distilled Macro Spore on target files")
+    hr.add_argument("name")
+    hr.add_argument("files", nargs="+", type=Path)
+    hr.add_argument("--session", default="default")
+
+    mem = group("memory", _memory, "CHIMERA Chrono-Mnemosyne (Mem0++ zero-LLM bi-temporal memory graph)")
+    mem.add_argument("--db", type=Path, default=None, help="Optional explicit SQLite DB path")
+    m_act = mem.add_subparsers(dest="action", required=True)
+    m_act.add_parser("status")
+    mr = m_act.add_parser("remember", help="Append a bi-temporal fact/directive with auto-supersede")
+    mr.add_argument("content")
+    mr.add_argument("--repo", default="global")
+    mr.add_argument("--user", default="owner")
+    mr.add_argument("--agent", default="cli")
+    mr.add_argument("--subject", default="")
+    mr.add_argument("--predicate", default="")
+    mr.add_argument("--object", default="")
+    mq = m_act.add_parser("recall", help="Hybrid FTS5+VSA+Graph+Ebbinghaus temporal recall")
+    mq.add_argument("query")
+    mq.add_argument("--repo", default="")
+    mq.add_argument("--user", default="")
+    mq.add_argument("--as-of", dest="as_of", default="")
+    mq.add_argument("--history", action="store_true")
+    mq.add_argument("--top-k", dest="top_k", type=int, default=8)
+    mt = m_act.add_parser("timeline", help="Show full chronological evolution for an entity")
+    mt.add_argument("entity")
+    mt.add_argument("--repo", default="")
+    ms = m_act.add_parser("shifts", help="Show recent auto-detected rule shifts")
+    ms.add_argument("--repo", default="")
+    ms.add_argument("--query", default="")
+    ms.add_argument("--hours", type=float, default=168.0)
+    ms.add_argument("--limit", type=int, default=12)
+    msup = m_act.add_parser("supersede", help="Explicitly supersede an existing memory id")
+    msup.add_argument("old_id")
+    msup.add_argument("content")
+    msup.add_argument("--repo", default="global")
+
+    exo = group("exorcist", _exorcist, "CHIMERA Kernel-Exorcist (7-pillar handle/CPU/HDD/Cryo/Exile/Admission rescue)")
+    e_act = exo.add_subparsers(dest="action", required=True)
+    e_act.add_parser("status")
+    e_act.add_parser("win32")
+    e_act.add_parser("release")
+    eh = e_act.add_parser("handles")
+    eh.add_argument("--threshold", type=int, default=3000)
+    ee = e_act.add_parser("enforce")
+    ee.add_argument("--dry-run", action="store_true")
+    ee.add_argument("--no-cryo", action="store_true")
+    ec = e_act.add_parser("cryo")
+    ec.add_argument("--dry-run", action="store_true")
+    ehs = e_act.add_parser("hdd-hotspots")
+    ehs.add_argument("--root", default="")
+    ea = e_act.add_parser("admit")
+    ea.add_argument("command")
+    ea.add_argument("--agent", default="cli")
+
+    apx_g = group("apex", _apex, "CHIMERA Apex-Symbiont (6-pillar Immune/Shadow/Phoenix/Organ/Hardlink/Broker)")
+    a_act = apx_g.add_subparsers(dest="action", required=True)
+    a_act.add_parser("status")
+    a_act.add_parser("ttl")
+    a_act.add_parser("organs")
+    a_act.add_parser("radar")
+    aa = a_act.add_parser("autopsy")
+    aa.add_argument("--pid", type=int, default=0)
+    aa.add_argument("--sample-s", type=float, default=0.0)
+    aw = a_act.add_parser("watch-vaccine")
+    aw.add_argument("--root", default="")
+    aw.add_argument("--apply", action="store_true")
+    apc = a_act.add_parser("phoenix-capture")
+    apc.add_argument("--name", default="latest")
+    apr = a_act.add_parser("phoenix-resurrect")
+    apr.add_argument("--name", default="latest")
+    apr.add_argument("--dry-run", action="store_true")
+    aph = a_act.add_parser("phoenix-hook")
+    aph.add_argument("--name", default="latest")
+    ahl = a_act.add_parser("hardlink")
+    ahl.add_argument("src")
+    ahl.add_argument("dst")
+    ahl.add_argument("--apply", action="store_true")
+    ahm = a_act.add_parser("heat-map")
+    ahm.add_argument("--root", default="")
+    abr = a_act.add_parser("broker")
+    abr.add_argument("--task-kind", default="generic")
+    abr.add_argument("--requires-os", default="")
+    abr.add_argument("--requires-tool", default="")
 
 
 def execute(args):

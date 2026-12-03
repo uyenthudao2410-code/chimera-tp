@@ -246,27 +246,31 @@ class TestLiveHostRealms(unittest.TestCase):
             self.assertTrue(rep_bal.success)
             self.assertEqual(rec_bal, payload)
 
-            rec_stl, rep_stl = tx.send_metamorphic(
-                rx, payload, FaultProfile(), profile="stealth", parallel=True
-            )
-            self.assertTrue(rep_stl.success)
-            self.assertEqual(rec_stl, payload)
+            # The profile changes the distribution of costs. A short random transfer
+            # can cost more than its peer even when both restored the payload exactly.
+            # Pool completed sends and alternate the order to reduce time-order bias.
+            profiles = ("stealth", "turbo")
+            wire_bytes = dict.fromkeys(profiles, 0)
+            completed = dict.fromkeys(profiles, 0)
+            for pair in range(12):
+                order = reversed(profiles) if pair % 2 else profiles
+                for profile in order:
+                    received, report = tx.send_metamorphic(
+                        rx, payload, FaultProfile(), profile=profile, parallel=True
+                    )
+                    with self.subTest(pair=pair, profile=profile):
+                        self.assertTrue(report.success)
+                        self.assertEqual(received, payload)
+                        self.assertEqual(report.profile, profile)
+                        self.assertTrue(report.parallel)
+                        lane_counts = list(report.per_lane_stats.values())
+                        sent = sum(lane["droplets_sent"] for lane in lane_counts)
+                        self.assertGreater(sent, 0)
+                        completed[profile] += sent
+                        wire_bytes[profile] += sum(lane["wire_total_bytes_est"] for lane in lane_counts)
 
-            rec_trb, rep_trb = tx.send_metamorphic(
-                rx, payload, FaultProfile(), profile="turbo", parallel=True
-            )
-            self.assertTrue(rep_trb.success)
-            self.assertEqual(rec_trb, payload)
-
-            stl_wire = sum(
-                st.get("wire_total_bytes_est", 0) for st in rep_stl.per_lane_stats.values()
-            )
-            trb_wire = sum(
-                st.get("wire_total_bytes_est", 0) for st in rep_trb.per_lane_stats.values()
-            )
-            stl_per_drop = stl_wire / max(1, rep_stl.droplets_sent)
-            trb_per_drop = trb_wire / max(1, rep_trb.droplets_sent)
-            self.assertLess(trb_per_drop, stl_per_drop)
+            average = {p: wire_bytes[p] / completed[p] for p in profiles}
+            self.assertLess(average["turbo"], average["stealth"], (wire_bytes, completed))
         finally:
             rx.close()
 

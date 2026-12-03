@@ -1089,6 +1089,13 @@ class SurgeonAtomicPatchEngine:
                     }
                 staged_text[rel] = cur.replace(target, replacement) if replace_all else cur.replace(target, replacement, 1)
 
+        if any(ed.get("numeric_contracts") is not None for ed in edits):
+            from .frontier.concolic_prover import staged_contracts
+
+            result = staged_contracts(edits, staged_text)
+            if not result["ok"]:
+                return {**result, "stage": "numeric_gate", "committed": False, "disk_touched": False}
+
         # Pre-commit format gate in RAM (ZERO disk mutations if any file fails!)
         gate_errors: list[dict[str, str]] = []
         for rel in touched_order:

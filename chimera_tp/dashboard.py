@@ -308,7 +308,140 @@ class ChimeraDaemon:
                             self.config.node_name, synthetic=self._ephemeral_mode
                         ),
                     )
+                    if not self._ephemeral_mode:
+                        self._omega_spine.iron_cage.start_sweeper(interval_s=4.0)
         return self._omega_spine
+
+    def hot_reload_omega_spine(self, *, dry_run: bool = False) -> dict[str, Any]:
+        """Zero-Downtime Cryo Hot-Graft Reload: AST-verify, freeze 5h Quota/Hive state, reload & swap."""
+        import ast as _ast
+        import importlib as _importlib
+
+        t0 = time.perf_counter()
+        spine_dir = Path(__file__).resolve().parent / "omega_spine"
+        target_mods = (
+            "quota_shield",
+            "contract_gate",
+            "serial_coroner",
+            "phoenix_reincarnation",
+            "godmode",
+            "streamable_mcp",
+            "hook_router",
+        )
+        # Step 1 (Law 6 Safety Gate): Verify every module parses cleanly BEFORE touching live runtime!
+        syntax_errs: list[dict[str, Any]] = []
+        verified_files: list[str] = []
+        for mname in target_mods:
+            fp = spine_dir / f"{mname}.py"
+            if not fp.is_file():
+                continue
+            try:
+                _ast.parse(fp.read_text(encoding="utf-8", errors="replace"), filename=str(fp))
+                verified_files.append(fp.name)
+            except SyntaxError as exc:
+                syntax_errs.append({"file": fp.name, "line": int(exc.lineno or 0), "message": str(exc.msg)})
+        if syntax_errs:
+            return {
+                "ok": False,
+                "stage": "ast_preflight",
+                "syntax_errors": syntax_errs,
+                "swapped": False,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+        if dry_run:
+            return {
+                "ok": True,
+                "dry_run": True,
+                "verified_files": verified_files,
+                "swapped": False,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+
+        with self._omega_spine_lock:
+            old_rt = self._omega_spine
+            quota_cryo: dict[str, Any] | None = None
+            saved_leases: list[dict[str, Any]] = []
+            saved_sessions: dict[str, str] = {}
+            if old_rt is not None:
+                try:
+                    quota_cryo = old_rt.quota_shield.export_cryo_state()
+                except Exception:
+                    quota_cryo = None
+                try:
+                    saved_leases = list(old_rt.hive.list_leases() or [])
+                except Exception:
+                    saved_leases = []
+                try:
+                    with old_rt.sessions._lock:
+                        for scid, sinfo in old_rt.sessions._sessions.items():
+                            ws_v = str(sinfo.get("workspace") or "").strip()
+                            if ws_v:
+                                saved_sessions[scid] = ws_v
+                except Exception:
+                    saved_sessions = {}
+
+            reloaded: list[str] = []
+            pkg_prefix = f"{__package__}.omega_spine"
+            for mname in target_mods:
+                fq = f"{pkg_prefix}.{mname}"
+                if fq in sys.modules:
+                    _importlib.reload(sys.modules[fq])
+                    reloaded.append(mname)
+
+            hr_mod = _importlib.import_module(f"{pkg_prefix}.hook_router")
+            new_rt = hr_mod.OmegaSpineRuntime(
+                ops_dir=self.ops_dir,
+                ephemeral=self._ephemeral_mode,
+                on_activity=self.platform.evidence.activity_observer(
+                    self.config.node_name, synthetic=self._ephemeral_mode
+                ),
+            )
+            thaw_res: dict[str, Any] = {}
+            if quota_cryo is not None:
+                try:
+                    thaw_res = new_rt.quota_shield.import_cryo_state(quota_cryo)
+                except Exception:
+                    thaw_res = {}
+            for scid, ws_v in saved_sessions.items():
+                try:
+                    new_rt.sessions.register(scid, ws_v)
+                except Exception:
+                    pass
+            leases_restored = 0
+            for ls in saved_leases:
+                try:
+                    if ls.get("repo") and ls.get("agent_id"):
+                        new_rt.hive.acquire_lease(
+                            agent_id=str(ls["agent_id"]),
+                            repo=str(ls["repo"]),
+                            files=list(ls.get("files") or []),
+                            intent=str(ls.get("intent") or "cryo_graft"),
+                            ttl_s=max(30.0, float(ls.get("remaining_s") or 120.0)),
+                            hard_lock=bool(ls.get("hard_lock", False)),
+                        )
+                        leases_restored += 1
+                except Exception:
+                    pass
+            if not self._ephemeral_mode:
+                new_rt.iron_cage.start_sweeper(interval_s=4.0)
+            self._omega_spine = new_rt
+
+        if old_rt is not None:
+            try:
+                old_rt.close()
+            except Exception:
+                pass
+
+        return {
+            "ok": True,
+            "swapped": True,
+            "reloaded_modules": reloaded,
+            "verified_files": verified_files,
+            "quota_thaw": thaw_res,
+            "sessions_restored": len(saved_sessions),
+            "leases_restored": leases_restored,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
 
     @property
     def synergy(self) -> Any:
@@ -368,7 +501,11 @@ class ChimeraDaemon:
                 "ok": bool(ok),
             }
             self._flow_ring.append(ev)
-            return ev
+        genesis = getattr(getattr(self, "platform", None), "_genesis", None)
+        if genesis is not None:
+            genesis.evolution.observe(str(op) + ":" + detail[:140], ms=max(0, ev["ms"]),
+                                      bytes_out=max(0, ev["bytes"]), error=detail[:140] if not ok else "")
+        return ev
 
     def list_flows(self, limit: int = 16) -> list[dict[str, Any]]:
         with self._flow_lock:
@@ -753,6 +890,19 @@ class ChimeraDaemon:
                 return self.rfile.read(clen) if clen > 0 else b""
 
             def _allow_management_request(self) -> bool:
+                path = urllib.parse.urlsplit(self.path).path
+                if path.startswith("/v1/genesis/") or path == "/v1/intent/submit":
+                    from .platform.genesis import Rejected
+                    from .platform.genesis.http import admit
+                    try:
+                        admit(self.command, path, self.headers, self.client_address[0],
+                              daemon_ref.platform.mycelium.mode)
+                        return True
+                    except (ValueError, TypeError) as exc:
+                        self.close_connection = True
+                        self._send_json(exc.status if isinstance(exc, Rejected) else 400,
+                                        {"ok": False, "error": str(exc)}, {"Connection": "close"})
+                        return False
                 if self.client_address[0] in ("127.0.0.1", "::1"):
                     return True
                 from .platform.peer_guard import load_peer_secret, verify_peer_auth
@@ -765,7 +915,7 @@ class ChimeraDaemon:
                     return True
                 secret = load_peer_secret()
                 if secret and verify_peer_auth(self.headers.get("X-Chimera-Peer-Auth"), expected=secret):
-                    if path != "/api/phantom/offer" and not path.startswith(("/v1/topology/", "/v1/hyperion/")):
+                    if path != "/api/phantom/offer" and not path.startswith(("/v1/topology/", "/v1/hyperion/", "/v1/omega/cas/", "/v1/harness/", "/v1/memory/", "/v1/exorcist/", "/v1/apex/")):
                         del self.headers["X-Chimera-Peer-Auth"]
                     return True
                 # A denied POST can still have an unread body on this connection.
@@ -824,6 +974,64 @@ class ChimeraDaemon:
                         st_p["blocking_errors"] = daemon_ref.omega_spine.precog.get_blocking_errors(cid, repo_q)
                     self._send_json(200, st_p)
                     return
+                if parsed.path == "/v1/omega/watch-progress":
+                    from .omega_spine.hook_router import watch_progress_until_change
+
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    path_q = (qs.get("path") or [""])[0].strip()
+                    cwd_q = (qs.get("cwd") or [""])[0].strip() or daemon_ref.omega_spine.sessions.get_workspace() or os.getcwd()
+                    try:
+                        wait_s = max(0.1, min(300.0, float((qs.get("wait_s") or ["60"])[0])))
+                    except ValueError:
+                        wait_s = 60.0
+                    try:
+                        min_delta = max(1, min(100000, int((qs.get("min_delta") or ["25"])[0])))
+                    except ValueError:
+                        min_delta = 25
+                    stop_ev = getattr(daemon_ref, "_stop_event", None)
+                    res_w = watch_progress_until_change(
+                        cwd_q,
+                        path_q,
+                        wait_s=wait_s,
+                        min_delta=min_delta,
+                        stop_event=stop_ev if isinstance(stop_ev, threading.Event) else None,
+                    )
+                    self._send_json(200, res_w)
+                    return
+                if parsed.path == "/v1/omega/overdrive/status":
+                    from .omega_spine.codex_overdrive import get_codex_overdrive
+                    self._send_json(200, get_codex_overdrive().status())
+                    return
+                if parsed.path == "/v1/omega/sentinel/status":
+                    from .omega_spine.sentinel_mesh import get_sentinel_mesh_store
+                    self._send_json(200, get_sentinel_mesh_store().status())
+                    return
+                if parsed.path == "/v1/omega/phoenix/status":
+                    from .omega_spine.phoenix_reincarnation import get_phoenix_engine
+                    phx = get_phoenix_engine()
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    repo_q = (qs.get("repo") or [""])[0].strip()
+                    cid_q = (qs.get("cid") or qs.get("conversation_id") or [""])[0].strip()
+                    st_phx = phx.status(repo=repo_q)
+                    if cid_q:
+                        q_sess = daemon_ref.omega_spine.quota_shield.status(cid=cid_q).get("session") or {}
+                        st_phx["viscosity"] = phx.compute_viscosity(
+                            cid=cid_q,
+                            est_traj_chars=int(q_sess.get("est_traj_chars") or 0),
+                            tool_calls=int(q_sess.get("tool_calls") or 0),
+                            invocations=int(q_sess.get("invocations") or 0),
+                        )
+                    self._send_json(200, st_phx)
+                    return
+                if parsed.path == "/v1/omega/phoenix/search":
+                    from .omega_spine.phoenix_reincarnation import get_phoenix_engine
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    q_txt = (qs.get("query") or qs.get("q") or [""])[0].strip()
+                    lin_q = (qs.get("lineage_id") or [""])[0].strip()
+                    repo_q = (qs.get("repo") or [""])[0].strip()
+                    lim_q = int((qs.get("limit") or ["5"])[0] or 5)
+                    self._send_json(200, get_phoenix_engine().lineage_search(q_txt, lineage_id=lin_q, repo=repo_q, limit=lim_q))
+                    return
                 if parsed.path == "/v1/omega/mnemosyne/status":
                     mn = daemon_ref.omega_spine.mnemosyne
                     if mn is None:
@@ -873,8 +1081,64 @@ class ChimeraDaemon:
                 if parsed.path == "/v1/omega/darwin/status":
                     self._send_json(200, daemon_ref.omega_spine.darwin.status())
                     return
+                if parsed.path == "/v1/omega/quota/status":
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    cid_q = (qs.get("cid") or qs.get("conversation_id") or [""])[0].strip() or None
+                    self._send_json(200, daemon_ref.omega_spine.quota_shield.status(cid=cid_q))
+                    return
+                if parsed.path == "/v1/omega/quota/hygiene":
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    repo_q = (qs.get("repo") or [""])[0].strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                    self._send_json(
+                        200,
+                        daemon_ref.omega_spine.quota_shield.prompt_hygiene_report([repo_q] if repo_q else []),
+                    )
+                    return
+                if parsed.path == "/v1/omega/quota/seismograph":
+                    self._send_json(200, daemon_ref.omega_spine.quota_shield.harness_seismograph())
+                    return
+                if parsed.path == "/v1/omega/quota/audit-batching":
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    b_dir = (qs.get("brain_dir") or [""])[0].strip() or None
+                    lim_q = max(1, min(100, int((qs.get("limit") or ["20"])[0] or 20)))
+                    from .omega_spine.serial_coroner import audit_brain_dir
+
+                    self._send_json(200, audit_brain_dir(brain_dir=b_dir, limit=lim_q))
+                    return
+                if parsed.path == "/v1/omega/quota/psychic-trailer":
+                    self._send_json(200, daemon_ref.omega_spine.hooks.psychic_trailer_stats())
+                    return
+                if parsed.path == "/v1/omega/quota/hook-atp":
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    b_dir = (qs.get("brain_dir") or [""])[0].strip() or None
+                    lim_q = max(1, min(100, int((qs.get("limit") or ["20"])[0] or 20)))
+                    from .omega_spine.serial_coroner import audit_hook_atp
+
+                    self._send_json(200, audit_hook_atp(brain_dir=b_dir, limit=lim_q))
+                    return
+                if parsed.path == "/v1/omega/sovereignty/status":
+                    self._send_json(200, daemon_ref.omega_spine.quota_shield.oauth_sovereignty_audit())
+                    return
+                if parsed.path == "/v1/omega/blackboard":
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    repo_q = (qs.get("repo") or [""])[0].strip()
+                    topic_q = (qs.get("topic") or [""])[0].strip()
+                    excl_q = (qs.get("exclude_agent") or [""])[0].strip()
+                    since_q = int((qs.get("since_seq") or ["0"])[0] or 0)
+                    lim_q = int((qs.get("limit") or ["16"])[0] or 16)
+                    self._send_json(
+                        200,
+                        daemon_ref.omega_spine.quota_shield.blackboard_read(
+                            repo=repo_q,
+                            topic=topic_q,
+                            exclude_agent=excl_q,
+                            since_seq=since_q,
+                            limit=lim_q,
+                        ),
+                    )
+                    return
                 if parsed.path == "/v1/omega/status":
-                    plat_res = daemon_ref.platform.handle_get(parsed, self.headers)
+                    plat_res = daemon_ref.platform.handle_get(parsed, self.headers, client_ip=self.client_address[0])
                     base_obj = dict(plat_res[1]) if (plat_res is not None and isinstance(plat_res[1], dict)) else {"ok": True}
                     base_obj["omega_spine"] = daemon_ref.omega_spine.status()
                     self._send_json(plat_res[0] if plat_res is not None else 200, base_obj)
@@ -884,7 +1148,7 @@ class ChimeraDaemon:
                     if callable(raw_fn) and raw_fn(self, parsed, self.headers):
                         return
                 if parsed.path == "/.well-known/chimera.json" or parsed.path.startswith("/v1/"):
-                    plat_res = daemon_ref.platform.handle_get(parsed, self.headers)
+                    plat_res = daemon_ref.platform.handle_get(parsed, self.headers, client_ip=self.client_address[0])
                     if plat_res is not None:
                         self._send_json(plat_res[0], plat_res[1])
                         return
@@ -910,7 +1174,22 @@ class ChimeraDaemon:
                             extra_headers={"Cache-Control": "no-cache", "X-Chimera-Packed": "kolmogorov-deflate-raw"},
                         )
                         return
-                    safe_json = raw_json.decode("utf-8").replace("</", "<\\/")
+                    init_obj = dict(payload)
+                    try:
+                        init_obj["platform"] = daemon_ref.platform.pulse_summary()
+                    except Exception:
+                        pass
+                    try:
+                        init_obj["flows"] = daemon_ref.list_flows(limit=12)
+                    except Exception:
+                        pass
+                    try:
+                        gen_inst = getattr(daemon_ref.platform, "_genesis", None)
+                        if gen_inst is not None:
+                            init_obj["genesis"] = gen_inst.status()
+                    except Exception:
+                        pass
+                    safe_json = json.dumps(init_obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
                     hydrated = _DASHBOARD_HTML.replace(
                         "/*__INIT_STATE__*/null", safe_json, 1
                     ).replace("/*__INIT_ETAG__*/\"\"", json.dumps(etag), 1)
@@ -1520,6 +1799,28 @@ class ChimeraDaemon:
                     code = 404 if (isinstance(hk_res, dict) and str(hk_res.get("error", "")).startswith("unknown_hook_event:")) else 200
                     self._send_json(code, hk_res)
                     return
+                if parsed.path == "/v1/omega/scout":
+                    try:
+                        from .omega_spine.streamable_mcp import build_surgical_scout_packet
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or body.get("workspace") or body.get("cwd") or "").strip()
+                        if not repo_arg:
+                            cid_q = str(body.get("conversation_id") or body.get("conversationId") or "").strip() or None
+                            repo_arg = daemon_ref.omega_spine.sessions.get_workspace(cid_q) or ""
+                        res = build_surgical_scout_packet(
+                            repo_arg,
+                            str(body.get("prompt") or body.get("query") or ""),
+                            max_chars=int(body.get("max_chars") or 3600),
+                            max_files=int(body.get("max_files") or 5),
+                            max_hits_per_file=int(body.get("max_hits_per_file") or 6),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
                 if parsed.path == "/v1/omega/speculate":
                     try:
                         raw_b = self._read_body()
@@ -1626,6 +1927,201 @@ class ChimeraDaemon:
                                 note=str(body.get("note") or ""),
                             )
                         self._send_json(200 if (not isinstance(res, dict) or res.get("ok", True)) else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/overdrive/wire-twin":
+                    try:
+                        from .omega_spine.codex_overdrive import simulate_http2_wire_stalls
+                        raw_wt = self._read_body()
+                        body_wt = json.loads(raw_wt.decode("utf-8") or "{}") if raw_wt.strip() else {}
+                        if not isinstance(body_wt, dict):
+                            body_wt = {}
+                        res_wt = simulate_http2_wire_stalls(
+                            list(body_wt.get("assets") or []),
+                            bandwidth_mbps=float(body_wt.get("bandwidth_mbps") or 1.6),
+                            rtt_ms=float(body_wt.get("rtt_ms") or 150.0),
+                            cpu_slowdown=float(body_wt.get("cpu_slowdown") or 4.0),
+                            frame_interval_ms=float(body_wt.get("frame_interval_ms") or 120.0),
+                            max_concurrent_streams=int(body_wt.get("max_concurrent_streams") or 6),
+                        )
+                        self._send_json(200, res_wt)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/sentinel/sync":
+                    try:
+                        from .omega_spine.sentinel_mesh import get_sentinel_mesh_store
+                        raw_s = self._read_body()
+                        body_s = json.loads(raw_s.decode("utf-8") or "{}") if raw_s.strip() else {}
+                        if not isinstance(body_s, dict):
+                            body_s = {}
+                        res_s = get_sentinel_mesh_store().sync_from_node(
+                            source_node=str(body_s.get("source_node") or "local-relay"),
+                            model_build_tag=str(body_s.get("model_build_tag") or ""),
+                            antibodies=list(body_s.get("antibodies") or []),
+                            metrics=dict(body_s.get("metrics") or {}),
+                            peer_urls=list(body_s.get("peer_urls") or []),
+                            replicate_to_peers=bool(body_s.get("replicate_to_peers", True)),
+                        )
+                        self._send_json(200, res_s)
+                    except Exception as exc:
+                        self._send_json(500, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path in ("/v1/omega/phoenix/reincarnate", "/v1/omega/phoenix/claim"):
+                    try:
+                        from .omega_spine.phoenix_reincarnation import get_phoenix_engine
+                        phx = get_phoenix_engine()
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        cid_q = str(body.get("cid") or body.get("conversation_id") or "default").strip() or "default"
+                        repo_q = str(body.get("repo") or daemon_ref.omega_spine.sessions.get_workspace(cid_q) or "").strip()
+                        if parsed.path == "/v1/omega/phoenix/claim":
+                            res_p = phx.claim_pending_soul(
+                                cid_q,
+                                repo_q,
+                                soul_id=str(body.get("soul_id") or ""),
+                                target_species=str(body.get("caller_source") or "http_claim"),
+                                hive=daemon_ref.omega_spine.hive,
+                            )
+                        else:
+                            hot_c = daemon_ref.omega_spine.hooks.get_session_hot_coords(cid_q)
+                            res_p = phx.reincarnate_session(
+                                cid_q,
+                                repo_q,
+                                mission=str(body.get("mission") or ""),
+                                next_steps=list(body.get("next_steps") or []),
+                                caller_source=str(body.get("caller_source") or "antigravity"),
+                                spawn_antigravity=bool(body.get("spawn_antigravity", False)),
+                                archive_old=bool(body.get("archive_old", True)),
+                                title=str(body.get("title") or ""),
+                                model=str(body.get("model") or ""),
+                                project_id=str(body.get("project_id") or ""),
+                                environment_id=str(body.get("environment_id") or ""),
+                                ls_address=str(body.get("ls_address") or ""),
+                                csrf_token=str(body.get("csrf_token") or ""),
+                                hot_coords=hot_c,
+                                hive=daemon_ref.omega_spine.hive,
+                                mnemosyne=daemon_ref.omega_spine.mnemosyne,
+                                quota_shield=daemon_ref.omega_spine.quota_shield,
+                            )
+                        self._send_json(200 if res_p.get("ok", True) else 403, res_p)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/quota/crystallize":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        cid_q = str(body.get("cid") or body.get("conversation_id") or "default").strip() or "default"
+                        repo_q = str(body.get("repo") or daemon_ref.omega_spine.sessions.get_workspace(cid_q) or "").strip()
+                        res = daemon_ref.omega_spine.quota_shield.crystallize_session(
+                            cid_q,
+                            repo=repo_q,
+                            cortex=daemon_ref.omega_spine.cortex,
+                            singularity=daemon_ref.omega_spine._singularity_zero,
+                            reason=str(body.get("reason") or "http_manual"),
+                            max_chars=int(body.get("max_chars") or 2200),
+                            auto=False,
+                        )
+                        self._send_json(200, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/quota/pacer":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        res = daemon_ref.omega_spine.quota_shield.pacer_check(
+                            cid=str(body.get("cid") or body.get("conversation_id") or ""),
+                            repo=str(body.get("repo") or ""),
+                            requested_workers=int(body.get("requested_workers") or 1),
+                            active_workers=int(body["active_workers"]) if body.get("active_workers") is not None else None,
+                        )
+                        self._send_json(200, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/quota/auction":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        res = daemon_ref.omega_spine.quota_shield.auction_quota(
+                            cid=str(body.get("cid") or body.get("conversation_id") or ""),
+                            role=str(body.get("role") or "auto"),
+                            requested_workers=int(body.get("requested_workers") or 1),
+                            win_commit_pct=float(body.get("win_commit_pct") or 0.0),
+                        )
+                        self._send_json(200, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/hot-reload":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        res = daemon_ref.hot_reload_omega_spine(dry_run=bool(body.get("dry_run", False)))
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/blackboard/post":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        res = daemon_ref.omega_spine.quota_shield.blackboard_post(
+                            repo=str(body.get("repo") or ""),
+                            topic=str(body.get("topic") or "handoff"),
+                            summary=str(body.get("summary") or body.get("content") or ""),
+                            author_agent=str(body.get("author_agent") or body.get("agent_id") or "agent"),
+                            origin_node=str(body.get("origin_node") or ""),
+                            files=list(body.get("files") or []),
+                            file_hashes=body.get("file_hashes") if isinstance(body.get("file_hashes"), dict) else None,
+                            verify_verdict=str(body.get("verify_verdict") or ""),
+                            cortex=daemon_ref.omega_spine.cortex,
+                            peer_url=str(body.get("peer_url") or ""),
+                            replicate=bool(body.get("replicate", False)),
+                            persist_snapshot=True,
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/blackboard/sync":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        inc_entries = body.get("entries") if isinstance(body.get("entries"), list) else []
+                        repo_q = str(body.get("repo") or "").strip()
+                        merged = daemon_ref.omega_spine.quota_shield.merge_blackboard_entries(
+                            inc_entries,
+                            persist_snapshot=True,
+                        )
+                        local_out = daemon_ref.omega_spine.quota_shield.blackboard_read(repo=repo_q, limit=64)
+                        self._send_json(
+                            200,
+                            {
+                                "ok": True,
+                                "node": daemon_ref.omega_spine.quota_shield.node_name,
+                                "added": merged["added"],
+                                "skipped": merged["skipped"],
+                                "entries": local_out["entries"],
+                            },
+                        )
                     except Exception as exc:
                         self._send_json(400, {"ok": False, "error": str(exc)})
                     return
@@ -1783,6 +2279,76 @@ class ChimeraDaemon:
                             max_chars=int(body.get("max_chars") or 1200),
                         )
                         self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/wormhole":
+                    try:
+                        from .omega_spine.devdrive_wormhole import (
+                            mount_csharp_obj_wormhole,
+                            unmount_csharp_obj_wormhole,
+                        )
+
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        repo_arg = str(body.get("repo") or "").strip() or daemon_ref.omega_spine.sessions.get_workspace() or ""
+                        action_w = str(body.get("action") or "mount").strip().lower()
+                        if action_w == "unmount":
+                            res = unmount_csharp_obj_wormhole(repo_arg, restore_files=bool(body.get("restore_files", True)))
+                        else:
+                            res = mount_csharp_obj_wormhole(repo_arg, dev_drive=body.get("dev_drive"))
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/cryo":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        res = daemon_ref.omega_spine.iron_cage.cryo_sculpt_working_sets(
+                            min_ws_mb=float(body.get("min_ws_mb") or 48.0),
+                            idle_probe_ms=int(body.get("idle_probe_ms") or 120),
+                            max_targets=int(body.get("max_targets") or 24),
+                        )
+                        self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/cas/diff":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        cas = daemon_ref.omega_spine.mcp._get_merkle_cas()
+                        res = cas.compute_missing(str(body.get("repo_name") or "workspace"), dict(body.get("files") or {}))
+                        self._send_json(200, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/cas/push":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        cas = daemon_ref.omega_spine.mcp._get_merkle_cas()
+                        res = cas.apply_delta_blobs(
+                            str(body.get("repo_name") or "workspace"),
+                            dict(body.get("blobs") or {}),
+                            deleted=list(body.get("deleted") or []),
+                        )
+                        self._send_json(200, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/darwin/dream":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        dd = daemon_ref.omega_spine.mcp._get_darwin_dreamer()
+                        res = dd.run_dream_cycle(dev_root=body.get("dev_root") if isinstance(body, dict) else None)
+                        self._send_json(200, res)
                     except Exception as exc:
                         self._send_json(400, {"ok": False, "error": str(exc)})
                     return
@@ -2750,18 +3316,23 @@ class ChimeraDaemon:
                         body = json.loads(self._read_body().decode("utf-8") or "{}")
                         if daemon_ref._phantom_client is None:
                             peer_ip = daemon_ref.config.peer_ipv4 or "127.0.0.1"
+                            connect_forwards: dict[int, int] = {
+                                int(daemon_ref.config.phantom_ssh_port): 22,
+                                int(daemon_ref.config.phantom_http_port): int(daemon_ref.config.peer_dashboard_port or daemon_ref.http_addr[1]),
+                            }
+                            agy_fwd = int(getattr(daemon_ref.config, "phantom_agy_hub_port", 0))
+                            agy_dst = int(getattr(daemon_ref.config, "agy_hub_port", 18318))
+                            if agy_fwd > 0 and agy_dst > 0:
+                                connect_forwards[agy_fwd] = agy_dst
                             daemon_ref._phantom_client = PhantomTunnelClient(
                                 peer_http_base=daemon_ref.peer_http_base(),
                                 peer_udp_ip=peer_ip,
                                 peer_egress=daemon_ref.platform.egress.peer_ingress,
                                 peer_fallback_port=int(daemon_ref.config.phantom_fallback_port),
-                                forwards={
-                                    int(daemon_ref.config.phantom_ssh_port): 22,
-                                    int(daemon_ref.config.phantom_http_port): int(daemon_ref.config.peer_dashboard_port or daemon_ref.http_addr[1]),
-                                },
+                                forwards=connect_forwards,
                                 local_test_mode=bool(body.get("local_test_mode", not bool(daemon_ref.config.peer_ipv4))),
                                 allowed_reverse_ports=list(
-                                    getattr(daemon_ref.config, "phantom_reverse_allowed_ports", [9780, 12500, 12504])
+                                    getattr(daemon_ref.config, "phantom_reverse_allowed_ports", [9780, 12500, 12504, 18318])
                                 ) + [int(daemon_ref.http_addr[1])],
                             ).start_listeners()
                         res = daemon_ref._phantom_client.connect(
@@ -3893,12 +4464,16 @@ class ChimeraDaemon:
             rtq = int(getattr(self.config, "phantom_reverse_tquota_port", 12551))
             rhp = int(getattr(self.config, "phantom_reverse_http_port", 9790))
             reg = int(getattr(self.config, "phantom_reverse_egress_port", 9792))
+            ragy = int(getattr(self.config, "phantom_reverse_agy_hub_port", 0))
+            agy_dst = int(getattr(self.config, "agy_hub_port", 18318))
             if rtq > 0:
                 rev_fwds[rtq] = 12500
             if rhp > 0:
                 rev_fwds[rhp] = int(self.http_addr[1])
             if reg > 0:
                 rev_fwds[reg] = egress_port
+            if ragy > 0 and agy_dst > 0:
+                rev_fwds[ragy] = agy_dst
         self._phantom_srv = PhantomTunnelServer(
             fallback_port=fb_port,
             allowed_forward_ports=list(self.config.phantom_allowed_ports) + [int(self.http_addr[1]), egress_port],
@@ -3926,6 +4501,10 @@ class ChimeraDaemon:
             eg_port = int(getattr(self.config, "phantom_egress_port", 9791))
             if eg_port > 0:
                 ph_forwards[eg_port] = 9781
+            agy_fwd = int(getattr(self.config, "phantom_agy_hub_port", 0))
+            agy_dst = int(getattr(self.config, "agy_hub_port", 18318))
+            if agy_fwd > 0 and agy_dst > 0:
+                ph_forwards[agy_fwd] = agy_dst
             self._phantom_client = PhantomTunnelClient(
                 peer_http_base=self.peer_http_base(),
                 peer_udp_ip=self.config.peer_ipv4,
@@ -3934,7 +4513,7 @@ class ChimeraDaemon:
                 forwards=ph_forwards,
                 local_test_mode=False,
                 allowed_reverse_ports=list(
-                    getattr(self.config, "phantom_reverse_allowed_ports", [9780, 9781, 12500, 12504])
+                    getattr(self.config, "phantom_reverse_allowed_ports", [9780, 9781, 12500, 12504, 18318])
                 ) + [int(self.http_addr[1]), egress_port],
             ).start_listeners()
             if not self._ephemeral_mode:
@@ -4164,6 +4743,10 @@ class ChimeraDaemon:
                                 except Exception:
                                     pass
                             self._trim_daemon_memory(aggressive=False)
+                            try:
+                                self.platform.mycelium.harvest_arp_macs()
+                            except Exception:
+                                pass
                         if float(zw.get("daemon_ram_mb") or 0.0) >= 55.0:
                             self._trim_daemon_memory(aggressive=float(zw.get("daemon_ram_mb") or 0.0) >= 65.0)
                     if is_persistent and self.config.role == "server":
@@ -4171,13 +4754,49 @@ class ChimeraDaemon:
                             self.sentinel.scan(self.config, on_spike_callback=self._handle_sentinel_spike)
                             last_sentinel = now_m
                             self.invalidate_status_cache()
+                        # Leap V: Nocturnal Darwin Dreaming (runs once per night between 02:00 and 05:00 on svhome)
+                        # Isolated in an ephemeral subprocess so scanning 23 repos NEVER inflates daemon RSS (Law 7 < 80 MiB).
+                        lt = time.localtime()
+                        day_key = f"{lt.tm_year}-{lt.tm_yday}"
+                        if 2 <= lt.tm_hour < 5 and getattr(self, "_last_darwin_dream_day", "") != day_key:
+                            self._last_darwin_dream_day = day_key
+                            try:
+                                from .platform.zygote_worker import try_zygote_offload
+
+                                if try_zygote_offload("darwin_dream", {}, timeout_s=120.0) is None:
+                                    _dream_env = dict(os.environ)
+                                    _dream_env["PYTHONMALLOC"] = "malloc"
+                                    _dream_cwd = str(Path(__file__).resolve().parents[1])
+                                    subprocess.Popen(
+                                        [
+                                            sys.executable,
+                                            "-B",
+                                            "-c",
+                                            "from chimera_tp.omega_spine.transcendence import NocturnalDarwinDreamer; "
+                                            "NocturnalDarwinDreamer().run_dream_cycle()",
+                                        ],
+                                        cwd=_dream_cwd,
+                                        env=_dream_env,
+                                        stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL,
+                                        start_new_session=(os.name != "nt"),
+                                    )
+                            except Exception:
+                                pass
                 except Exception as exc:
                     self.store.log_event("ERROR", "SCHEDULER", str(exc))
 
     @staticmethod
     def _trim_daemon_memory(*, aggressive: bool = False) -> None:
-        # Law 2 + Law 7: Trim loaded X-Ray caches without importing unloaded modules,
-        # then release unused allocator pages back to the OS on both Linux and Windows.
+        # Law 2 + Law 7: Trim X-Ray caches + GC + jemalloc MADV_DONTNEED purge / glibc / Win32.
+        try:
+            from .platform.zygote_worker import purge_process_memory
+
+            purge_process_memory(aggressive=aggressive)
+            return
+        except Exception:
+            pass
         try:
             xray_mod = sys.modules.get("chimera_tp.omega_spine.csharp_xray")
             if xray_mod is not None and hasattr(xray_mod, "trim_xray_caches"):
@@ -4185,30 +4804,6 @@ class ChimeraDaemon:
         except Exception:
             pass
         gc.collect()
-        if os.name == "posix":
-            import ctypes
-            try:
-                trim = ctypes.CDLL(None).malloc_trim
-            except (AttributeError, OSError):
-                pass
-            else:
-                trim.argtypes = [ctypes.c_size_t]
-                trim.restype = ctypes.c_int
-                trim(0)
-        elif os.name == "nt":
-            import ctypes
-            try:
-                k32 = ctypes.windll.kernel32
-                k32.GetCurrentProcess.restype = ctypes.c_void_p
-                hproc = k32.GetCurrentProcess()
-                empty_ws = getattr(k32, "K32EmptyWorkingSet", None)
-                if empty_ws is None:
-                    empty_ws = ctypes.windll.psapi.EmptyWorkingSet
-                empty_ws.argtypes = [ctypes.c_void_p]
-                empty_ws.restype = ctypes.c_int
-                empty_ws(hproc)
-            except Exception:
-                pass
 
     def close(self) -> None:
         self._stop.set()

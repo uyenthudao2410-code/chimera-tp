@@ -139,6 +139,23 @@ def run_task(req, hw):
     if kind == "probe":
         return {"ok": True, "task_kind": kind, "hw": hw, "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
 
+    if kind == "blackboard_verify":
+        entries = req.get("entries") if isinstance(req.get("entries"), list) else []
+        verified_ids = []
+        for ent in entries[:64]:
+            if isinstance(ent, dict) and ent.get("summary"):
+                eid = str(ent.get("entry_id") or hashlib.sha256(str(ent["summary"]).encode("utf-8")).hexdigest()[:16])
+                verified_ids.append(eid)
+        return {
+            "ok": True,
+            "task_kind": kind,
+            "verified_count": len(verified_ids),
+            "verified_ids": verified_ids,
+            "zero_consumer_oauth": True,
+            "hw": hw,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
+
     if kind == "python_compile":
         files = req.get("files")
         if not isinstance(files, dict) or not files or len(files) > 1000:

@@ -12,6 +12,7 @@ from bisect import bisect_left
 from collections import OrderedDict
 from collections.abc import Iterator, Mapping
 from concurrent.futures import Future
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -3156,3 +3157,317 @@ def impacted_dotnet_tests(repo: str | Path, changed_files: list[str]) -> dict[st
         "symbols": filter_symbols,
         "ms": round((time.perf_counter() - t0) * 1000.0, 3),
     }
+
+
+# ---------------------------------------------------------------------------
+# CHIMERA-AEGIS: Cooperative Dotnet Governor & BLAKE2s C# Build Memoizer
+# ---------------------------------------------------------------------------
+
+_CS_BUILD_EXTS = frozenset({".cs", ".csproj", ".slnx", ".sln", ".props", ".targets", ".razor"})
+_DOTNET_COOP_HEAD_RE = re.compile(r"(?is)^\s*dotnet(?:\.exe)?\s+(build|test)\b")
+_DOTNET_UNSAFE_SHELL_RE = re.compile(r"[|><;&`\r\n]")
+_DOTNET_EXISTING_GOV_RE = re.compile(
+    r"(?i)(?:--disable-build-servers|(?:^|\s)(?:-m|/m|-maxcpucount|/maxcpucount|-nr|/nr|-nodereuse|/nodereuse)\b)"
+)
+
+
+def cooperative_dotnet_command(cmd: str) -> str | None:
+    """Inject `-m:4 --disable-build-servers` into plain `dotnet build`/`dotnet test` commands.
+
+    Prevents 11x `MSBuild /nodemode:1 /nodeReuse:true` + `VBCSCompiler` RAM leaks (2.7 GB)
+    and caps parallel `csc.exe` fanout so Windows UI/DWM never stutters.
+    """
+    raw = str(cmd or "").strip()
+    if not raw or _DOTNET_UNSAFE_SHELL_RE.search(raw) or " -- " in raw:
+        return None
+    m = _DOTNET_COOP_HEAD_RE.match(raw)
+    if not m:
+        return None
+    if _DOTNET_EXISTING_GOV_RE.search(raw):
+        return None
+    verb = m.group(1).lower()
+    if verb == "build":
+        return f"{raw} -m:4 --disable-build-servers"
+    return f"{raw} -m:4 --disable-build-servers"
+
+
+_SLN_TOKEN_RE = re.compile(r'(?:"([^"]+\.slnx?)"|\'([^\']+\.slnx?)\'|(\S+\.slnx?))', re.I)
+_CSPROJ_ANY_RE = re.compile(r"\.csproj\b", re.I)
+_NON_INCREMENTAL_DOTNET_RE = re.compile(r"(?i)(?:--no-incremental|-t:rebuild|/t:rebuild|-t:clean|/t:clean)")
+
+
+def _has_built_dll(proj_path: Path) -> bool:
+    bin_dir = proj_path.parent / "bin"
+    if not bin_dir.is_dir():
+        return False
+    stem_dll = f"{proj_path.stem.lower()}.dll"
+    try:
+        for p in bin_dir.rglob("*.dll"):
+            if p.name.lower() == stem_dll and p.stat().st_size > 0:
+                return True
+    except OSError:
+        return False
+    return False
+
+
+def plan_surgical_dotnet_build(
+    repo: str | Path,
+    cmd: str,
+    touched_files: list[str] | tuple[str, ...],
+) -> dict[str, Any] | None:
+    """Mutation 2 (DAG-Surgical Compile Hijack): collapse full `.sln`/`.slnx` builds into single-csproj builds.
+
+    Only rewrites when:
+      1) `cmd` is a plain `dotnet build` targeting a `.sln`/`.slnx` (or implicit solution) with >= 3 `.csproj`s.
+      2) Session `touched_files` are non-empty and strictly `.cs` edits (no `.csproj`/`.props`/`.slnx` graph edits).
+      3) The reverse `<ProjectReference>` closure has a single sink `.csproj` covering <= 3 projects.
+    """
+    raw = str(cmd or "").strip()
+    if not raw or _DOTNET_UNSAFE_SHELL_RE.search(raw) or " -- " in raw:
+        return None
+    m = _DOTNET_COOP_HEAD_RE.match(raw)
+    if not m or m.group(1).lower() != "build":
+        return None
+    if _CSPROJ_ANY_RE.search(raw) or _NON_INCREMENTAL_DOTNET_RE.search(raw):
+        return None
+    if not touched_files:
+        return None
+
+    repo_root = Path(repo).resolve()
+    if not repo_root.is_dir():
+        return None
+
+    cs_files: list[Path] = []
+    for tf in touched_files:
+        s = str(tf or "").strip()
+        if not s:
+            continue
+        fp = Path(s) if Path(s).is_absolute() else (repo_root / s)
+        ext = fp.suffix.lower()
+        if ext in (".csproj", ".sln", ".slnx", ".props", ".targets", ".nuspec"):
+            return None
+        if ext == ".cs" and fp.is_file():
+            cs_files.append(fp.resolve())
+
+    if not cs_files:
+        return None
+
+    all_csprojs: list[Path] = []
+    stack = [str(repo_root)]
+    while stack:
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    if entry.is_dir(follow_symlinks=False):
+                        if entry.name not in _SKIP_DIRS and not entry.name.startswith("."):
+                            stack.append(entry.path)
+                    elif entry.is_file(follow_symlinks=False) and entry.name.lower().endswith(".csproj"):
+                        all_csprojs.append(Path(entry.path).resolve())
+        except OSError:
+            continue
+
+    if len(all_csprojs) < 3:
+        return None
+
+    forward_refs: dict[Path, list[Path]] = {}
+    reverse_refs: dict[Path, list[Path]] = {cp: [] for cp in all_csprojs}
+    known_set = set(all_csprojs)
+    for cp in all_csprojs:
+        _, refs = _is_test_csproj(cp)
+        valid_refs = [r for r in refs if r in known_set]
+        forward_refs[cp] = valid_refs
+        for r in valid_refs:
+            reverse_refs[r].append(cp)
+
+    seed_projs: set[Path] = set()
+    for csf in cs_files:
+        owner = _find_owning_csproj(csf, repo_root)
+        if owner is None or owner not in known_set:
+            return None
+        seed_projs.add(owner)
+
+    # Transitive downstream closure (projects affected by the edited .cs files)
+    closure: set[Path] = set(seed_projs)
+    q = list(seed_projs)
+    while q:
+        cur_p = q.pop()
+        for dep in reverse_refs.get(cur_p, ()):
+            if dep not in closure:
+                closure.add(dep)
+                q.append(dep)
+
+    if len(closure) > 3 or len(closure) >= len(all_csprojs):
+        return None
+
+    # Identify sink project(s) within closure (projects with no downstream dependent inside closure)
+    sinks = [p for p in closure if not any(d in closure for d in reverse_refs.get(p, ()))]
+    if len(sinks) != 1:
+        return None
+    target_proj = sinks[0]
+    rel_target = _rel_posix(target_proj, repo_root)
+
+    has_assets = (target_proj.parent / "obj" / "project.assets.json").is_file()
+    can_skip_deps = (
+        len(closure) == 1
+        and has_assets
+        and all(_has_built_dll(up) for up in forward_refs.get(target_proj, ()))
+    )
+
+    quoted_target = f'"{rel_target}"'
+    if _SLN_TOKEN_RE.search(raw):
+        rewritten = _SLN_TOKEN_RE.sub(lambda _: quoted_target, raw, count=1)
+    else:
+        rewritten = re.sub(r"(?i)^(\s*dotnet(?:\.exe)?\s+build)\b", rf"\1 {quoted_target}", raw, count=1)
+
+    extra_flags: list[str] = []
+    if has_assets and "--no-restore" not in rewritten.lower():
+        extra_flags.append("--no-restore")
+    if can_skip_deps and "--no-dependencies" not in rewritten.lower():
+        extra_flags.append("--no-dependencies")
+    if not _DOTNET_EXISTING_GOV_RE.search(rewritten):
+        extra_flags.extend(["-m:4", "--disable-build-servers"])
+    if extra_flags:
+        rewritten = f"{rewritten} {' '.join(extra_flags)}"
+
+    return {
+        "ok": True,
+        "rewritten_cmd": rewritten,
+        "target_csproj": rel_target,
+        "closure_size": len(closure),
+        "total_csprojs": len(all_csprojs),
+        "skip_dependencies": can_skip_deps,
+    }
+
+
+def compute_csharp_build_fingerprint(repo: str | Path, max_files: int = 2500) -> str:
+    """Sub-3ms stat-based BLAKE2s digest across C# source & MSBuild project files."""
+    root = Path(repo)
+    if not root.is_dir():
+        return ""
+    try:
+        resolved = root.resolve()
+    except OSError:
+        resolved = root
+    h = hashlib.blake2s(digest_size=16)
+    h.update(str(resolved).lower().encode("utf-8", errors="replace"))
+    count = 0
+    stack = [resolved]
+    entries: list[tuple[str, int, int]] = []
+    while stack and count < max_files:
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for de in it:
+                    name = de.name
+                    if de.is_dir(follow_symlinks=False):
+                        if name not in _SKIP_DIRS and not name.startswith("."):
+                            stack.append(Path(de.path))
+                    elif de.is_file(follow_symlinks=False):
+                        ext = os.path.splitext(name)[1].lower()
+                        if ext in _CS_BUILD_EXTS or name.lower() == "global.json":
+                            try:
+                                st = de.stat(follow_symlinks=False)
+                                rel = os.path.relpath(de.path, resolved).replace("\\", "/").lower()
+                                entries.append((rel, int(st.st_mtime_ns), int(st.st_size)))
+                                count += 1
+                            except OSError:
+                                continue
+        except OSError:
+            continue
+    if not entries:
+        return ""
+    entries.sort(key=lambda item: item[0])
+    for rel, mtime_ns, size_b in entries:
+        h.update(f"|{rel}:{mtime_ns}:{size_b}".encode("utf-8", errors="replace"))
+    return h.hexdigest()
+
+
+class CSharpBuildMemoizer:
+    """Bounded in-RAM green build receipt cache keyed by `(repo, cmd, blake2s_tree_fp)`."""
+
+    def __init__(self, max_entries: int = 48, ttl_s: float = 900.0) -> None:
+        self.max_entries = max(8, int(max_entries))
+        self.ttl_s = max(5.0, float(ttl_s))
+        self._lock = threading.Lock()
+        self._entries: "OrderedDict[tuple[str, str, str], dict[str, Any]]" = OrderedDict()
+        self._hits = 0
+        self._stores = 0
+
+    @staticmethod
+    def _norm_key(repo: str | Path, cmd: str) -> tuple[str, str]:
+        r = str(Path(repo)).replace("\\", "/").rstrip("/").lower()
+        # Normalize cooperative flags out of the command key so raw and healed forms share receipts
+        c = re.sub(r"\s+-m:4\s+--disable-build-servers\b", "", str(cmd or "").strip(), flags=re.I)
+        c = re.sub(r"\s+", " ", c).strip().lower()
+        return r, c
+
+    def lookup(self, repo: str | Path, cmd: str) -> dict[str, Any] | None:
+        if not _DOTNET_COOP_HEAD_RE.match(str(cmd or "")):
+            return None
+        fp = compute_csharp_build_fingerprint(repo)
+        if not fp:
+            return None
+        r, c = self._norm_key(repo, cmd)
+        key = (r, c, fp)
+        now_m = time.monotonic()
+        with self._lock:
+            hit = self._entries.get(key)
+            if hit is None:
+                return None
+            age_s = now_m - float(hit["mono_ts"])
+            if age_s > self.ttl_s:
+                self._entries.pop(key, None)
+                return None
+            self._entries.move_to_end(key)
+            self._hits += 1
+            out = dict(hit)
+            out["age_s"] = round(max(0.0, age_s), 2)
+            out["fingerprint"] = fp
+            return out
+
+    def record_green(self, repo: str | Path, cmd: str, summary: str = "") -> bool:
+        if not _DOTNET_COOP_HEAD_RE.match(str(cmd or "")):
+            return False
+        fp = compute_csharp_build_fingerprint(repo)
+        if not fp:
+            return False
+        r, c = self._norm_key(repo, cmd)
+        key = (r, c, fp)
+        clean_sum = re.sub(r"[\r\n\t]+", " ", str(summary or "").strip())[:220] or "Build succeeded (0 errors)."
+        with self._lock:
+            self._entries[key] = {
+                "ok": True,
+                "repo": r,
+                "cmd": c,
+                "fingerprint": fp,
+                "summary": clean_sum,
+                "mono_ts": time.monotonic(),
+                "ts": round(time.time(), 3),
+            }
+            self._entries.move_to_end(key)
+            self._stores += 1
+            while len(self._entries) > self.max_entries:
+                self._entries.popitem(last=False)
+        return True
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "entries": len(self._entries),
+                "hits": self._hits,
+                "stores": self._stores,
+                "ttl_s": self.ttl_s,
+            }
+
+
+_CS_MEMO_LOCK = threading.Lock()
+_CS_MEMO: CSharpBuildMemoizer | None = None
+
+
+def get_csharp_build_memoizer() -> CSharpBuildMemoizer:
+    global _CS_MEMO
+    with _CS_MEMO_LOCK:
+        if _CS_MEMO is None:
+            _CS_MEMO = CSharpBuildMemoizer()
+        return _CS_MEMO

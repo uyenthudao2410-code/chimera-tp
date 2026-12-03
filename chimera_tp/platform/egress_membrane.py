@@ -39,6 +39,25 @@ def _is_ip_literal(host: str) -> bool:
         return False
 
 
+SOVEREIGN_DIRECT_DOMAINS: tuple[str, ...] = (
+    "google.com",
+    "googleapis.com",
+    "gstatic.com",
+    "firebaseio.com",
+    "firebaseapp.com",
+    "gvt1.com",
+    "googleusercontent.com",
+)
+
+
+def is_sovereign_direct_host(host: str) -> bool:
+    """Return True for identity/AI domains that must stay pinned to direct local ISP (never peer-hop)."""
+    h = str(host or "").strip().lower().strip("[]").rstrip(".")
+    if not h:
+        return False
+    return any(h == dom or h.endswith("." + dom) for dom in SOVEREIGN_DIRECT_DOMAINS)
+
+
 def _is_local_host(host: str) -> bool:
     h = host.strip().lower().strip("[]")
     return (
@@ -582,12 +601,18 @@ class EgressMembraneProxy:
             "bytes_served": 0,
             "cassettes_recorded": 0,
             "dlp_blocked": 0,
+            "sovereign_direct_pins": 0,
+            "http_429_observed": 0,
+            "blind_429_retries_suppressed": 0,
+            "circuit_429_short_circuits": 0,
             "hit_ms_sum": 0.0,
             "miss_ms_sum": 0.0,
             "miss_count": 0,
             "per_app": {},
         }
         self._domains: dict[str, dict[str, Any]] = {}
+        self._domain_429_cooldown_until: dict[str, float] = {}
+        self.sovereign_429_cooldown_s: float = 30.0
         self.dlp_enabled: bool = True
         self.dlp_allow_hosts: set[str] = {"127.0.0.1", "localhost", "::1", "api.github.com", "api.openai.com", "generativelanguage.googleapis.com"}
 
@@ -949,6 +974,12 @@ class EgressMembraneProxy:
         skey = str(sticky_key or "").strip()
         smode = str(sticky_mode or "soft").strip().lower()
         hmode = str(hemisphere_mode or "failover").strip().lower()
+        if is_sovereign_direct_host(h):
+            # Never peer-hop or dual-hemisphere race identity/AI domains across hosts (prevents IP/region flapping)
+            allow_peer_failover = False
+            hmode = "failover"
+            with self._stats_lock:
+                self._stats["sovereign_direct_pins"] += 1
 
         raw_ips = self._dns.resolve(h, p)
         if p == self.addr[1] and any(self._is_listener(ip, p) for ip in [h, *raw_ips]):
@@ -1351,10 +1382,33 @@ class EgressMembraneProxy:
         parsed = urllib.parse.urlsplit(url)
         scheme = parsed.scheme.lower() or "http"
         host = parsed.hostname or ""
+        host_low = host.strip().lower()
+        is_sov_host = is_sovereign_direct_host(host_low)
         port = parsed.port or (443 if scheme == "https" else 80)
         path = parsed.path or "/"
         if parsed.query:
             path = f"{path}?{parsed.query}"
+
+        # Fast-fail active 429 cooldown circuit so child loops cannot hammer rate-limited upstreams
+        now_m_pre = time.monotonic()
+        with self._stats_lock:
+            cd_until = self._domain_429_cooldown_until.get(host_low, 0.0)
+            if cd_until > 0.0 and now_m_pre >= cd_until:
+                self._domain_429_cooldown_until.pop(host_low, None)
+                cd_until = 0.0
+            if cd_until > now_m_pre:
+                self._stats["circuit_429_short_circuits"] += 1
+                rem_s = max(1, int(math.ceil(cd_until - now_m_pre)))
+                return (
+                    429,
+                    [
+                        ("Content-Type", "application/json"),
+                        ("Retry-After", str(rem_s)),
+                        ("X-Chimera-429-Circuit", "OPEN"),
+                    ],
+                    json.dumps({"error": "chimera_429_circuit_open", "retry_after_s": rem_s}).encode("utf-8"),
+                    0,
+                )
 
         clean_headers = {
             k: v
@@ -1426,7 +1480,49 @@ class EgressMembraneProxy:
                 if isinstance(body, StreamingResponse):
                     conn = None  # The downstream sender will close the upstream connection.
                 last_status, last_headers, last_body = resp.status, hdrs, body
-                if resp.status in (429, 502, 503, 504) and allow_retry and idx < attempts - 1:
+                if resp.status == 429:
+                    ra = resp.getheader("Retry-After")
+                    parsed_ra: float | None = None
+                    if ra:
+                        try:
+                            parsed_ra = float(ra)
+                        except ValueError:
+                            try:
+                                parsed_ra = parsedate_to_datetime(ra).timestamp() - time.time()
+                            except (ValueError, TypeError, OverflowError):
+                                parsed_ra = None
+                    with self._stats_lock:
+                        self._stats["http_429_observed"] += 1
+                    try:
+                        from ..omega_spine.quota_shield import get_quota_shield
+                        get_quota_shield().record_http_429(host_low, retry_after_s=float(parsed_ra or 0.0))
+                    except Exception:
+                        pass
+
+                    # Zero-429 Blind-Retry Law:
+                    # 1) Never retry 429 on sovereign identity/AI hosts (open cooldown circuit instead).
+                    # 2) Never blind-retry 429 when upstream omitted Retry-After.
+                    # 3) If Retry-After > 1.5s, open cooldown circuit and return 429 immediately.
+                    if is_sov_host or parsed_ra is None or not math.isfinite(parsed_ra) or parsed_ra > 1.5:
+                        with self._stats_lock:
+                            if allow_retry and idx < attempts - 1:
+                                self._stats["blind_429_retries_suppressed"] += 1
+                            if is_sov_host:
+                                cd_dur = max(1.0, min(120.0, float(parsed_ra) if (parsed_ra and parsed_ra > 0) else self.sovereign_429_cooldown_s))
+                                self._domain_429_cooldown_until[host_low] = time.monotonic() + cd_dur
+                            elif parsed_ra is not None and math.isfinite(parsed_ra) and parsed_ra > 1.5 and not _is_local_host(host_low):
+                                self._domain_429_cooldown_until[host_low] = time.monotonic() + min(120.0, parsed_ra)
+                        return resp.status, hdrs, body, retries_used
+
+                    if allow_retry and idx < attempts - 1:
+                        if isinstance(body, StreamingResponse):
+                            body.close()
+                        retries_used += 1
+                        time.sleep(max(0.02, parsed_ra))
+                        continue
+                    return resp.status, hdrs, body, retries_used
+
+                if resp.status in (502, 503, 504) and allow_retry and idx < attempts - 1:
                     ra = resp.getheader("Retry-After")
                     delay = 0.08 * (idx + 1)
                     if ra:

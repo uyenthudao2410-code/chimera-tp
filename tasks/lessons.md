@@ -61,3 +61,15 @@
 - **Permanent Rule:**
   1. NEVER start/reload long-lived Windows daemons with plain `Start-Process` inside `run_command`. Always use the daemon's JobObject-breaking launcher (`node src/server.js daemon` / WMI `Win32_Process.Create` / ScheduledTask), AND always verify the PID and `/healthz` in a **second independent command** after the launch command exits.
   2. Always filter `Get-NetTCPConnection` port-occupancy probes to loopback/wildcard addresses (`127.0.0.1`, `::1`, `0.0.0.0`, `::`) so Tailscale Serve/Forward listeners on `100.x.y.z` never false-block local startups.
+
+
+## 2026-11-29 — Re-Entrant Lazy-Property Lock Deadlock (`threading.Lock` -> `threading.RLock`)
+- **Root Cause:** In `ChimeraNcmEngine` (`chimera_tp/platform/ncm/engine.py`), the lazy `@property def precog` acquired `self._lock` (`threading.Lock()`) and inside the lock instantiated `PrecogSpeculator(pyramid=self.pyramid)`, which invoked `@property def pyramid` and attempted to re-acquire the same non-reentrant `self._lock`, causing an immediate self-deadlock whenever `precog` was accessed before `pyramid`.
+- **Permanent Rule:**
+  1. Whenever a facade/engine uses a single lock to guard multiple lazy-initialized `@property` subsystems that may reference one another during construction, ALWAYS use `threading.RLock()` (or construct dependencies outside the lock).
+  2. Always include a dedicated cold-start order-independence test (accessing dependent subsystems *before* their dependencies on a fresh instance) AND verify the live HTTP endpoint in that exact cold-start order.
+
+
+- **Constitutional Memory Ranking & Sticky-Cache Effort Immutability (`2026-11-30`):**
+  1. Never propose mid-session `reasoning_effort` switching (`ultra <-> low`) or rewriting `contents[0..N-1]`: `effortMutationAllowed=false` and `prefixEditsObserved === 0` are strict invariants required to keep `sticky-uuid-prompt-cache` warm and prevent 5h quota cliffs. Throttle long background waits via OS-level sleep/watch endpoints (`/v1/omega/watch-progress`) + compact Birth-Time Output Diet instead.
+  2. In `MnemosyneCortex.build_genesis_capsule()`, Constitutional `'global'` rules (`weight >= 8.0` / `effortMutationAllowed=false`) MUST rank `#0` above unpinned/transcript repo-local rows, and transcript excavation must filter out interrogative brainstorming questions (`?`, `như nào`, `ý tưởng điên rồ`) so user questions never crowd out `SOVEREIGN_VETO` slots.

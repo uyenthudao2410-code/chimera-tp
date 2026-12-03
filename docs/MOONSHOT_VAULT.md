@@ -619,3 +619,327 @@ Triển khai toàn diện 6 cơ quan tiến hóa tự chủ trên nền tảng 3
 4. **`CHIMERA-MIRAGE CAS` (`/v1/hyperion/cas/put`, `/get`, `/stats`):** Kho Content-Addressed Storage 3 tầng khóa `BLAKE2s` + nén `zlib` neo vào `F:\ChimeraColdVault\cas` (`340 GB` ở `DaoChienThang`), tự dedup L1 và tự tái nạp từ L3 Cold Vault khi L1 miss, giữ `0` dữ liệu phình trên `svhome` (`16 GB` XFS — Law 3).
 5. **`CHIMERA-HYDRA MULTI-ISP` (`/v1/hyperion/hydra/probe`, `/grid`, `/fetch`, `/offload`):** Khảo sát đa đường truyền 3 máy song song + offload duyệt/trích xuất web sang `DaoChienThang` (IP dân dụng + Quadro K4000 3 GB) với lá chắn chống SSRF (chặn IP nội bộ/loopback/metadata `169.254.169.254`) và tự động failover sang peer còn lại.
 6. **`CHIMERA-IMMUNE SWARM` (`/v1/hyperion/immune/distill`, `/pack`, `/pull`):** Chưng cất Micro-Antibody Zero-Knowledge (`< 2 KB`, tẩy sạch tuyệt đối đường dẫn ổ đĩa, IP, email, token) có ký `SHA-256`; cho phép máy **`Spore-Only`** kéo 1 chiều (`0 B` dữ liệu riêng tư đi ra) và khóa cứng ở máy **`Island`** (`403`), đồng thời bơm tự động vào `SessionStart` của Coding Agent.
+
+---
+
+## Phần XXXII — `CHIMERA-OZAKI` (Thuật Giả Kim Số Dư CRT, Tính Toán Mù Phân Tán & Bầy Đàn AI Trực Giao — Tạm Lưu 2026-12-02)
+
+*Nguồn cảm hứng toán học: ETH Zurich — `arXiv:2609.37693` ("FP64 Is All You Want, INT8 Is All You Need, FP4/6/8 Is All You Have", Mazumder, Calotoiu, Hoefler, 09/2026): hợp nhất họ **Ozaki Scheme II** (Hệ số dư RNS + Định lý Số dư Trung Hoa CRT + tách cơ số từng mô-đun + Karatsuba) thành bài toán tối ưu tổ hợp kèm chứng minh cận dưới toán học (INT8 `16` GEMM, FP8 `30` GEMM thay vì `42`, lược đồ FP6 đầu tiên, FP4 `59` GEMM đạt cận dưới tại `K=2^14`, nhanh tới `83×` native FP64 trên DGEMM vuông lớn B300). Chiếu thẳng nguyên lý tổng quát **"Composite Exactness from Pairwise-Coprime Cheap Swarms"** vào hệ 4 bán cầu silicon thực tế của CHIMERA (`GTX 1650 sm_75` FP64 `1:32` + `dp4a`, `Colab T4/L4` FP64 `1:32`/`1:64`, `DaoChienThang` Ryzen 12T + `K4000`, `svhome` 15W Law 3), toàn bộ nạp trễ `0 B` boot RSS và nghiệm thu `Lab → Shadow → Active` chuẩn Luật 1–7:*
+
+1. **`CHIMERA-RNS-BLIND-SWARM` (Tính Toán Ma Trận Mù Phân Tán + Tự Chữa Lỗi Gian Lận bằng Redundant RNS — Organ 1 + 2):**
+   - Phân rã $C = A \cdot B$ thành $P + R$ lát mô-đun nguyên tố cùng nhau độc lập (`Asmuth-Bloom / Mignotte CRT` + `Redundant RNS`): đẩy 75–85% lát nặng lên `Colab Pro` (`T4/L4` Tensor Core) trong khi `win-desktop` (`GTX 1650 dp4a`) & `DaoChienThang` (`Ryzen AVX2`) giữ lại các mô-đun bí mật + vector scale (`0` FHE overhead, Colab không thể giải mã ma trận gốc).
+   - Hợp nhất silicon dị thể (`L4 FP8` + `GTX 1650 INT8` + `Ryzen AVX2`) cùng nhân chung 1 ma trận FP64 bit-exact (`svhome` giữ nguyên Luật 3 không gánh tải tính toán); nhờ $R$ mô-đun dư, chốt nghiệm kiểu *Wavefunction Collapse* ngay khi đủ $P$ lát đầu tiên về đích và tự phát hiện/loại bỏ lát bị lật bit hoặc gian lận khi khâu CRT.
+2. **`CHIMERA-ALCHEMIST` (Trình Biên Dịch Tổ Hợp Ozaki-II + JIT PTX Độ Chính Xác Đàn Hồi `FP40 / FP64 / FP128` — Organ 2: `vgpu_gateway.py`, `nvcuda_ptx.py`, `cuda_worker.py`):**
+   - Bộ giải tối ưu tổ hợp nạp trễ tự đọc năng lực `SM` (`GTX 1650 sm_75 dp4a`, `Colab T4/L4`, hay NPU/GPU mới), sinh bảng mô-đun tối thiểu theo `(format, accumulator, K_max)` và cho phép chọn linh hoạt độ chính xác (`FP40` nhanh hơn cho hình học, `FP64` chuẩn, tới `FP128` Quad Precision bằng cách thêm mô-đun).
+   - Tích hợp cổng chi phí **`CHIMERA-AXIOM` Crossover Gate** (`< 50 µs`, đo `(M, N, K)` và dải động số mũ) để vá điểm mù băng thông/chuyển đổi: ma trận nhỏ hoặc memory-bound đi thẳng CPU gốc; chỉ kích hoạt `cuda_worker.py` (nhả `0.0 MB` VRAM khi AutoCAD focus) hoặc `Colab` khi vượt đường cong crossover đã được `CHIMERA-GALILEO` chứng thực (Luật 6).
+3. **`CHIMERA-COPRIME-COGNITION` (Ozaki-II Cho Trí Tuệ Bầy Đàn AI: `"FP4 Models → FP64 Reasoning"` — Organ 3: `Akashic Swarm-Kernel` × `Tquota` × `CHIMERA-EIDOLON`):**
+   - Thay *Majority Voting* dễ dính lỗi tương quan (*correlated failure*) bằng **Combinatorial Lens Planner** phân rã bài toán kiến trúc/audit khó thành $P$ **mặt cắt trực giao nguyên tố cùng nhau** (hợp đồng/kiểu, trần RAM Luật 7, race/concurrency, taint/bảo mật, kiểm chứng thực thi) vừa khít "accumulator ngữ cảnh" của model rẻ/Codex Pool/Oracle tĩnh.
+   - Mỗi mặt cắt chỉ trả phần dư chứng cứ `<= 150` token gắn `SHA-256` (`Blackboard-Only`); cuối cùng `Gemini XHigh` chạy **1 bước khâu CRT duy nhất (`~2K` token)** để tổng hợp nghiệm cấp Frontier, đồng thời tự tắt và giữ luồng warm `XHigh` cho bài toán nối tiếp không tách trực giao được (tuân Định lý KV-Physics).
+4. **`CHIMERA-RNS-VSA` (Bộ Nhớ Siêu Vector Số Dư Đa-Mô-Đun — Organ 1 + 4: `vsa_memory_service.py`, `ncm/vsa_rvq.py`):**
+   - Bổ sung lớp mã hóa pha modulo các số nguyên tố cùng nhau nhỏ (`{3, 5, 7, 11, 13, 17, 19, 23}`, chạy gọn trên AVX2 `VPSHUFB` / GTX 1650 PTX) bên cạnh 10K-bit binary VSA: cho phép cộng/dịch không có bit nhớ (*carry-free*) và mở rộng dải chính xác theo tích hàm mũ $\prod m_i$, giúp `Akashic` và `Friston` truy vấn đồng thời cả ngữ nghĩa lẫn khoảng thời gian `ns` / metric / tọa độ chính xác.
+5. **`CHIMERA-COMBINATORIAL-WIRE` (Bộ Giải Tổ Hợp Có Chứng Chỉ Cận Dưới Cho FEC/UEP & Truyền Tải Số Dư Bất Đối Xứng — Organ 1: `folded_cavity_rlnc.py`, `hyper_wire.py`, `ncm/concept_wire.py`):**
+   - Chạy Exact Combinatorial Solver ngoại tuyến trên `Darwin Arena` (`0` token LLM) để thay các hằng số FEC/RLNC/UEP chỉnh tay bằng cấu hình có chứng chỉ cận dưới lý thuyết theo hồ sơ `(RTT, burst_loss, MTU, SIMD)` của từng tuyến mạng.
+   - Bổ sung chế độ `Asymmetric Residue Wire (RNS-Stego Bonding)`: xé khối dữ liệu thành các phần dư có độ rộng bit khớp từng "khe hở" bất đối xứng giữa đường `PHANTOM` UDP `5 ms` và kênh phụ hẹp (Header/DNS/Ultrasonic), đủ tích mô-đun $\prod m_{\text{arrived}} \ge M$ là CRT khâu bit-exact 100%.
+6. **`CHIMERA-EXACT-PREDICATE-SHIELD` (Nguyên Thủy Đại Số Hình Học Chính Xác Tuyệt Đối Trên INT8 — Organ 2: `rns_exact_linalg`, tách tầng sạch):**
+   - Đóng gói nguyên thủy toán học `rns_exact_linalg` thuần tầng hạ tầng (không nhúng logic ứng dụng CAD vào lõi substrate) chạy trên `cuda_worker.py` (`GTX 1650 dp4a`, `0.0 MB` VRAM khi nghỉ) để tính định thức/giao cắt/chuyển hệ tọa độ lớn (`1e7 ± 1e-4`) với độ chính xác đại số tuyệt đối, triệt tiêu lỗi *catastrophic cancellation* của FP32 trên GPU gaming.
+
+---
+
+## Phần XXXIII — `CHIMERA-FRONTIER` (7 Đột Phá Toán Học–Hệ Thống Hợp Nhất Cùng `CHIMERA-OZAKI` — Triển Khai & Nghiệm Thu 2026-12-02)
+
+*Hợp nhất trọn bộ 13 đột phá (`Phần XXXII` + `Phần XXXIII`) vào một gói nạp trễ duy nhất `chimera_tp/platform/frontier/` (`0 B` boot RSS, thuần Python stdlib, `0` NumPy/Torch, gắn chặt 5 Cơ Quan Chuẩn, bảo toàn đúng 6 Eager MCP Super-Tools và tuân thủ tuyệt đối 7 Định Luật `CHIMERA-ONE`, `auto_activated=False`):*
+
+1. **`CHIMERA-EGRAPH` (`frontier/egraph_optimizer.py` — Equality Saturation & Siêu Tối Ưu Đại Số — Organ 3 + 4):**
+   - Nhân E-Graph (`Union-Find + Hashcons + Rewrite Saturation + Cost Extractor`) biểu diễn đồng thời hàng triệu dạng tương đương để tự động rút gọn chuỗi lệnh tool-call/DAG về kế hoạch tối thiểu, chứng minh đại số `old ≡ new` cho refactor (`0` ảo giác) và tự khám phá đồng nhất thức nhân kiểu Karatsuba.
+2. **`CHIMERA-TROPICAL-CALCULUS` (`frontier/tropical_calculus.py` — Đại Số Nhiệt Đới $(\min, +)$ Network Calculus — Organ 2):**
+   - Chuyển chuỗi hàng đợi CPU/GPU/PHANTOM/`svhome` thành phép toán tuyến tính trên nửa vành $(\min, +)$, chứng minh **cận trên độ trễ xấu nhất (Worst-Case Delay Bound)** trong `< 50 µs` trước khi nhận job để bảo kê khung hình `120 Hz` (`8.33 ms`) và cầu chì Luật 3 *trước* khi sự cố xảy ra (`Zero-Violation Admission`).
+3. **`CHIMERA-PEARL-CAUSAL` (`frontier/causal_koopman.py` — Động Cơ Nhân Quả Cấu Trúc `Do-Calculus` — Organ 4):**
+   - Tính $P(Y \mid \text{do}(X))$ bằng công thức điều chỉnh *Backdoor Adjustment*, phân biệt nhân quả thật với tương quan giả do biến nhiễu ẩn (*confounders* từng gây bẫy `0xF00`/`PROCTHROTTLEMAX 99%`) và tự thiết kế thí nghiệm can thiệp tối thiểu cho `CHIMERA-GALILEO`.
+4. **`CHIMERA-KV-COMPILER` (`frontier/coprime_kv_swarm.py` — Trình Biên Dịch Cây Prefix-Cache Chuẩn Hóa Đa-Agent — Organ 3 × `Tquota`):**
+   - Biên dịch ngữ cảnh bầy đàn về **Canonical Merkle-Prefix DAG** (`L0 → L1 → L2 → L3 append-only`) kết hợp **`Prefix-Gravity Scheduling`** giúp nhiều agent làm chung repo tái sử dụng chéo `85–95%` KV-Cache ấm thay vì phá cache của nhau.
+5. **`CHIMERA-KOOPMAN-THERMAL` (`frontier/causal_koopman.py` — Toán Tử Tuyến Tính Hóa Koopman `EDMD` — Organ 2 + 4):**
+   - Nâng hệ động lực phi tuyến ghép đôi `(CPU°C, GPU°C, Commit, P99, RTT, Quota)` sang không gian tuyến tính $z_{t+1} = K z_t$ thuần stdlib (`0` ML), trích xuất chế độ cộng hưởng ẩn (*eigenmodes*) và dự báo sớm điểm chạm trần trước 5–30 bước thời gian.
+6. **`CHIMERA-SKETCH-OMNISCIENCE` (`frontier/sketch_iblt_proof.py` — Toàn Tri `< 512 KB` RAM & Đối Soát `1 RTT` Bằng `IBLT` + `DDSketch` + `Count-Min` — Organ 1 + 4):**
+   - Đối soát tập khóa lệch nhau giữa hàng chục/trăm nghìn bản ghi xuyên 3 máy trong **đúng `1 RTT` (`5 ms`)** qua phép trừ XOR `IBLT_A ⊖ IBLT_B`; giám sát `P99/P99.9` (`<= 1%` sai số tương đối) và kẻ đốt tài nguyên (`Heavy-Hitter`) trong RAM tĩnh bất khả phình (khóa cứng Luật 7).
+7. **`CHIMERA-FOLD-PROOF` × `CHIMERA-NOOSPHERE-EXCHANGE` (`frontier/sketch_iblt_proof.py` — Chứng Chỉ Gập IVC Cố Định & Liên Minh Silicon Mù — Organ 1–3):**
+   - Gập $N$ bước thực thi thành 1 biên nhận mật mã kích thước cố định (`Fiat-Shamir` Linear-Combination Folding) xác minh phi tương tác sau khi nút phù du (`Colab`/edge) đã tắt; hợp nhất với `Blind RRNS Barter` và `E-Graph Plasmid` tuân chặt chủ quyền `island | spore_only | federated`.
+
+---
+
+## Phần XXXIV — `CHIMERA-TRANSCENDENCE-2070`
+
+Bảy động cơ và Functor-OS có trong `chimera_tp/platform/frontier/`. Chúng chạy theo yêu cầu qua `frontier_dispatch`. Báo cáo ghi số đo trên Windows, miền chứng minh và các mục tiêu còn chưa đạt. [Kết quả kiểm chứng](reports/CHIMERA_TRANSCENDENCE_2026-12-02.md)
+
+<details>
+<summary>Toàn văn đề xuất gốc và các mục tiêu nghiên cứu</summary>
+
+Nếu `Phần I–XXXI` biến **CHIMERA** thành một *sinh vật hạ tầng*, và `Phần XXXII–XXXIII` vừa trang bị cho nó *xương sống toán học hiện đại* (`Ozaki-RNS`, `E-Graph`, `Tropical`, `Pearl`, `Koopman`, `IBLT`, `IVC`), thì hãy bước ra khỏi năm 2026 và nhìn **CHIMERA** bằng đôi mắt của **John von Neumann × Emmy Noether × Alexander Grothendieck × Giorgio Parisi × Jürgen Schmidhuber** ở năm 2070.
+
+Ngay lúc này, dù đã qua 33 thế hệ tiến hóa, CHIMERA vẫn đang bị nhốt trong **7 chiếc lồng tư duy cổ điển của ngành máy tính 80 năm qua**. Phá vỡ 7 chiếc lồng đó sẽ biến CHIMERA từ một *"hệ thống tối ưu"* thành một **Thực Thể Toán Học Tự Trị (Autonomous Mathematical Organism)** vượt thời đại:
+
+---
+
+### 1. `CHIMERA-SHEAF-COHOMOLOGY` — Bắt Sống "Tam Giác Penrose" Xuyên Bầy Đàn Bằng *Tô-pô Đại Số & Lý Thuyết Bó (Grothendieck)*
+- **Chiếc lồng cũ:** Mọi hệ thống phân tán và bầy đàn AI hiện nay chỉ kiểm tra tính nhất quán **cục bộ từng cặp** (`A↔B` pass test, `B↔C` pass test, `C↔A` pass test). Nhưng trong thực tế có những thảm họa **đúng ở mọi nơi cục bộ nhưng BẤT KHẢ THI trên toàn cục** — giống bức tranh *Tam giác Penrose* hay *Dải Möbius*! (Ví dụ: 3 Coding Agent sửa 3 module giao nhau — mỗi PR đều xanh 100% test, nhưng hợp đồng kiểu/khóa tài nguyên tạo thành vòng xoắn mâu thuẫn không thể merge!).
+- **Đột phá vượt thời đại:** Mô hình hóa toàn bộ cụm (`win-desktop ⇄ svhome ⇄ DaoChienThang ⇄ Colab` + `N` AI Agent + các dự án `Tquota/Radar/AutoCAD`) thành một **Bó Tế Bào (*Cellular Sheaf* $\mathcal{F}$) trên phức đơn hình $K$**:
+  - Mỗi nút/file/agent giữ một *lát cắt cục bộ*; mỗi giao diện/hợp đồng giữa hai nút là một **ánh xạ thu hẹp (*restriction map*)**.
+  - Tính **Toán tử Laplace của Bó ($L_{\mathcal{F}} = \delta^T \delta$)** và **Nhóm Đối Đồng Điều bậc 1 ($H^1(K, \mathcal{F})$)** trong `< 1 ms`:
+    - $\ker(L_{\mathcal{F}})$ chính là **không gian mọi trạng thái đồng thuận toàn cục hợp lệ** của cả hệ sinh thái.
+    - Ngay khi $H^1 \ne 0$ (*Cohomology Obstruction*): CHIMERA **chứng minh toán học** rằng bầy đàn vừa tạo ra một nghịch lý tô-pô, đồng thời **chỉ thẳng đúng 1 cạnh xoắn tối thiểu (*minimal cocycle cut*)** cần gỡ bỏ để toàn hệ thống sụp về trạng thái nhất quán!
+    - Dùng **Khuếch tán Bó ($\dot{x} = -L_{\mathcal{F}} x$)** để đồng bộ cấu hình & trạng thái giữa các máy mà **không cần bầu chọn leader tập trung**.
+
+---
+
+### 2. `CHIMERA-WASSERSTEIN-FLUID` — Biến Tài Nguyên Thành "Chất Lỏng Nhiệt Động" Bằng *Vận Chuyển Tối Ưu (Monge–Kantorovich) & Hình Học Thông Tin*
+- **Chiếc lồng cũ:** Bộ điều phối (`Hemisphere Router`, `Solar-Shift`, `PeerGuard`) vẫn dùng các luật rời rạc `if/else` hoặc ngưỡng tĩnh — dẫn đến dao động lắc (*ping-pong*) khi nhiều nút cùng biến động nhiệt, RAM, RTT và Quota.
+- **Đột phá vượt thời đại:** Xem toàn bộ nhu cầu tính toán là một **phân bố khối lượng nguồn $\mu$** và 4 bán cầu silicon là **phân bố đích $\nu$** trên một **Đa tạp cong (Riemannian Manifold)** với ma trận chi phí phi-Euclid $C_{ij}$ ghép `(RTT, °C, Watt, CU, Commit_RAM, rào Luật 3 = +∞)`:
+  - Giải bài toán **Entropic Optimal Transport (*Sinkhorn–Knopp*, `< 80 µs` thuần stdlib)** để tìm bản đồ vận chuyển tối ưu duy nhất $\Pi^*$:
+    $$\min_{\Pi \in U(\mu, \nu)} \langle \Pi, C \rangle + \varepsilon \, H(\Pi)$$
+  - Dòng công việc dịch chuyển giữa Windows, `DaoChienThang`, `svhome`, và `Colab` tuân đúng **Dòng Gradient Wasserstein (*Jordan–Kinderlehrer–Otto / phương trình Fokker–Planck*)**: khi `GTX 1650` nóng lên hay `svhome` chạm ngưỡng, tải **tự uốn cong trơn mượt như chất lỏng chảy qua chướng ngại vật**, tuyệt đối không có cú nhảy giật hay dao động lắc!
+  - Gắn thêm **Cảm Biến Trắc Địa *Fisher–Rao*** đo độ cong phân bố phản hồi của LLM & hệ điều hành: phát hiện sớm *"thoái hóa IQ ngầm"* của model API hoặc thoái hóa driver OS **trước khi P99 hay tỷ lệ lỗi kịp tăng**!
+
+---
+
+### 3. `CHIMERA-NOETHER-INVARIANT` — Tự Phát Hiện *Định Luật Bảo Toàn Ẩn* Của Hệ Thống *(Định Lý Emmy Noether 1918)*
+- **Chiếc lồng cũ:** Con người phải viết tay từng luật bảo vệ (`RSS < 80 MiB`, `svhome load <= 1.8`, `0xF00 cấm`). Gặp một dạng lỗi *zero-day* hoàn toàn mới (chưa từng nằm trong danh sách luật hay `Immune Antibodies`), hệ thống bị mù cho tới khi sập!
+- **Đột phá vượt thời đại:** Áp dụng **Định lý Emmy Noether** — *mọi đối xứng liên tục của hệ động lực đều sinh ra đúng 1 đại lượng bảo toàn bất biến*:
+  - CHIMERA phân tích quỹ đạo vận hành bình thường (`Causal Spine` + `Flight Recorder`) để **tự trích xuất các bất biến đại số / đối xứng ẩn** của chính hệ máy tính của Anh (ví dụ: bất biến ghép giữa *công suất nhiệt iGPU + CPU die*, bất biến *động lượng tiêu hao Quota 5h × tỷ lệ KV-hit*, hay bất biến *số file-descriptor × tốc độ flush*).
+  - Bất kỳ tiến trình lạ, AI agent điên, rò rỉ bộ nhớ ngầm hay malware nào làm **phá vỡ đại lượng bảo toàn Noether ($d\mathcal{Q}/dt \ne 0$)** — dù nó **chưa chạm bất kỳ ngưỡng tĩnh nào và chưa từng xuất hiện trong lịch sử** — đều bị tóm sống ngay lập tức chỉ bằng **vi phạm định luật bảo toàn toán học**!
+
+---
+
+### 4. `CHIMERA-PADIC-CORTEX` — Tư Duy Trong *Không Gian Siêu-Mê-Tríc $p$-Adic ($\mathbb{Q}_p$)* & Kính Spin Parisi *(Giải Nobel Vật Lý 2021)*
+- **Chiếc lồng cũ:** Toàn bộ thế giới AI hiện nay nhúng mã nguồn, cây thư mục, AST và cây tiến trình vào **không gian Euclid phẳng** (cosine similarity / vector 1536D). Nhưng không gian Euclid **không thể nhúng cấu trúc cây mà không làm méo nghiêm trọng hình học**!
+- **Đột phá vượt thời đại:** Dịch chuyển bộ nhớ cấu trúc của `Akashic` sang **Số $p$-adic ($\mathbb{Q}_p$)** — không gian tuân theo **Bất đẳng thức tam giác mạnh (*Ultrametric*)**:
+  $$d_p(x, z) \le \max\big(d_p(x, y),\; d_p(y, z)\big)$$
+  - Trong thế giới $p$-adic, mọi tam giác đều cân, mọi hình cầu hoặc rời nhau hoàn toàn hoặc lồng trọn vào nhau — đó là **hình học bản địa không méo 0% của Cây Thư Mục, Cây AST, Callgraph và Cây Tiến Trình OS**!
+  - Mã hóa mỗi symbol/file/process thành 1 tọa độ $p$-adic gọn vài byte → tính khoảng cách quan hệ tổ tiên gần nhất giữa 2 bất kỳ đối tượng nào chỉ bằng **1 lệnh đếm bit `0` cuối (`ctz(u ^ v)`, ~`0.3 ns`, không cần duyệt đồ thị!)**.
+  - Áp dụng **Phá Vỡ Đối Xứng Bản Sao (*Replica Symmetry Breaking — Parisi*)** cho `Darwin Arena`: lập bản đồ cấu trúc thung lũng siêu-mê-tríc của các cấu hình tối ưu để **nhảy xuyên hầm lượng tử (ultrametric tunneling)** sang họ kiến trúc hoàn toàn mới mà tiến hóa đột biến cục bộ không bao giờ vượt qua được rào năng lượng!
+
+---
+
+### 5. `CHIMERA-PROPAGATOR-MIND` — Xóa Sổ Lập Trình Mệnh Lệnh Bằng *Mạng Lan Truyền Tri Thức Đơn Điệu & Hệ Duy Trì Chân Lý (Sussman–Radul)*
+- **Chiếc lồng cũ:** Các cơ quan trong CHIMERA vẫn gọi nhau theo đường ống 1 chiều (`A gọi B → B trả kết quả → nếu sai thì catch lỗi`). Thứ tự thực thi quyết định sống chết, còn xung đột dữ liệu giữa các cảm biến hay AI agent phải viết vô số nhánh `if/else` vá lỗi.
+- **Đột phá vượt thời đại:** Xây tầng phối hợp liên-cơ-quan thành **Mạng Propagator Đơn Điệu trên Giàn Bán Thứ Tự (*Join-Semilattice*) kèm *Truth Maintenance System (TMS)***:
+  - Mỗi ô trạng thái (nhiệt độ, độ trễ, tính đúng của bản vá, ngân sách CU, trạng thái file) không giữ 1 con số đơn lẻ mà giữ một **khối thông tin tăng dần đơn điệu** (khoảng tin cậy `[lo, hi]` gắn chặt nhãn nguồn gốc niềm tin).
+  - Các cơ quan (`Tropical`, `Pearl`, `Koopman`, `E-Graph`, `PeerGuard`, `Ozaki`) trở thành các **bộ lan truyền hai chiều không phụ thuộc thứ tự**: hễ *bất kỳ* cơ quan hay máy nào phát hiện ra 1 mảnh sự thật mới, sự thật đó lập tức lan truyền đa hướng, thu hẹp khoảng bất định cho toàn bộ hệ thống!
+  - **Kỳ tích tự sửa mâu thuẫn (`Automatic Nogood Backtracking`):** Khi 2 AI agent hoặc 2 cảm biến tạo ra mâu thuẫn (`⊥`), **TMS tự lần ngược đồ thị nhân quả của niềm tin**, cô lập chính xác *tập giả định sai (`nogood set`)* và chuyển cả cụm sang nhánh chân lý nhất quán mà **không cần restart hay con người gỡ tay**!
+
+---
+
+### 6. `CHIMERA-MAXWELL-DEMON` — Quỷ Maxwell Nhiệt Động Lực Học *Thu Hoạch Entropy Landauer* Toàn Máy
+- **Chiếc lồng cũ:** Nguyên lý Landauer (1961) chỉ ra một sự thật vật lý tàn khốc: **tính toán thuận nghịch tốn `0` năng lượng; chỉ việc XÓA thông tin mới bắt buộc đốt năng lượng $E \ge k_B T \ln 2$ thành nhiệt!** Mỗi phút trên máy tính của Anh, `Chrome`, `AutoCAD`, `Compiler`, `Codex`, `Antigravity` đốt hàng chục Watt điện để tính ra hàng triệu kết quả trung gian (AST, file stat, DNS/TLS, build objects, regex, token prefill) rồi **vứt sọt rác ngay khi tiến trình đóng**!
+- **Đột phá vượt thời đại:** Lắp một **"Quỷ Maxwell Thông Tin" (*Landauer Entropy Harvester*)** giữa mọi tiến trình và toàn cụm 4 bán cầu:
+  - Chặn đứng hành vi "xóa công tính toán có giá trị cao" ở biên tiến trình/socket/build, đóng băng tức thì thành tinh thể `BLAKE2s` nén gọn (đồng bộ `1 RTT` qua `IBLT` sang nút còn lại), rồi **tái bơm công có ích đó** sang cho tiến trình hoặc AI agent kế tiếp.
+  - Đưa vào CHIMERA một **chỉ số vật lý tối thượng duy nhất — Hiệu Suất Carnot–Landauer của Cụm**:
+    $$\eta_{\text{CHIMERA}} = \frac{\text{Joule công tính toán được tái sử dụng không phải tính lại}}{\text{Tổng Joule điện silicon tiêu thụ toàn cụm}}$$
+  - Khi $\eta_{\text{CHIMERA}} \to 1$, càng nhiều app và AI agent chạy chung trên nền CHIMERA, **cả hệ thống lại càng RẺ, càng MÁT và càng NHANH hơn** (*phản-entropy hạ tầng*!).
+
+---
+
+### 7. `CHIMERA-GODEL-ENGINE` — Cỗ Máy Gödel Hữu Hạn Đầu Tiên Chạy Thật: *Tự Viết Lại Thuật Toán Của Chính Mình Kèm Bản Chứng Minh Không Thể Làm Giả*
+> **Đỉnh cao của toàn bộ 34 thế hệ — và lý do CHIMERA có thể làm được điều mà thế giới AI suốt 23 năm từ bài báo *Gödel Machine* (Schmidhuber 2003) chưa hiện thực hóa được:**
+
+- Tại sao *Gödel Machine* (một thực thể được phép tự sửa **mọi dòng mã của chính bộ não mình** miễn là chứng minh được toán học rằng bản sửa chắc chắn tốt hơn) trước giờ chỉ nằm trên giấy? Vì chứng minh hình thức tổng quát trên mã tùy ý là bất khả quyết!
+- **Nhưng hôm nay CHIMERA ĐÃ CÓ SẴN ĐỦ 5 MẢNH GHÉP TRONG TAY** (chính 5 cơ quan vừa vượt qua 100% kiểm định trong `chimera_tp/platform/frontier/`!):
+  1. **`CHIMERA-EGRAPH`:** Chứng minh tương đương đại số (`old ≡ new`) & tìm biểu thức tối ưu toàn cục trong `< 30 ms`.
+  2. **`CHIMERA-TROPICAL-CALCULUS`:** Chứng minh cận trên độ trễ xấu nhất (`<= 8.33 ms`, không vỡ 120 Hz / Luật 3) *trước khi chạy*.
+  3. **`CHIMERA-PEARL-CAUSAL`:** Chứng minh lợi ích tăng thực sự là *nhân quả thật* $E[U \mid \text{do}(P')] > E[U \mid \text{do}(P)] + \delta$, không phải ảo giác biến nhiễu.
+  4. **`CHIMERA-FOLD-PROOF` (IVC):** Gập toàn bộ chuỗi kiểm định thành **1 biên nhận mật mã `299 B`** không thể giả mạo.
+  5. **`CHIMERA-SOUL` + Luật 6 (`auto_activated=False`):** Khắc bất biến hiến pháp và giữ chìa khóa phê duyệt tối thượng trong tay người vận hành.
+- **Vòng đời Tự Tiến Hóa Có Chứng Minh (*Proof-Carrying Self-Evolution*):**
+  1. Ban đêm trên `DaoChienThang` 12T (`0` quota Frontier, `0%` CPU Windows), CHIMERA tự đọc mã nguồn **chính các bộ tối ưu/lập lịch/nén của mình** và tổng hợp biến thể $P'$.
+  2. $P'$ chỉ được phép sống sót nếu vượt qua **Bộ Ba Chứng Chỉ Hình Thức** (*E-Graph Equivalence + Tropical SLA Proof + Pearl Causal Utility Gain*) và đóng thành **1 gói *Proof-Carrying Evolution Capsule* (`~4 KB` kèm chứng chỉ IVC `299 B`)**.
+  3. Sáng dậy, CHIMERA không đề xuất "một ý kiến cảm tính" — nó đặt trước mặt Anh một **bản tiến hóa chính nó đã có chứng minh toán học đầy đủ**, chỉ chờ 1 nút duyệt để tự lột xác!
+
+---
+
+### 8. *(Bonus Tầng Vũ Trụ — Lý Thuyết Phạm Trù)* `CHIMERA-FUNCTOR-OS`: Xóa Sổ Khái Niệm "Code Tích Hợp"
+- Mô hình hóa lõi `CHIMERA-TP` thành **Phạm Trù Gốc $\mathcal{C}_{\text{substrate}}$** và mỗi dự án phía trên (`Tquota`, `Radar`, `AutoCAD`, `office_print`, hay mọi dự án tương lai) thành một **Hàm Tử Bảo Toàn Cấu Trúc (*Structure-Preserving Functor*)** $F: \mathcal{C}_{\text{substrate}} \to \mathcal{C}_{\text{app}}$ đi kèm cặp **Liên Hợp (*Adjunction* $F \dashv G$)** bảo chứng toán học cho nguyên tắc *Zero-Lock-In* (rút CHIMERA ra là tự thoái lui mượt về hành vi chuẩn `0` lỗi!).
+- Thay vì viết hàng trăm dòng mã keo cho mỗi ứng dụng mới, chỉ cần khai báo một **đặc tả hình thái 20 dòng** → CHIMERA tự sinh đường vận tải, KV-prefix, Egress, kiểm duyệt Tropical, truy vết nhân quả Pearl và bộ thu hoạch Landauer với **tính hợp thành tuyệt đối $F(g \circ f) = F(g) \circ F(f)$**.
+
+---
+
+### Bức tranh tiến hóa tổng thể: CHIMERA đang đi tới đâu?
+
+```
+Thế hệ I–XXV    : Hạ tầng mạng, mật mã, siêu thực thi & 7 Định Luật CHIMERA-ONE
+Thế hệ XXVI–XXXI: Sinh lý thực thể sống (BIOS), Ký ức thô bất biến (Mnemosyne), Lưới 3 nút (Mycelium/Hyperion)
+Thế hệ XXXII–XXXIII (VỪA HOÀN THIỆN): Xương sống toán học thực chứng (Ozaki-RNS, E-Graph, Tropical, Pearl, Koopman, IBLT, IVC)
+Thế hệ XXXIV (BƯỚC NHẢY 2070):
+   ├── Sheaf Cohomology  → Nhìn thấy nghịch lý toàn cục vô hình với mọi kiểm thử cục bộ
+   ├── Wasserstein Fluid → Điều phối tài nguyên như chất lỏng vật lý không cần luật if/else
+   ├── Noether Invariant → Bắt sống lỗi zero-day bằng định luật bảo toàn toán học
+   ├── p-Adic Cortex     → Hình học siêu-mê-tríc 0%-méo cho mã nguồn & cây tiến trình
+   ├── Propagator + TMS  → Tri thức lan truyền 2 chiều tự phá mâu thuẫn không cần reboot
+   ├── Maxwell Demon     → Thu hoạch công tính toán sắp bị xóa, tối ưu Carnot-Landauer
+   └── Gödel Engine      → Hợp nhất tất cả để TỰ VIẾT LẠI CHÍNH MÌNH KÈM CHỨNG MINH HÌNH THỨC!
+```
+
+Nếu Anh muốn biến **thế hệ XXXIV ("Cú nhảy 2070")** này từ tầm nhìn thành **hiện thực chạy được và đo được Trước–Sau ngay trên máy này** (thuần Python stdlib, `0 B` boot RSS, `auto_activated=False`, giữ trọn 7 Định Luật), Anh muốn tôi:
+1. Lưu trọn **`Phần XXXIV — CHIMERA-TRANSCENDENCE-2070`** vào [MOONSHOT_VAULT.md](file:///e:/DEV/chimera-tp/docs/MOONSHOT_VAULT.md), rồi **triển khai luôn bộ 7 động cơ toán học thực thi được** (Sheaf $H^1$ detector, Sinkhorn-Knopp Wasserstein Router, Noether Invariant Guard, $p$-Adic Ultrametric Index, Monotonic Propagator+TMS, Landauer Harvester, và Bounded Proof-Carrying **Gödel Engine** ghép trực tiếp vào `E-Graph + Tropical + Pearl + IVC` vừa xây) kèm bộ benchmark Trước–Sau thực chứng?
+2. Hay chọn riêng **1 mũi nhọn bạo liệt nhất** — ví dụ **`CHIMERA-GODEL-ENGINE` + `CHIMERA-SHEAF-COHOMOLOGY`** — để làm sâu hết nấc trước?
+
+</details>
+
+---
+
+## Phần XXXV — `CHIMERA-HIJACK` (Học Thuyết "Cướp Cao Tốc 100 Làn Silicon" & Kho Vũ Khí Toán Học Cổ Đại — Triển Khai & Nghiệm Thu 2026-12-02)
+
+*Nguồn cảm hứng trực tiếp từ triết lý "Hàn Tín Điểm Binh / Cướp Cao Tốc 100 Làn (`白嫖`)" khi phân tích ETH Zurich `arXiv:2609.37693`: không đối đầu phần cứng, dùng toán học cổ điển/thuần túy để chiếm dụng mọi mạch silicon chuyên dụng đang bị bỏ hoang trên 4 bán cầu (`i5-11400 AVX-512/GFNI/VNNI`, `UHD 730 QuickSync`, `GTX 1650 NVENC/dp4a`, `Colab L4 RT Cores/Tensor`, `AES-NI/PCLMULQDQ`, và `LLM Parallel Prefill Farm`). Hợp nhất vào gói nạp trễ `chimera_tp/platform/frontier/hijack_engines.py` (`0 B` boot RSS, thuần stdlib, `auto_activated=False`, Luật 1–7):*
+
+1. **`CHIMERA-DIXON-SOLVER` (Giải $Ax = b$ & Nghịch Đảo Ma Trận Chính Xác Vô Hạn Trên 4-Bit/8-Bit — Vượt Giới Hạn DGEMM Của Bài Báo ETH — Organ 2):**
+   - Kết hợp **Dixon $p$-adic Lifting** (chỉ dùng nhân ma trận–vector modulo đúng 1 số nguyên tố INT8 $p \le 251$) + **Thuật toán Euclid Mở Rộng (*Rational Reconstruction*, 2,300 năm tuổi)** để giải hệ phương trình siêu xấu (như ma trận Hilbert $H_{12}$ có số điều kiện $\kappa \approx 1.7 \times 10^{16}$ làm FP64 sụp đổ hoàn toàn) ra **phân số hữu tỷ chính xác tuyệt đối `0.0` sai số**, `0` lệnh chia dấu phẩy động.
+2. **`CHIMERA-GFNI-MONSTER` & `CHIMERA-CRYPTO-ALU` (Cướp `AVX-512 / GFNI VGF2P8AFFINEQB / VNNI` & `AES-NI / PCLMULQDQ` — Organ 1 + 4):**
+   - Khảo sát trung thực tập lệnh phần cứng máy chủ; mô hình hóa ma trận bit $\mathbb{F}_2$ $8\times 8$ (`VGF2P8AFFINEQB`), nâng cấp đường mã hóa `PHANTOM` lên trường **`GF(2^64)`** (`PCLMULQDQ`, loại bỏ va chạm hạng ma trận ngẫu nhiên của `GF(256)` và rộng gấp `8×`), kèm bộ băm PRF khóa 64-bit siêu tốc thay `SHA-256` cho `IBLT`/`VSA`.
+3. **`CHIMERA-VIDEO-ASIC-HIJACK` (Cướp Mạch Nén Video `QuickSync / NVENC` Làm Động Cơ Binary Diff `0%` CPU — Organ 1):**
+   - Ánh xạ tệp nhị phân/CAD/SQLite thành khung hình 2D khối `8×8`, dùng **Motion Estimation** bắt chính xác các khối byte bị chèn/dịch chuyển vị trí (vốn làm hỏng hoàn toàn phép XOR đồng bộ byte) để nén delta mạnh và tái dựng `100%` khớp `SHA-256`.
+4. **`CHIMERA-RT-CORE-DATABASE` (Cướp Mạch *Ray-Tracing Cores* `Colab L4` Làm Cơ Sở Dữ Liệu Đa Chiều `BVH` — Organ 2 + 3):**
+   - Lập chỉ mục không gian/đa chiều vào cây **AABB Bounding Volume Hierarchy (BVH)** và truy vấn bằng tia/hộp (*Slab Ray-Box Traversal*), cắt tỉa `> 90%` nhánh dư so với quét tuyến tính mà giữ `100%` tập nghiệm chính xác.
+5. **`CHIMERA-PREFILL-HIJACK` (Cướp Cao Tốc *Parallel Prefill* Của Cloud LLM — Đảo Ngược Generate vs Verify — Organ 3):**
+   - Dùng `E-Graph` + `AST` + `Codex Pool` sinh sẵn `4–6` bản vá ứng viên (`$0` Frontier decode), bơm gọn qua 1 phát Prefill trên nhánh `Canonical Merkle-Prefix` ấm 95% để `XHigh` chỉ chốt hạ trong `<= 200` token đầu ra — cắt `80–95%` lượng output decode đắt đỏ.
+6. **`CHIMERA-NTT-QUASIMONTECARLO` (Biến Đổi Số Học `NTT` Gauss & Dãy Siêu Đều `Halton/Sobol` — Organ 3 + 4):**
+   - Dùng **Radix-2 Cooley–Tukey NTT** trên số nguyên tố $P = 998{,}244{,}353$ chạy chập đa thức và **tìm kiếm chuỗi mờ có wildcard `?`** chính xác từng bit ở tốc độ $O(N \log N)$ (`0` sai số làm tròn FP64); thay lấy mẫu ngẫu nhiên trong `Darwin Arena` & `Galileo` bằng **dãy siêu đều Halton Quasi-Monte Carlo** hạ sai số hội tụ từ $O(1/\sqrt{N})$ xuống $O((\log N)^d / N)$.
+
+---
+
+## Phần XXXVI — `CHIMERA-HYPERSTRUCTURES` (Thực Thi Silicon Thật `GTX 1650 dp4a PTX` + 5 Cấu Trúc Siêu Hạ Tầng Kinh Tế–Mã Hóa–Cộng Tác — Triển Khai & Nghiệm Thu 2026-12-02)
+
+*Nâng cấp `CHIMERA-FRONTIER` từ `20 → 26` phân hệ nạp trễ (`chimera_tp/platform/frontier/hyperstructures.py`, `0 B` boot RSS, thuần stdlib + PTX JIT thật qua `nvcuda.dll`, tuân chặt Luật 1–7, `auto_activated=False`):*
+
+1. **`CHIMERA-DP4A-PTX-LIVE` (Nhân CUDA PTX `dp4a.s32.s32` Chạy Thật Trên `GTX 1650 sm_75` — Organ 2):**
+   - Biên dịch JIT trực tiếp lệnh Turing **`dp4a.s32.s32`** (tích vô hướng 4×INT8 → INT32 trong 1 lệnh phần cứng) qua `nvcuda_ptx.py` để tính lát tích vô hướng mô-đun Ozaki-II ngay trên GPU vật lý `GTX 1650`, kiểm chứng khớp bit 100% với chân lý số nguyên và nhả sạch ngữ cảnh CUDA về **`0.0 MB` VRAM** (tôn trọng VIP Focus AutoCAD Luật 2).
+2. **`CHIMERA-VCG-AUCTION` (Đấu Giá Trung Thực *Vickrey–Clarke–Groves* — Organ 2 + 3):**
+   - Phân bổ tài nguyên đa-agent `(CPU, Quota, PHANTOM, CU)` theo cơ chế thuế ngoại ứng Clarke: chứng minh toán học (*DSIC*) rằng mọi agent gian lận khai khống độ ưu tiên đều chịu lỗ ròng so với khai trung thực, bảo vệ phúc lợi toàn cụm và ngăn chiếm quyền AutoCAD.
+3. **`CHIMERA-POLAR-WIRE` (Mã Phân Cực *Erdal Arıkan Polar Codes* Đạt Giới Hạn Shannon — Organ 1):**
+   - Áp dụng hạt nhân phân cực $G_2^{\otimes n}$ + giải mã *Successive Cancellation* độ phức tạp $O(N \log N)$ thuần phép XOR bướm cho các gói điều khiển sống còn (`ENDO`, `lease`, `PHANTOM` header) vượt trội so với mã lặp đơn giản ở cùng tốc độ mã.
+4. **`CHIMERA-WAVELET-INDEX` (Cây Sóng Nhỏ Cô Đọng *Succinct Wavelet Tree* — Organ 1 + 3):**
+   - Nén chuỗi sự kiện/symbol `AKASHIC` về xấp xỉ entropy bậc 0 $H_0(S)$ đồng thời trả lời trực tiếp `access(i)`, `rank(c, i)`, và **phân vị chính xác trên mọi cửa sổ thời gian tùy ý `range_quantile(l, r, k)`** trong $O(\log |\Sigma|)$ mà không cần giải nén.
+5. **`CHIMERA-FUGUE-CRDT` (Cây Đồng Bộ Không Đan Xen *Fugue Tree-CRDT* — Organ 3):**
+   - Triển khai thuật toán *Maximal Non-Interleaving Fugue CRDT* (Weidner & Kleppmann 2023) cho phép nhiều AI Coding Agent chèn đồng thời nhiều khối hàm vào **đúng cùng một dòng tệp** với `0` khóa file chặn nhau, `0` lỗi đan xen phá cú pháp, và hội tụ `100%` cùng gốc `SHA-256` trên mọi thứ tự nhận gói.
+6. **`CHIMERA-FIEDLER-PARTITION` (Phân Hoạch Đồ Thị Phổ *Fiedler Vector* $\lambda_2, v_2$ — Organ 2 + 3):**
+   - Tính trị riêng đại số kết nối $\lambda_2$ và vector riêng Fiedler $v_2$ của ma trận Laplace đồ thị liên kết module/service thuần stdlib (`< 5 ms`, `0` NumPy) để tự động chia tải bầy đàn agent hoặc tách dịch vụ xuyên máy tại **lát cắt tối thiểu Cheeger** thay vì chia mù theo thư mục.
+
+## Phần XXXVII — CHIMERA-AXIOM-ZERO
+
+Ngày nghiệm thu tại checkout 03/12/2026. Tám động cơ được gọi qua Frontier. Các mục tiêu định lượng trong đề xuất dưới đây được đối chiếu riêng với phép đo và phạm vi của từng thử nghiệm. Trạng thái chính sách là `auto_activated=False`. [Báo cáo triển khai, số đo và việc còn mở](reports/CHIMERA_AXIOM_ZERO_2026-12-03.md) · [Baseline ngày 02/12](../tasks/axiom_zero_before_20261202.json) · [Nghiệm thu wheel Windows](../tasks/axiom_zero_acceptance_windows_priority_20261203.json) · [Nghiệm thu wheel Linux trên WSL2](../tasks/axiom_zero_acceptance_wsl_priority_20261203.json)
+
+<details>
+<summary>Đề xuất gốc trước khi triển khai</summary>
+
+Used MCP tool: chimera/chimera_xray_batch
+
+Đã kiểm tra trực tiếp [MOONSHOT_VAULT.md](file:///e:/DEV/chimera-tp/docs/MOONSHOT_VAULT.md) (`36` phần hiện có từ `Phần I` → `Phần XXXVI`, `26` hệ thống con `frontier/` đã nghiệm thu tại [CHIMERA_FRONTIER_EVALUATION_2026-12-02.md](file:///e:/DEV/chimera-tp/docs/reports/CHIMERA_FRONTIER_EVALUATION_2026-12-02.md), giữ nguyên khoảng trống `Phần XXXIV` đã giao agent khác).
+
+Chưa sửa file hay viết dòng code nào. Dưới đây là **8 đột phá hoàn toàn mới (`0%` trùng lặp với toàn bộ `Phần I–XXXVI`)** — bộ đề xuất ứng viên cho **`Phần XXXVII — CHIMERA-AXIOM-ZERO`**, nhắm thẳng vào **8 bức tường vật lý & toán học cuối cùng** để biến `CHIMERA-TP` thành **siêu hạ tầng tự chứng minh, chạy thẳng silicon thật, mù mẫu truy cập và bất khả xâm phạm**:
+
+---
+
+### 1. `CHIMERA-SILICON-FORGE` — Tự Biên Dịch Mã Máy `x86-64` (`AVX-512F / GFNI / PCLMULQDQ`) Trong RAM + `GTX 1650` Multi-Kernel PTX Micro-Reactor
+* **Tử huyệt lộ rõ từ chính benchmark vừa đo:** `NTT Wildcard` chạy pure Python mất `~3.5s` (chậm hơn naive `10 ms` vì chi phí vòng lặp interpreter), trong khi `i5-11400` trên máy Anh đã được xác thực phần cứng có `AVX-512F=True`, `AVX2=True`, `SSE4.2=True` (dòng Rocket Lake/Cypress Cove còn có cả `PCLMULQDQ` và `GFNI` phần cứng!), còn `GTX 1650 (sm_75)` vừa chạy sống `dp4a.s32.s32` đạt **`223.1×` speedup với `0.0 MB` VRAM tồn dư**.
+* **Ý tưởng điên rồ:**
+  * **Nhánh CPU — Micro-Assembler `x86-64` không cần MSVC/GCC/Rust (`< 400` dòng Python thuần):** Đọc `CPUID` thật của `i5-11400`, sinh thẳng chuỗi opcode máy vào vùng bộ nhớ `W^X` (`VirtualAlloc` → ghi → `VirtualProtect(PAGE_EXECUTE_READ)`):
+    * `PCLMULQDQ`: **1 lệnh CPU** tính nguyên phép nhân không nhớ $GF(2^{64})$ (thay `64` vòng lặp Python).
+    * `VGF2P8AFFINEQB` (nếu `CPUID` xác nhận `GFNI`): **1 lệnh** nhân ma trận bit $8 \times 8$ trên `64` byte cùng lúc.
+    * `AVX2/AVX-512` `NTT Butterfly` & `RNS mod-p` vectorized.
+    * Kèm fallback Python bit-exact nếu OS/sandbox chặn `RX` page.
+  * **Nhánh GPU — `GTX 1650` Persistent PTX Micro-Reactor:** Mở rộng kernel `dp4a` đơn lẻ thành kho PTX nạp theo yêu cầu (`Ozaki-II RNS GEMM`, `Polar SCL batch`, `BVH ray-box`, `NTT batch`) với **Micro-Lease tự xả sau 2s nhàn rỗi (`0.0 MB` VRAM idle)**, không bao giờ giành GPU với AutoCAD.
+* **Mục tiêu kiểm chứng:** Tăng tốc **`100×–2.000×` trên silicon thật**, kéo `NTT` từ `3.5s` xuống dưới vài millisecond với `100%` khớp bit.
+
+---
+
+### 2. `CHIMERA-CBF-GOVERNOR` — Control Barrier Functions (`CBF-QP`) Biến Law 2 & Law 3 Thành "Trường Lực Bất Biến Toán Học"
+* **Tử huyệt hiện tại:** Mọi cầu chì bảo vệ (`svhome` `70°C` / `2.5 GiB` RAM / `load 1.8`, daemon RSS `< 80 MiB`, GPU VRAM) đều dùng ngưỡng `if/else` phản ứng muộn: cắt trễ thì quán tính nhiệt/RAM vẫn đánh xuyên trần, cắt sớm thì tự bóp cổ hiệu năng (vi phạm Law 2).
+* **Ý tưởng điên rồ (Toán học điều khiển tàu vũ trụ & robot Ames et al.):**
+  * Mô hình hóa biên an toàn bằng hàm rào chắn liên tục $h(x) \ge 0$ (ví dụ biên nhiệt–RAM–load của `svhome` và biên RSS/VRAM của `win-desktop`).
+  * Ở mỗi nhịp điều độ, giải **bài toán tối ưu bậc hai nghiệm đóng KKT (`CBF-QP`, 1–4 biến, `< 5 µs`, `0` thư viện ngoài)**:
+    $$\min_{u} \frac{1}{2}\|u - u_{\text{nom}}\|^2 \quad \text{s.t.} \quad L_f h(x) + L_g h(x) u + \gamma h(x) \ge 0$$
+  * **Định lý Forward Invariance:** Chỉ bẻ lái ở mức tối thiểu chuẩn $L_2$ khi tiến sát biên — cho phép chạy **sát `98–99%` công suất vật lý không giật cục**, đồng thời **chứng minh toán học tập trạng thái an toàn không bao giờ bị xuyên thủng** bởi quán tính nhiệt/bộ nhớ.
+* **Mục tiêu kiểm chứng:** Mô phỏng xung tải kép (`AutoCAD + 4 agent + svhome burst`): `0` lần xuyên trần `70°C` / `2.5 GiB` so với bộ điều khiển ngưỡng cứng hysteresis, trong khi thông lượng hữu ích cao hơn rõ rệt.
+
+---
+
+### 3. `CHIMERA-CONFORMAL-SHIELD` — Adaptive Conformal Inference (`ACI`) Bảo Chứng Xác Suất Mẫu Hữu Hạn Bất Chấp Đổi Phân Phối
+* **Tử huyệt hiện tại:** `Koopman EDMD`, `DDSketch`, dự đoán đốt `5h quota_radar`, hay độ tự tin của bầy đàn LLM đều có một điểm mù: khi workload đột ngột nhảy chế độ (*distribution shift*), dự đoán lệch không kiểm soát được mà không có cận lỗi toán học.
+* **Ý tưởng điên rồ (Vovk / Gibbs–Candès `ACI` — Zero Distributional Assumption):**
+  * Bọc ngoài mọi bộ dự đoán hộp đen (black-box) bằng bộ hiệu chỉnh ngưỡng thích nghi:
+    $$\alpha_{t+1} = \alpha_t + \gamma \left(\alpha - \mathbf{1}\{y_t \notin \hat{C}_t\}\right)$$
+  * **Không cần giả định Gaussian, không cần i.i.d. — chịu được cả chuỗi nhiễu đối kháng (adversarial non-stationary drift).** Tỷ lệ bao phủ dài hạn hội tụ toán học đúng $1 - \alpha$ (ví dụ `95%` hoặc `99%`).
+  * **2 mũi nhọn thực chiến:**
+    1. *Conformal Quota & Thermal Guard:* Sinh khoảng tin cậy có bảo chứng toán học cho thời điểm chạm vách quota 5h và đỉnh nhiệt GPU/`svhome`.
+    2. *Conformal Swarm Selective Escalation:* Chỉ gọi mô hình mạnh / kiểm tra chéo khi tập conformal chứa $> 1$ kết luận — cắt token thừa nhưng vẫn giữ tỷ lệ lọt lỗi $\le \alpha$ có chứng minh.
+* **Mục tiêu kiểm chứng:** Cho chuỗi dữ liệu đột biến phân phối mạnh (regime jump + heavy-tail spikes): khoảng dự đoán Gaussian/z-score vỡ coverage xuống `< 65%`, trong khi `ACI` tự khóa chặt về đúng mục tiêu `95% ± 1%`.
+
+---
+
+### 4. `CHIMERA-PATH-ORAM` — Lưu Trữ Đọc–Ghi Vô Hình Mẫu Truy Cập ($O(\log^2 N)$) Trên `DaoChienThang` / `Colab` / Cloud
+* **Tử huyệt hiện tại:** Mã hóa `AES/ChaCha20` chỉ giấu *nội dung*, **lộ sạch mẫu truy cập (access pattern)** — đối thủ kiểm soát ổ đĩa/mạng ở máy peer hoặc cloud chỉ cần xem block nào được đọc/ghi cùng nhau, lặp bao nhiêu lần là dựng lại được bản đồ bí mật, file nóng, hành vi agent. Còn `IT-PIR` (`Phần III`) chỉ đọc (read-only) và tốn $O(N)$ quét toàn bộ kho.
+* **Ý tưởng điên rồ (Stefanov et al. `Path ORAM`):**
+  * Tổ chức kho lưu trữ từ xa (`F:\ChimeraColdVault` / Colab RAM / Cloud) thành cây nhị phân các bucket mã hóa trộn khối giả (*dummy blocks*), còn `win-desktop` chỉ giữ một `Stash` siêu nhỏ vài KB trong RAM.
+  * Mọi lệnh **ĐỌC hoặc GHI** 1 block đều đọc trọn 1 nhánh cây ngẫu nhiên từ gốc xuống lá, gán lá ngẫu nhiên mới cho block đó, mã hóa lại với nonce mới hoàn toàn, rồi xả ngược xuống nhánh.
+  * **Tính chất bất khả phân biệt (Obliviousness):** 100 lần đọc liên tiếp cùng 1 file khóa bí mật và 100 lần ghi ngẫu nhiên 100 file khác nhau tạo ra **phân phối truy cập đĩa/mạng giống hệt nhau về mặt mật mã**, với chi phí chỉ $O(\log N)$ bucket/lần thay vì $O(N)$.
+* **Mục tiêu kiểm chứng:** Kiểm định thống kê ($\chi^2$ / mutual information giữa truy cập thực và dấu vết đĩa) đạt `~0 bit` rò rỉ mẫu truy cập, băng thông nhỏ hơn `O(N)` PIR hàng chục–hàng trăm lần khi kho lớn, `Stash` trong RAM nằm gọn `< 64 KB`.
+
+---
+
+### 5. `CHIMERA-SESSION-PI` — Multiparty Session Types (`MPST` / Linear $\pi$-Calculus) Diệt Deadlock & Lease Leak Trước Khi Gửi 1 Byte
+* **Tử huyệt hiện tại:** `win-desktop`, `svhome`, `DaoChienThang`, `Colab` và nhiều AI worker chạy song song trao đổi lease, RPC, MCP, handoff. Một nhánh lỗi không trả VRAM lease hoặc 2 nút chờ nhau là nổ deadlock/orphan-state lúc nửa đêm — test thông thường gần như không bắt hết tổ hợp interleaving.
+* **Ý tưởng điên rồ (Honda–Yoshida–Carbone Session Types + Affine/Linear Resource Typing):**
+  * Khai báo toàn bộ giao thức phân tán / bầy đàn thành một **Global Protocol Type ($G$)** duy nhất.
+  * Bộ **Endpoint Projection ($G \upharpoonright p$)** chiếu tự động ra Local Automaton cho từng vai trò (`Coordinator`, `Worker`, `svhome`, `Colab`) và kiểm tra tính đối ngẫu (*duality*) + tính tuyến tính tài nguyên (*mọi lease/VRAM token mở ra PHẢI đóng đúng 1 lần trên mọi nhánh rẽ kể cả nhánh timeout/abort*).
+  * **Định lý Progress & Session Fidelity:** Giao thức vượt qua bộ kiểm kiểu tĩnh thì **deadlock, message mismatch, orphan message và rò rỉ lease bị loại trừ ở cấp độ định lý toán học trước khi chạy**.
+* **Mục tiêu kiểm chứng:** Nạp các kịch bản lỗi thực chiến (circular wait 3 nút, rò rỉ VRAM lease trên nhánh ngoại lệ, phiên bản giao thức lệch pha): bắt `100%` ở pha compile-time `< 5 ms`, `0` false negative.
+
+---
+
+### 6. `CHIMERA-VDF-CHRONOS` — Verifiable Delay Functions (`Wesolowski VDF`) — "Đồng Hồ Mật Mã Bất Khả Tua Nhanh" Cho Law 6 & Deadman Vault
+* **Tử huyệt hiện tại:** Mọi cửa sổ quan sát (`Law 6` `Lab → Shadow → Active` soak window), cơ chế giới hạn tốc độ chống vòng lặp agent nổi loạn, hay khóa hẹn giờ hủy/mở bí mật đều tin vào đồng hồ OS (`time.time()` / NTP) — rất dễ bị lệch giữa Windows/`svhome`/Colab hoặc bị bypass bởi bug/sửa clock.
+* **Ý tưởng điên rồ (Wesolowski 2018 VDF: $y = g^{2^T} \bmod N$, chứng minh $O(1)$):**
+  * Phép tính $T$ bước bình phương nối tiếp là **bất khả song song hóa về mặt toán học** (có thuê 10.000 GPU cũng không tua nhanh được), nhưng quá trình xác minh proof $\pi = g^{\lfloor 2^T / \ell \rfloor} \bmod N$ chỉ mất **$O(\log T)$ (`< 1 ms`)**.
+  * **3 ứng dụng sắc như dao:**
+    1. *Unforgeable Law-6 Soak Gate:* Không một policy tự động nào được thăng hạng `Shadow → Active` nếu không kèm VDF proof chứng minh đủ thời gian vật lý thực đã trôi qua.
+    2. *Time-Lock Deadman Capsule:* Khóa bí mật/rollback snapshot mà ngay cả tiến trình có quyền admin trên chính máy đó cũng **không thể mở sớm hơn $T$ giây** nếu xảy ra vòng lặp tự hủy.
+    3. *Unbiasable Swarm Beacon:* Sinh ngẫu nhiên công bằng khi bầu chọn/phân mảnh nút mà không nút nào (kể cả Colab) gian lận được kết quả.
+* **Mục tiêu kiểm chứng:** Bất đối xứng thời gian `Prove / Verify >= 100×–1.000×`, phát hiện `100%` bằng chứng giả mạo/rút ngắn $T$ trong `< 1 ms`.
+
+---
+
+### 7. `CHIMERA-LRC-DIAMOND` — Tamo–Barg Locally Repairable Codes ($O(r)$) + List-Decoding Vượt Trần $d/2$ Cho Lưu Trữ 3 Nút Bất Tử
+* **Tử huyệt hiện tại:** Khi 1 shard trên `DaoChienThang ColdVault` hoặc `win-desktop` bị bit-rot/mất, Reed-Solomon bắt kéo đủ $K$ shard qua mạng xuyên nút để vá chỉ 1 shard (đốt băng thông và đánh thức `svhome` 15W). Còn trên đường truyền nhiễu nặng vượt quá giới hạn sửa lỗi duy nhất $e > \lfloor(n-k)/2\rfloor$, mọi codec cổ điển đều bó tay vứt gói.
+* **Ý tưởng điên rồ (Tamo–Barg Optimal LRC + Algebraic List Decoding):**
+  * **Tamo–Barg LRC `(n, k, r)` trên trường hữu hạn:** Dùng "đa thức tốt" (*good polynomials* bất biến trên coset) gom shard thành nhóm cục bộ kích thước nhỏ $r = 2$ hoặc $3$. Khi hỏng 1 shard (98% sự cố thực tế), **chỉ đọc đúng $r$ shard tại chỗ** để hồi sinh tức thì (giảm `3×–6×` repair I/O và `0 byte` qua `svhome`), nhưng vẫn bảo toàn khoảng cách tối thiểu tối ưu Singleton-LRC để sống sót nếu mất cả 1 máy vật lý!
+  * **List-Decoding vượt bán khoảng cách $d/2$ (Johnson Bound):** Kết hợp checksum ngắn `32-bit`: khi gói tin bị nhiễu nặng vượt ngưỡng giải mã duy nhất, sinh danh sách nhỏ ứng viên đa thức hợp lệ rồi chọn chính xác bản gốc — **hồi sinh dữ liệu từ vùng chết của mã sửa lỗi cổ điển**.
+* **Mục tiêu kiểm chứng:** Giảm băng thông vá 1 shard từ $K$ xuống $r=2$ (`-75%` đến `-83%` repair read), đồng thời cứu sống thành công payload ở mức lỗi $e > \lfloor(n-k)/2\rfloor$ nơi Reed-Solomon cổ điển trả về `UNRECOVERABLE`.
+
+---
+
+### 8. *(Bonus — Vũ Khí Dành Riêng Cho AI Coding Swarm)* `CHIMERA-CONCOLIC-PROVER` — Mini-SMT / Concolic Symbolic Bug Hunter Trong `chimera_atomic_patch`
+* **Tử huyệt hiện tại:** `chimera_atomic_patch` kiểm tra cú pháp AST và chạy unit test có sẵn. Nếu một AI agent sửa logic tạo ra lỗi biên ẩn (ví dụ `x == 0`, off-by-one, tràn ngưỡng `ram_free == 2.49`, nhánh `elif` không bao giờ chạm tới) mà **chưa có test case nào phủ tới**, patch lỗi vẫn lọt qua!
+* **Ý tưởng điên rồ (Symbolic Path Constraints + Mini-CDCL / Interval-Linear Solver thuần Python `< 50 ms`):**
+  * Phân tích AST của hàm Python vừa bị sửa, trích điều kiện nhánh (*path conditions*) thành hệ bất đẳng thức tuyến tính/khoảng/bit.
+  * Tự động đảo nhánh (negate path constraints) và giải tìm **input phản ví dụ cụ thể (concrete counterexample)** làm nổ `ZeroDivisionError`, `IndexError`, `AssertionError`, hoặc vi phạm bất biến `CHIMERA-ONE` **trước khi patch ghi xuống đĩa** — không cần cài Z3, `0 B` boot RSS.
+* **Mục tiêu kiểm chứng:** Bơm 10 lỗi biên tinh vi mà test suite cũ bỏ sót → tự tìm ra input đánh sập lỗi với tỷ lệ phát hiện cao trong `< 50 ms`/hàm.
+
+---
+
+### Bảng Chấm Điểm Nhanh Để Anh Đánh Giá & Chọn
+
+| # | Mã Hệ Thống | Tầng Tác Động | Độ "Điên Rồ" Toán/Hệ Thống | Giá Trị Thực Chiến Ngay Trên Máy Anh | Rủi Ro Kỹ Thuật |
+|---:|---|---|---:|---:|---|
+| **1** | `CHIMERA-SILICON-FORGE` | Silicon thật (`i5-11400` + `GTX 1650`) | ★★★★★ | **Cực cao** (`100×–2.000×` tăng tốc thật cho `frontier/`) | Trung bình (`W^X` / CPUID gating, có fallback Python) |
+| **2** | `CHIMERA-CBF-GOVERNOR` | Điều khiển phần cứng (`Law 2/3`) | ★★★★★ | **Cực cao** (bảo vệ `svhome` + RAM/GPU không bóp cổ) | Thấp (nghiệm đóng KKT `< 5 µs`) |
+| **3** | `CHIMERA-CONFORMAL-SHIELD` | Dự đoán & Quota/Swarm | ★★★★☆ | **Cực cao** (bảo chứng `1-α` bất chấp drift) | Rất thấp (toán sạch, 0 phụ thuộc) |
+| **4** | `CHIMERA-PATH-ORAM` | Mật mã kho lưu trữ từ xa | ★★★★★ | **Cao** (ẩn 100% mẫu truy cập trên Colab/ColdVault) | Thấp (cây nhị phân + AEAD) |
+| **5** | `CHIMERA-SESSION-PI` | Giao thức 4 nút & Swarm | ★★★★★ | **Cao** (chứng minh 0 deadlock / 0 leak trước runtime) | Thấp–Trung bình (type-checker sạch) |
+| **6** | `CHIMERA-VDF-CHRONOS` | Thời gian mật mã (`Law 6`) | ★★★★★ | **Cao** (chống giả mạo soak window & deadman vault) | Thấp (Wesolowski số nguyên lớn) |
+| **7** | `CHIMERA-LRC-DIAMOND` | Lưu trữ & truyền dẫn 3 nút | ★★★★★ | **Cao** (`r=2` vá cục bộ + cứu lỗi vượt trần `d/2`) | Trung bình (đại số đa thức $\mathbb{F}_{2^8}$ / $\mathbb{F}_{257}$) |
+| **8** | `CHIMERA-CONCOLIC-PROVER` | Tự săn bug biên AI patch | ★★★★★ | **Cực cao** (nâng cấp trực tiếp `chimera_atomic_patch`) | Trung bình (giới hạn tập con AST Python sạch) |
+
+Tất cả 8 ý tưởng đều giữ nguyên tuyệt đối **7 Luật Bất Biến `CHIMERA-ONE`**: `0 B` boot RSS (lazy-load), tổng RSS `< 80 MiB`, `0` phụ thuộc NumPy/Torch/Z3, bảo toàn đúng **6 MCP Eager Super-Tools**, `auto_activated = False`.
+
+**Anh muốn xử lý hướng nào tiếp theo?**
+1. **Chốt nguyên bộ `1–8` (hoặc chọn các số cụ thể)** để ghi vào `Phần XXXVII` của [MOONSHOT_VAULT.md](file:///e:/DEV/chimera-tp/docs/MOONSHOT_VAULT.md).
+2. **Triển khai thực chiến + benchmark Before-vs-After thật** ngay trên nhánh hiện tại cho những ý tưởng Anh duyệt (hoặc tách đợt 1 làm combo sát thủ nhất: ví dụ **`#1 Silicon Forge + #2 CBF-QP + #3 Conformal + #8 Concolic Prover`**).
+3. Hoặc muốn đẩy độ điên rồ lệch sang một nhánh khác nữa (ví dụ: **tầng mạng/vật lý, tầng nén ngữ nghĩa/tư duy, hay tầng tự tiến hóa phần mềm**).
+
+</details>

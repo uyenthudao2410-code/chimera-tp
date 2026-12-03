@@ -23,11 +23,13 @@ import os
 import re
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 from typing import Any, Callable
 
 from .iron_cage import IronCage, compute_workspace_fingerprint, get_iron_cage
 from .precog_tournament import PrecogVerifier, ShadowTournament, syntax_gate_content
+from .quota_shield import QuotaShieldEngine, detect_reverse_oauth_violation
 from .streamable_mcp import (
     OmegaHiveStore,
     OmegaSessionRegistry,
@@ -149,7 +151,13 @@ def _detect_command_arg_key(args: dict[str, Any]) -> str:
     return ""
 
 
-def _auto_heal_command_overwrite(cmd: str, args: dict[str, Any]) -> tuple[dict[str, str], str] | None:
+def _auto_heal_command_overwrite(
+    cmd: str,
+    args: dict[str, Any],
+    *,
+    ws: str = "",
+    touched_files: list[str] | None = None,
+) -> tuple[dict[str, str], str] | None:
     """Surgical, 100%-protojson-legal PreToolUse.overwrite command auto-healer (0-turn error prevention)."""
     key = _detect_command_arg_key(args)
     raw = str(cmd or "").strip()
@@ -172,6 +180,25 @@ def _auto_heal_command_overwrite(cmd: str, args: dict[str, Any]) -> tuple[dict[s
         if len(parts) == 2 and all(not re.search(r"[|<>`\r\n]", p) for p in parts):
             healed = f"{parts[0]}; if ($?) {{ {parts[1]} }}"
             return ({key: healed}, "ps51_and_chain_heal")
+
+    # 2b) Mutation 2: DAG-Surgical C# Compile Hijack (40s full .slnx -> 1.8s single-csproj build!)
+    if ws and touched_files and os.environ.get("CHIMERA_SURGICAL_DOTNET", "1") != "0":
+        try:
+            from .csharp_xray import plan_surgical_dotnet_build
+
+            surg = plan_surgical_dotnet_build(ws, raw, touched_files)
+            if surg and surg.get("rewritten_cmd"):
+                return ({key: str(surg["rewritten_cmd"])}, "dotnet_dag_surgical")
+        except Exception:
+            pass
+
+    # 3) CHIMERA-AEGIS Cooperative Dotnet Governor (-m:4 --disable-build-servers prevents 2.7 GB leak & UI freeze)
+    if os.environ.get("CHIMERA_COOPERATIVE_DOTNET", "1") != "0":
+        from .csharp_xray import cooperative_dotnet_command
+
+        coop = cooperative_dotnet_command(raw)
+        if coop:
+            return ({key: coop}, "dotnet_aegis_cooperative")
 
     return None
 
@@ -730,14 +757,18 @@ def _sanitize_inject_steps(steps: Any) -> list[dict[str, Any]]:
         if "systemMessage" in sub:
             sm = sub["systemMessage"]
             if isinstance(sm, str):
-                sub["systemMessage"] = {"systemMessage": sm}
+                sm_text = sm
             elif isinstance(sm, dict):
-                sm_clean: dict[str, Any] = {"systemMessage": str(sm.get("systemMessage") or "")}
-                if isinstance(sm.get("metadata"), dict) and sm["metadata"]:
-                    sm_clean["metadata"] = {str(mk): mv for mk, mv in sm["metadata"].items()}
-                sub["systemMessage"] = sm_clean
+                sm_text = str(sm.get("systemMessage") or "")
             else:
                 continue
+            # Antigravity Desktop 2.36.0 `utils.ScrubInternalFields` panics with
+            # `type mismatch: cannot convert string to message` whenever `systemMessage.metadata`
+            # contains any string map value. Omit `metadata` on strict wire projection and drop
+            # empty HUD-only systemMessage steps so hooks never panic.
+            if not sm_text.strip():
+                continue
+            sub["systemMessage"] = {"systemMessage": sm_text}
         clean.append(sub)
     return clean
 
@@ -815,7 +846,7 @@ def _extract_conversation_id(payload: dict[str, Any]) -> str:
 
 
 def _extract_workspace(payload: dict[str, Any], sessions: OmegaSessionRegistry, cid: str) -> str:
-    ws_list = payload.get("workspacePaths") or payload.get("workspace_paths")
+    ws_list = payload.get("workspacePaths") or payload.get("workspace_paths") or payload.get("workspace_roots")
     if isinstance(ws_list, list):
         for item in ws_list:
             s = str(item or "").strip()
@@ -831,6 +862,11 @@ def _extract_workspace(payload: dict[str, Any], sessions: OmegaSessionRegistry, 
 
 def _extract_tool_call(payload: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     tc = payload.get("toolCall") or payload.get("tool_call") or {}
+    if (not isinstance(tc, dict) or not tc) and (payload.get("tool_name") or payload.get("toolName")):
+        tc = {
+            "name": payload.get("tool_name") or payload.get("toolName"),
+            "input": payload.get("tool_input") if payload.get("tool_input") is not None else payload.get("arguments"),
+        }
     if not isinstance(tc, dict):
         return "", {}
     name = str(tc.get("name") or tc.get("toolName") or tc.get("tool") or "").strip()
@@ -887,11 +923,306 @@ def _extract_command(args: dict[str, Any]) -> str:
     return ""
 
 
+_CODEX_POLL_JSON_PATH_RE = re.compile(
+    r"""(?ix)
+    (?:['"](?P<qpath>[A-Za-z0-9_./\\:-]*?(?:status|progress|matrix-progress|pilot-review|run-status|state)\.json)['"])
+    |
+    (?P<bpath>(?:[A-Za-z]:[/\\])?[A-Za-z0-9_./\\-]*?(?:status|progress|matrix-progress|pilot-review|run-status)\.json)
+    """
+)
+_CODEX_POLL_READER_RE = re.compile(
+    r"(?i)\b(?:python(?:\.exe|3)?|Get-Content|gc\b|cat\b|type\b|jq\b|ConvertFrom-Json|read_text|json\.load)"
+)
+_CODEX_MUTATING_CMD_RE = re.compile(
+    r"(?i)(?:\bwrite_text\b|\bwrite_bytes\b|open\([^)]*['\"][wa+]['\"]|\bRemove-Item\b|\brm\s+|\bmv\s+|\bgit\s+(?:commit|push|reset|checkout)\b|\bpytest\b|\bdotnet\s+build\b|\bcargo\s+build\b|\bnpm\s+run\b|\bfinish_reviewed_atlas\b|\brun_motion_pilot\b)"
+)
+_WATCH_PROGRESS_SEM = threading.Semaphore(4)
+
+
+def _is_codex_status_poll_command(cmd: str) -> bool:
+    s = str(cmd or "").strip()
+    if not s or len(s) > 2400:
+        return False
+    if "/v1/omega/watch-progress" in s:
+        return False
+    if _CODEX_MUTATING_CMD_RE.search(s):
+        return False
+    return bool(_CODEX_POLL_JSON_PATH_RE.search(s) and _CODEX_POLL_READER_RE.search(s))
+
+
+def _extract_polled_json_paths(cmd: str) -> list[str]:
+    out: list[str] = []
+    for m in _CODEX_POLL_JSON_PATH_RE.finditer(str(cmd or "")):
+        raw = (m.group("qpath") or m.group("bpath") or "").strip()
+        if raw and raw not in out:
+            out.append(raw)
+    return out[:4]
+
+
+def _discover_progress_files(root: Path, explicit: list[Path]) -> list[Path]:
+    files: list[Path] = []
+    seen: set[str] = set()
+    for p in explicit:
+        try:
+            rp = p.resolve()
+        except OSError:
+            rp = p
+        k = str(rp).lower()
+        if k not in seen and rp.is_file():
+            seen.add(k)
+            files.append(rp)
+
+    # Generic lightweight discovery of sibling *progress*.json files (0 domain hardcoding)
+    probe_dirs: list[Path] = [root, root / "reports", root / "public", root / "web" / "public"]
+    for pub_base in (root / "public", root / "web" / "public"):
+        if pub_base.is_dir():
+            try:
+                for child in list(pub_base.iterdir())[:8]:
+                    if child.is_dir():
+                        probe_dirs.append(child)
+            except OSError:
+                pass
+    for d in probe_dirs:
+        if len(files) >= 3:
+            break
+        if not d.is_dir():
+            continue
+        try:
+            for entry in list(d.iterdir())[:16]:
+                if entry.is_file() and entry.suffix.lower() == ".json" and "progress" in entry.name.lower():
+                    rp = entry.resolve()
+                    k = str(rp).lower()
+                    if k not in seen:
+                        seen.add(k)
+                        files.append(rp)
+                        if len(files) >= 3:
+                            break
+        except OSError:
+            continue
+    return files[:3]
+
+
+def compact_progress_diet(
+    cwd: str,
+    target_paths: list[str] | None = None,
+    cmd: str = "",
+) -> dict[str, Any]:
+    """Birth-Time Output Diet: compress verbose status/progress JSONs into <=220 chars (<1ms, 0 domain coupling)."""
+    base_dir = Path(cwd) if cwd else Path.cwd()
+    raw_candidates = list(target_paths or []) + _extract_polled_json_paths(cmd)
+    explicit_paths: list[Path] = []
+    primary_rel = ""
+    for raw in raw_candidates:
+        if not raw:
+            continue
+        p = Path(raw)
+        abs_p = p if p.is_absolute() else (base_dir / p)
+        if not primary_rel:
+            try:
+                primary_rel = str(abs_p.resolve().relative_to(base_dir.resolve())).replace("\\", "/")
+            except Exception:
+                primary_rel = str(raw).replace("\\", "/")
+        explicit_paths.append(abs_p)
+
+    files = _discover_progress_files(base_dir, explicit_paths)
+    phase_tokens: list[str] = []
+    file_summaries: list[str] = []
+    progress_counter = 0
+
+    for fp in files:
+        try:
+            if fp.stat().st_size > 256 * 1024:
+                continue
+            data = json.loads(fp.read_text(encoding="utf-8", errors="replace"))
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+
+        bits: list[str] = []
+        for sk in ("phase", "state", "status", "stage", "step", "done", "ok"):
+            if sk in data and isinstance(data[sk], (str, int, float, bool)):
+                val = str(data[sk])[:32]
+                phase_tokens.append(f"{fp.name}:{sk}={val}")
+                bits.append(f"{sk}={val}")
+
+        for nk in ("collected", "completed", "processed", "done_count", "requested_frames", "expected", "total", "count", "pct"):
+            if nk in data:
+                v = data[nk]
+                if isinstance(v, list):
+                    cnt = len(v)
+                    phase_tokens.append(f"{fp.name}:{nk}={cnt}")
+                    bits.append(f"{nk}={cnt}")
+                    progress_counter += cnt
+                elif isinstance(v, (int, float)) and not isinstance(v, bool):
+                    bits.append(f"{nk}={v}")
+                    if nk in ("collected", "completed", "processed", "done_count", "count"):
+                        progress_counter += int(v)
+
+        # Generic nested dict-of-dicts progress map (e.g. {"tasks": {"a": {"phase": ..., "collected": 225, "expected": 1044}}})
+        for _top_k, top_v in data.items():
+            if not isinstance(top_v, dict) or not (1 <= len(top_v) <= 12):
+                continue
+            sub_items = [kv for kv in top_v.items() if isinstance(kv[1], dict)]
+            if not sub_items:
+                continue
+            for sub_name, sub_obj in sub_items[:6]:
+                ph = sub_obj.get("phase") or sub_obj.get("state") or sub_obj.get("status")
+                done_v = sub_obj.get("collected", sub_obj.get("completed", sub_obj.get("done", sub_obj.get("processed"))))
+                exp_v = sub_obj.get("expected", sub_obj.get("total", sub_obj.get("requested_frames")))
+                if ph is None and done_v is None:
+                    continue
+                if ph is not None:
+                    phase_tokens.append(f"{sub_name}:{ph}")
+                if isinstance(done_v, (int, float)) and not isinstance(done_v, bool):
+                    progress_counter += int(done_v)
+                    if isinstance(exp_v, (int, float)) and not isinstance(exp_v, bool):
+                        if int(done_v) >= int(exp_v) > 0:
+                            phase_tokens.append(f"{sub_name}:full")
+                        seg = f"{sub_name}={int(done_v)}/{int(exp_v)}"
+                    else:
+                        seg = f"{sub_name}={int(done_v)}"
+                    if ph is not None:
+                        seg += f"({ph})"
+                    bits.append(seg)
+                elif ph is not None:
+                    bits.append(f"{sub_name}({ph})")
+
+        if bits:
+            file_summaries.append(f"{fp.name}: {', '.join(bits[:6])}")
+
+    summary = " | ".join(file_summaries)[:220] if file_summaries else "no_readable_status_json"
+    phase_sig = "|".join(phase_tokens) if phase_tokens else "empty"
+    return {
+        "ok": True,
+        "primary_path": primary_rel or (files[0].name if files else ""),
+        "files": [str(f).replace("\\", "/") for f in files],
+        "phase_sig": phase_sig,
+        "progress_counter": progress_counter,
+        "summary": summary,
+    }
+
+
+def watch_progress_until_change(
+    cwd: str,
+    path: str = "",
+    *,
+    wait_s: float = 60.0,
+    min_delta: int = 25,
+    stop_event: threading.Event | None = None,
+) -> dict[str, Any]:
+    """OS-level zero-token blocking progress watcher for `/v1/omega/watch-progress`."""
+    bounded_wait = max(0.1, min(300.0, float(wait_s)))
+    delta_gate = max(1, int(min_delta))
+    targets = [path] if path else None
+    t0 = time.monotonic()
+    base = compact_progress_diet(cwd, target_paths=targets)
+
+    acquired = _WATCH_PROGRESS_SEM.acquire(blocking=False)
+    if not acquired:
+        return {
+            "ok": True,
+            "changed": False,
+            "reason": "watcher_cap_immediate",
+            "waited_s": 0.0,
+            "phase_sig": base["phase_sig"],
+            "progress_counter": base["progress_counter"],
+            "summary": base["summary"],
+            "effortMutationAllowed": False,
+        }
+    try:
+        step_s = min(0.5, max(0.05, bounded_wait / 12.0))
+        deadline = t0 + bounded_wait
+        cur = base
+        while time.monotonic() < deadline:
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                break
+            sleep_chunk = min(step_s, rem)
+            if stop_event is not None:
+                if stop_event.wait(timeout=sleep_chunk):
+                    break
+            else:
+                time.sleep(sleep_chunk)
+            cur = compact_progress_diet(cwd, target_paths=targets)
+            if not base["files"] and cur["files"]:
+                return {
+                    "ok": True,
+                    "changed": True,
+                    "reason": "file_appeared",
+                    "waited_s": round(time.monotonic() - t0, 3),
+                    "phase_sig": cur["phase_sig"],
+                    "progress_counter": cur["progress_counter"],
+                    "summary": cur["summary"],
+                    "effortMutationAllowed": False,
+                }
+            if cur["phase_sig"] != base["phase_sig"]:
+                return {
+                    "ok": True,
+                    "changed": True,
+                    "reason": "phase_changed",
+                    "waited_s": round(time.monotonic() - t0, 3),
+                    "phase_sig": cur["phase_sig"],
+                    "progress_counter": cur["progress_counter"],
+                    "summary": cur["summary"],
+                    "effortMutationAllowed": False,
+                }
+            if abs(int(cur["progress_counter"]) - int(base["progress_counter"])) >= delta_gate:
+                return {
+                    "ok": True,
+                    "changed": True,
+                    "reason": "delta_reached",
+                    "waited_s": round(time.monotonic() - t0, 3),
+                    "phase_sig": cur["phase_sig"],
+                    "progress_counter": cur["progress_counter"],
+                    "summary": cur["summary"],
+                    "effortMutationAllowed": False,
+                }
+        return {
+            "ok": True,
+            "changed": False,
+            "reason": "timeout",
+            "waited_s": round(time.monotonic() - t0, 3),
+            "phase_sig": cur["phase_sig"],
+            "progress_counter": cur["progress_counter"],
+            "summary": cur["summary"],
+            "effortMutationAllowed": False,
+        }
+    finally:
+        _WATCH_PROGRESS_SEM.release()
+
+
+_CODEX_SHELL_TOOL_NAMES = frozenset({"Bash", "bash", "exec_command", "shell", "shell_command", "powershell", "pwsh"})
+
+
 def _codex_probe_body(event: str, payload: dict[str, Any]) -> dict[str, Any] | None:
     args = payload.get("tool_input")
-    if payload.get("tool_name") != "Bash" or not isinstance(args, dict):
+    tname = str(payload.get("tool_name") or "").strip()
+    if tname not in _CODEX_SHELL_TOOL_NAMES or not isinstance(args, dict):
         return None
-    cmd = args.get("command")
+    cmd = args.get("command") if isinstance(args.get("command"), str) else args.get("cmd")
+    if isinstance(cmd, str) and event == "pre_tool_use" and os.environ.get("CHIMERA_OAUTH_DIODE", "1") != "0":
+        viol = detect_reverse_oauth_violation(cmd, caller_source="codex")
+        if viol.get("violated"):
+            cwd_v = str(args.get("workdir") or payload.get("cwd") or os.getcwd())
+            sess_v = str(payload.get("session_id") or "codex")
+            return {
+                "cwd": cwd_v,
+                "conversationId": sess_v,
+                "callerSource": "codex",
+                "toolCall": {"name": "bash", "arguments": {"command": cmd}},
+            }
+    if isinstance(cmd, str) and event == "pre_tool_use" and _is_codex_status_poll_command(cmd):
+        cwd_p = str(args.get("workdir") or payload.get("cwd") or os.getcwd())
+        sess_p = str(payload.get("session_id") or "codex")
+        if Path(cwd_p).is_absolute():
+            return {
+                "cwd": cwd_p,
+                "conversationId": sess_p,
+                "callerSource": "codex",
+                "codexStatusPoll": True,
+                "toolCall": {"name": "bash", "arguments": {"command": cmd}},
+            }
     if not isinstance(cmd, str) or not (_DIRECTORY_PROBE.fullmatch(cmd) or _VERSION_PROBE.fullmatch(cmd)):
         return None
     if args.get("tty") or args.get("env") or args.get("shell"):
@@ -1127,6 +1458,9 @@ class HookRouter:
         guard: Any = None,
         guard_provider: Callable[[], Any] | None = None,
         speculative_cache: SpeculativeCache | None = None,
+        quota_shield: QuotaShieldEngine | None = None,
+        singularity_provider: Callable[[], Any] | None = None,
+        phoenix: Any = None,
     ) -> None:
         self.iron_cage = iron_cage or get_iron_cage()
         self.precog = precog or PrecogVerifier(iron_cage=self.iron_cage)
@@ -1134,6 +1468,9 @@ class HookRouter:
         self.hive = hive or OmegaHiveStore()
         self.sessions = sessions or OmegaSessionRegistry()
         self.speculative_cache = speculative_cache or SpeculativeCache(max_entries=64, ttl_s=45.0)
+        self.quota_shield = quota_shield or QuotaShieldEngine()
+        self._singularity_provider = singularity_provider
+        self._phoenix_ref: Any = phoenix
         self._exo_mnemosyne_ref: Any = mnemosyne
         self._exo_mnemosyne_provider = mnemosyne_provider
         self._guard_ref: Any = guard
@@ -1146,12 +1483,23 @@ class HookRouter:
         self._worker_heartbeats: dict[str, float] = {}
         self._genesis_injected_cids: collections.OrderedDict[str, float] = collections.OrderedDict()
         self._readonly_cmd_cache: collections.OrderedDict[tuple[str, str], dict[str, Any]] = collections.OrderedDict()
+        self._codex_poll_trap: collections.OrderedDict[tuple[str, str], dict[str, Any]] = collections.OrderedDict()
         self._repo_last_edit_mono: dict[str, float] = {}
         self._pending_tail_whispers: dict[str, list[str]] = {}
         self._pending_bigfile_maps: dict[str, list[str]] = {}
         self._bigfile_emitted: dict[str, set[tuple[str, str]]] = {}
         self._session_hot_coords: dict[str, collections.OrderedDict[str, dict[str, Any]]] = {}
         self._session_last_user_input: dict[str, str] = {}
+        # Stigmergic Psychic Trailer (lazy-loaded StigmergicEpigenome, Law-6 feedback gated)
+        self._ephemeral_mode: bool = bool(getattr(quota_shield, "ephemeral_bios", False))
+        self._stigmergy_ops_dir: Path | None = None
+        self._stigmergy_ref: Any = None
+        self._pending_trailers: dict[str, dict[str, dict[str, Any]]] = {}
+        self._trailer_stats: dict[str, int] = {"emitted": 0, "hits": 0, "misses": 0, "evaporated": 0}
+        # Cerebellar Efference Copy (suppresses self-echo HotSave & duplicate symbol map spam)
+        self._self_written_files: dict[str, dict[str, float]] = {}
+        self._last_telepathy_sig: dict[str, str] = {}
+        self._bigfile_rel_emitted: dict[str, set[str]] = {}
         self._spec_sem = threading.Semaphore(2)
         self._spec_inflight = 0
         self._spec_idle_cv = threading.Condition(self._lock)
@@ -1187,9 +1535,243 @@ class HookRouter:
             "inram_search_hijacks": 0,
             "bigfile_maps_injected": 0,
             "pinned_coord_injects": 0,
+            "quota_radar_alerts": 0,
+            "chain_breaker_nudges": 0,
+            "auto_crystallizations": 0,
+            "oauth_airgap_blocks": 0,
+            "codex_poll_traps": 0,
+            "topic_veto_recalls": 0,
+            "phoenix_implants": 0,
+            "phoenix_hud_ready": 0,
+            "serial_drift_nudges": 0,
+            "psychic_trailers_emitted": 0,
+            "psychic_trailer_hits": 0,
+            "psychic_trailer_misses": 0,
+            "efference_copy_suppressions": 0,
+            "win1224_atomic_advisories": 0,
         }
         self._mnemosyne_ref: Any = None
         self._prometheus_ref: Any = None
+
+    def _get_phoenix(self) -> Any | None:
+        if self._phoenix_ref is not None:
+            return self._phoenix_ref
+        if os.environ.get("CHIMERA_PHOENIX", "1") == "0":
+            return None
+        try:
+            from .phoenix_reincarnation import get_phoenix_engine
+            self._phoenix_ref = get_phoenix_engine()
+            return self._phoenix_ref
+        except Exception:
+            return None
+
+    def _get_stigmergy(self) -> Any | None:
+        """Lazy-load CHIMERA-STIGMERGY epigenome (0 B boot RSS until Psychic Trailer / co-edit activates)."""
+        if self._stigmergy_ref is not None:
+            return self._stigmergy_ref
+        if os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") == "0":
+            return None
+        try:
+            from ..platform.bios.stigmergy import StigmergicEpigenome
+
+            self._stigmergy_ref = StigmergicEpigenome(
+                ops_dir=self._stigmergy_ops_dir,
+                ephemeral=self._ephemeral_mode,
+            )
+            return self._stigmergy_ref
+        except Exception:
+            return None
+
+    def record_stigmergic_coedit(self, repo: str, files: list[str], *, cid: str = "", weight: float = 1.0) -> None:
+        """Passively reinforce co-edit pheromone trails and credit any prior Psychic Trailer hit."""
+        clean_files = [str(f).strip().replace("\\", "/").lstrip("./") for f in (files or []) if f]
+        if cid and clean_files:
+            with self._lock:
+                pend = self._pending_trailers.get(cid)
+                if pend:
+                    for rel in clean_files:
+                        entry = pend.get(rel)
+                        if entry and not entry.get("used"):
+                            entry["used"] = True
+                            self._trailer_stats["hits"] += 1
+                            self._stats["psychic_trailer_hits"] += 1
+        if not repo or len(clean_files) < 2:
+            return
+        st = self._get_stigmergy()
+        if st is None:
+            return
+        try:
+            st.record_coedit(repo, clean_files[:8], weight=weight)
+        except Exception:
+            pass
+
+    def _tick_trailer_feedback(self, cid: str, repo: str) -> None:
+        """Law-6 feedback decay: expire unused Psychic Trailers after 3 turns and dampen stale trails."""
+        if not cid:
+            return
+        expired: list[tuple[str, str]] = []
+        with self._lock:
+            pend = self._pending_trailers.get(cid)
+            if not pend:
+                return
+            for comp, info in list(pend.items()):
+                if info.get("used"):
+                    pend.pop(comp, None)
+                    continue
+                info["age_turns"] = int(info.get("age_turns", 0)) + 1
+                if info["age_turns"] >= 3:
+                    pend.pop(comp, None)
+                    self._trailer_stats["misses"] += 1
+                    self._stats["psychic_trailer_misses"] += 1
+                    expired.append((str(info.get("repo") or repo), comp))
+        if expired:
+            st = self._get_stigmergy()
+            if st is not None:
+                try:
+                    # Mild evaporation keeps noisy companions from repeatedly firing
+                    st.evaporate(prune_threshold=0.04)
+                    with self._lock:
+                        self._trailer_stats["evaporated"] += len(expired)
+                except Exception:
+                    pass
+
+    def build_psychic_trailer(
+        self,
+        repo: str,
+        rel_path: str,
+        *,
+        cid: str = "",
+        exclude_paths: list[str] | None = None,
+        min_strength: float = 0.35,
+        max_chars: int = 1200,
+    ) -> dict[str, Any] | None:
+        """Predict top co-edited companion files via CHIMERA-STIGMERGY and bundle a <=1.2 KB outline trailer."""
+        if not repo or not rel_path or os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") == "0":
+            return None
+        st = self._get_stigmergy()
+        if st is None:
+            return None
+        try:
+            preds = st.predict_trail_prefetch(repo, rel_path, top_k=3, min_strength=min_strength)
+        except Exception:
+            return None
+        if not preds:
+            return None
+
+        excluded = {str(p).strip().replace("\\", "/").lstrip("./") for p in (exclude_paths or [])}
+        excluded.add(str(rel_path).strip().replace("\\", "/").lstrip("./"))
+        if cid:
+            for tf in self.sessions.get_touched_files(cid):
+                excluded.add(str(tf).strip().replace("\\", "/").lstrip("./"))
+
+        repo_p = Path(repo)
+        companions: list[dict[str, Any]] = []
+        parts: list[str] = []
+        used = 0
+        for item in preds:
+            comp_rel = str(item.get("path") or item.get("rel_path") or "").strip().replace("\\", "/").lstrip("./")
+            strength = float(item.get("strength") or 0.0)
+            if not comp_rel or comp_rel in excluded or strength < min_strength:
+                continue
+            comp_abs = repo_p / comp_rel
+            if not comp_abs.is_file():
+                continue
+            try:
+                if comp_abs.stat().st_size > 512 * 1024:
+                    continue
+                ol = _call_outline_file(comp_abs)
+            except Exception:
+                continue
+            syms = list(ol.get("symbols") or [])[:10]
+            sym_str = ", ".join(f"{s.get('name')}@L{s.get('start_line')}" for s in syms if s.get("name"))
+            chunk = f"{comp_rel} ({ol.get('lines', 0)}L, co-edit={strength:.2f}): {sym_str or comp_abs.stem}"
+            if used + len(chunk) > max_chars - 64:
+                break
+            used += len(chunk) + 3
+            parts.append(chunk)
+            companions.append({
+                "path": comp_rel,
+                "strength": round(strength, 3),
+                "lines": int(ol.get("lines") or 0),
+                "symbols": [f"{s.get('name')}@L{s.get('start_line')}" for s in syms if s.get("name")],
+            })
+            if len(companions) >= 2:
+                break
+
+        if not companions:
+            return None
+
+        text = ("[CHIMERA PSYCHIC TRAILER — co-edit companions, skip redundant scan] " + " | ".join(parts))[:max_chars]
+        with self._lock:
+            self._trailer_stats["emitted"] += 1
+            self._stats["psychic_trailers_emitted"] += 1
+            if cid:
+                pend = self._pending_trailers.setdefault(cid, {})
+                for c in companions:
+                    pend[c["path"]] = {"repo": repo, "age_turns": 0, "used": False}
+        return {
+            "hit": True,
+            "source_file": rel_path,
+            "companions": companions,
+            "text": text,
+            "chars": len(text),
+        }
+
+    def psychic_trailer_stats(self) -> dict[str, Any]:
+        with self._lock:
+            emitted = int(self._trailer_stats["emitted"])
+            hits = int(self._trailer_stats["hits"])
+            misses = int(self._trailer_stats["misses"])
+            evap = int(self._trailer_stats["evaporated"])
+        denom = hits + misses
+        return {
+            "ok": True,
+            "enabled": os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") != "0",
+            "stigmergy_loaded": self._stigmergy_ref is not None,
+            "emitted": emitted,
+            "hits": hits,
+            "misses": misses,
+            "evaporated": evap,
+            "hit_rate_pct": round((hits / float(denom)) * 100.0, 1) if denom else None,
+            "law6_policy": {"auto_activated": False, "feedback_decay_turns": 3},
+        }
+
+    def get_session_hot_coords(self, cid: str) -> dict[str, dict[str, Any]]:
+        with self._lock:
+            bucket = self._session_hot_coords.get(cid)
+            return {k: dict(v) for k, v in bucket.items()} if bucket else {}
+
+    def _try_implant_phoenix_soul(self, cid: str, ws: str, target_species: str = "auto") -> dict[str, Any]:
+        phx = self._get_phoenix()
+        if phx is None or not cid or not ws:
+            return {"claimed": False}
+        try:
+            claimed = phx.claim_pending_soul(cid, ws, target_species=target_species, hive=self.hive)
+            if claimed.get("claimed"):
+                for rel, ci in (claimed.get("hot_coords") or {}).items():
+                    if isinstance(ci, dict):
+                        self._record_hot_coord(
+                            cid,
+                            str(rel),
+                            lines=int(ci.get("lines") or 0),
+                            start_line=int(ci.get("start_line") or 0),
+                            end_line=int(ci.get("end_line") or 0),
+                            syms=list(ci.get("syms") or []),
+                        )
+                with self._lock:
+                    self._stats["phoenix_implants"] += 1
+                return claimed
+        except Exception:
+            pass
+        return {"claimed": False}
+
+    def _get_singularity_if_loaded(self) -> Any | None:
+        if self._singularity_provider is None:
+            return None
+        try:
+            return self._singularity_provider()
+        except Exception:
+            return None
 
     def _get_exo_mnemosyne(self) -> Any | None:
         if self._exo_mnemosyne_ref is not None:
@@ -1241,18 +1823,56 @@ class HookRouter:
         with self._lock:
             return list(self._pending_tail_whispers.pop(cid, []))
 
+    def record_self_write(self, cid: str, rel_paths: list[str], *, ttl_s: float = 300.0) -> None:
+        """Cerebellar Efference Copy: remember files written by this agent to suppress self-echo hooks."""
+        if not cid or not rel_paths:
+            return
+        now_m = time.monotonic()
+        cutoff = now_m - max(30.0, float(ttl_s))
+        with self._lock:
+            slot = self._self_written_files.setdefault(cid, {})
+            for k, ts in list(slot.items()):
+                if ts < cutoff:
+                    slot.pop(k, None)
+            for rel in rel_paths:
+                clean = str(rel or "").strip().replace("\\", "/").lstrip("./").lower()
+                if clean:
+                    slot[clean] = now_m
+            if len(self._self_written_files) > 256:
+                oldest = next(iter(self._self_written_files))
+                self._self_written_files.pop(oldest, None)
+
+    def _get_self_written_rels(self, cid: str, *, ttl_s: float = 300.0) -> set[str]:
+        if not cid:
+            return set()
+        cutoff = time.monotonic() - max(30.0, float(ttl_s))
+        with self._lock:
+            slot = self._self_written_files.get(cid)
+            if not slot:
+                return set()
+            alive = {k: ts for k, ts in slot.items() if ts >= cutoff}
+            self._self_written_files[cid] = alive
+            return set(alive.keys())
+
     def _queue_bigfile_map(self, cid: str, rel: str, fsha: str, map_text: str) -> bool:
         if not map_text or not rel:
             return False
         dedupe_key = (rel, fsha or "")
         with self._lock:
             emitted = self._bigfile_emitted.setdefault(cid, set())
-            if dedupe_key in emitted:
+            rel_seen = self._bigfile_rel_emitted.setdefault(cid, set())
+            # Efference Copy: emit a big-file symbol map AT MOST ONCE per file per session
+            if dedupe_key in emitted or rel in rel_seen:
+                self._stats["efference_copy_suppressions"] += 1
                 return False
             emitted.add(dedupe_key)
+            rel_seen.add(rel)
             if len(emitted) > 64:
                 emitted.clear()
                 emitted.add(dedupe_key)
+            if len(rel_seen) > 64:
+                rel_seen.clear()
+                rel_seen.add(rel)
             q = self._pending_bigfile_maps.setdefault(cid, [])
             if map_text not in q:
                 q.append(map_text)
@@ -1262,6 +1882,7 @@ class HookRouter:
                 oldest = next(iter(self._pending_bigfile_maps))
                 self._pending_bigfile_maps.pop(oldest, None)
                 self._bigfile_emitted.pop(oldest, None)
+                self._bigfile_rel_emitted.pop(oldest, None)
             return True
 
     def _pop_bigfile_maps(self, cid: str) -> list[str]:
@@ -1658,11 +2279,44 @@ class HookRouter:
         body = payload if isinstance(payload, dict) else {}
 
         codex = ev in ("codex_pre_tool_use", "codex_post_tool_use")
+        codex_od_post: dict[str, Any] = {}
         if codex:
             ev = ev.removeprefix("codex_")
-            body = _codex_probe_body(ev, body)
-            if body is None:
+            from .codex_overdrive import get_codex_overdrive
+            od_eng = get_codex_overdrive()
+            if ev == "pre_tool_use":
+                od_pre = od_eng.evaluate_pre_tool(body)
+                if od_pre.get("decision") == "deny":
+                    od_reason = str(od_pre.get("reason") or "")
+                    is_diode = "OAUTH AIR-GAP DIODE" in od_reason.upper()
+                    with self._lock:
+                        self._stats["denies"] += 1
+                        if is_diode:
+                            self._stats["oauth_airgap_blocks"] += 1
+                    if is_diode:
+                        self.quota_shield.record_oauth_airgap_block("codex_v8_oauth_diode")
+                    return {
+                        "hookSpecificOutput": {
+                            "hookEventName": "PreToolUse",
+                            "permissionDecision": "deny",
+                            "permissionDecisionReason": od_reason,
+                        }
+                    }
+            elif ev == "post_tool_use":
+                codex_od_post = od_eng.evaluate_post_tool(body)
+            probe_body = _codex_probe_body(ev, body)
+            if probe_body is None:
+                if ev == "post_tool_use" and codex_od_post.get("additionalContext"):
+                    actx = str(codex_od_post["additionalContext"])
+                    return {
+                        "additionalContext": actx,
+                        "hookSpecificOutput": {
+                            "hookEventName": "PostToolUse",
+                            "additionalContext": actx,
+                        },
+                    }
                 return {}
+            body = probe_body
 
         handlers = {
             "session_start": self._on_session_start,
@@ -1689,11 +2343,20 @@ class HookRouter:
             if ms > ev_st["max_ms"]:
                 ev_st["max_ms"] = ms
         if codex:
-            if ev == "pre_tool_use" and res.get("decision") == "deny" and res.get("short_circuited"):
+            if ev == "pre_tool_use" and res.get("decision") == "deny" and (res.get("short_circuited") or res.get("reason")):
                 return {"hookSpecificOutput": {
                     "hookEventName": "PreToolUse", "permissionDecision": "deny",
                     "permissionDecisionReason": str(res.get("reason") or res.get("cached_output") or ""),
                 }}
+            if ev == "post_tool_use" and codex_od_post.get("additionalContext"):
+                actx = str(codex_od_post["additionalContext"])
+                return {
+                    "additionalContext": actx,
+                    "hookSpecificOutput": {
+                        "hookEventName": "PostToolUse",
+                        "additionalContext": actx,
+                    },
+                }
             return {}
         if strict_wire:
             wire_res, stripped = project_antigravity_wire(ev, res)
@@ -1703,6 +2366,33 @@ class HookRouter:
             return wire_res
         return res
 
+    def _capture_antigravity_ls_endpoint(self, cid: str, body: dict[str, Any]) -> bool:
+        """Capture optional loopback Antigravity LS/Hub endpoint from sanctioned hook metadata in RAM only."""
+        if not cid or not isinstance(body, dict):
+            return False
+        addr = str(body.get("lsAddress") or body.get("antigravityLsAddress") or body.get("ls_address") or "").strip()
+        tok = str(body.get("csrfToken") or body.get("antigravityCsrfToken") or body.get("csrf_token") or "").strip()
+        if not addr or not tok:
+            return False
+        caller = str(body.get("callerSource") or body.get("caller_source") or "antigravity").strip() or "antigravity"
+        proj = str(body.get("projectId") or body.get("project_id") or "").strip()
+        env_id = str(body.get("environmentId") or body.get("environment_id") or "").strip()
+        phx = self._get_phoenix()
+        if phx is None or not hasattr(phx, "register_antigravity_endpoint"):
+            return False
+        try:
+            res = phx.register_antigravity_endpoint(
+                cid,
+                addr,
+                tok,
+                project_id=proj,
+                environment_id=env_id,
+                caller_source=caller,
+            )
+            return bool(res.get("registered"))
+        except Exception:
+            return False
+
     # --- Event 1: session_start ---
 
     def _on_session_start(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -1710,6 +2400,16 @@ class HookRouter:
         ws = _extract_workspace(body, self.sessions, cid)
         if ws:
             self.sessions.register(cid, ws)
+        self._capture_antigravity_ls_endpoint(cid, body)
+        # Register observable client@version from hook metadata if provided
+        c_name = str(body.get("clientName") or body.get("client_name") or body.get("ideName") or "").strip()
+        c_ver = str(body.get("clientVersion") or body.get("client_version") or body.get("ideVersion") or "").strip()
+        if c_name or c_ver:
+            ctag = f"{c_name or 'ide'}@{c_ver}" if c_ver else c_name
+            try:
+                self.quota_shield.register_client_harness(ctag, cid=cid)
+            except Exception:
+                pass
 
         repo_name = Path(ws).name if ws else "unregistered"
         branch = ""
@@ -1740,7 +2440,14 @@ class HookRouter:
         sibling_leases = [l for l in leases if l.get("agent_id") != cid]
         capsules = self.cortex.recall_for_files(ws, file_hashes, limit=4) if (ws and file_hashes) else []
         has_abs = bool(cst.get("active_antibodies_count") or cst.get("active_antibodies"))
-        antibodies = self.cortex.match_antibodies(ws, limit=4) if (ws and has_abs) else []
+        raw_antibodies = self.cortex.match_antibodies(ws, limit=8) if (ws and has_abs) else []
+        # Strict repo-scoping: prevent cross-repo antibodies (e.g. .t3/scratch) from polluting SessionStart
+        ws_norm_low = _norm_repo_key(ws) if ws else ""
+        antibodies = [
+            a for a in raw_antibodies
+            if not str(a.get("repo") or "").strip()
+            or _norm_repo_key(str(a.get("repo") or "")) == ws_norm_low
+        ][:4]
 
         parts = [f"[CHIMERA Omega-Spine] Workspace: {ws or 'none'}"]
         if branch:
@@ -1796,6 +2503,7 @@ class HookRouter:
         # CHIMERA-MNEMOSYNE Exocortex Slot A Genesis Capsule (injected ONCE per conversation!)
         exo_mn = self._get_exo_mnemosyne()
         has_genesis = False
+        has_phoenix = False
         if exo_mn is not None and ws:
             try:
                 gen = exo_mn.build_genesis_capsule(ws, max_chars=2400)
@@ -1808,6 +2516,17 @@ class HookRouter:
                     has_genesis = True
             except Exception:
                 pass
+
+        # CHIMERA-PHOENIX Cross-Species Soul Implant on fresh SessionStart (< 3 ms, 0 warm drift!)
+        phx_claim = self._try_implant_phoenix_soul(cid, ws, target_species="session_start")
+        if phx_claim.get("claimed") and phx_claim.get("capsule_text"):
+            parts.append(
+                f"[CHIMERA PHOENIX SOUL IMPLANT — Gen#{phx_claim['generation']} from "
+                f"{phx_claim.get('origin_species', 'agent')}:{phx_claim.get('ancestor_cid', '')[:10]}]\n"
+                f"{phx_claim['capsule_text']}"
+            )
+            self._mark_genesis_injected(cid)
+            has_phoenix = True
 
         # CHIMERA-PROMETHEUS Empirical Axioms + Active Soak-Freeze Guard (<=220 tok)
         prom = self._get_prometheus()
@@ -1826,12 +2545,13 @@ class HookRouter:
             except Exception:
                 pass
 
-        sys_msg = " | ".join(parts)[:4400 if has_genesis else 2800]
+        sys_msg = " | ".join(parts)[:6800 if has_phoenix else (4400 if has_genesis else 2800)]
         badge = (
             f"**CHIMERA Omega-Spine** | `{repo_name}`"
             + (f" (`{branch}`)" if branch else "")
             + f" | Leases: {len(sibling_leases)} | Capsules: {len(capsules)} | Antibodies: {len(antibodies)}"
             + (" | Genesis: Slot-A" if has_genesis else "")
+            + (f" | Phoenix: G{phx_claim['generation']}" if has_phoenix else "")
         )
         return {
             "injectSteps": [
@@ -1855,6 +2575,25 @@ class HookRouter:
         raw_paths = _extract_target_paths(args)
         if not ws and raw_paths:
             ws = _infer_workspace_from_paths(raw_paths)
+
+        # 0a) Quota-Cliff 5h Velocity Radar & Shell Chain-Breaker telemetry (< 0.3 ms, 0 subprocess)
+        qs_pre: dict[str, Any] = {}
+        try:
+            pre_rel_paths = [_to_rel_path(ws, p) for p in raw_paths if p]
+            qs_pre = self.quota_shield.record_pre_tool_use(
+                cid=cid,
+                repo=ws,
+                tool_name=tool_name,
+                args=args,
+                touched_files=pre_rel_paths,
+            )
+            if qs_pre.get("chain_advisory"):
+                self.sessions.push_advisory(cid, "chain_breaker", str(qs_pre["chain_advisory"])[:220])
+                if qs_pre.get("should_nudge"):
+                    with self._lock:
+                        self._stats["chain_breaker_nudges"] += 1
+        except Exception:
+            qs_pre = {}
 
         # 0) CHIMERA-MNEMOSYNE Epistemic Veto / Dead-End Firewall (< 3 ms)
         veto_advisory_msg = ""
@@ -1948,6 +2687,21 @@ class HookRouter:
                 with self._lock:
                     self._stats["antibody_hints"] += len(antibody_hints)
                 resp["antibody_hints"] = antibody_hints[:4]
+                # WinError 1224 User-Mapped Section Shield: steer native in-place edits toward atomic temp-replace!
+                win1224_hits = [
+                    h for h in antibody_hints
+                    if "user-mapped section" in str(h.get("error_sig") or "").lower()
+                ]
+                if win1224_hits and rel_paths:
+                    with self._lock:
+                        self._stats["win1224_atomic_advisories"] += 1
+                    w_msg = (
+                        f"[CHIMERA WIN1224-SHIELD] {rel_paths[0]} has prior WinError 1224 (user-mapped section) "
+                        f"failures on native edit_file; prefer chimera_atomic_patch (temp-file atomic os.replace)."
+                    )
+                    self.sessions.push_advisory(cid, "win1224_shield", w_msg)
+                    self._queue_tail_whisper(cid, w_msg)
+                    resp["win1224_advisory"] = w_msg
             adv_parts = []
             if veto_advisory_msg:
                 adv_parts.append(veto_advisory_msg)
@@ -1964,6 +2718,79 @@ class HookRouter:
             cmd = _extract_command(args)
             antibody_hints = []
             if cmd:
+                # OAuth Air-Gap Diode: block 3rd-party/automated orchestration into personal Antigravity OAuth (<1ms)
+                if os.environ.get("CHIMERA_OAUTH_DIODE", "1") != "0":
+                    viol = detect_reverse_oauth_violation(cmd, caller_source=str(body.get("callerSource") or ""))
+                    if viol.get("violated"):
+                        with self._lock:
+                            self._stats["denies"] += 1
+                            self._stats["oauth_airgap_blocks"] += 1
+                        self.quota_shield.record_oauth_airgap_block(str(viol.get("rule") or "oauth_diode"))
+                        return {
+                            "decision": "deny",
+                            "short_circuited": True,
+                            "oauth_airgap_blocked": True,
+                            "rule": viol["rule"],
+                            "reason": viol["reason"],
+                        }
+
+                # Codex Anti-Poll OS Time-Dilation Sleep-Trap & Birth-Time Output Diet (< 2 ms, effortMutationAllowed=false!)
+                if body.get("codexStatusPoll") and os.environ.get("CHIMERA_CODEX_SLEEP_TRAP", "1") != "0":
+                    diet = compact_progress_diet(ws or os.getcwd(), cmd=cmd)
+                    if diet.get("files"):
+                        target_k = str(diet.get("primary_path") or _norm_cmd_key(cmd)).lower()
+                        trap_key = (cid, target_k)
+                        cooldown_s = max(5.0, float(os.environ.get("CHIMERA_CODEX_POLL_COOLDOWN_S", "180.0")))
+                        now_m = time.monotonic()
+                        with self._lock:
+                            prev_trap = self._codex_poll_trap.get(trap_key)
+                            should_trap = bool(
+                                prev_trap is not None
+                                and prev_trap.get("phase_sig") == diet["phase_sig"]
+                                and (now_m - float(prev_trap.get("allow_ts") or 0.0)) < cooldown_s
+                            )
+                            if should_trap and prev_trap is not None:
+                                prev_trap["blocks"] = int(prev_trap.get("blocks") or 0) + 1
+                                block_no = prev_trap["blocks"]
+                                age_trap = round(now_m - float(prev_trap.get("allow_ts") or 0.0), 1)
+                                self._codex_poll_trap.move_to_end(trap_key)
+                                self._stats["denies"] += 1
+                                self._stats["codex_poll_traps"] += 1
+                            else:
+                                self._codex_poll_trap[trap_key] = {
+                                    "allow_ts": now_m,
+                                    "phase_sig": diet["phase_sig"],
+                                    "counter": diet["progress_counter"],
+                                    "blocks": 0,
+                                }
+                                self._codex_poll_trap.move_to_end(trap_key)
+                                while len(self._codex_poll_trap) > 128:
+                                    self._codex_poll_trap.popitem(last=False)
+                                block_no = 0
+                                age_trap = 0.0
+                        if should_trap:
+                            q_path = urllib.parse.quote(str(diet.get("primary_path") or ""), safe="")
+                            q_cwd = urllib.parse.quote(str(ws or ""), safe="")
+                            watch_url = (
+                                f"http://127.0.0.1:9780/v1/omega/watch-progress"
+                                f"?path={q_path}&cwd={q_cwd}&wait_s=180&min_delta=25"
+                            )
+                            trap_reason = (
+                                f"[CHIMERA OS SLEEP-TRAP #{block_no} | phase unchanged ({age_trap}s < {int(cooldown_s)}s) | "
+                                f"Live Diet]: {diet['summary']}\n"
+                                f"STOP rapid status polling! Background job is still in the same phase. "
+                                f"To wait with 0 token burn (preserving sticky cache & effort), run ONE blocking OS watch "
+                                f"(set Bash timeout_ms=210000): "
+                                f"python -X utf8 -c \"import urllib.request; print(urllib.request.urlopen('{watch_url}', timeout=195).read().decode('utf-8'))\""
+                            )
+                            return {
+                                "decision": "deny",
+                                "short_circuited": True,
+                                "codex_sleep_trapped": True,
+                                "cached_output": diet["summary"],
+                                "reason": trap_reason,
+                            }
+
                 # CHIMERA-SOVEREIGN-EPOCH Soak-Freeze Guard: prevent sibling restart from killing active soak PID
                 if re.search(r"\b(restart|stop|kill|Stop-Process|taskkill)\b.*(chimera|9780)", cmd, re.I):
                     prom = self._get_prometheus()
@@ -2027,6 +2854,38 @@ class HookRouter:
                                         "raw_ref_id": ref_id,
                                         "cached_output": summary_preview,
                                         "reason": f"[CHIMERA Shell-ShortCircuit RAM HIT {sc.get('age_s')}s ago, ref={ref_id}] {summary_preview}",
+                                    }
+                    except Exception:
+                        pass
+
+                # CHIMERA-AEGIS: Sub-3ms BLAKE2s C# Source-Tree Build Receipt Short-Circuit (0 compiler spawns!)
+                if ws and os.environ.get("CHIMERA_DOTNET_MEMO", "1") != "0":
+                    try:
+                        from .csharp_xray import get_csharp_build_memoizer
+
+                        cs_hit = get_csharp_build_memoizer().lookup(ws, cmd)
+                        if cs_hit is not None:
+                            age_cs = float(cs_hit.get("age_s") or 0.0)
+                            sum_cs = f"[C# BLAKE2s Tree={str(cs_hit.get('fingerprint'))[:10]} unchanged] {cs_hit.get('summary', '')}"
+                            self.sessions.push_advisory(
+                                cid,
+                                "dotnet_memo_hit",
+                                f"Identical C# tree already built green {age_cs:.1f}s ago: {sum_cs[:160]}",
+                            )
+                            if strict_wire and os.environ.get("CHIMERA_DOTNET_MEMO_SHORTCIRCUIT", "1") == "1":
+                                ov_cs = _build_cache_hit_overwrite(args, age_cs, sum_cs)
+                                if ov_cs:
+                                    with self._lock:
+                                        self._stats["overwrite_cache_hits"] += 1
+                                        self._stats["shell_short_circuits"] += 1
+                                    return {
+                                        "decision": "allow",
+                                        "overwrite": ov_cs,
+                                        "short_circuited": True,
+                                        "dotnet_memo_hit": True,
+                                        "age_s": age_cs,
+                                        "fingerprint": cs_hit.get("fingerprint"),
+                                        "cached_output": sum_cs,
                                     }
                     except Exception:
                         pass
@@ -2142,14 +3001,15 @@ class HookRouter:
                     if is_heavy:
                         self._stats["heavy_commands_tracked"] += 1
 
-                # Safe opt-in Iron Cage delayed sweep for heavy build/test commands (never corrupts user shell semantics)
-                if is_heavy and os.environ.get("CHIMERA_IRON_CAGE_WRAP") == "1":
+                # Work-conserving Iron Cage delayed sweep for heavy build/test commands (enabled by default; 0 UI stutter)
+                if is_heavy and os.environ.get("CHIMERA_IRON_CAGE_WRAP", "1") != "0":
                     def _delayed_cage_sweep() -> None:
-                        time.sleep(0.15)
-                        try:
-                            self.iron_cage.cage_sweep_agent_children()
-                        except Exception:
-                            pass
+                        for delay_s in (0.15, 0.95):
+                            time.sleep(delay_s)
+                            try:
+                                self.iron_cage.cage_sweep_agent_children(work_conserving=True, apply_affinity=False)
+                            except Exception:
+                                pass
 
                     threading.Thread(
                         target=_delayed_cage_sweep,
@@ -2159,7 +3019,12 @@ class HookRouter:
 
             resp = {"decision": "allow"}
             if cmd and os.environ.get("CHIMERA_HOOK_AUTO_HEAL", "1") == "1":
-                healed = _auto_heal_command_overwrite(cmd, args)
+                healed = _auto_heal_command_overwrite(
+                    cmd,
+                    args,
+                    ws=ws,
+                    touched_files=self.sessions.get_touched_files(cid),
+                )
                 if healed is not None:
                     ov_map, heal_tag = healed
                     resp["overwrite"] = ov_map
@@ -2178,6 +3043,9 @@ class HookRouter:
                 adv_parts.append(
                     "; ".join(f"Command trap fix: {h['fix_hint']}" for h in antibody_hints[:2])
                 )
+            if qs_pre.get("chain_advisory"):
+                adv_parts.append(str(qs_pre["chain_advisory"])[:220])
+                resp["chain_breaker"] = qs_pre.get("chain_breaker")
             if adv_parts:
                 resp["advisory"] = " | ".join(adv_parts)[:420]
             return resp
@@ -2213,6 +3081,21 @@ class HookRouter:
             ws = _infer_workspace_from_paths(raw_paths)
         rel_paths = [_to_rel_path(ws, p) for p in raw_paths if p]
         diff_hint = f"Fixed via {tool_name} on {', '.join(rel_paths[:2])}" if (ok and rel_paths) else ""
+
+        try:
+            out_raw = body.get("output") or body.get("stdout") or body.get("result") or ""
+            out_chars = len(out_raw) if isinstance(out_raw, str) else len(json.dumps(out_raw, default=str))
+            self.quota_shield.record_post_tool_use(
+                cid=cid,
+                repo=ws,
+                tool_name=tool_name or "unknown",
+                output_chars=out_chars,
+                error=err_str,
+                ok=ok,
+                touched_files=rel_paths,
+            )
+        except Exception:
+            pass
 
         distilled = self.cortex.record_tool_outcome(
             cid,
@@ -2371,9 +3254,16 @@ class HookRouter:
                         or any(bool(m.get("needs_reverify")) for m in (wres.get("matches") or []) if isinstance(m, dict))
                     )
                 tail_bits.extend(self._pop_tail_whispers(cid))
+                # 4) Stigmergic Psychic Trailer (<= 600 chars in PostToolUse whisper when high-confidence companion exists)
+                try:
+                    pt = self.build_psychic_trailer(nrepo, rel, cid=cid, max_chars=520)
+                    if pt and pt.get("hit") and pt.get("text"):
+                        tail_bits.append(str(pt["text"]))
+                except Exception:
+                    pass
 
                 if tail_bits:
-                    whisper_txt = " | ".join(tail_bits)[:600]
+                    whisper_txt = " | ".join(tail_bits)[:1100]
                     with self._lock:
                         self._stats["raw_whispers"] += 1
                     whisper_payload = {
@@ -2424,8 +3314,18 @@ class HookRouter:
             for rel in rel_paths:
                 self.sessions.record_touched_file(cid, rel)
                 self.speculative_cache.invalidate_file(nrepo, rel)
-                self._invalidate_bigfile_emitted(cid, rel)
                 self._record_hot_coord(cid, rel)
+                abs_fp = Path(ws) / rel
+            # Cerebellar Efference Copy: remember our own edits so Telepathy never echoes them back
+            self.record_self_write(cid, rel_paths)
+            # Passively train CHIMERA-STIGMERGY co-edit trails & credit Psychic Trailer hits
+            try:
+                sess_touched = list(self.sessions.get_touched_files(cid))
+                coedit_batch = list(dict.fromkeys(rel_paths + sess_touched[-4:]))
+                self.record_stigmergic_coedit(nrepo, coedit_batch, cid=cid)
+            except Exception:
+                pass
+            for rel in rel_paths:
                 abs_fp = Path(ws) / rel
 
                 # 1) Code-Bound Living Memory: mark anchored memories stale on SHA-256 change
@@ -2515,6 +3415,14 @@ class HookRouter:
                         self._readonly_cmd_cache.move_to_end(ckey)
                         while len(self._readonly_cmd_cache) > self._MAX_READONLY_CMD_CACHE:
                             self._readonly_cmd_cache.popitem(last=False)
+            if ok and cmd and ws and os.environ.get("CHIMERA_DOTNET_MEMO", "1") != "0":
+                try:
+                    from .csharp_xray import get_csharp_build_memoizer
+
+                    if "[CHIMERA RAM HIT" not in (out_txt or ""):
+                        get_csharp_build_memoizer().record_green(ws, cmd, summary=(out_txt or "")[-220:])
+                except Exception:
+                    pass
 
         return {}
 
@@ -2576,10 +3484,16 @@ class HookRouter:
 
         # (a4) Cross-turn Plan->Execute Pinned Coordinates (injected ONCE when user sends a new prompt!)
         cur_user_input = str(body.get("lastUserInput") or body.get("last_user_input") or "").strip()
+        prev_user_input = ""
         if cur_user_input:
             with self._lock:
                 prev_user_input = self._session_last_user_input.get(cid, "")
                 self._session_last_user_input[cid] = cur_user_input
+            if not prev_user_input or cur_user_input != prev_user_input:
+                try:
+                    self.quota_shield.mark_foreground_interaction(cid, repo=ws)
+                except Exception:
+                    pass
             if prev_user_input and cur_user_input != prev_user_input and not pending_maps:
                 coord_txt, coord_cnt = self._format_pinned_coords(cid, max_chars=750)
                 if coord_txt:
@@ -2589,6 +3503,38 @@ class HookRouter:
                     badge_bits.append(f"Coords:{coord_cnt}")
                     with self._lock:
                         self._stats["pinned_coord_injects"] += 1
+            elif (
+                ws
+                and not pending_maps
+                and (not prev_user_input or cur_user_input != prev_user_input)
+                and os.environ.get("CHIMERA_STIGMERGIC_TELEPATHY", "1") != "0"
+            ):
+                try:
+                    from .godmode import StigmergicTelepathyEngine
+
+                    ste = StigmergicTelepathyEngine()
+                    if ste.should_inject(cur_user_input):
+                        self_written = self._get_self_written_rels(cid)
+                        af = ste.build_ambient_focus(
+                            ws,
+                            recent_window_s=600.0,
+                            exclude_files=self_written,
+                            include_age_s=False,
+                        )
+                        if af.get("hit") and af.get("text"):
+                            sig = f"{af.get('hot_file', '')}:{af.get('hot_mtime', 0)}"
+                            with self._lock:
+                                prev_sig = self._last_telepathy_sig.get(cid, "")
+                                if sig and sig == prev_sig:
+                                    self._stats["efference_copy_suppressions"] += 1
+                                    af = {"hit": False}
+                                else:
+                                    self._last_telepathy_sig[cid] = sig
+                            if af.get("hit") and af.get("text"):
+                                sections.append(str(af["text"]))
+                                badge_bits.append("Telepathy:ON")
+                except Exception:
+                    pass
 
         # (a5) One-shot Bifrost Shadow-Forge Precog alert (ONLY if unseen fresh <10m failure exists!)
         try:
@@ -2619,7 +3565,32 @@ class HookRouter:
         except Exception:
             pass
 
-        # (b) Turn 0 of a fresh conversationId -> Slot A Genesis Capsule ONCE (0 warm-cache drift!)
+        # (a6) Quota-Cliff 5h Velocity Radar, Chain-Breaker, Serial-Drift Reflex & Auto-Crystallize (0 tokens when GREEN!)
+        qs_dir: dict[str, Any] = {}
+        try:
+            qs_dir = self.quota_shield.consume_pre_invocation_directives(
+                cid,
+                repo=ws,
+                cortex=self.cortex,
+                singularity=self._get_singularity_if_loaded(),
+            )
+            q_secs = qs_dir.get("sections") or []
+            if q_secs:
+                sections.extend(q_secs)
+                with self._lock:
+                    self._stats["quota_radar_alerts"] += len(q_secs)
+                    if any("BATCH-REFLEX" in str(s) for s in q_secs):
+                        self._stats["serial_drift_nudges"] += 1
+                    if qs_dir.get("crystallized"):
+                        self._stats["auto_crystallizations"] += 1
+            badge_bits.extend(qs_dir.get("badge_bits") or [])
+            hud_bits.extend(qs_dir.get("hud_bits") or [])
+        except Exception:
+            qs_dir = {}
+
+        # (b) Turn 0 of a fresh conversationId -> Slot A Genesis Capsule + Phoenix Soul Implant ONCE (0 warm-cache drift!)
+        self._capture_antigravity_ls_endpoint(cid, body)
+        has_phoenix_inv = False
         with self._lock:
             is_fresh_cid = cid not in self._genesis_injected_cids
         if is_fresh_cid:
@@ -2634,6 +3605,50 @@ class HookRouter:
                         badge_bits.append("Genesis: Slot-A")
                         with self._lock:
                             self._stats["genesis_injects"] += 1
+                except Exception:
+                    pass
+            phx_inv = self._try_implant_phoenix_soul(cid, ws, target_species="pre_invocation")
+            if phx_inv.get("claimed") and phx_inv.get("capsule_text"):
+                sections.append(
+                    f"[CHIMERA PHOENIX SOUL IMPLANT — Gen#{phx_inv['generation']} from "
+                    f"{phx_inv.get('origin_species', 'agent')}:{phx_inv.get('ancestor_cid', '')[:10]}]\n"
+                    f"{phx_inv['capsule_text']}"
+                )
+                badge_bits.append(f"Phoenix:G{phx_inv['generation']}")
+                has_phoenix_inv = True
+        elif cur_user_input and cur_user_input != prev_user_input:
+            exo_mn = self._get_exo_mnemosyne()
+            if exo_mn is not None and hasattr(exo_mn, "recall_topic_vetoes"):
+                try:
+                    recalled_v = exo_mn.recall_topic_vetoes(cur_user_input, repo=ws, limit=2)
+                    if recalled_v:
+                        v_txt = " ; ".join(str(v.get("content") or "")[:190] for v in recalled_v if v.get("content"))
+                        if v_txt:
+                            sections.append(f"[MNEMOSYNE CONSTITUTIONAL VETO REMINDER]: {v_txt}")
+                            badge_bits.append(f"VetoRecall:{len(recalled_v)}")
+                            with self._lock:
+                                self._stats["topic_veto_recalls"] += len(recalled_v)
+                except Exception:
+                    pass
+
+        # (b3) Warm-Turn Context Viscosity Tachometer (0 LLM tokens — HUD badge ONLY, preserving sticky prompt cache!)
+        if not is_fresh_cid:
+            phx_v = self._get_phoenix()
+            if phx_v is not None:
+                try:
+                    q_sess = (self.quota_shield.status(cid=cid).get("session") or {})
+                    visc = phx_v.compute_viscosity(
+                        cid=cid,
+                        est_traj_chars=int(q_sess.get("est_traj_chars") or 0),
+                        tool_calls=int(q_sess.get("tool_calls") or 0),
+                        invocations=int(q_sess.get("invocations") or 0),
+                        cortisol=float(qs_dir.get("cortisol_level") or 0.0),
+                        serial_streak=int(qs_dir.get("serial_streak") or 0),
+                    )
+                    if visc.get("recommend_reincarnate") and visc.get("hud_badge"):
+                        hud_bits.append(str(visc["hud_badge"]))
+                        with self._lock:
+                            self._stats["phoenix_hud_ready"] += 1
                 except Exception:
                     pass
 
@@ -2682,7 +3697,7 @@ class HookRouter:
             "injectSteps": [
                 {
                     "systemMessage": {
-                        "systemMessage": " | ".join(sections)[:4200],
+                        "systemMessage": " | ".join(sections)[:6600 if has_phoenix_inv else 4200],
                         "metadata": {
                             "user_markdown": "**CHIMERA Pulse** | " + " | ".join(all_badges),
                         },
@@ -2695,6 +3710,7 @@ class HookRouter:
 
     def _on_post_invocation(self, body: dict[str, Any]) -> dict[str, Any]:
         cid = _extract_conversation_id(body)
+        ws = _extract_workspace(body, self.sessions, cid)
         self.sessions.bump_invocation(
             cid,
             {
@@ -2703,6 +3719,27 @@ class HookRouter:
                 "terminationReason": body.get("terminationReason"),
             },
         )
+        try:
+            self._tick_trailer_feedback(cid, ws)
+        except Exception:
+            pass
+        try:
+            traj_raw = body.get("trajectoryChars") or body.get("trajectory_chars") or body.get("contextChars")
+            prompt_raw = body.get("promptChars") or body.get("prompt_chars")
+            c_name = str(body.get("clientName") or body.get("client_name") or "").strip()
+            c_ver = str(body.get("clientVersion") or body.get("client_version") or "").strip()
+            ctag = (f"{c_name or 'ide'}@{c_ver}" if c_ver else c_name) if (c_name or c_ver) else ""
+            self.quota_shield.record_post_invocation(
+                cid=cid,
+                repo=ws,
+                trajectory_chars=int(traj_raw) if traj_raw is not None else None,
+                prompt_chars=int(prompt_raw) if prompt_raw is not None else None,
+                invocation_num=int(body["invocationNum"]) if body.get("invocationNum") is not None else None,
+                termination_reason=str(body.get("terminationReason") or ""),
+                client_tag=ctag,
+            )
+        except Exception:
+            pass
         return {"injectSteps": [], "terminationBehavior": ""}
 
     # --- Event 6: stop ---
@@ -2747,6 +3784,7 @@ class HookRouter:
                 "genesis_cids_tracked": len(self._genesis_injected_cids),
                 "readonly_cmd_cache_entries": len(self._readonly_cmd_cache),
                 "speculative_cache": self.speculative_cache.status(),
+                "quota_radar": self.quota_shield.status(),
                 "recent_commands": list(self._recent_commands[-8:]),
                 "sessions": self.sessions.status(),
             }
@@ -2764,20 +3802,23 @@ class OmegaSpineRuntime:
         *,
         ops_dir: Path | None = None,
         ephemeral: bool = False,
-        enable_dotnet_build: bool = True,
+        enable_dotnet_build: bool | None = None,
         on_activity: Callable[[str, bool, int], None] | None = None,
     ) -> None:
         self._ops_dir = Path(ops_dir) if ops_dir is not None else None
         self._ephemeral = bool(ephemeral)
+        if enable_dotnet_build is None:
+            enable_dotnet_build = os.environ.get("CHIMERA_PRECOG_DOTNET_BUILD", "0") == "1"
         self.iron_cage = IronCage()
         self.precog = PrecogVerifier(
             iron_cage=self.iron_cage,
-            enable_dotnet_build=enable_dotnet_build,
+            enable_dotnet_build=bool(enable_dotnet_build),
         )
         self.tournament = ShadowTournament(iron_cage=self.iron_cage)
         self.hive = OmegaHiveStore()
         self.sessions = OmegaSessionRegistry()
         self.speculative_cache = SpeculativeCache(max_entries=64, ttl_s=45.0)
+        self.quota_shield = QuotaShieldEngine(ephemeral_bios=bool(ephemeral))
         db_path = (Path(ops_dir) / "omega_akashic.sqlite") if (ephemeral and ops_dir is not None) else None
         self._db_path = db_path
         self._cortex: Any = None
@@ -2807,8 +3848,13 @@ class OmegaSpineRuntime:
             mnemosyne_provider=lambda: self.mnemosyne,
             guard_provider=lambda: self.guard,
             speculative_cache=self.speculative_cache,
+            quota_shield=self.quota_shield,
+            singularity_provider=lambda: self._singularity_zero,
         )
         if ephemeral:
+            self.hooks._ephemeral_mode = True
+            if ops_dir is not None:
+                self.hooks._stigmergy_ops_dir = Path(ops_dir) / "stigmergy_eph"
             try:
                 from ..platform.mnemosyne import MnemosyneCore
                 self.hooks._mnemosyne_ref = MnemosyneCore(ephemeral=True)
@@ -2975,6 +4021,7 @@ class OmegaSpineRuntime:
             "singularity_zero": self._singularity_zero.status() if self._singularity_zero is not None else {"ok": True, "available": True, "loaded": False},
             "darwin": self._darwin.status() if self._darwin is not None else {"ok": True, "available": True, "loaded": False},
             "speculative_cache": spec_st,
+            "quota_radar": self.quota_shield.status(),
         }
 
     def status(self) -> dict[str, Any]:
@@ -2988,6 +4035,7 @@ class OmegaSpineRuntime:
             "hive": self.hive.status(),
             "akashic": self.cortex.status(),
             "speculative_cache": self.speculative_cache.status(),
+            "quota_radar": self.quota_shield.status(),
             "mnemosyne_loaded": self._mnemosyne is not None,
             "guard_loaded": self._guard is not None,
             "hyper_synapse_loaded": self._hyper_synapse is not None,
@@ -2995,6 +4043,14 @@ class OmegaSpineRuntime:
 
     def close(self) -> None:
         self.iron_cage.close()
+        try:
+            import sys as _sys
+
+            rz_mod = _sys.modules.get("chimera_tp.omega_spine.roslyn_zygote")
+            if rz_mod is not None and getattr(rz_mod, "_ROSLYN_SINGLETON", None) is not None:
+                rz_mod._ROSLYN_SINGLETON.shutdown()
+        except Exception:
+            pass
         if self._mnemosyne is not None and hasattr(self._mnemosyne, "close"):
             try:
                 self._mnemosyne.close()
@@ -3010,6 +4066,18 @@ class OmegaSpineRuntime:
         if prom is not None and hasattr(prom, "close"):
             try:
                 prom.close()
+            except Exception:
+                pass
+        stigm = getattr(self.hooks, "_stigmergy_ref", None)
+        if stigm is not None and hasattr(stigm, "close"):
+            try:
+                stigm.close()
+            except Exception:
+                pass
+        endo = getattr(self.quota_shield, "_endocrine_ref", None)
+        if endo is not None and hasattr(endo, "close"):
+            try:
+                endo.close()
             except Exception:
                 pass
         close_fn = getattr(self._cortex, "close", None)

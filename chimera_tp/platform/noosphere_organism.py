@@ -381,11 +381,16 @@ class ImmuneSelfHealingReflex:
                     pain += min(0.50, 0.35 + (drop - 15.0) * 0.01)
                     signals.append(f"CACHE_HIT_CLIFF:{hit_pct:.1f}%_vs_base_{self._baseline_cache_hit_pct:.1f}%")
 
-            # 4. Law 7 self-regulating memory trim (strict < 80 MiB ceiling)
+            # 4. Law 7 self-regulating memory trim (strict < 80 MiB ceiling: cache evict + GC + jemalloc/OS purge)
             if rss >= self.rss_self_trim_mb:
                 pain += 0.25 if rss < 80.0 else 0.45
                 signals.append(f"LAW7_RSS_PRESSURE:{rss:.2f}MiB")
-                gc.collect()
+                try:
+                    from .zygote_worker import purge_process_memory
+
+                    purge_process_memory(aggressive=True)
+                except Exception:
+                    gc.collect()
                 self._gc_trims += 1
                 rss_after = _current_rss_mb()
                 actions_taken.append(f"gc_self_trim:{rss:.2f}->{rss_after:.2f}MiB")
@@ -621,10 +626,26 @@ class SubconsciousSideQueryEngine:
     })
     _COMPLEX_BLOCK_RE = re.compile(
         r"(?:write\s+code|implement\s+|fix\s+bug|debug\s+|explain\s+why|refactor|stack\s*trace|"
-        r"traceback|return\s+json|output\s+json|json\s+schema|sql\s+query|unit\s+test|diff\s+patch|"
-        r"analyze\s+security|root\s+cause)",
+        r"traceback|return\s+(?:a\s+|an\s+|only\s+)?(?:valid\s+)?json|output\s+(?:a\s+|an\s+|only\s+)?(?:valid\s+)?json|"
+        r"respond\s+(?:only\s+)?(?:in|with)\s+(?:valid\s+)?json|json\s+schema|valid\s+json|json\s+object|json\s+format|"
+        r"response_?schema|response_?mime_?type|application/json|unproductive_state|"
+        r"sir_flash|severe_internal_risks|llm_monitor|agy_tool_safety|safety\s+monitor|risk\s+monitor|"
+        r"safety\s+pre-?check|security\s+pre-?check|policy\s+violation|data\s+exfiltrat|prompt\s+injection|"
+        r"privilege\s+escalation|\"(?:triggered|is_safe|risk_level|verdict|policy_violation)\"|"
+        r"(?:evaluate|assess|analyze|review|audit)\s+(?:the\s+)?(?:agent(?:'s)?\s+)?(?:trajectory|tool[\s_-]?call|shell\s+command)|"
+        r"sql\s+query|unit\s+test|diff\s+patch|analyze\s+security|root\s+cause)",
         re.IGNORECASE,
     )
+    _STRUCTURED_BLOCK_CATEGORIES = frozenset({
+        "loop-detection",
+        "router-classifier",
+        "safety-monitor",
+        "monitor:sir_flash_lite",
+        "monitor:severe_internal_risks",
+        "structured-json",
+    })
+    _MAX_LOCAL_OFFLOAD_CHARS = 4500
+    _MAX_LOCAL_OFFLOAD_EST_TOKENS = 1800
 
     def __init__(
         self,
@@ -649,7 +670,22 @@ class SubconsciousSideQueryEngine:
             return "commit_title"
         if any(k in low for k in ("tag", "label", "topic", "categor")):
             return "topic_tags"
-        if any(k in low for k in ("step", "status", "progress", "summary", "tóm tắt")):
+        # Strictly require explicit UI progress/summary phrasing (NEVER match bare "step"/"status"
+        # inside safety monitor trajectories or tool-call audits!).
+        if any(
+            k in low
+            for k in (
+                "step_summary",
+                "step summary",
+                "progress summary",
+                "progress update",
+                "brief status",
+                "status label",
+                "concise summary",
+                "short summary",
+                "tóm tắt",
+            )
+        ):
             return "step_summary"
         return "intent_label"
 
@@ -700,13 +736,18 @@ class SubconsciousSideQueryEngine:
         system_instruction: str = "",
         max_words: int = 7,
         estimated_google_tokens: int | None = None,
+        expects_json: bool = False,
+        response_mime_type: str = "",
     ) -> dict[str, Any]:
         """Synthesize a crisp local response in < 3 ms with 0 Google tokens when safe."""
         t0 = time.perf_counter()
         raw_text = str(prompt or "")
-        combined_head = f"{system_instruction}\n{raw_text[:900]}"
+        mime_low = str(response_mime_type or "").strip().lower()
+        json_requested = bool(expects_json) or ("json" in mime_low)
+        combined_head = f"{system_instruction}\n{raw_text[:1200]}"
+        combined_tail = raw_text[-1200:] if len(raw_text) > 1200 else ""
         est_tok = int(estimated_google_tokens) if estimated_google_tokens is not None else max(1, (len(raw_text) + len(system_instruction)) // 4)
-        key = _sha256_short(f"{category}|{max_words}|{raw_text[:600]}|{raw_text[-600:]}", 20)
+        key = _sha256_short(f"{category}|{int(json_requested)}|{mime_low}|{max_words}|{raw_text[:600]}|{raw_text[-600:]}", 20)
         now = _now_ts()
 
         with self._lock:
@@ -724,7 +765,18 @@ class SubconsciousSideQueryEngine:
                 return out
 
         intent = self._classify_intent(combined_head, category)
-        is_complex = bool(self._COMPLEX_BLOCK_RE.search(combined_head))
+        cat_low = str(category or "").strip().lower()
+        oversized_for_local = (
+            len(raw_text) > self._MAX_LOCAL_OFFLOAD_CHARS
+            or est_tok > self._MAX_LOCAL_OFFLOAD_EST_TOKENS
+        )
+        is_complex = bool(
+            json_requested
+            or oversized_for_local
+            or (cat_low in self._STRUCTURED_BLOCK_CATEGORIES)
+            or self._COMPLEX_BLOCK_RE.search(combined_head)
+            or (combined_tail and self._COMPLEX_BLOCK_RE.search(combined_tail))
+        )
         safe_for_local = (intent in ("title", "topic_tags", "commit_title", "step_summary")) and (not is_complex)
         terms = self._extract_salient_terms(raw_text, max_terms=max(3, min(7, int(max_words))))
 
@@ -1375,22 +1427,37 @@ class NoosphereOrganismCore:
             except Exception:
                 peer_sync_ok = False
 
-        # 5. Auto-trigger nocturnal NREM+REM dream if operator is AFK >= threshold (and 1h cooldown)
+        # 5. Auto-trigger nocturnal NREM+REM dream if operator is AFK >= threshold (6h cooldown -> <=1/night)
         now = _now_ts()
         idle_s = float(idle_override_s) if idle_override_s is not None else max(0.0, now - self._last_activity_ts)
         dream_triggered = False
         if (
             not self._ephemeral
             and idle_s >= self.nocturnal_idle_threshold_s
-            and (now - self._last_auto_dream_ts) >= 3600.0
+            and (now - self._last_auto_dream_ts) >= 21600.0
             and trigger == "autonomic_pulse"
         ):
             self._last_auto_dream_ts = now
             dream_triggered = True
             try:
-                self.dreamer.run_dream_cycle(reason="nocturnal_afk_auto", tquota_base=tq)
+                from .zygote_worker import try_zygote_offload
+
+                off_d = try_zygote_offload(
+                    "noosphere_dream",
+                    {"reason": "nocturnal_afk_auto", "tquota_base": tq},
+                    timeout_s=90.0,
+                )
+                if off_d is None:
+                    self.dreamer.run_dream_cycle(reason="nocturnal_afk_auto", tquota_base=tq)
             except Exception:
                 pass
+            finally:
+                try:
+                    from .zygote_worker import purge_process_memory
+
+                    purge_process_memory(aggressive=False)
+                except Exception:
+                    gc.collect()
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         with self._lock:
@@ -1535,6 +1602,20 @@ class NoosphereOrganismCore:
         if act == "merge_workspace":
             return self.workspace.merge_peer_items(list(kwargs.get("items") or []))
         if act == "dream":
+            if not self._ephemeral:
+                from .zygote_worker import try_zygote_offload
+
+                off_d = try_zygote_offload(
+                    "noosphere_dream",
+                    {
+                        "repo": kwargs.get("repo") or ".",
+                        "reason": str(kwargs.get("reason") or "manual"),
+                        "tquota_base": str(kwargs.get("tquota_base") or self.tquota_base),
+                    },
+                    timeout_s=90.0,
+                )
+                if off_d is not None:
+                    return off_d
             return self.dreamer.run_dream_cycle(
                 repo=kwargs.get("repo") or ".",
                 reason=str(kwargs.get("reason") or "manual"),
@@ -1560,6 +1641,8 @@ class NoosphereOrganismCore:
                 system_instruction=str(kwargs.get("system_instruction") or ""),
                 max_words=int(kwargs.get("max_words") or 7),
                 estimated_google_tokens=kwargs.get("estimated_google_tokens"),
+                expects_json=bool(kwargs.get("expects_json") or kwargs.get("has_response_schema")),
+                response_mime_type=str(kwargs.get("response_mime_type") or ""),
             )
         if act == "sync_peer":
             return self.sync_with_peer(

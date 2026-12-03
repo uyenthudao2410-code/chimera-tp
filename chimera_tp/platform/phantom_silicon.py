@@ -1008,7 +1008,16 @@ class GpuFenceManager:
                     ("szExeFile", ctypes.c_wchar * 260),
                 ]
 
-            k32 = ctypes.windll.kernel32
+            from ctypes import wintypes as _wt
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.CreateToolhelp32Snapshot.argtypes = [_wt.DWORD, _wt.DWORD]
+            k32.CreateToolhelp32Snapshot.restype = _wt.HANDLE
+            k32.OpenProcess.argtypes = [_wt.DWORD, _wt.BOOL, _wt.DWORD]
+            k32.OpenProcess.restype = _wt.HANDLE
+            k32.CloseHandle.argtypes = [_wt.HANDLE]
+            k32.CloseHandle.restype = _wt.BOOL
+            k32.QueryFullProcessImageNameW.argtypes = [_wt.HANDLE, _wt.DWORD, _wt.LPWSTR, ctypes.POINTER(_wt.DWORD)]
+            k32.QueryFullProcessImageNameW.restype = _wt.BOOL
             snap = k32.CreateToolhelp32Snapshot(0x00000002, 0)
             if snap and snap != ctypes.c_void_p(-1).value:
                 try:
@@ -1022,14 +1031,14 @@ class GpuFenceManager:
                             h = k32.OpenProcess(0x1000, False, pid)
                             if h:
                                 try:
-                                    sz = ctypes.c_ulong(1024)
-                                    if k32.QueryFullProcessImageNameW(ctypes.c_void_p(h), 0, buf, ctypes.byref(sz)):
+                                    sz = _wt.DWORD(1024)
+                                    if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(sz)):
                                         paths.append(buf.value)
                                 finally:
-                                    k32.CloseHandle(ctypes.c_void_p(h))
+                                    k32.CloseHandle(h)
                         ok = k32.Process32NextW(ctypes.c_void_p(snap), ctypes.byref(pe))
                 finally:
-                    k32.CloseHandle(ctypes.c_void_p(snap))
+                    k32.CloseHandle(snap)
         except Exception:
             paths = []
 

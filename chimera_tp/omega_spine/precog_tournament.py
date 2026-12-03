@@ -530,7 +530,16 @@ class PrecogVerifier:
             proj = _find_nearest_dotnet_project(abs_path, repo_p)
             if proj is not None:
                 stage = "dotnet_build"
-                cmd = ["dotnet", "build", str(proj), "--no-restore", "--nologo", "-v:q"]
+                cmd = [
+                    "dotnet",
+                    "build",
+                    str(proj),
+                    "--no-restore",
+                    "--nologo",
+                    "-v:q",
+                    "-m:4",
+                    "--disable-build-servers",
+                ]
                 res = self.iron_cage.spawn_caged(
                     cmd,
                     cwd=proj.parent,

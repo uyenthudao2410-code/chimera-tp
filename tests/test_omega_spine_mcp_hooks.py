@@ -550,7 +550,8 @@ class TestOmegaSpineMcpHooks(unittest.TestCase):
                 self.assertEqual(len(ss_res["injectSteps"]), 1)
                 sys_step = ss_res["injectSteps"][0]["systemMessage"]
                 self.assertIn("CHIMERA Omega-Spine", sys_step["systemMessage"])
-                self.assertIn("user_markdown", sys_step["metadata"])
+                # Strict Antigravity wire strips string-valued metadata to prevent Go scrubMessage panic
+                self.assertNotIn("metadata", sys_step)
                 self.assertLess(ss_ms, 250.0)
 
                 # Registered session lets MCP resolve repo automatically without passing `repo`!

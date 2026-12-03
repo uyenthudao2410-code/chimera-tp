@@ -1163,17 +1163,41 @@ class HyperSynapseEngine:
             }
 
         prompt = (
-            f"Fresh-context CHIMERA CLA worker task (zero prior history).\n"
+            f"Fresh-context CHIMERA worker task (zero prior history).\n"
             f"Repo: {nrepo}\nTask:\n{clean_task}\n"
             + (f"\nVerified VSA Memory:\n{vsa_note}\n" if vsa_note else "")
             + (f"\nLocal AST Factsheet:\n{factsheet}\n" if factsheet else "")
             + "\nRespond concisely with actionable code/findings only."
         )
+
+        # OAuth Air-Gap Enforcement (Google Antigravity ToS Section 6 compliance):
+        # NEVER route automated worker requests through consumer Antigravity OAuth proxies
+        # (`x-tqouta-bucket-arbitrage`). Only call Google's official Generative Language API
+        # when an explicit `GEMINI_API_KEY` / `GOOGLE_API_KEY` is configured; otherwise return
+        # deterministic local AST + 10K-bit VSA factsheet with zero OAuth exposure.
+        api_key = str(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
+        if not api_key or os.environ.get("CHIMERA_CLA_USE_GEMINI_API_KEY", "1") == "0":
+            return {
+                "ok": True,
+                "mode": "local_factsheet_fallback",
+                "reason": "oauth_airgap_enforced_no_gemini_api_key",
+                "consumer_oauth_used": False,
+                "repo": nrepo,
+                "bucket": "cla",
+                "model": model,
+                "codex_tokens_used": 0,
+                "gem_tokens_used": 0,
+                "factsheet": factsheet,
+                "vsa_recall": vsa_note,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+
+        gemini_model = model if model.lower().startswith("gemini-") else "gemini-2.5-flash"
         payload = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": 0.1},
         }
-        url = f"{base}/v1beta/models/{urllib.parse.quote(model, safe='')}:generateContent"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(gemini_model, safe='')}:generateContent"
         try:
             req = urllib.request.Request(
                 url,
@@ -1181,7 +1205,7 @@ class HyperSynapseEngine:
                 headers={
                     "Content-Type": "application/json",
                     "Accept": "application/json",
-                    "x-tqouta-bucket-arbitrage": "cla",
+                    "x-goog-api-key": api_key,
                 },
                 method="POST",
             )
@@ -1198,10 +1222,12 @@ class HyperSynapseEngine:
             answer = _scrub_text("\n".join(out_chunks).strip())
             return {
                 "ok": True,
-                "mode": "cla_remote_ok",
+                "mode": "official_gemini_api_ok",
+                "auth_mode": "gemini_api_key",
+                "consumer_oauth_used": False,
                 "repo": nrepo,
-                "bucket": "cla",
-                "model": model,
+                "bucket": "gemini_api_key",
+                "model": gemini_model,
                 "codex_tokens_used": 0,
                 "gem_tokens_used": 0,
                 "answer": answer[: max(1000, int(max_chars or 4000))],
@@ -1212,10 +1238,11 @@ class HyperSynapseEngine:
             return {
                 "ok": True,
                 "mode": "local_factsheet_fallback",
-                "reason": f"cla_relay_error:{type(exc).__name__}",
+                "reason": f"official_gemini_api_error:{type(exc).__name__}",
+                "consumer_oauth_used": False,
                 "repo": nrepo,
                 "bucket": "cla",
-                "model": model,
+                "model": gemini_model,
                 "codex_tokens_used": 0,
                 "gem_tokens_used": 0,
                 "factsheet": factsheet,

@@ -422,37 +422,54 @@ def _win_foreground_pid() -> int:
         return 0
 
 
+_HD_K32 = ctypes.WinDLL("kernel32", use_last_error=True) if os.name == "nt" else None
+_HD_PSAPI = ctypes.WinDLL("psapi", use_last_error=True) if os.name == "nt" else None
+if _HD_K32 is not None:
+    _HD_K32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    _HD_K32.OpenProcess.restype = wintypes.HANDLE
+    _HD_K32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _HD_K32.CloseHandle.restype = wintypes.BOOL
+    _HD_K32.GetCurrentProcess.argtypes = []
+    _HD_K32.GetCurrentProcess.restype = wintypes.HANDLE
+    _HD_K32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    _HD_K32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+if _HD_PSAPI is not None:
+    _HD_PSAPI.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+    _HD_PSAPI.GetProcessMemoryInfo.restype = wintypes.BOOL
+
+
 def _win_open_proc(pid: int, access: int) -> int:
-    if os.name != "nt" or pid <= 4:
+    if os.name != "nt" or pid <= 4 or _HD_K32 is None:
         return 0
     try:
-        h = ctypes.windll.kernel32.OpenProcess(access, False, int(pid))
+        h = _HD_K32.OpenProcess(int(access), False, int(pid))
         return int(h or 0)
     except Exception:
         return 0
 
 
 def _win_close_handle(h: int) -> None:
-    if os.name == "nt" and h:
+    if os.name == "nt" and h and _HD_K32 is not None:
         try:
-            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(h))
+            _HD_K32.CloseHandle(ctypes.c_void_p(int(h)))
         except Exception:
             pass
 
 
 def _win_proc_memory_mb(pid: int) -> tuple[float, float]:
     """Return (working_set_mb, private_commit_mb) using Win32 GetProcessMemoryInfo (fast, zero-PowerShell)."""
-    if os.name != "nt":
+    if os.name != "nt" or _HD_K32 is None or _HD_PSAPI is None:
         return 0.0, 0.0
-    h = _win_open_proc(pid, _PROCESS_QUERY_LIMITED_INFORMATION | _PROCESS_VM_READ)
-    if not h:
+    is_self = int(pid) == os.getpid()
+    h = int(_HD_K32.GetCurrentProcess()) if is_self else _win_open_proc(pid, _PROCESS_QUERY_LIMITED_INFORMATION | _PROCESS_VM_READ)
+    if not h and not is_self:
         h = _win_open_proc(pid, _PROCESS_QUERY_LIMITED_INFORMATION)
     if not h:
         return 0.0, 0.0
     try:
         pmc = _PROCESS_MEMORY_COUNTERS_EX()
         pmc.cb = ctypes.sizeof(_PROCESS_MEMORY_COUNTERS_EX)
-        ok = ctypes.windll.psapi.GetProcessMemoryInfo(
+        ok = _HD_PSAPI.GetProcessMemoryInfo(
             ctypes.c_void_p(h), ctypes.byref(pmc), pmc.cb
         )
         if not ok:
@@ -463,15 +480,16 @@ def _win_proc_memory_mb(pid: int) -> tuple[float, float]:
     except Exception:
         return 0.0, 0.0
     finally:
-        _win_close_handle(h)
+        if not is_self:
+            _win_close_handle(h)
 
 
 def _snapshot_processes() -> list[dict[str, Any]]:
     """Fast cross-platform OS process table snapshot (Win32 Toolhelp32 on Windows, /proc on Linux)."""
     procs: list[dict[str, Any]] = []
-    if os.name == "nt":
+    if os.name == "nt" and _HD_K32 is not None:
         TH32CS_SNAPPROCESS = 0x00000002
-        snap = ctypes.windll.kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+        snap = int(_HD_K32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) or 0)
         if not snap or snap == ctypes.c_void_p(-1).value:
             return procs
         try:
@@ -1920,12 +1938,32 @@ class HyperDeskEngine:
         enabled = os.name == "nt" and bool(self._autonomic_policy["enabled"])
         holding = enabled and self._hold_cloud_io()
         info = self.mirage.cloud_sync_status() if os.name == "nt" else {"endpoints": {}, "pending_count": 0}
-        result = {"ok": True, "profile": "aether", "scope": "mirage_io_endpoints",
+        throttled = 0
+        if enabled and os.name == "nt":
+            procs = _snapshot_processes()
+            _, industrial, full_mask = self._compute_core_masks()
+            sync_targets = [p for p in procs if p["name"] in _SYNC_DAM_PROCS]
+            if not dry_run:
+                for p in sync_targets:
+                    pid = int(p["pid"])
+                    if release:
+                        _win_set_eco_qos(pid, False)
+                        _win_set_priority(pid, _NORMAL_PRIORITY_CLASS)
+                        _win_set_io_priority(pid, _IO_PRIORITY_NORMAL)
+                        _win_set_affinity(pid, full_mask)
+                    elif holding:
+                        _win_set_affinity(pid, industrial)
+                        _win_set_priority(pid, _IDLE_PRIORITY_CLASS)
+                        _win_set_eco_qos(pid, True)
+                        _win_set_io_priority(pid, _IO_PRIORITY_VERY_LOW)
+                        _win_set_memory_priority(pid, _MEMORY_PRIORITY_VERY_LOW)
+                        throttled += 1
+        result = {"ok": True, "profile": "aether", "scope": "mirage_plus_onedrive_burst_dam",
                   "enabled": enabled, "interactive_hold": holding, "dry_run": dry_run,
-                  "throttled": 0, "suspended": 0, **info}
+                  "throttled": throttled, "suspended": 0, **info}
         if not dry_run:
             with self._lock:
-                self._dam_engaged = holding and info["pending_count"] > 0
+                self._dam_engaged = (not release) and ((holding and info["pending_count"] > 0) or throttled > 0)
                 self._stats["sync_dam_passes"] += 1
                 self._stats["sync_dam_active"] = self._dam_engaged
                 if (enabled and not release and not holding and info["pending_count"]

@@ -63,6 +63,23 @@ from .vgpu_gateway import VgpuParetoGateway
 from .zygote_canary import CanaryTwinJudge, ZygoteWorkerPool
 
 
+def _is_trusted_operator_host(raw_host: str, client_ip: str | None = None) -> bool:
+    if client_ip is not None and str(client_ip).strip() not in ("127.0.0.1", "::1", "localhost"):
+        return False
+    raw_h = str(raw_host or "").strip()
+    if raw_h:
+        norm = (urllib.parse.urlsplit("//" + raw_h).hostname or "").strip().lower().rstrip(".")
+    else:
+        norm = ""
+    if norm in ("127.0.0.1", "localhost", "::1", ""):
+        return True
+    raw_env = os.environ.get("CHIMERA_OPERATOR_HOSTS", "")
+    if not raw_env:
+        return False
+    allowed = {h.strip().lower().rstrip(".") for h in raw_env.split(",") if h.strip()}
+    return norm in allowed
+
+
 class PlatformSubstrate:
     """Single clean facade exposing /.well-known/chimera.json + /v1/* + :9781 Egress-Membrane."""
 
@@ -233,9 +250,13 @@ class PlatformSubstrate:
         self._pulse_cache_val: dict[str, Any] | None = None
         self._agent_bus: Any = None
         self._prometheus: Any = None
+        self._genesis: Any = None
         self._mycelium: Any = None
         self._hyperion: Any = None
         self._ncm: Any = None
+        self._frontier: Any = None
+        self._silicon_fabric: Any = None
+        self._app_harness: Any = None
 
         self._cart_cfg_path = Path(daemon.ops_dir) / "cartridges.json"
         self._cartridge_enabled: dict[str, bool] = {
@@ -258,6 +279,7 @@ class PlatformSubstrate:
             "bios": True,
             "prometheus": True,
             "ncm": True,
+            "frontier": True,
         }
         self._load_cartridge_config()
         self._beacon_paths: list[Path] = []
@@ -272,6 +294,44 @@ class PlatformSubstrate:
             else:
                 self._ncm = get_default_ncm()
         return self._ncm
+
+    @property
+    def frontier(self) -> Any:
+        if self._frontier is None:
+            from .frontier.engine import ChimeraFrontierEngine, get_default_frontier
+
+            if self.ephemeral:
+                self._frontier = ChimeraFrontierEngine()
+            else:
+                self._frontier = get_default_frontier()
+        return self._frontier
+
+    @property
+    def genesis(self):
+        with self._engine_lock:
+            if self._engines_closed:
+                raise RuntimeError("substrate_closed")
+            if self._genesis is None:
+                from .genesis.service import Genesis
+
+                root = self.mycelium.chimera_dir / "genesis"
+                host = self.daemon.http_addr[0]
+                discovery_port = None if host in ("127.0.0.1", "::1", "localhost") else lambda: self.daemon.http_addr[1]
+                self._genesis = Genesis(root, self.mycelium, lambda: self.hyperion,
+                                        discovery_port=discovery_port)
+            return self._genesis
+
+    def _genesis_request(self, method, path, body):
+        from .genesis import Rejected
+        try:
+            result = self.genesis.dispatch(method, path, body)
+            return (422 if result.get("ok") is False else 200), result
+        except Rejected as exc:
+            return exc.status, {"ok": False, "error": str(exc)}
+        except ImportError:
+            return 503, {"ok": False, "error": "install_chimera_tp_genesis_extra"}
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return 400, {"ok": False, "error": "invalid_genesis_message"}
 
     @property
     def mycelium(self) -> Any:
@@ -314,6 +374,126 @@ class PlatformSubstrate:
             else:
                 self._prometheus = get_prometheus_core()
         return self._prometheus
+
+    @property
+    def app_harness(self) -> Any:
+        inst = getattr(self, "_app_harness", None)
+        if inst is None:
+            from .app_harness import UniversalAppHarnessEngine
+
+            def _rep_sink(gid: str, desc: str, meta: dict[str, Any]) -> Any:
+                return self.kioxia_organ.gene_bank.record_fossil(
+                    genome_id=gid,
+                    genome={"kind": "app_harness_failure", **meta},
+                    fitness=0.0,
+                    outcome="failed",
+                    summary=desc,
+                    metrics=meta,
+                )
+
+            def _idx_sink(items: list[dict[str, Any]]) -> Any:
+                return self.kioxia_organ.neocortex.write_slab(items, slab_tag="app_harness")
+
+            inst = UniversalAppHarnessEngine(
+                Path(self.daemon.ops_dir) / "app_harness",
+                repeller_sink=_rep_sink,
+                kioxia_index_sink=_idx_sink,
+                mycelium_ref=self.mycelium,
+            )
+            self._app_harness = inst
+        return inst
+
+    @property
+    def chrono_memory(self) -> Any:
+        inst = getattr(self, "_chrono_memory", None)
+        if inst is None:
+            from ..omega_spine.mnemosyne_cortex import MnemosyneCortex, get_mnemosyne_cortex
+
+            if self.ephemeral:
+                cortex = MnemosyneCortex(db_path=Path(self.daemon.ops_dir) / "mnemosyne.sqlite", ephemeral=True)
+            else:
+                cortex = get_mnemosyne_cortex()
+            cg = cortex.chrono
+
+            def _k_idx(items: list[dict[str, Any]]) -> Any:
+                return self.kioxia_organ.neocortex.write_slab(items, slab_tag="chrono_memory")
+
+            def _k_rec(query: str, **kw: Any) -> dict[str, Any]:
+                return self.kioxia_organ.neocortex.recall(query, **kw)
+
+            cg.attach_sinks(kioxia_index_sink=_k_idx, kioxia_recall_sink=_k_rec, mycelium_ref=self.mycelium)
+            self._chrono_memory = cg
+            inst = cg
+        return inst
+
+    @property
+    def kernel_exorcist(self) -> Any:
+        inst = getattr(self, "_kernel_exorcist", None)
+        if inst is None:
+            from .kernel_exorcist import KernelExorcistEngine
+
+            inst = KernelExorcistEngine(
+                Path(self.daemon.ops_dir) / "kernel_exorcist",
+                mycelium_ref=self.mycelium,
+            )
+            self._kernel_exorcist = inst
+        return inst
+
+    @property
+    def apex_symbiont(self) -> Any:
+        inst = getattr(self, "_apex_symbiont", None)
+        if inst is None:
+            from .apex_symbiont import ApexSymbiontEngine
+
+            inst = ApexSymbiontEngine(
+                Path(self.daemon.ops_dir) / "apex_symbiont",
+                mycelium_ref=self.mycelium,
+                exorcist_ref=self.kernel_exorcist,
+                chrono_ref=self.chrono_memory,
+                genesis_ref=self.genesis,
+            )
+            self._apex_symbiont = inst
+        return inst
+
+    @property
+    def silicon_fabric(self) -> Any:
+        inst = getattr(self, "_silicon_fabric", None)
+        if inst is None:
+            from .nvdriver_fabric import SiliconNecromancyFabric
+
+            def _mint_repeller(gid: str, desc: str, meta: dict[str, Any]) -> Any:
+                return self.kioxia_organ.gene_bank.record_fossil(
+                    genome_id=gid,
+                    genome={"kind": "bar0_honeypot", **meta},
+                    fitness=0.0,
+                    outcome="failed",
+                    summary=desc,
+                    metrics=meta,
+                )
+
+            inst = SiliconNecromancyFabric(
+                Path(self.daemon.ops_dir) / "silicon_fabric",
+                repeller_sink=_mint_repeller,
+            )
+            self._silicon_fabric = inst
+        return inst
+
+    @property
+    def kioxia_organ(self) -> Any:
+        inst = getattr(self, "_kioxia_organ", None)
+        if inst is None:
+            from .kioxia_organ import KioxiaPhysicalOrgan, get_shared_kioxia_organ
+
+            if self.ephemeral:
+                inst = KioxiaPhysicalOrgan(
+                    organ_root=Path(self.daemon.ops_dir) / "kioxia_organ",
+                    ssd_share_path=Path(self.daemon.ops_dir) / "sovereign_ssd_share.key",
+                    require_usb_block=False,
+                )
+            else:
+                inst = get_shared_kioxia_organ()
+            self._kioxia_organ = inst
+        return inst
 
     @property
     def agent_bus(self) -> Any:
@@ -366,16 +546,46 @@ class PlatformSubstrate:
         return {"ok": True, "cartridge": name, "enabled": bool(enabled), "cartridges": dict(self._cartridge_enabled)}
 
     def _trim_memory_if_needed(self, ram_mb: float) -> None:
-        """Keep Linux glibc RSS strictly under Zero-Weight 80 MB budget after burst CONNECT tunnels / forks."""
+        """Keep Linux jemalloc/glibc RSS strictly under Law 7 (< 80 MiB) with auto-purge + safety molt."""
         self._trim_tick += 1
-        if ram_mb < 66.0 and (self._trim_tick % 30) != 0:
+        if ram_mb < 60.0 and (self._trim_tick % 30) != 0:
+            self._high_rss_streak = 0
             return
         try:
-            gc.collect()
-            if os.name != "nt":
-                ctypes.CDLL("libc.so.6").malloc_trim(0)
+            from .zygote_worker import purge_process_memory
+
+            res = purge_process_memory(aggressive=(ram_mb >= 68.0))
+            after_mb = float(res.get("after_mib") or ram_mb)
         except Exception:
-            pass
+            after_mb = ram_mb
+            try:
+                gc.collect()
+            except Exception:
+                pass
+
+        # Autonomous Self-Healing Molt: ONLY if RSS stays >= 76 MiB for 5 consecutive post-purge ticks
+        # under systemd (Restart=always cleanly recycles process to ~30 MiB with minimal interruption).
+        if not self.ephemeral and after_mb >= 76.0 and os.name == "posix" and os.environ.get("INVOCATION_ID"):
+            streak = int(getattr(self, "_high_rss_streak", 0)) + 1
+            self._high_rss_streak = streak
+            if streak >= 5:
+                self._high_rss_streak = 0
+                try:
+                    self.daemon.store.log_event(
+                        "WARN",
+                        "IMMORTAL_MOLT",
+                        f"Auto-molt triggered: RSS persisted at {after_mb:.1f} MiB after 5 aggressive purges",
+                    )
+                except Exception:
+                    pass
+                try:
+                    import signal as _sig
+
+                    os.kill(os.getpid(), _sig.SIGTERM)
+                except Exception:
+                    pass
+        else:
+            self._high_rss_streak = 0
 
     def _sample_frame(self) -> dict[str, Any]:
         zw = get_zero_weight_status()
@@ -458,6 +668,11 @@ class PlatformSubstrate:
         else:
             self.blackbox.record_once()
         self._seed_startup_evidence()
+        # Restore membership even when the dashboard is closed.
+        genesis_home = (Path(self.daemon.ops_dir) / "mycelium" if self.ephemeral else
+                        Path(os.environ.get("CHIMERA_HOME") or chimera_home_dir()).expanduser())
+        if (genesis_home / "genesis" / "authority.sqlite3").is_file():
+            self._genesis_request("GET", "/v1/genesis/status", {})
         self.write_beacons()
         return self
 
@@ -532,6 +747,8 @@ class PlatformSubstrate:
         self.hyper_desk.close()
         with self._engine_lock:
             self._engines_closed = True
+            if self._genesis is not None:
+                self._genesis.close()
             if self._cosmos is not None:
                 self._cosmos.close()
             if self._omega is not None:
@@ -725,6 +942,20 @@ class PlatformSubstrate:
                 "subsystems_count": 7,
                 "description": "CHIMERA-NCM (Waves 1-3): Pyramid-Context, Concept-Precog, 6B VSA-RVQ, PH-NCM Concept-Wire, Macro-NCM Swarm, Friston Adaptive-NCM & Out-of-Process Artillery (0 B boot RSS)",
             },
+            "frontier": {
+                "status": (
+                    ("active" if self._frontier is not None else "lazy_ready")
+                    if self._cartridge_enabled.get("frontier", True)
+                    else "disabled"
+                ),
+                "endpoint": f"{anchor}/v1/frontier/status",
+                "abi_endpoint": f"{anchor}/v1/frontier/abi",
+                "dispatch_endpoint": f"{anchor}/v1/frontier/dispatch",
+                "evaluate_endpoint": f"{anchor}/v1/frontier/evaluate",
+                "lazy_loaded": self._frontier is None,
+                "subsystems_count": 42,
+                "description": "CHIMERA-FRONTIER (Parts XXXII–XXXVII), with AXIOM-ZERO numerical, control, storage and protocol primitives, including the opt-in TRANSCENDENCE math engines and Functor-OS: Ozaki-II RNS, Blind RRNS, RNS-VSA, Combinatorial Wire, Coprime Cognition, KV-Compiler, E-Graph, Tropical Calculus, Pearl Do-Calculus, Koopman EDMD, 1-RTT IBLT, DDSketch, IVC Folding, CHIMERA-HIJACK (Dixon p-adic, GFNI/GF(2^64), Video Delta, RT-BVH, Prefill-Hijack, NTT/QMC) & CHIMERA-HYPERSTRUCTURES (Live GTX 1650 dp4a PTX, VCG Auction, Polar Codes, Wavelet Tree, Fugue CRDT, Fiedler Spectral Cut). Frontier loads on the first request.",
+            },
         }
         for cname, cinfo in cartridges.items():
             en = True if cname == "connect" else bool(self._cartridge_enabled.get(cname, True))
@@ -737,6 +968,8 @@ class PlatformSubstrate:
             "version": __version__,
             "package_version": __version__,
             "capability_version": "21.0.0",
+            "genesis": {"protocol": 29, "status": "/v1/genesis/status",
+                        "intent": "/v1/intent/submit", "loaded": self._genesis is not None},
             "cartridge_status_basis": "config_plus_live_evidence",
             "runtime_source_dir": str(Path(__file__).resolve().parents[2]).replace("\\", "/"),
             "node_name": self.daemon.config.node_name,
@@ -1097,9 +1330,18 @@ class PlatformSubstrate:
             self._pulse_cache_val = dict(out)
         return out
 
-    def handle_get(self, parsed: urllib.parse.ParseResult, headers: Any) -> tuple[int, dict[str, Any]] | None:
+    def handle_get(
+        self,
+        parsed: urllib.parse.ParseResult,
+        headers: Any,
+        *,
+        client_ip: str | None = None,
+    ) -> tuple[int, dict[str, Any]] | None:
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
+
+        if path.startswith("/v1/genesis/"):
+            return self._genesis_request("GET", path, {})
 
         if path in ("/.well-known/chimera.json", "/v1/discover", "/v1/capabilities"):
             return 200, self.capabilities()
@@ -1504,12 +1746,50 @@ class PlatformSubstrate:
                 return 200, pr.dispatch("spine_status")
             return 404, {"ok": False, "error": f"unknown_prometheus_route:{path}"}
 
+        # --- CHIMERA KIOXIA-64G PHYSICAL ORGAN GET routes (Protected by dashboard peer_guard + Sovereign Island check) ---
+        if path == "/v1/organ" or path.startswith("/v1/organ/"):
+            hdr_ci_o = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_o = _is_trusted_operator_host(hdr_ci_o.get("host") or "", client_ip=client_ip)
+            tok_o = hdr_ci_o.get("x-chimera-peer-auth") or hdr_ci_o.get("authorization")
+            if not is_local_o:
+                if self.mycelium.mode != "federated":
+                    return 403, {"ok": False, "error": f"sovereign_{self.mycelium.mode}_blocked"}
+                if tok_o and not self.mycelium.verify_peer_auth(tok_o, is_loopback=False):
+                    return 403, {"ok": False, "error": "organ_peer_auth_denied"}
+            org = self.kioxia_organ
+            if path in ("/v1/organ", "/v1/organ/status"):
+                return 200, org.status()
+            if path == "/v1/organ/blackbox/verify":
+                return 200, org.dispatch("blackbox_verify")
+            if path == "/v1/organ/gene-bank/best":
+                return 200, org.dispatch("gene_best_ancestor")
+            if path == "/v1/organ/cartridges":
+                return 200, {"ok": True, "cartridges": org.cartridges.list_cartridges()}
+            if path == "/v1/organ/holo/verify":
+                sid = (qs.get("snap_id") or [None])[0]
+                return 200, org.dispatch("holo_verify", snap_id=sid)
+            if path == "/v1/organ/holo/remote-shard":
+                sid = (qs.get("snap_id") or [""])[0]
+                sidx = int((qs.get("shard_idx") or ["2"])[0])
+                res_rs = org.dispatch("holo_fetch_shard", snap_id=sid, shard_idx=sidx)
+                return (200 if res_rs.get("ok") else 404), res_rs
+            if path == "/v1/organ/node-fingerprint":
+                return 200, org.dispatch("node_fingerprint")
+            if path == "/v1/organ/local-harvest":
+                lim_h = int((qs.get("max_items") or ["64"])[0])
+                return 200, org.dispatch("local_harvest", max_items=lim_h)
+            if path == "/v1/organ/seal/latest":
+                res_sl = org.dispatch("seal_latest")
+                return (200 if res_sl.get("ok") else 404), res_sl
+            if path == "/v1/organ/memory-immortal":
+                return 200, org.dispatch("memory_immortal")
+            return 404, {"ok": False, "error": f"unknown_organ_route:{path}"}
+
         # --- CHIMERA-MYCELIUM (3-Node Sovereign Mesh & Federation/Island Switch) GET routes ---
         if path == "/v1/topology" or path.startswith("/v1/topology/"):
             mm = self.mycelium
             hdr_ci = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
-            host_hdr = str(hdr_ci.get("host") or "").split(":", 1)[0].strip().lower()
-            is_local_host = host_hdr in ("127.0.0.1", "localhost", "::1", "")
+            is_local_host = _is_trusted_operator_host(hdr_ci.get("host") or "", client_ip=client_ip)
             tok = hdr_ci.get("x-chimera-peer-auth") or hdr_ci.get("authorization")
             if path == "/v1/topology/spore/download":
                 if not is_local_host and not mm.verify_peer_auth(tok, is_loopback=False):
@@ -1541,8 +1821,7 @@ class PlatformSubstrate:
             hy = self.hyperion
             mm = self.mycelium
             hdr_ci = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
-            host_hdr = str(hdr_ci.get("host") or "").split(":", 1)[0].strip().lower()
-            is_local_host = host_hdr in ("127.0.0.1", "localhost", "::1", "")
+            is_local_host = _is_trusted_operator_host(hdr_ci.get("host") or "", client_ip=client_ip)
             tok = hdr_ci.get("x-chimera-peer-auth") or hdr_ci.get("authorization")
             if path == "/v1/hyperion/immune/pack":
                 if not is_local_host and not mm.verify_peer_auth(tok, is_loopback=False):
@@ -1575,6 +1854,153 @@ class PlatformSubstrate:
                 return 200, hy.benchmark_all_six(repo_dir=rp)
             return 404, {"ok": False, "error": f"unknown_hyperion_route:{path}"}
 
+        # --- CHIMERA SILICON NECROMANCY & BAR0/PTX FABRIC GET routes ---
+        if path == "/v1/silicon" or path.startswith("/v1/silicon/"):
+            sf = self.silicon_fabric
+            mm = self.mycelium
+            hdr_ci_s = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_s = _is_trusted_operator_host(hdr_ci_s.get("host") or "", client_ip=client_ip)
+            tok_s = hdr_ci_s.get("x-chimera-peer-auth") or hdr_ci_s.get("authorization")
+            if path == "/v1/silicon/honeypot":
+                return 200, sf.dispatch(
+                    "honeypot",
+                    cmd=(qs.get("cmd") or ["nvidia-smi"])[0],
+                    caller=(qs.get("caller") or ["http_probe"])[0],
+                    mint_repeller=not is_local_s,
+                )
+            if not is_local_s and not mm.verify_peer_auth(tok_s, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path in ("/v1/silicon", "/v1/silicon/status"):
+                return 200, sf.status()
+            if path == "/v1/silicon/dna":
+                return 200, sf.dispatch("dna")
+            if path == "/v1/silicon/reflex":
+                return 200, sf.dispatch("reflex")
+            return 404, {"ok": False, "error": f"unknown_silicon_route:{path}"}
+
+        # --- CHIMERA UNIVERSAL APP-ORGAN HARNESS (CLI-Anything++) GET routes ---
+        if path == "/v1/harness" or path.startswith("/v1/harness/"):
+            ah = self.app_harness
+            mm = self.mycelium
+            hdr_ci_h = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_h = _is_trusted_operator_host(hdr_ci_h.get("host") or "", client_ip=client_ip)
+            tok_h = hdr_ci_h.get("x-chimera-peer-auth") or hdr_ci_h.get("authorization")
+            if not is_local_h and not mm.verify_peer_auth(tok_h, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path in ("/v1/harness", "/v1/harness/status"):
+                return 200, ah.status()
+            if path == "/v1/harness/discover":
+                idx_k = (qs.get("index_kioxia") or ["0"])[0].lower() in ("1", "true", "yes")
+                return 200, ah.discover_organs(index_kioxia=idx_k)
+            if path == "/v1/harness/macros":
+                return 200, ah.list_macros()
+            if path == "/v1/harness/history":
+                sid = (qs.get("session_id") or ["default"])[0]
+                return 200, ah.history(sid)
+            return 404, {"ok": False, "error": f"unknown_harness_route:{path}"}
+
+        # --- CHIMERA CHRONO-MNEMOSYNE (Mem0++ Zero-LLM Bi-Temporal Graph) GET routes ---
+        if path == "/v1/memory" or path.startswith("/v1/memory/"):
+            cg = self.chrono_memory
+            mm = self.mycelium
+            hdr_ci_m = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_m = _is_trusted_operator_host(hdr_ci_m.get("host") or "", client_ip=client_ip)
+            tok_m = hdr_ci_m.get("x-chimera-peer-auth") or hdr_ci_m.get("authorization")
+            if not is_local_m and not mm.verify_peer_auth(tok_m, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path in ("/v1/memory", "/v1/memory/status"):
+                return 200, cg.status()
+            if path == "/v1/memory/recall":
+                q_str = (qs.get("q") or qs.get("query") or [""])[0]
+                return 200, cg.recall(
+                    q_str,
+                    repo=(qs.get("repo") or [""])[0],
+                    scope_user=(qs.get("user") or [None])[0],
+                    scope_agent=(qs.get("agent") or [None])[0],
+                    scope_session=(qs.get("session") or [None])[0],
+                    as_of=(qs.get("as_of") or [None])[0],
+                    include_history=(qs.get("include_history") or ["0"])[0].lower() in ("1", "true", "yes"),
+                    top_k=int((qs.get("top_k") or ["8"])[0]),
+                )
+            if path == "/v1/memory/timeline":
+                ent = (qs.get("entity") or [""])[0]
+                res_tl = cg.timeline(ent, repo=(qs.get("repo") or [""])[0], scope_user=(qs.get("user") or [None])[0])
+                return (200 if res_tl.get("ok") else 400), res_tl
+            if path == "/v1/memory/shifts":
+                shs = cg.rule_shift_whisper(
+                    (qs.get("repo") or [""])[0],
+                    file_path=(qs.get("file_path") or [""])[0],
+                    symbol=(qs.get("symbol") or [""])[0],
+                    query_text=(qs.get("q") or [""])[0],
+                    window_hours=float((qs.get("window_hours") or ["168"])[0]),
+                    limit=int((qs.get("limit") or ["12"])[0]),
+                )
+                return 200, {"ok": True, "rule_shifts": shs, "count": len(shs)}
+            if path == "/v1/memory/spore":
+                since = float((qs.get("since_ts") or ["0"])[0])
+                return 200, cg.export_spore(since_ts=since)
+            return 404, {"ok": False, "error": f"unknown_memory_route:{path}"}
+
+        # --- CHIMERA KERNEL-EXORCIST (7-Pillar OS Rescue & Multi-Agent Governor) GET routes ---
+        if path == "/v1/exorcist" or path.startswith("/v1/exorcist/"):
+            ke = self.kernel_exorcist
+            mm = self.mycelium
+            hdr_ci_e = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_e = _is_trusted_operator_host(hdr_ci_e.get("host") or "", client_ip=client_ip)
+            tok_e = hdr_ci_e.get("x-chimera-peer-auth") or hdr_ci_e.get("authorization")
+            if not is_local_e and not mm.verify_peer_auth(tok_e, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path in ("/v1/exorcist", "/v1/exorcist/status"):
+                return 200, ke.status()
+            if path == "/v1/exorcist/handles":
+                thr = int((qs.get("threshold") or ["3000"])[0])
+                return 200, ke.audit_handles(handle_threshold=thr)
+            if path == "/v1/exorcist/win32":
+                return 200, ke.win32_native_snapshot()
+            if path == "/v1/exorcist/hdd-hotspots":
+                dr = (qs.get("root") or [""])[0] or None
+                return 200, ke.scan_hdd_hotspots(dev_root=dr)
+            if path == "/v1/exorcist/admission":
+                return 200, {"ok": True, **ke.admission.status()}
+            return 404, {"ok": False, "error": f"unknown_exorcist_route:{path}"}
+
+        # --- CHIMERA APEX-SYMBIONT (6-Pillar Immune / Shadow-Twin / Phoenix / Organ / Thermal / Hive Broker) GET routes ---
+        if path == "/v1/apex" or path.startswith("/v1/apex/"):
+            apx = self.apex_symbiont
+            mm = self.mycelium
+            hdr_ci_a = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_a = _is_trusted_operator_host(hdr_ci_a.get("host") or "", client_ip=client_ip)
+            tok_a = hdr_ci_a.get("x-chimera-peer-auth") or hdr_ci_a.get("authorization")
+            if not is_local_a and not mm.verify_peer_auth(tok_a, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path in ("/v1/apex", "/v1/apex/status"):
+                return 200, apx.status()
+            if path == "/v1/apex/ttl":
+                return 200, apx.immune.record_and_predict_ttl()
+            if path == "/v1/apex/autopsy":
+                pid_q = int((qs.get("pid") or [str(os.getpid())])[0])
+                smp_q = float((qs.get("sample_s") or ["0"])[0])
+                return 200, apx.immune.autopsy_pid(pid_q, sample_s=smp_q)
+            if path == "/v1/apex/watch-vaccine":
+                r_q = (qs.get("root") or [""])[0]
+                return 200, apx.immune.scan_watch_storm_repos(roots=[r_q] if r_q else None, apply=False)
+            if path == "/v1/apex/shadow/status":
+                return 200, {"ok": True, **apx.shadow.status()}
+            if path == "/v1/apex/phoenix/capsules":
+                return 200, {"ok": True, "capsules": apx.phoenix.list_capsules()}
+            if path == "/v1/apex/organs":
+                return 200, {"ok": True, "organs": apx.organs.list_organs()}
+            if path == "/v1/apex/thermal/heat-map":
+                r_q = (qs.get("root") or [""])[0]
+                return 200, apx.thermal.scan_io_heat_map(roots=[r_q] if r_q else None)
+            if path == "/v1/apex/radar":
+                return 200, apx.broker.radar_status()
+            if path == "/v1/apex/antibodies":
+                q_a = (qs.get("q") or [""])[0]
+                lim_a = int((qs.get("limit") or ["12"])[0])
+                return 200, apx.broker.recall_pain_antibodies(query=q_a, limit=lim_a)
+            return 404, {"ok": False, "error": f"unknown_apex_route:{path}"}
+
         # --- CHIMERA-NCM (Next-Concept Modeling Waves 1-3, 0 B boot RSS) GET routes ---
         if path == "/v1/ncm" or path.startswith("/v1/ncm/"):
             if not self._cartridge_enabled.get("ncm", True):
@@ -1597,6 +2023,19 @@ class PlatformSubstrate:
             if path == "/v1/ncm/artillery":
                 return 200, nc.dispatch("artillery_status")
             return 404, {"ok": False, "error": f"unknown_ncm_route:{path}"}
+
+        # --- CHIMERA-FRONTIER (Parts XXXII + XXXIII, 0 B boot RSS) GET routes ---
+        if path == "/v1/frontier" or path.startswith("/v1/frontier/"):
+            if not self._cartridge_enabled.get("frontier", True):
+                return 503, {"error": "cartridge_disabled:frontier"}
+            fr = self.frontier
+            if path in ("/v1/frontier", "/v1/frontier/status"):
+                return 200, fr.status()
+            if path == "/v1/frontier/abi":
+                return 200, fr.open_abi_manifest(anchor_url=self.anchor_url)
+            if path == "/v1/frontier/evaluate":
+                return 200, fr.run_full_before_after_evaluation()
+            return 404, {"ok": False, "error": f"unknown_frontier_route:{path}"}
 
         # --- v20 CHIMERA-COSMOS GET routes ---
         if path == "/v1/cosmos/status":
@@ -1685,6 +2124,9 @@ class PlatformSubstrate:
                 return 400, {"error": "json_object_required"}
         except Exception:
             return 400, {"error": "invalid_json"}
+
+        if path.startswith("/v1/genesis/") or path == "/v1/intent/submit":
+            return self._genesis_request("POST", path, body)
 
         if sys.platform.startswith("linux") and path.startswith("/v1/agent/"):
             # A forwarded loopback request has the daemon's privileges, not a guest
@@ -2801,6 +3243,377 @@ class PlatformSubstrate:
             if path == "/v1/noosphere/subconscious":
                 res_s = noo.dispatch("subconscious", **body)
                 return (200 if res_s.get("ok") else 400), res_s
+
+        # --- CHIMERA UNIVERSAL APP-ORGAN HARNESS (CLI-Anything++) POST routes ---
+        if path.startswith("/v1/harness/"):
+            ah = self.app_harness
+            mm = self.mycelium
+            is_lb = client_ip in ("127.0.0.1", "::1", "localhost")
+            hdr_ci_h = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            tok_h = hdr_ci_h.get("x-chimera-peer-auth") or hdr_ci_h.get("authorization")
+            if path == "/v1/harness/remote-exec":
+                if not is_lb and not mm.verify_peer_auth(tok_h, is_loopback=False):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                res_ah = ah.remote_exec(
+                    str(body.get("organ") or ""),
+                    str(body.get("action") or body.get("organ_action") or ""),
+                    dict(body.get("params") or {}),
+                )
+                return (200 if res_ah.get("ok") else 400), res_ah
+            if not is_lb:
+                return 403, {"ok": False, "error": "loopback_only"}
+            if path == "/v1/harness/exec":
+                res_ah = ah.execute(
+                    str(body.get("organ") or ""),
+                    str(body.get("action") or body.get("organ_action") or ""),
+                    dict(body.get("params") or {}),
+                    session_id=str(body.get("session_id") or "default"),
+                    allow_remote=bool(body.get("allow_remote", True)),
+                )
+            elif path == "/v1/harness/undo":
+                res_ah = ah.undo(str(body.get("session_id") or "default"))
+            elif path == "/v1/harness/redo":
+                res_ah = ah.redo(str(body.get("session_id") or "default"))
+            elif path == "/v1/harness/race":
+                res_ah = ah.dry_run_race(
+                    str(body.get("organ") or ""),
+                    Path(str(body.get("path") or "")),
+                    list(body.get("candidates") or []),
+                    commit_winner=bool(body.get("commit_winner", True)),
+                    session_id=str(body.get("session_id") or "default"),
+                )
+            elif path == "/v1/harness/assimilate":
+                res_ah = ah.assimilate_diff(
+                    str(body.get("name") or "macro"),
+                    Path(str(body.get("before_path") or "")),
+                    Path(str(body.get("after_path") or "")),
+                )
+            elif path == "/v1/harness/replay":
+                res_ah = ah.replay_macro(
+                    str(body.get("name") or ""),
+                    list(body.get("target_paths") or []),
+                    session_id=str(body.get("session_id") or "default"),
+                )
+            elif path == "/v1/harness/discover":
+                res_ah = ah.discover_organs(index_kioxia=bool(body.get("index_kioxia", True)))
+            else:
+                return 404, {"ok": False, "error": f"unknown_harness_route:{path}"}
+            try:
+                self.daemon.record_flow(
+                    "compute",
+                    mm.node_name,
+                    f"organ-{body.get('organ') or 'harness'}",
+                    f"HARNESS_{path.rsplit('/', 1)[-1].upper()}",
+                    detail=str(res_ah.get("winner") or res_ah.get("executed_on_peer") or res_ah.get("error") or "ok")[:72],
+                    ok=bool(res_ah.get("ok")),
+                )
+            except Exception:
+                pass
+            return (200 if res_ah.get("ok") else 400), res_ah
+
+        # --- CHIMERA CHRONO-MNEMOSYNE (Mem0++ Zero-LLM Bi-Temporal Graph) POST routes ---
+        if path.startswith("/v1/memory/"):
+            cg = self.chrono_memory
+            mm = self.mycelium
+            is_lb = client_ip in ("127.0.0.1", "::1", "localhost")
+            hdr_ci_m = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            tok_m = hdr_ci_m.get("x-chimera-peer-auth") or hdr_ci_m.get("authorization")
+            if path == "/v1/memory/sync-spore":
+                if not is_lb and not mm.verify_peer_auth(tok_m, is_loopback=False):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                in_spore = body.get("spore") if isinstance(body.get("spore"), dict) else body
+                ing = cg.ingest_spore(in_spore)
+                if not ing.get("ok"):
+                    return 400, ing
+                since_v = float(body.get("since_ts") or 0.0)
+                return 200, {
+                    "ok": True,
+                    "ingested": ing,
+                    "reciprocal_spore": cg.export_spore(since_ts=since_v),
+                }
+            if not is_lb:
+                return 403, {"ok": False, "error": "loopback_only"}
+            if path == "/v1/memory/remember":
+                res_m = cg.remember(
+                    str(body.get("content") or ""),
+                    repo=str(body.get("repo") or "global"),
+                    tier=body.get("tier"),
+                    rationale=str(body.get("rationale") or ""),
+                    file_path=str(body.get("file_path") or ""),
+                    symbol=str(body.get("symbol") or ""),
+                    source=str(body.get("source") or "http"),
+                    scope_user=str(body.get("scope_user") or body.get("user_id") or "owner"),
+                    scope_agent=str(body.get("scope_agent") or body.get("agent_id") or "agent"),
+                    scope_session=str(body.get("scope_session") or body.get("session_id") or ""),
+                    fact_kind=str(body.get("fact_kind") or ""),
+                    polarity=str(body.get("polarity") or ""),
+                    subject=str(body.get("subject") or ""),
+                    predicate=str(body.get("predicate") or ""),
+                    obj=str(body.get("object") or body.get("obj") or ""),
+                    edges=list(body.get("edges") or []) if isinstance(body.get("edges"), list) else None,
+                    tags=list(body.get("tags") or []) if isinstance(body.get("tags"), list) else None,
+                    pinned=body.get("pinned"),
+                    supersedes_id=body.get("supersedes_id"),
+                    valid_from=body.get("valid_from"),
+                    auto_supersede=bool(body.get("auto_supersede", True)),
+                    index_kioxia=bool(body.get("index_kioxia", True)),
+                )
+            elif path == "/v1/memory/recall":
+                res_m = cg.recall(
+                    str(body.get("query") or body.get("q") or ""),
+                    repo=str(body.get("repo") or ""),
+                    scope_user=body.get("scope_user") or body.get("user_id"),
+                    scope_agent=body.get("scope_agent") or body.get("agent_id"),
+                    scope_session=body.get("scope_session") or body.get("session_id"),
+                    fact_kind=body.get("fact_kind"),
+                    as_of=body.get("as_of"),
+                    include_history=bool(body.get("include_history", False)),
+                    top_k=int(body.get("top_k") or 8),
+                )
+            elif path == "/v1/memory/supersede":
+                res_m = cg.supersede(
+                    str(body.get("old_memory_id") or ""),
+                    str(body.get("new_content") or body.get("content") or ""),
+                    repo=str(body.get("repo") or "global"),
+                    rationale=str(body.get("rationale") or ""),
+                    scope_user=str(body.get("scope_user") or body.get("user_id") or "owner"),
+                    scope_agent=str(body.get("scope_agent") or body.get("agent_id") or "agent"),
+                )
+            elif path == "/v1/memory/sync":
+                res_m = cg.sync_with_mesh(
+                    since_ts=float(body.get("since_ts") or 0.0),
+                    timeout_s=float(body.get("timeout_s") or 10.0),
+                )
+            else:
+                return 404, {"ok": False, "error": f"unknown_memory_route:{path}"}
+            try:
+                self.daemon.record_flow(
+                    "sync" if path == "/v1/memory/sync" else "compute",
+                    mm.node_name,
+                    "chrono-memory",
+                    f"MEMORY_{path.rsplit('/', 1)[-1].upper()}",
+                    detail=str(res_m.get("memory_id") or len(res_m.get("hits") or []) or res_m.get("error") or "ok")[:72],
+                    ok=bool(res_m.get("ok")),
+                )
+            except Exception:
+                pass
+            return (200 if res_m.get("ok") else 400), res_m
+
+        # --- CHIMERA KERNEL-EXORCIST (7-Pillar OS Rescue & Multi-Agent Governor) POST routes ---
+        if path.startswith("/v1/exorcist/"):
+            ke = self.kernel_exorcist
+            mm = self.mycelium
+            is_lb = client_ip in ("127.0.0.1", "::1", "localhost")
+            hdr_ci_e = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            tok_e = hdr_ci_e.get("x-chimera-peer-auth") or hdr_ci_e.get("authorization")
+            if path == "/v1/exorcist/exile-run":
+                if not is_lb and not mm.verify_peer_auth(tok_e, is_loopback=False):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                res_ex = ke.execute_exiled_local(
+                    str(body.get("command") or ""),
+                    cwd=str(body.get("cwd") or ""),
+                    timeout_s=float(body.get("timeout_s") or 60.0),
+                )
+                return (200 if res_ex.get("ok") else 400), res_ex
+            if not is_lb:
+                return 403, {"ok": False, "error": "loopback_only"}
+            if path == "/v1/exorcist/enforce":
+                res_e = ke.enforce_all(
+                    dry_run=bool(body.get("dry_run", False)),
+                    trim_hydra=bool(body.get("trim_hydra", True)),
+                )
+            elif path == "/v1/exorcist/release":
+                res_e = ke.release_apartheid()
+            elif path == "/v1/exorcist/cryo":
+                res_e = ke.hydra_cryo_sweep(
+                    min_ws_mb=float(body.get("min_ws_mb") or 35.0),
+                    max_targets=int(body.get("max_targets") or 64),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+            elif path == "/v1/exorcist/onedrive-dam":
+                res_e = ke.engage_onedrive_dam(
+                    trim_ws=bool(body.get("trim_ws", True)),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+            elif path == "/v1/exorcist/hdd-bypass":
+                res_e = ke.bypass_dir_to_flash(
+                    str(body.get("path") or ""),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+            elif path == "/v1/exorcist/hdd-rollback":
+                res_e = ke.rollback_junction(str(body.get("path") or ""))
+            elif path == "/v1/exorcist/patch-vite":
+                res_e = ke.patch_vite_watch_ignored(
+                    str(body.get("project_dir") or body.get("path") or ""),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+            elif path == "/v1/exorcist/admit":
+                exile_ok = getattr(mm, "mode", "island") == "federated" and bool(mm.list_peers())
+                res_e = ke.admission.admit(
+                    str(body.get("command") or ""),
+                    agent_id=str(body.get("agent_id") or "agent"),
+                    conversation_id=str(body.get("conversation_id") or ""),
+                    ttl_s=body.get("ttl_s"),
+                    exile_available=exile_ok,
+                )
+            elif path == "/v1/exorcist/release-lease":
+                res_e = ke.admission.release(str(body.get("lease_id") or ""))
+            elif path == "/v1/exorcist/exile":
+                res_e = ke.exile_run_remote(
+                    str(body.get("command") or ""),
+                    cwd=str(body.get("cwd") or ""),
+                    timeout_s=float(body.get("timeout_s") or 45.0),
+                )
+            else:
+                return 404, {"ok": False, "error": f"unknown_exorcist_route:{path}"}
+            try:
+                self.daemon.record_flow(
+                    "compute",
+                    mm.node_name,
+                    "kernel-exorcist",
+                    f"EXORCIST_{path.rsplit('/', 1)[-1].upper()}",
+                    detail=str(res_e.get("exiled_to_peer") or res_e.get("reclaimed_mb") or res_e.get("action") or "ok")[:72],
+                    ok=bool(res_e.get("ok")),
+                )
+            except Exception:
+                pass
+            return (200 if res_e.get("ok") else 400), res_e
+
+        # --- CHIMERA APEX-SYMBIONT (6-Pillar Autonomous Evolution Engine) POST routes ---
+        if path.startswith("/v1/apex/"):
+            apx = self.apex_symbiont
+            mm = self.mycelium
+            is_lb = client_ip in ("127.0.0.1", "::1", "localhost")
+            hdr_ci_a = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            tok_a = hdr_ci_a.get("x-chimera-peer-auth") or hdr_ci_a.get("authorization")
+            peer_allowed_paths = (
+                "/v1/apex/shadow/sync-and-verify",
+                "/v1/apex/shadow/race",
+                "/v1/apex/phoenix/receive",
+                "/v1/apex/antibodies/publish",
+            )
+            if path in peer_allowed_paths:
+                if not is_lb and not mm.verify_peer_auth(tok_a, is_loopback=False):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            elif not is_lb:
+                return 403, {"ok": False, "error": "loopback_only"}
+
+            if path == "/v1/apex/autopsy":
+                res_a = apx.immune.autopsy_pid(
+                    int(body.get("pid") or os.getpid()),
+                    sample_s=float(body.get("sample_s") or 0.0),
+                    emit_antibody=bool(body.get("emit_antibody", False)),
+                )
+            elif path == "/v1/apex/watch-vaccine":
+                res_a = apx.immune.scan_watch_storm_repos(
+                    roots=body.get("roots"),
+                    file_threshold=int(body.get("file_threshold") or 1000),
+                    apply=bool(body.get("apply", False)),
+                )
+            elif path == "/v1/apex/shadow/sync-and-verify":
+                res_a = apx.shadow.sync_and_verify(
+                    str(body.get("repo") or "default"),
+                    dict(body.get("files") or {}),
+                    str(body.get("command") or ""),
+                    prefer_remote=bool(body.get("prefer_remote", is_lb)),
+                    timeout_s=float(body.get("timeout_s") or 45.0),
+                )
+            elif path == "/v1/apex/shadow/race":
+                res_a = apx.shadow.multiverse_race(
+                    str(body.get("repo") or "default"),
+                    dict(body.get("base_files") or {}),
+                    list(body.get("candidates") or []),
+                    str(body.get("verify_cmd") or ""),
+                    max_workers=int(body.get("max_workers") or 3),
+                    timeout_s=float(body.get("timeout_s") or 30.0),
+                    prefer_remote=bool(body.get("prefer_remote", False)),
+                )
+            elif path == "/v1/apex/phoenix/capture":
+                res_a = apx.phoenix.capture_cryo_capsule(str(body.get("name") or "latest"))
+            elif path == "/v1/apex/phoenix/resurrect":
+                res_a = apx.phoenix.resurrect_capsule(
+                    str(body.get("name") or "latest"),
+                    dry_run=bool(body.get("dry_run", True)),
+                )
+            elif path == "/v1/apex/phoenix/boot-hook":
+                res_a = apx.phoenix.generate_boot_hook(str(body.get("name") or "latest"))
+            elif path == "/v1/apex/phoenix/teleport":
+                res_a = apx.phoenix.teleport_capsule(
+                    str(body.get("name") or "latest"),
+                    peer_name=str(body.get("peer_name") or ""),
+                )
+            elif path == "/v1/apex/phoenix/receive":
+                res_a = apx.phoenix.receive_teleported_capsule(dict(body.get("capsule") or {}))
+            elif path == "/v1/apex/organs/record":
+                res_a = apx.organs.record_trajectory(
+                    str(body.get("session_id") or "default"),
+                    list(body.get("steps") or []),
+                    label=str(body.get("label") or ""),
+                )
+            elif path == "/v1/apex/organs/crystallize":
+                res_a = apx.organs.crystallize(min_occurrences=int(body.get("min_occurrences") or 2))
+            elif path == "/v1/apex/organs/execute":
+                res_a = apx.organs.execute_organ(
+                    str(body.get("organ_id") or ""),
+                    params=body.get("params"),
+                    dry_run=bool(body.get("dry_run", True)),
+                )
+            elif path == "/v1/apex/thermal/hardlink":
+                res_a = apx.thermal.hardlink_dedup(
+                    str(body.get("src") or ""),
+                    str(body.get("dst") or ""),
+                    min_bytes=int(body.get("min_bytes") or 4096),
+                    max_files=int(body.get("max_files") or 25000),
+                    time_budget_s=float(body.get("time_budget_s") or 15.0),
+                    dry_run=bool(body.get("dry_run", True)),
+                )
+            elif path == "/v1/apex/radar/claim":
+                res_a = apx.broker.claim_zone(
+                    str(body.get("agent_id") or ""),
+                    repo=str(body.get("repo") or ""),
+                    paths=body.get("paths"),
+                    ports=body.get("ports"),
+                    pids=body.get("pids"),
+                    ttl_s=float(body.get("ttl_s") or 600.0),
+                )
+            elif path == "/v1/apex/radar/release":
+                res_a = apx.broker.release_zone(str(body.get("agent_id") or ""))
+            elif path == "/v1/apex/radar/check":
+                res_a = apx.broker.check_conflict(
+                    str(body.get("agent_id") or ""),
+                    repo=str(body.get("repo") or ""),
+                    paths=body.get("paths"),
+                    ports=body.get("ports"),
+                    pids=body.get("pids"),
+                )
+            elif path == "/v1/apex/antibodies/publish":
+                res_a = apx.broker.publish_pain_antibody(
+                    str(body.get("symptom") or ""),
+                    str(body.get("cause") or ""),
+                    str(body.get("fix") or ""),
+                    scope=str(body.get("scope") or "global"),
+                    agent_id=str(body.get("agent_id") or "agent"),
+                )
+            elif path == "/v1/apex/broker/route":
+                res_a = apx.broker.route_hardware_job(
+                    str(body.get("task_kind") or "generic"),
+                    requires_os=str(body.get("requires_os") or ""),
+                    requires_tool=str(body.get("requires_tool") or ""),
+                )
+            else:
+                return 404, {"ok": False, "error": f"unknown_apex_route:{path}"}
+            try:
+                self.daemon.record_flow(
+                    "compute",
+                    mm.node_name,
+                    "apex-symbiont",
+                    f"APEX_{path.rsplit('/', 1)[-1].upper()}",
+                    detail=str(res_a.get("selected_node") or res_a.get("diagnosis") or res_a.get("offloaded_to_peer") or "ok")[:72],
+                    ok=bool(res_a.get("ok")),
+                )
+            except Exception:
+                pass
+            return (200 if res_a.get("ok") else 400), res_a
             if path == "/v1/noosphere/workspace":
                 if isinstance(body.get("items"), list):
                     res_w = noo.dispatch("merge_workspace", items=body["items"])
@@ -2873,6 +3686,50 @@ class PlatformSubstrate:
                 return 404, {"ok": False, "error": f"unknown_mnemosyne_route:{path}"}
             return (200 if res_m.get("ok") else 400), res_m
 
+        # --- CHIMERA KIOXIA-64G PHYSICAL ORGAN POST routes (dashboard peer_guard + Sovereign Island + 423 Freeze) ---
+        if path.startswith("/v1/organ/"):
+            hdr_ci_o = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_o = str(client_ip or "").strip() in ("127.0.0.1", "::1", "localhost", "")
+            tok_o = hdr_ci_o.get("x-chimera-peer-auth") or hdr_ci_o.get("authorization")
+            if not is_local_o:
+                if self.mycelium.mode != "federated":
+                    return 403, {"ok": False, "error": f"sovereign_{self.mycelium.mode}_blocked"}
+                if tok_o and not self.mycelium.verify_peer_auth(tok_o, is_loopback=False):
+                    return 403, {"ok": False, "error": "organ_peer_auth_denied"}
+            org = self.kioxia_organ
+            if path == "/v1/organ/dispatch":
+                act_o = str(body.get("action") or "status").strip().lower()
+                res_o = org.dispatch(act_o, **{k: v for k, v in body.items() if k != "action"})
+                code_o = 200 if res_o.get("ok") else int(res_o.get("status") or 400)
+                return code_o, res_o
+            organ_route_map = {
+                "/v1/organ/sovereign/unlock": "sovereign_unlock",
+                "/v1/organ/sovereign/lock": "sovereign_lock",
+                "/v1/organ/sovereign/init": "sovereign_init",
+                "/v1/organ/neocortex/flush": "neocortex_flush",
+                "/v1/organ/neocortex/recall": "neocortex_recall",
+                "/v1/organ/cartridge/build": "cartridge_build",
+                "/v1/organ/cartridge/query": "cartridge_query",
+                "/v1/organ/gene-bank/record": "gene_record",
+                "/v1/organ/gene-bank/repeller": "gene_repeller_check",
+                "/v1/organ/blackbox/append": "blackbox_append",
+                "/v1/organ/consolidate": "consolidate",
+                "/v1/organ/holo/verify": "holo_verify",
+                "/v1/organ/holo/receive-shard": "holo_receive_shard",
+                "/v1/organ/pain-check": "pain_check",
+                "/v1/organ/seal/sign": "seal_sign",
+                "/v1/organ/seal/verify": "seal_verify",
+                "/v1/organ/trinity/drift-audit": "trinity_drift_audit",
+                "/v1/organ/trinity/harvest": "trinity_harvest",
+                "/v1/organ/memory-purge": "memory_purge",
+            }
+            mapped_act = organ_route_map.get(path)
+            if mapped_act:
+                res_o = org.dispatch(mapped_act, **body)
+                code_o = 200 if res_o.get("ok") else int(res_o.get("status") or 400)
+                return code_o, res_o
+            return 404, {"ok": False, "error": f"unknown_organ_route:{path}"}
+
         # --- CHIMERA-PROMETHEUS POST routes ---
         if path.startswith("/v1/prometheus/"):
             pr = self.prometheus
@@ -2930,6 +3787,18 @@ class PlatformSubstrate:
                     return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
                 res_m = mm.apply_teleport_capsule(body.get("capsule") if isinstance(body.get("capsule"), dict) else body)
                 return (200 if res_m.get("ok") else int(res_m.get("status") or 403)), res_m
+            if path == "/v1/topology/wake":
+                if not mm.verify_peer_auth(tok, is_loopback=is_lb):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                res_m = mm.wake_peer(
+                    name=str(body.get("name") or body.get("peer") or ""),
+                    mac=str(body.get("mac") or ""),
+                    lan_ip=str(body.get("lan_ip") or ""),
+                    broadcast_ip=str(body.get("broadcast_ip") or ""),
+                    port=int(body.get("port") or 9),
+                    relay_via_hub=bool(body.get("relay_via_hub", is_lb)),
+                )
+                return (200 if res_m.get("ok") else 400), res_m
             # Local operator control mutations are STRICTLY loopback-only!
             if not is_lb:
                 return 403, {"ok": False, "error": "loopback_only"}
@@ -2942,6 +3811,8 @@ class PlatformSubstrate:
                 "/v1/topology/teleport/sync": "teleport_sync",
                 "/v1/topology/spore/pull": "spore_pull",
                 "/v1/topology/cold-vault/snapshot": "cold_vault",
+                "/v1/topology/elastic-forge": "elastic_forge",
+                "/v1/topology/elastic-sleep": "elastic_sleep",
             }
             if path == "/v1/topology/dispatch":
                 act_m = str(body.get("action") or "status").strip().lower()
@@ -3040,6 +3911,48 @@ class PlatformSubstrate:
                 pass
             return (200 if res_h.get("ok") else int(res_h.get("status") or 400)), res_h
 
+        # --- CHIMERA SILICON NECROMANCY POST routes ---
+        if path.startswith("/v1/silicon/"):
+            sf = self.silicon_fabric
+            mm = self.mycelium
+            is_lb = client_ip in ("127.0.0.1", "::1", "localhost")
+            hdr_ci_s = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            tok_s = hdr_ci_s.get("x-chimera-peer-auth") or hdr_ci_s.get("authorization")
+            if path == "/v1/silicon/honeypot":
+                if not is_lb and not mm.verify_peer_auth(tok_s, is_loopback=False):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                res_s = sf.dispatch("honeypot", **body)
+                return 200, res_s
+            if not is_lb:
+                return 403, {"ok": False, "error": "loopback_only"}
+            silicon_map = {
+                "/v1/silicon/evolve": "evolve",
+                "/v1/silicon/exocortex/stash": "stash",
+                "/v1/silicon/exocortex/restore": "restore",
+                "/v1/silicon/exocortex/evacuate": "evacuate",
+                "/v1/silicon/reflex": "reflex",
+            }
+            if path == "/v1/silicon/dispatch":
+                act_s = str(body.get("action") or "status").strip().lower()
+                res_s = sf.dispatch(act_s, **{k: v for k, v in body.items() if k != "action"})
+            elif path in silicon_map:
+                act_s = silicon_map[path]
+                res_s = sf.dispatch(act_s, **body)
+            else:
+                return 404, {"ok": False, "error": f"unknown_silicon_route:{path}"}
+            try:
+                self.daemon.record_flow(
+                    "compute",
+                    mm.node_name,
+                    "silicon-fabric",
+                    f"SILICON_{act_s.upper()}",
+                    detail=str(res_s.get("state") or res_s.get("slab_id") or f"0diff={res_s.get('total_0_diff_kernels', '')}")[:72],
+                    ok=bool(res_s.get("ok")),
+                )
+            except Exception:
+                pass
+            return (200 if res_s.get("ok") else 400), res_s
+
         # --- CHIMERA-NCM POST routes ---
         if path.startswith("/v1/ncm/"):
             if not self._cartridge_enabled.get("ncm", True):
@@ -3063,6 +3976,26 @@ class PlatformSubstrate:
             else:
                 return 404, {"ok": False, "error": f"unknown_ncm_route:{path}"}
             return (200 if res_n.get("ok") else 400), res_n
+
+        # --- CHIMERA-FRONTIER POST routes ---
+        if path.startswith("/v1/frontier/"):
+            if not self._cartridge_enabled.get("frontier", True):
+                return 503, {"error": "cartridge_disabled:frontier"}
+            fr = self.frontier
+            fr_map = {
+                "/v1/frontier/evaluate": "evaluate_all",
+                "/v1/frontier/ozaki-solve": "ozaki_solve",
+                "/v1/frontier/egraph": "egraph_ab",
+                "/v1/frontier/tropical": "tropical_ab",
+            }
+            if path == "/v1/frontier/dispatch":
+                act_f = str(body.get("action") or "status").strip().lower()
+                res_f = fr.dispatch(act_f, **{k: v for k, v in body.items() if k != "action"})
+            elif path in fr_map:
+                res_f = fr.dispatch(fr_map[path], **body)
+            else:
+                return 404, {"ok": False, "error": f"unknown_frontier_route:{path}"}
+            return (200 if res_f.get("ok") else 400), res_f
 
         # --- v20 CHIMERA-COSMOS POST routes ---
         if path.startswith("/v1/cosmos/"):

@@ -262,11 +262,14 @@ class OpsConfig:
     phantom_http_port: int = 9789
     phantom_tquota_port: int = 12550
     phantom_egress_port: int = 9791
+    agy_hub_port: int = 18318
+    phantom_agy_hub_port: int = 18328
     phantom_reverse_tquota_port: int = 12551
     phantom_reverse_http_port: int = 9790
     phantom_reverse_egress_port: int = 9792
-    phantom_allowed_ports: list[int] = field(default_factory=lambda: [22, 8787, 9780, 9781, 12500, 12504])
-    phantom_reverse_allowed_ports: list[int] = field(default_factory=lambda: [9780, 9781, 12500, 12504])
+    phantom_reverse_agy_hub_port: int = 0
+    phantom_allowed_ports: list[int] = field(default_factory=lambda: [22, 8787, 9780, 9781, 12500, 12504, 18318])
+    phantom_reverse_allowed_ports: list[int] = field(default_factory=lambda: [9780, 9781, 12500, 12504, 18318])
     # None preserves the existing local proxy behavior. An empty mapping exports discovery only.
     phantom_peer_egress_origins: dict[str, str] | None = None
     peer_egress_proxy_url: str = ""

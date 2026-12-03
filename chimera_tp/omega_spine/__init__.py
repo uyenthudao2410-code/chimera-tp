@@ -126,3 +126,21 @@ try:
             __all__.append(_name)
 except Exception:
     pass
+
+try:
+    from . import quota_shield as _quota_shield
+
+    for _name in (
+        "QuotaShieldEngine",
+        "get_quota_shield",
+        "detect_shell_chain",
+        "detect_reverse_oauth_violation",
+        "check_network_timezone_alignment",
+        "classify_tool_weight",
+        "is_clean_single_readonly_command",
+    ):
+        if hasattr(_quota_shield, _name):
+            globals()[_name] = getattr(_quota_shield, _name)
+            __all__.append(_name)
+except Exception:
+    pass

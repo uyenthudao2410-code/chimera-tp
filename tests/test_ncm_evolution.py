@@ -461,3 +461,16 @@ def test_end_to_end_substrate_http_xray_batch_and_client(tmp_path: Path) -> None
     c_wire = cli.ncm_dispatch("wire_simulate", payload_text="chimera concept wire", loss_rate=0.35)
     assert c_wire["ok"] is True
     assert c_wire["l0_ready"] is True
+
+
+def test_lazy_property_reentrancy_no_deadlock() -> None:
+    """Accessing dependent lazy properties (precog before pyramid, wire before rvq) must never deadlock."""
+    from chimera_tp.platform.ncm.engine import ChimeraNcmEngine
+
+    eng_precog_first = ChimeraNcmEngine(repo_root=REPO_ROOT)
+    assert eng_precog_first.precog is not None
+    assert eng_precog_first.pyramid is not None
+
+    eng_wire_first = ChimeraNcmEngine(repo_root=REPO_ROOT)
+    assert eng_wire_first.wire is not None
+    assert eng_wire_first.rvq is not None

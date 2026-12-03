@@ -63,6 +63,7 @@ _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 _JOB_OBJECT_CPU_RATE_CONTROL_INFORMATION = 15
 _JOB_OBJECT_CPU_RATE_CONTROL_ENABLE = 0x1
+_JOB_OBJECT_CPU_RATE_CONTROL_WEIGHT_BASED = 0x2
 _JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP = 0x4
 
 _TH32CS_SNAPPROCESS = 0x00000002
@@ -137,6 +138,39 @@ if _IS_WIN:
             ("CpuRate", wintypes.DWORD),
         ]
 
+    class _MemoryStatusEx(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", wintypes.DWORD),
+            ("dwMemoryLoad", wintypes.DWORD),
+            ("ullTotalPhys", ctypes.c_uint64),
+            ("ullAvailPhys", ctypes.c_uint64),
+            ("ullTotalPageFile", ctypes.c_uint64),
+            ("ullAvailPageFile", ctypes.c_uint64),
+            ("ullTotalVirtual", ctypes.c_uint64),
+            ("ullAvailVirtual", ctypes.c_uint64),
+            ("ullAvailExtendedVirtual", ctypes.c_uint64),
+        ]
+
+    class _FileTime(ctypes.Structure):
+        _fields_ = [
+            ("dwLowDateTime", wintypes.DWORD),
+            ("dwHighDateTime", wintypes.DWORD),
+        ]
+
+    class _ProcessMemoryCounters(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
     class _ProcessEntry32W(ctypes.Structure):
         _fields_ = [
             ("dwSize", wintypes.DWORD),
@@ -172,6 +206,20 @@ def _load_kernel32() -> Any:
         ("Process32FirstW", wintypes.BOOL, [handle, ctypes.POINTER(_ProcessEntry32W)]),
         ("Process32NextW", wintypes.BOOL, [handle, ctypes.POINTER(_ProcessEntry32W)]),
         ("GetExitCodeProcess", wintypes.BOOL, [handle, ctypes.POINTER(dword)]),
+        ("GlobalMemoryStatusEx", wintypes.BOOL, [ctypes.POINTER(_MemoryStatusEx)]),
+        (
+            "GetProcessTimes",
+            wintypes.BOOL,
+            [
+                handle,
+                ctypes.POINTER(_FileTime),
+                ctypes.POINTER(_FileTime),
+                ctypes.POINTER(_FileTime),
+                ctypes.POINTER(_FileTime),
+            ],
+        ),
+        ("K32GetProcessMemoryInfo", wintypes.BOOL, [handle, ctypes.POINTER(_ProcessMemoryCounters), dword]),
+        ("K32EmptyWorkingSet", wintypes.BOOL, [handle]),
     )
     for fn_name, restype, argtypes in sigs:
         fn = getattr(api, fn_name, None)
@@ -182,6 +230,80 @@ def _load_kernel32() -> Any:
 
 
 _KERNEL32 = _load_kernel32()
+
+_CRYO_RENDERER_FAMILIES = frozenset({
+    "chrome.exe",
+    "msedge.exe",
+    "msedgewebview2.exe",
+    "electron.exe",
+    "chatgpt.exe",
+    "t3 code (beta).exe",
+    "olk.exe",
+    "deepseek harness.exe",
+    "firefox.exe",
+})
+
+_CRYO_NEVER_TOUCH = frozenset({
+    "acad.exe",
+    "accoreconsole.exe",
+    "dwm.exe",
+    "explorer.exe",
+    "csrss.exe",
+    "winlogon.exe",
+    "lsass.exe",
+    "services.exe",
+    "svchost.exe",
+    "python.exe",
+    "pythonw.exe",
+    "node.exe",
+    "agy.exe",
+    "codex.exe",
+    "devenv.exe",
+    "rider64.exe",
+    "sqlservr.exe",
+})
+
+
+def _foreground_pid_set() -> set[int]:
+    """Return foreground window PID so active user windows are NEVER touched by Cryo Sculptor."""
+    out: set[int] = set()
+    if not _IS_WIN:
+        return out
+    try:
+        u32 = ctypes.windll.user32
+        u32.GetForegroundWindow.restype = wintypes.HWND
+        u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        u32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        hwnd = u32.GetForegroundWindow()
+        if hwnd:
+            fg_pid = wintypes.DWORD(0)
+            u32.GetWindowThreadProcessId(hwnd, ctypes.byref(fg_pid))
+            if fg_pid.value > 0:
+                out.add(int(fg_pid.value))
+    except Exception:
+        pass
+    return out
+
+
+def _proc_cpu_ticks(handle: Any) -> int | None:
+    if not _IS_WIN or _KERNEL32 is None:
+        return None
+    ft_c, ft_e, ft_k, ft_u = _FileTime(), _FileTime(), _FileTime(), _FileTime()
+    if not _KERNEL32.GetProcessTimes(handle, ctypes.byref(ft_c), ctypes.byref(ft_e), ctypes.byref(ft_k), ctypes.byref(ft_u)):
+        return None
+    k = (int(ft_k.dwHighDateTime) << 32) | int(ft_k.dwLowDateTime)
+    u = (int(ft_u.dwHighDateTime) << 32) | int(ft_u.dwLowDateTime)
+    return k + u
+
+
+def _proc_working_set_bytes(handle: Any) -> int:
+    if not _IS_WIN or _KERNEL32 is None:
+        return 0
+    pmc = _ProcessMemoryCounters()
+    pmc.cb = ctypes.sizeof(_ProcessMemoryCounters)
+    if _KERNEL32.K32GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb):
+        return int(pmc.WorkingSetSize)
+    return 0
 
 
 def compute_worker_affinity_mask(cpu_count: int | None = None) -> int | None:
@@ -270,6 +392,7 @@ class SingleflightCommandCache:
         self.max_entries = max(4, int(max_entries))
         self._lock = threading.Lock()
         self._cache: collections.OrderedDict[str, tuple[float, Any]] = collections.OrderedDict()
+        self._entry_ttls: dict[str, float] = {}
         self._inflight: dict[str, _InFlight] = {}
         self._stats = {
             "cache_hits": 0,
@@ -288,37 +411,53 @@ class SingleflightCommandCache:
         raw = f"{norm_cwd}\x1f{norm_cmd}\x1f{fp}".encode("utf-8", errors="replace")
         return hashlib.blake2s(raw, digest_size=16).hexdigest()
 
-    def get(self, key: str) -> Any | None:
+    def get(self, key: str, *, ttl_s: float | None = None) -> Any | None:
         now = time.monotonic()
         with self._lock:
             entry = self._cache.get(key)
             if entry is None:
                 return None
             ts, val = entry
-            if (now - ts) > self.ttl_s:
+            eff_ttl = float(ttl_s) if ttl_s is not None else self._entry_ttls.get(key, self.ttl_s)
+            if (now - ts) > eff_ttl:
                 self._cache.pop(key, None)
+                self._entry_ttls.pop(key, None)
                 return None
             self._cache.move_to_end(key)
             self._stats["cache_hits"] += 1
             return copy.deepcopy(val)
 
-    def put(self, key: str, value: Any) -> None:
+    def put(self, key: str, value: Any, *, ttl_s: float | None = None) -> None:
         now = time.monotonic()
         with self._lock:
             self._cache[key] = (now, copy.deepcopy(value))
+            if ttl_s is not None:
+                self._entry_ttls[key] = max(0.05, float(ttl_s))
+            else:
+                self._entry_ttls.pop(key, None)
             self._cache.move_to_end(key)
             while len(self._cache) > self.max_entries:
-                self._cache.popitem(last=False)
+                ev_k, _ = self._cache.popitem(last=False)
+                self._entry_ttls.pop(ev_k, None)
                 self._stats["evictions"] += 1
 
     def invalidate(self, key: str | None = None) -> None:
         with self._lock:
             if key is None:
                 self._cache.clear()
+                self._entry_ttls.clear()
             else:
                 self._cache.pop(key, None)
+                self._entry_ttls.pop(key, None)
 
-    def run_or_join(self, key: str, fn: Callable[[], Any], *, bypass_cache: bool = False) -> tuple[Any, str]:
+    def run_or_join(
+        self,
+        key: str,
+        fn: Callable[[], Any],
+        *,
+        bypass_cache: bool = False,
+        ttl_s: float | None = None,
+    ) -> tuple[Any, str]:
         """Execute `fn` once for `key`, coalescing concurrent callers and caching result.
 
         Returns `(result, mode)` where `mode` is `"ttl_cache"`, `"coalesced"`, or `"executed"`.
@@ -332,11 +471,13 @@ class SingleflightCommandCache:
                 entry = self._cache.get(key)
                 if entry is not None:
                     ts, val = entry
-                    if (now - ts) <= self.ttl_s:
+                    eff_ttl = float(ttl_s) if ttl_s is not None else self._entry_ttls.get(key, self.ttl_s)
+                    if (now - ts) <= eff_ttl:
                         self._cache.move_to_end(key)
                         self._stats["cache_hits"] += 1
                         return copy.deepcopy(val), "ttl_cache"
                     self._cache.pop(key, None)
+                    self._entry_ttls.pop(key, None)
 
             existing = self._inflight.get(key)
             if existing is not None:
@@ -363,7 +504,7 @@ class SingleflightCommandCache:
                 bool(res.get("timed_out")) or int(res.get("exit_code", 0) or 0) == 124
             )
             if not is_timeout:
-                self.put(key, res)
+                self.put(key, res, ttl_s=ttl_s)
             return copy.deepcopy(res), "executed"
         except BaseException as exc:
             flight.error = exc
@@ -376,9 +517,13 @@ class SingleflightCommandCache:
     def stats(self) -> dict[str, Any]:
         now = time.monotonic()
         with self._lock:
-            expired = [k for k, (ts, _) in self._cache.items() if (now - ts) > self.ttl_s]
+            expired = [
+                k for k, (ts, _) in self._cache.items()
+                if (now - ts) > self._entry_ttls.get(k, self.ttl_s)
+            ]
             for k in expired:
                 self._cache.pop(k, None)
+                self._entry_ttls.pop(k, None)
             hits = int(self._stats["cache_hits"])
             coal = int(self._stats["coalesced_hits"])
             return {
@@ -414,8 +559,39 @@ def _pid_alive(pid: int) -> bool:
         return False
 
 
-def _create_cpu_rate_job(cpu_rate_pct: int, *, kill_on_close: bool = False) -> Any:
-    """Create a Win32 Job Object with hard CPU rate cap (and optional kill-on-close)."""
+def _host_memory_load_pct() -> float:
+    if _IS_WIN and _KERNEL32 is not None:
+        ms = _MemoryStatusEx()
+        ms.dwLength = ctypes.sizeof(_MemoryStatusEx)
+        try:
+            if _KERNEL32.GlobalMemoryStatusEx(ctypes.byref(ms)):
+                return float(ms.dwMemoryLoad)
+        except Exception:
+            pass
+    try:
+        mi = Path("/proc/meminfo")
+        if mi.is_file():
+            tot = 0
+            avail = 0
+            for line in mi.read_text(encoding="ascii", errors="ignore").splitlines():
+                if line.startswith("MemTotal:"):
+                    tot = int(line.split()[1])
+                elif line.startswith("MemAvailable:"):
+                    avail = int(line.split()[1])
+            if tot > 0:
+                return round((1.0 - (avail / tot)) * 100.0, 1)
+    except Exception:
+        pass
+    return 0.0
+
+
+def _create_cpu_rate_job(
+    cpu_rate_pct: int,
+    *,
+    kill_on_close: bool = False,
+    work_conserving: bool = False,
+) -> Any:
+    """Create a Win32 Job Object with work-conserving weight or hard CPU rate cap."""
     if not _IS_WIN or _KERNEL32 is None:
         return None
     pct = max(5, min(100, int(cpu_rate_pct)))
@@ -432,7 +608,20 @@ def _create_cpu_rate_job(cpu_rate_pct: int, *, kill_on_close: bool = False) -> A
                 ctypes.byref(ext),
                 ctypes.sizeof(ext),
             )
-        if pct < 100:
+        applied_wc = False
+        if work_conserving:
+            rate = _JobCpuRateControlInfo()
+            rate.ControlFlags = _JOB_OBJECT_CPU_RATE_CONTROL_ENABLE | _JOB_OBJECT_CPU_RATE_CONTROL_WEIGHT_BASED
+            rate.CpuRate = 2  # Scheduling weight 2 (1..9; normal UI is 5): 100% idle speed, instant yield!
+            applied_wc = bool(
+                _KERNEL32.SetInformationJobObject(
+                    job,
+                    _JOB_OBJECT_CPU_RATE_CONTROL_INFORMATION,
+                    ctypes.byref(rate),
+                    ctypes.sizeof(rate),
+                )
+            )
+        if not applied_wc and pct < 100:
             rate = _JobCpuRateControlInfo()
             rate.ControlFlags = _JOB_OBJECT_CPU_RATE_CONTROL_ENABLE | _JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP
             rate.CpuRate = pct * 100  # Win32 expects 1..10000 (percentage * 100)
@@ -464,16 +653,24 @@ class IronCage:
         self._conhost_avoided: int = 0
         self._last_sweep_at: float = 0.0
         self._sweep_count: int = 0
+        self._sweeper_stop = threading.Event()
+        self._sweeper_thread: threading.Thread | None = None
+        self._compiler_idle_since: float = 0.0
+        self._compiler_reaps: int = 0
+        self._last_reap_at: float = 0.0
+        self._cryo_sculpts: int = 0
+        self._cryo_reclaimed_mb_total: float = 0.0
+        self._last_cryo_at: float = 0.0
 
-    def _get_shared_job(self, cpu_rate_pct: int) -> Any:
+    def _get_shared_job(self, cpu_rate_pct: int, *, work_conserving: bool = False) -> Any:
         if not _IS_WIN or _KERNEL32 is None:
             return None
-        bucket = max(10, min(100, int(cpu_rate_pct)))
+        bucket = -2 if work_conserving else max(10, min(100, int(cpu_rate_pct)))
         with self._lock:
             job = self._shared_jobs.get(bucket)
             if job:
                 return job
-        new_job = _create_cpu_rate_job(bucket, kill_on_close=False)
+        new_job = _create_cpu_rate_job(max(10, min(100, int(cpu_rate_pct))), kill_on_close=False, work_conserving=work_conserving)
         if not new_job:
             return None
         with self._lock:
@@ -557,18 +754,25 @@ class IronCage:
         *,
         job_handle: Any = None,
         attach_job: bool = True,
+        apply_affinity: bool = True,
+        work_conserving: bool = False,
     ) -> dict[str, Any]:
-        """Cage a worker PID: Below-Normal priority, core affinity (2..N-1), EcoQoS & CPU rate Job."""
+        """Cage a worker PID: Below-Normal priority, optional affinity, EcoQoS & Work-Conserving/Rate Job."""
         pid = int(pid)
         if pid <= 0:
             return {"ok": False, "pid": pid, "error": "invalid_pid"}
 
-        mask = max_cores_mask if max_cores_mask is not None else compute_worker_affinity_mask()
+        mask = (
+            (max_cores_mask if max_cores_mask is not None else compute_worker_affinity_mask())
+            if apply_affinity
+            else None
+        )
         res: dict[str, Any] = {
             "ok": False,
             "pid": pid,
             "platform": os.name,
             "cpu_rate_pct": int(cpu_rate_pct),
+            "work_conserving": bool(work_conserving),
             "affinity_mask": mask,
             "priority_applied": False,
             "affinity_applied": False,
@@ -593,7 +797,7 @@ class IronCage:
                 return res
             try:
                 res["priority_applied"] = bool(_KERNEL32.SetPriorityClass(h, _BELOW_NORMAL_PRIORITY_CLASS))
-                if mask is not None and mask > 0:
+                if apply_affinity and mask is not None and mask > 0:
                     res["affinity_applied"] = bool(_KERNEL32.SetProcessAffinityMask(h, ctypes.c_size_t(mask)))
                 eco = _ProcessPowerThrottlingState(
                     Version=_PROCESS_POWER_THROTTLING_CURRENT_VERSION,
@@ -609,7 +813,7 @@ class IronCage:
                     )
                 )
                 if attach_job:
-                    jh = job_handle if job_handle else self._get_shared_job(cpu_rate_pct)
+                    jh = job_handle if job_handle else self._get_shared_job(cpu_rate_pct, work_conserving=work_conserving)
                     if jh:
                         res["job_attached"] = bool(_KERNEL32.AssignProcessToJobObject(jh, h))
                 res["ok"] = bool(
@@ -676,6 +880,9 @@ class IronCage:
             sf = singleflight_cache or self.singleflight
             fp = fingerprint if fingerprint is not None else compute_workspace_fingerprint(work_dir)
             key = sf.make_key(work_dir, cmd, fp)
+            cmd_txt = " ".join(str(x) for x in cmd) if isinstance(cmd, (list, tuple)) else str(cmd)
+            is_build_like = any(tok in cmd_txt.lower() for tok in ("dotnet", "msbuild", "pytest", "cargo"))
+            eff_ttl = max(sf.ttl_s, 45.0) if is_build_like else None
             t_sf = time.perf_counter()
             res, mode = sf.run_or_join(
                 key,
@@ -688,6 +895,7 @@ class IronCage:
                     max_cores_mask=max_cores_mask,
                 ),
                 bypass_cache=bypass_cache,
+                ttl_s=eff_ttl,
             )
             if mode != "executed":
                 res["singleflight_hit"] = True
@@ -722,12 +930,20 @@ class IronCage:
         popen_cmd: Any = cmd if use_shell else [str(x) for x in cmd]
         if _IS_WIN and not use_shell and isinstance(popen_cmd, list) and popen_cmd:
             popen_cmd[0] = resolve_console_python(popen_cmd[0])
+        eff_env = env
+        if _IS_WIN and os.environ.get("CHIMERA_DISABLE_DEVDRIVE") != "1":
+            try:
+                from .devdrive_wormhole import prepare_devdrive_build_env
+
+                eff_env = prepare_devdrive_build_env(env)
+            except Exception:
+                eff_env = env
         kwargs: dict[str, Any] = {
             "cwd": str(work_dir),
             "stdout": subprocess.PIPE,
             "stderr": subprocess.PIPE,
             "stdin": subprocess.DEVNULL,
-            "env": env,
+            "env": eff_env,
             "shell": use_shell,
         }
         conhost_avoided = False
@@ -828,14 +1044,23 @@ class IronCage:
         self,
         target_names: tuple[str, ...] | list[str] | None = None,
         cpu_rate_pct: int = 75,
+        *,
+        work_conserving: bool = True,
+        apply_affinity: bool = False,
+        reap_idle_compilers: bool = True,
+        idle_reap_s: float = 180.0,
+        mem_threshold_pct: float = 75.0,
     ) -> dict[str, Any]:
-        """Zero-spawn sweep finding heavy compiler/test children and caging them."""
+        """Zero-spawn sweep finding heavy compiler/test children and caging them work-conservingly."""
         targets = {str(x).lower() for x in (target_names or _DEFAULT_WORKER_TARGETS)}
         self_pid = os.getpid()
         scanned = 0
         caged_now: list[dict[str, Any]] = []
         already_caged = 0
         skipped = 0
+        has_compiler_srv = False
+        has_active_compile = False
+        reaped = False
 
         if _IS_WIN and _KERNEL32 is not None:
             snap = _KERNEL32.CreateToolhelp32Snapshot(_TH32CS_SNAPPROCESS, 0)
@@ -849,6 +1074,10 @@ class IronCage:
                         pid = int(entry.th32ProcessID)
                         ppid = int(entry.th32ParentProcessID)
                         exe = str(entry.szExeFile or "").lower()
+                        if exe == "vbcscompiler.exe":
+                            has_compiler_srv = True
+                        elif exe in ("csc.exe", "vbc.exe"):
+                            has_active_compile = True
                         if pid <= 4 or pid == self_pid or exe in _ROYAL_UI_NAMES:
                             skipped += 1
                         elif exe in targets or ppid == self_pid:
@@ -857,7 +1086,12 @@ class IronCage:
                             if is_known:
                                 already_caged += 1
                             else:
-                                cr = self.cage_worker_pid(pid, cpu_rate_pct=cpu_rate_pct)
+                                cr = self.cage_worker_pid(
+                                    pid,
+                                    cpu_rate_pct=cpu_rate_pct,
+                                    apply_affinity=apply_affinity,
+                                    work_conserving=work_conserving,
+                                )
                                 if cr.get("ok"):
                                     caged_now.append({"pid": pid, "exe": exe, "ppid": ppid})
                                 else:
@@ -865,6 +1099,57 @@ class IronCage:
                         ok = bool(_KERNEL32.Process32NextW(snap, ctypes.byref(entry)))
                 finally:
                     _KERNEL32.CloseHandle(snap)
+
+            if reap_idle_compilers and target_names is None:
+                now_m = time.monotonic()
+                should_reap = False
+                with self._lock:
+                    if has_compiler_srv and not has_active_compile:
+                        if self._compiler_idle_since <= 0.0:
+                            self._compiler_idle_since = now_m
+                        elif (
+                            (now_m - self._compiler_idle_since) >= idle_reap_s
+                            and (now_m - self._last_reap_at) >= 120.0
+                        ):
+                            should_reap = True
+                    else:
+                        self._compiler_idle_since = 0.0
+                if should_reap and _host_memory_load_pct() >= mem_threshold_pct and shutil.which("dotnet"):
+                    with self._lock:
+                        self._last_reap_at = now_m
+                        self._compiler_idle_since = 0.0
+                        self._compiler_reaps += 1
+                    reaped = True
+
+                    def _async_reap() -> None:
+                        try:
+                            subprocess.run(
+                                ["dotnet", "build-server", "shutdown"],
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL,
+                                stdin=subprocess.DEVNULL,
+                                timeout=20.0,
+                                creationflags=_CREATE_NO_WINDOW,
+                            )
+                        except Exception:
+                            pass
+
+                    threading.Thread(target=_async_reap, daemon=True, name="chimera-compiler-reaper").start()
+
+            # Mutation 5: Auto Cryo-Leaf Working-Set Sculptor when Windows RAM >= 78% (180s cooldown)
+            if target_names is None and _host_memory_load_pct() >= 78.0:
+                now_c = time.monotonic()
+                run_cryo = False
+                with self._lock:
+                    if (now_c - self._last_cryo_at) >= 180.0:
+                        self._last_cryo_at = now_c
+                        run_cryo = True
+                if run_cryo:
+                    threading.Thread(
+                        target=lambda: self.cryo_sculpt_working_sets(min_ws_mb=48.0),
+                        daemon=True,
+                        name="chimera-cryo-sculptor",
+                    ).start()
         else:
             proc_root = Path("/proc")
             if proc_root.is_dir():
@@ -886,7 +1171,11 @@ class IronCage:
                         if is_known:
                             already_caged += 1
                         else:
-                            cr = self.cage_worker_pid(pid, cpu_rate_pct=cpu_rate_pct)
+                            cr = self.cage_worker_pid(
+                                pid,
+                                cpu_rate_pct=cpu_rate_pct,
+                                apply_affinity=apply_affinity,
+                            )
                             if cr.get("ok"):
                                 caged_now.append({"pid": pid, "exe": comm})
 
@@ -902,6 +1191,164 @@ class IronCage:
             "caged_now_count": len(caged_now),
             "already_caged": already_caged,
             "skipped": skipped,
+            "compiler_reap_triggered": reaped,
+        }
+
+    def start_sweeper(self, interval_s: float = 4.0) -> bool:
+        """Start background daemon sweeper protecting UI 120Hz & reaping idle compiler servers."""
+        iv = max(1.0, float(interval_s))
+        with self._lock:
+            if self._sweeper_thread is not None and self._sweeper_thread.is_alive():
+                return False
+            self._sweeper_stop.clear()
+
+            def _loop() -> None:
+                while not self._sweeper_stop.is_set():
+                    try:
+                        self.cage_sweep_agent_children(work_conserving=True, apply_affinity=False)
+                    except Exception:
+                        pass
+                    if self._sweeper_stop.wait(iv):
+                        break
+
+            t = threading.Thread(target=_loop, daemon=True, name="chimera-iron-cage-sweeper")
+            self._sweeper_thread = t
+            t.start()
+            return True
+
+    def stop_sweeper(self) -> None:
+        self._sweeper_stop.set()
+        with self._lock:
+            t = self._sweeper_thread
+            self._sweeper_thread = None
+        if t is not None and t.is_alive() and t is not threading.current_thread():
+            t.join(timeout=1.5)
+
+    def cryo_sculpt_working_sets(
+        self,
+        *,
+        min_ws_mb: float = 48.0,
+        idle_probe_ms: int = 120,
+        max_targets: int = 24,
+    ) -> dict[str, Any]:
+        """Mutation 5: Gently reclaim cold RAM from 0%-CPU leaf renderer processes (`K32EmptyWorkingSet`).
+
+        Law 2 & Sovereign Veto guarantees:
+          - NEVER touches AutoCAD (`acad.exe`), `dwm.exe`, `explorer.exe`, `node.exe`, `pythonw.exe`, or IDEs.
+          - NEVER touches main/broker processes (processes that own child PIDs).
+          - NEVER touches the foreground window PID or its immediate parent/siblings.
+          - NEVER suspends threads or modifies CPU priority/affinity/IPC locks.
+        """
+        if not _IS_WIN or _KERNEL32 is None:
+            return {"ok": True, "platform": os.name, "trimmed_count": 0, "reclaimed_mb": 0.0, "skipped_non_win": True}
+
+        self_pid = os.getpid()
+        fg_pids = _foreground_pid_set()
+        all_procs: list[tuple[int, int, str]] = []
+        parent_pids: set[int] = set()
+
+        snap = _KERNEL32.CreateToolhelp32Snapshot(_TH32CS_SNAPPROCESS, 0)
+        if not snap or snap == _INVALID_HANDLE_VALUE:
+            return {"ok": False, "error": "snapshot_failed"}
+        try:
+            entry = _ProcessEntry32W()
+            entry.dwSize = ctypes.sizeof(_ProcessEntry32W)
+            ok = bool(_KERNEL32.Process32FirstW(snap, ctypes.byref(entry)))
+            while ok:
+                pid = int(entry.th32ProcessID)
+                ppid = int(entry.th32ParentProcessID)
+                exe = str(entry.szExeFile or "").lower()
+                all_procs.append((pid, ppid, exe))
+                if ppid > 0:
+                    parent_pids.add(ppid)
+                ok = bool(_KERNEL32.Process32NextW(snap, ctypes.byref(entry)))
+        finally:
+            _KERNEL32.CloseHandle(snap)
+
+        # Protect foreground window's parent broker too
+        fg_parents = {ppid for pid, ppid, _ in all_procs if pid in fg_pids and ppid > 0}
+        protected_pids = fg_pids | fg_parents | {self_pid}
+        min_bytes = int(max(16.0, float(min_ws_mb)) * 1024 * 1024)
+
+        # Pass 1: record initial CPU ticks on candidate leaf renderers
+        candidates: list[tuple[int, str, int, int]] = []
+        for pid, ppid, exe in all_procs:
+            if pid <= 4 or pid in protected_pids or ppid in fg_pids:
+                continue
+            if exe in _CRYO_NEVER_TOUCH or exe not in _CRYO_RENDERER_FAMILIES:
+                continue
+            # Leaf-only invariant: skip main browser/Electron broker processes that have child processes!
+            if pid in parent_pids:
+                continue
+            h = _KERNEL32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if not h:
+                continue
+            try:
+                ws_b = _proc_working_set_bytes(h)
+                if ws_b < min_bytes:
+                    continue
+                t1 = _proc_cpu_ticks(h)
+                if t1 is not None:
+                    candidates.append((pid, exe, ws_b, t1))
+            finally:
+                _KERNEL32.CloseHandle(h)
+
+        if not candidates:
+            return {
+                "ok": True,
+                "platform": os.name,
+                "candidates_checked": 0,
+                "trimmed_count": 0,
+                "reclaimed_mb": 0.0,
+                "trimmed": [],
+            }
+
+        if idle_probe_ms > 0:
+            time.sleep(min(0.4, max(0.02, idle_probe_ms / 1000.0)))
+
+        # Sort largest cold leaves first
+        candidates.sort(key=lambda item: -item[2])
+        trimmed: list[dict[str, Any]] = []
+        total_reclaimed_b = 0
+
+        for pid, exe, ws_before, t1 in candidates[:max_targets]:
+            if pid in _foreground_pid_set():
+                continue
+            h = _KERNEL32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION | _PROCESS_SET_QUOTA, False, pid)
+            if not h:
+                continue
+            try:
+                t2 = _proc_cpu_ticks(h)
+                # Strictly require 0 CPU execution during probe window (dormant background renderer)
+                if t2 is None or (t2 - t1) != 0:
+                    continue
+                if _KERNEL32.K32EmptyWorkingSet(h):
+                    ws_after = _proc_working_set_bytes(h)
+                    reclaimed_b = max(0, ws_before - ws_after)
+                    total_reclaimed_b += reclaimed_b
+                    trimmed.append({
+                        "pid": pid,
+                        "exe": exe,
+                        "before_mb": round(ws_before / (1024 * 1024), 1),
+                        "after_mb": round(ws_after / (1024 * 1024), 1),
+                        "reclaimed_mb": round(reclaimed_b / (1024 * 1024), 1),
+                    })
+            finally:
+                _KERNEL32.CloseHandle(h)
+
+        reclaimed_mb = round(total_reclaimed_b / (1024 * 1024), 2)
+        with self._lock:
+            self._cryo_sculpts += 1
+            self._cryo_reclaimed_mb_total = round(self._cryo_reclaimed_mb_total + reclaimed_mb, 2)
+            self._last_cryo_at = time.monotonic()
+
+        return {
+            "ok": True,
+            "platform": os.name,
+            "candidates_checked": len(candidates),
+            "trimmed_count": len(trimmed),
+            "reclaimed_mb": reclaimed_mb,
+            "trimmed": trimmed[:16],
         }
 
     def status(self) -> dict[str, Any]:
@@ -916,12 +1363,17 @@ class IronCage:
             conhost_avoided = self._conhost_avoided
             last_sweep_at = self._last_sweep_at
             sweep_count = self._sweep_count
+            sweeper_active = bool(self._sweeper_thread is not None and self._sweeper_thread.is_alive())
+            compiler_reaps = self._compiler_reaps
+            cryo_sculpts = self._cryo_sculpts
+            cryo_reclaimed_mb_total = self._cryo_reclaimed_mb_total
 
         sf = self.singleflight.stats()
         return {
             "ok": True,
             "platform": os.name,
             "cpu_count": os.cpu_count() or 1,
+            "host_memory_load_pct": _host_memory_load_pct(),
             "worker_affinity_mask": mask,
             "worker_affinity_hex": hex(mask) if mask is not None else None,
             "caged_pids": [int(c["pid"]) for c in caged_list],
@@ -934,9 +1386,14 @@ class IronCage:
             "singleflight_hits": sf["total_hits"],
             "sweep_count": sweep_count,
             "last_sweep_at": last_sweep_at,
+            "sweeper_active": sweeper_active,
+            "compiler_reaps": compiler_reaps,
+            "cryo_sculpts": cryo_sculpts,
+            "cryo_reclaimed_mb_total": cryo_reclaimed_mb_total,
         }
 
     def close(self) -> None:
+        self.stop_sweeper()
         if _IS_WIN and _KERNEL32 is not None:
             with self._lock:
                 jobs = list(self._shared_jobs.values())

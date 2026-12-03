@@ -1707,6 +1707,41 @@ class ChimeraClient:
                 pass
         return self._ncm_fallback_call(action, **kwargs)
 
+    def _frontier_fallback_call(self, action: str, **kwargs: Any) -> dict[str, Any]:
+        from .frontier.engine import get_default_frontier
+
+        res = get_default_frontier().dispatch(action, **kwargs)
+        if isinstance(res, dict) and "via" not in res:
+            res = {**res, "via": "in_process_fallback"}
+        return res
+
+    def frontier_status(self) -> dict[str, Any]:
+        """Return CHIMERA-FRONTIER (Parts XXXII + XXXIII) status (lazy, 0 B boot RSS)."""
+        if self.available:
+            try:
+                return self._get_json("/v1/frontier/status")
+            except Exception:
+                pass
+        return self._frontier_fallback_call("status")
+
+    def frontier_abi(self) -> dict[str, Any]:
+        """Return CHIMERA-FRONTIER Open ABI manifest."""
+        if self.available:
+            try:
+                return self._get_json("/v1/frontier/abi")
+            except Exception:
+                pass
+        return self._frontier_fallback_call("abi", anchor_url=self.anchor_url)
+
+    def frontier_dispatch(self, action: str, **kwargs: Any) -> dict[str, Any]:
+        """Dispatch any CHIMERA-FRONTIER action (ozaki_solve, blind_swarm, egraph_ab, tropical_ab, pearl_causal_ab, koopman_ab, sketch_iblt_proof_ab, evaluate_all)."""
+        if self.available:
+            try:
+                return self._post_json("/v1/frontier/dispatch", {"action": action, **kwargs})
+            except Exception:
+                pass
+        return self._frontier_fallback_call(action, **kwargs)
+
 
 def connect(
     app: str | None = None,

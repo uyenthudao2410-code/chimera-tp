@@ -346,9 +346,12 @@ def main(argv: list[str] | None = None) -> int:
     p_syn.add_argument("--peer-http", default="http://127.0.0.1:9780", help="Target daemon HTTP URL")
 
     # ---- CHIMERA-HYPER v7.0 OMEGA-FABRIC Subcommands ----
-    p_om = sub.add_parser("omega", help="OMEGA-FABRIC 14-idea status, benchmark, PPM codec, WASM sandbox, Slepian-Wolf, and regen vault")
-    p_om.add_argument("action", choices=("status", "bench", "ppm", "wasm", "slepian", "regen"), help="Omega action")
+    p_om = sub.add_parser("omega", help="OMEGA-FABRIC 14-idea status, benchmark, PPM codec, WASM sandbox, Slepian-Wolf, regen vault, batch-audit, hook-atp, and hot-reload")
+    p_om.add_argument("action", choices=("status", "bench", "ppm", "wasm", "slepian", "regen", "audit-batching", "seismograph", "hook-atp", "hot-reload"), help="Omega action")
     p_om.add_argument("--input", default="", help="Input text for ppm, wasm, or slepian action")
+    p_om.add_argument("--brain-dir", default="", help="Optional Antigravity brain directory for audit-batching")
+    p_om.add_argument("--limit", type=int, default=25, help="Max transcripts to audit for audit-batching")
+    p_om.add_argument("--json", action="store_true", help="Emit JSON output for audit-batching / seismograph")
     p_om.add_argument("--peer-http", default="http://127.0.0.1:9780", help="Target daemon HTTP URL")
     p_om.add_argument("--local", action="store_true", help="Run action offline instead of querying daemon")
 
@@ -1195,6 +1198,47 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "omega":
         import urllib.request
+
+        if args.action == "audit-batching":
+            from .omega_spine.serial_coroner import audit_brain_dir, format_batch_audit_markdown
+
+            rep = audit_brain_dir(brain_dir=(args.brain_dir or None), limit=int(args.limit or 25))
+            if getattr(args, "json", False):
+                print(json.dumps(rep, indent=2, ensure_ascii=False))
+            else:
+                print(format_batch_audit_markdown(rep))
+            return 0 if rep.get("ok") else 1
+        if args.action == "seismograph":
+            base = args.peer_http.rstrip("/")
+            if args.local:
+                from .omega_spine.quota_shield import get_quota_shield
+
+                print(json.dumps(get_quota_shield().harness_seismograph(), indent=2, ensure_ascii=False))
+                return 0
+            with urllib.request.urlopen(f"{base}/v1/omega/quota/seismograph", timeout=8.0) as r:
+                print(r.read().decode("utf-8"))
+            return 0
+        if args.action == "hook-atp":
+            from .omega_spine.serial_coroner import audit_hook_atp, format_hook_atp_markdown
+
+            rep = audit_hook_atp(brain_dir=(args.brain_dir or None), limit=int(args.limit or 25))
+            if getattr(args, "json", False):
+                print(json.dumps(rep, indent=2, ensure_ascii=False))
+            else:
+                print(format_hook_atp_markdown(rep))
+            return 0 if rep.get("ok") else 1
+        if args.action == "hot-reload":
+            base = args.peer_http.rstrip("/")
+            req = urllib.request.Request(
+                f"{base}/v1/omega/hot-reload",
+                data=b"{}",
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15.0) as r:
+                print(r.read().decode("utf-8"))
+            return 0
+
         from .native import v7_native_caps
         from .omega_bench import format_omega_markdown, run_omega_benchmark
         from .omega_compute import NeuralPpmCodec, WasmActivePipe, build_wasm_byte_counter_module

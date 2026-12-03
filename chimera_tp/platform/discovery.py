@@ -319,21 +319,29 @@ def _pid_alive(pid: int) -> bool:
     if os.name == "nt":
         try:
             import ctypes
+            from ctypes import wintypes
 
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            k32.OpenProcess.restype = wintypes.HANDLE
+            k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+            k32.GetExitCodeProcess.restype = wintypes.BOOL
+            k32.CloseHandle.argtypes = [wintypes.HANDLE]
+            k32.CloseHandle.restype = wintypes.BOOL
             SYNCHRONIZE = 0x00100000
             PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-            h = ctypes.windll.kernel32.OpenProcess(
+            h = k32.OpenProcess(
                 SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid)
             )
             if not h:
                 return False
             try:
-                code = ctypes.c_ulong(0)
-                if ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code)):
+                code = wintypes.DWORD(0)
+                if k32.GetExitCodeProcess(h, ctypes.byref(code)):
                     return code.value == 259  # STILL_ACTIVE
                 return True
             finally:
-                ctypes.windll.kernel32.CloseHandle(h)
+                k32.CloseHandle(h)
         except Exception:
             return True
     try:
