@@ -39,6 +39,12 @@ def _execute(engine, channel, header):
         return engine.probe()
     if op == "release":
         return engine.release_lease(str(header.get("reason", "explicit"))[:128])
+    if op == "frontier_batch":
+        from chimera_tp.platform.frontier.reactor_worker import _serve
+        size = header["bytes"]
+        if type(size) is not int or not 1 <= size <= 4 * 1024 * 1024:
+            raise ValueError("invalid frontier batch length")
+        return _serve(json.loads(_buffer(channel, size)), engine=engine)
     if op == "vsa_bench":
         from chimera_tp.platform.aeon_dynamo import AeonDynamoCore
         return AeonDynamoCore._run_green_ptx_benchmark(engine, int(header["rows"]))
@@ -55,6 +61,13 @@ def _execute(engine, channel, header):
         q = _buffer(channel, words * 4 if rows else 0)
         matrix = _buffer(channel, rows * words * 4)
         return engine.run_vsa_hamming_batch(q, matrix, rows=rows, words_per_row=words, use_lease=leased)
+    if op == "gf256_xor":
+        nbytes = int(header["bytes"])
+        if nbytes < 0 or nbytes > BUFFER_LIMIT:
+            raise ValueError("invalid gf256 buffer size")
+        a = _buffer(channel, nbytes) if nbytes else b""
+        b = _buffer(channel, nbytes) if nbytes else b""
+        return engine.run_gf256_xor_kernel(a, b, use_lease=leased)
     if op in ("dot", "axpy"):
         count = int(header["count"])
         x = array("f")
@@ -86,10 +99,18 @@ def serve(handle, ttl):
                     op = request["op"]
                     result = _execute(engine, channel, request)
                     payload = None
-                    if "distances" in result:
+                    if op == "frontier_batch":
+                        payload = json.dumps(result.pop("results", []), separators=(",", ":"),
+                                             allow_nan=False).encode()
+                        if len(payload) > BUFFER_LIMIT:
+                            raise ValueError("frontier response exceeds worker limit")
+                        result["payload_bytes"] = len(payload)
+                    elif "distances" in result:
                         payload = array("I", result.pop("distances"))
                     elif "out" in result:
                         payload = array("f", result.pop("out"))
+                    elif "parity" in result:
+                        payload = memoryview(result.pop("parity"))
                     status = engine.lease_status()
                     process = get_zero_weight_status()
                     response = {"result": result, "status": status, "pid": os.getpid(),

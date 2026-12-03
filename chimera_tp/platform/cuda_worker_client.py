@@ -45,8 +45,12 @@ class CudaWorkerEngine:
                 startup = subprocess.STARTUPINFO()
                 startup.lpAttributeList = {"handle_list": [handle]}
                 script = Path(__file__).with_name("cuda_worker.py").resolve(strict=True)
+                # The Windows venv redirector starts an additional process. Launch the
+                # actual interpreter so the pipe peer is the PID we own and measure.
+                # The worker loads its package relative to its installed script.
+                interpreter = getattr(sys, "_base_executable", None) or sys.executable
                 process = subprocess.Popen(
-                    [sys.executable, "-I", "-B", "-S", str(script), str(handle), str(self._ttl)],
+                    [interpreter, "-I", "-B", "-S", str(script), str(handle), str(self._ttl)],
                     startupinfo=startup, close_fds=True,
                     creationflags=subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS,
                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -115,14 +119,25 @@ class CudaWorkerEngine:
                 result = message["result"]
                 if response_type is not None:
                     code, key = response_type
+                    if code == "json":
+                        size = result.pop("payload_bytes")
+                        if type(size) is not int or not 0 < size <= BUFFER_LIMIT:
+                            raise RuntimeError("invalid frontier result length")
+                    else:
+                        size = count * (1 if code == "B" else 4)
                     if not self._pipe.poll(max(0., expiration - time.monotonic())):
                         raise TimeoutError("CUDA worker returned no numeric payload")
-                    data = self._pipe.recv_bytes(max(1, count * 4))
-                    if len(data) != count * 4:
+                    data = self._pipe.recv_bytes(max(1, size))
+                    if len(data) != size:
                         raise RuntimeError("CUDA worker output length mismatch")
-                    values = array(code)
-                    values.frombytes(data)
-                    result[key] = values.tolist()
+                    if code == "json":
+                        result[key] = json.loads(data)
+                    elif code == "B":
+                        result[key] = data
+                    else:
+                        values = array(code)
+                        values.frombytes(data)
+                        result[key] = values.tolist()
                 self._last_worker = {"pid": message["pid"], "peak_bytes": message["peak_bytes"], "exited": False}
                 self._status = message["status"]
                 self._last_reason = self._status["last_release_reason"]
@@ -219,6 +234,12 @@ class CudaWorkerEngine:
         request = {"op": op, "count": n, "use_lease": bool(use_lease), "scale": scale}
         return self._kernel(request, buffers, ("f", "out") if op == "axpy" else None, n)
 
+    def run_frontier_batch(self, data):
+        if not 0 < len(data) <= 4 * 1024 * 1024:
+            raise ValueError("invalid frontier batch length")
+        return self._kernel({"op": "frontier_batch", "bytes": len(data), "use_lease": True},
+                            [data], ("json", "results"))
+
     def run_dot_benchmark(self, count):
         return self._kernel({"op": "dot_bench", "count": count}, ())
 
@@ -230,3 +251,18 @@ class CudaWorkerEngine:
 
     def run_es_axpy_kernel(self, theta, eps, scale, *, use_lease=False):
         return self._vectors("axpy", theta, eps, use_lease, float(scale))
+
+    def run_gf256_xor_kernel(self, shard_a, shard_b, *, use_lease=False):
+        raw_a = memoryview(shard_a).cast("B")
+        raw_b = memoryview(shard_b).cast("B")
+        nbytes = min(len(raw_a), len(raw_b))
+        if nbytes <= 0:
+            return {"ok": True, "parity": b"", "bytes": 0, "vram_retained_mb": 0.0, "execution": "windows_cuda_worker"}
+        if nbytes > BUFFER_LIMIT:
+            raise ValueError("gf256 shard exceeds worker buffer limit")
+        return self._kernel(
+            {"op": "gf256_xor", "bytes": nbytes, "use_lease": bool(use_lease)},
+            (raw_a[:nbytes], raw_b[:nbytes]),
+            ("B", "parity"),
+            nbytes,
+        )

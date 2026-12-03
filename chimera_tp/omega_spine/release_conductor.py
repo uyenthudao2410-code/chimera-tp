@@ -17,6 +17,7 @@ Eliminates ad-hoc agent shell deployment (`taskkill`, `Start-ScheduledTask`,
 from __future__ import annotations
 
 import base64
+import compileall
 import hashlib
 import hmac
 import io
@@ -25,6 +26,7 @@ import os
 import py_compile
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -32,14 +34,96 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
-from pathlib import Path
+import zipfile
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 _EPOCH_RE = re.compile(r"^[A-Za-z0-9._-]{3,64}$")
+_DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:")
 _SKIP_DIR_NAMES = frozenset({"__pycache__", ".git", ".pytest_cache", "node_modules", ".mypy_cache"})
-_SKIP_SUFFIXES = frozenset({".pyc", ".pyo"})
+_SKIP_SUFFIXES = frozenset({".pyc", ".pyo", ".prev", ".pdb", ".lib", ".exp"})
+_PACK_EXCLUDE_SUFFIXES = frozenset({".pyc", ".pyo", ".dll", ".pyd", ".so", ".dylib", ".exe", ".prev", ".pdb", ".lib", ".exp"})
+_NEUTRAL_SIDECAR_RELPATHS = ("chimera_tp/platform/frontier/axiom_reactor.ptx",)
+_ROOT_ENTRYPOINTS = ("chimera_genesis.py",)
 _MAX_ARCHIVE_BYTES = 24 * 1024 * 1024  # 24 MiB hard cap for gzipped source release
+
+
+def _host_is_windows() -> bool:
+    return os.name == "nt"
+
+
+def _cross_os_binary_suffixes() -> frozenset[str]:
+    if _host_is_windows():
+        return frozenset({".so", ".dylib"})
+    if sys.platform == "darwin":
+        return frozenset({".dll", ".pyd", ".exe", ".so"})
+    return frozenset({".dll", ".pyd", ".exe", ".dylib"})
+
+
+def _host_native_relpaths() -> tuple[str, ...]:
+    if _host_is_windows():
+        return (
+            "chimera_tp/_chimera_core.dll",
+            "chimera_tp/_chimera_core.pyd",
+            "chimera_tp/platform/frontier/_axiom_numeric.dll",
+        )
+    return (
+        "chimera_tp/_chimera_core.so",
+        "chimera_tp/platform/frontier/_axiom_numeric.so",
+    )
+
+
+def _is_host_hook_name(filename: str) -> bool:
+    low = filename.lower()
+    if not low.startswith("chimera-hook"):
+        return False
+    if _host_is_windows():
+        return low.endswith(".exe")
+    return Path(low).suffix not in (".exe", ".dll", ".pyd")
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _collect_binary_receipts(release_dir: Path) -> dict[str, str]:
+    """Compute deterministic SHA-256 receipts for all host-native binaries, PTX, hooks & root entrypoints."""
+    receipts: dict[str, str] = {}
+    for rel in (*_host_native_relpaths(), *_NEUTRAL_SIDECAR_RELPATHS, *_ROOT_ENTRYPOINTS):
+        fp = release_dir / rel
+        if fp.is_file():
+            receipts[rel] = _sha256_file(fp)
+    bin_dir = release_dir / "bin"
+    if bin_dir.is_dir():
+        for fp in sorted(bin_dir.iterdir(), key=lambda p: p.name):
+            if fp.is_file() and _is_host_hook_name(fp.name):
+                receipts[f"bin/{fp.name}"] = _sha256_file(fp)
+    return dict(sorted(receipts.items()))
+
+
+def _is_loopback_url(url: str) -> bool:
+    host = (urllib.parse.urlparse(url).hostname or "").strip().lower()
+    return host in {"127.0.0.1", "localhost", "::1"}
+
+
+def _wheel_tag_compatible(tag: str) -> bool:
+    parts = [p.strip().lower() for p in tag.strip().split("-") if p.strip()]
+    if len(parts) < 3:
+        return False
+    plat = parts[-1]
+    if plat == "any":
+        return True
+    if _host_is_windows():
+        return plat.startswith("win")
+    if sys.platform == "darwin":
+        return plat.startswith("macosx")
+    return "linux" in plat
 
 # Read-only hygiene audit markers known to cause pre-tool safety classifier false positives
 _HYGIENE_TRIGGER_PHRASES = (
@@ -93,7 +177,7 @@ def _compute_tree_manifest(root: Path) -> tuple[str, int, dict[str, str]]:
     return acc.hexdigest(), len(entries), entries
 
 
-def _compile_tree_py(pkg_root: Path) -> list[dict[str, Any]]:
+def _compile_tree_py(pkg_root: Path, extra_files: list[Path] | None = None) -> list[dict[str, Any]]:
     errors: list[dict[str, Any]] = []
     for dirpath, dirnames, filenames in os.walk(pkg_root):
         dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIR_NAMES)
@@ -105,6 +189,12 @@ def _compile_tree_py(pkg_root: Path) -> list[dict[str, Any]]:
                 py_compile.compile(str(fp), doraise=True)
             except py_compile.PyCompileError as exc:
                 errors.append({"file": fp.relative_to(pkg_root).as_posix(), "error": str(exc)[:300]})
+    for extra in extra_files or []:
+        if extra.is_file():
+            try:
+                py_compile.compile(str(extra), doraise=True)
+            except py_compile.PyCompileError as exc:
+                errors.append({"file": extra.name, "error": str(exc)[:300]})
     return errors
 
 
@@ -137,17 +227,26 @@ def _verify_hmac(archive_sha256: str, epoch: str, provided_sig: str) -> bool:
     return bool(provided_sig) and hmac.compare_digest(expected, str(provided_sig).strip())
 
 
-def _safe_extract_tar_gz(archive_bytes: bytes, dest_dir: Path) -> int:
-    """Strictly extract gzipped tar into `dest_dir`, blocking traversal, symlinks & absolute paths."""
+def _safe_extract_tar_gz(archive_bytes: bytes, dest_dir: Path, *, reject_cross_os_binaries: bool = True) -> int:
+    """Strictly extract gzipped tar into `dest_dir`, blocking traversal, symlinks, absolute paths & cross-OS binaries."""
     dest_resolved = dest_dir.resolve()
+    cross_suffixes = _cross_os_binary_suffixes()
     extracted = 0
     with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:gz") as tf:
         for member in tf.getmembers():
             name = member.name.replace("\\", "/")
-            if not name or name.startswith("/") or ".." in Path(name).parts:
+            if (
+                not name
+                or "\x00" in name
+                or name.startswith("/")
+                or _DRIVE_PREFIX_RE.match(name)
+                or ".." in PurePosixPath(name).parts
+            ):
                 raise ValueError(f"Unsafe tar member path rejected: {member.name!r}")
             if member.issym() or member.islnk() or member.isdev():
                 raise ValueError(f"Unsafe tar member link/device rejected: {member.name!r}")
+            if reject_cross_os_binaries and member.isfile() and Path(name).suffix.lower() in cross_suffixes:
+                raise ValueError(f"Cross-OS native binary rejected in archive: {member.name!r}")
             target = (dest_resolved / name).resolve()
             try:
                 target.relative_to(dest_resolved)
@@ -163,6 +262,79 @@ def _safe_extract_tar_gz(archive_bytes: bytes, dest_dir: Path) -> int:
                         shutil.copyfileobj(src_f, out_f)
                     extracted += 1
     return extracted
+
+
+def _parse_wheel_tags(zf: zipfile.ZipFile, wheel_path: Path) -> list[str]:
+    tags: list[str] = []
+    for info in zf.infolist():
+        norm = info.filename.replace("\\", "/")
+        if norm.endswith(".dist-info/WHEEL") and "/" in norm and norm.count("/") == 1:
+            raw = zf.read(info).decode("utf-8", errors="replace")
+            for line in raw.splitlines():
+                if line.lower().startswith("tag:"):
+                    tag_val = line.split(":", 1)[1].strip()
+                    if tag_val:
+                        tags.append(tag_val)
+    if not tags and wheel_path.name.lower().endswith(".whl"):
+        stem = wheel_path.name[:-4]
+        parts = stem.split("-")
+        if len(parts) >= 5:
+            tags.append("-".join(parts[-3:]))
+    return tags
+
+
+def _safe_extract_wheel(wheel_path: Path, dest_dir: Path) -> tuple[int, list[str]]:
+    """Verify wheel platform tags, block traversal/symlinks/cross-OS binaries, and extract chimera_tp/ + chimera_genesis.py."""
+    dest_resolved = dest_dir.resolve()
+    cross_suffixes = _cross_os_binary_suffixes()
+    extracted = 0
+    with zipfile.ZipFile(wheel_path, "r") as zf:
+        wheel_tags = _parse_wheel_tags(zf, wheel_path)
+        for tag in wheel_tags:
+            if not _wheel_tag_compatible(tag):
+                raise ValueError(f"Incompatible wheel platform tag for host OS: {tag!r}")
+
+        for info in zf.infolist():
+            raw_name = info.filename
+            if "\x00" in raw_name:
+                raise ValueError(f"Unsafe wheel member path rejected: {raw_name!r}")
+            name = raw_name.replace("\\", "/")
+            if (
+                not name
+                or name.startswith("/")
+                or _DRIVE_PREFIX_RE.match(name)
+                or ".." in PurePosixPath(name).parts
+            ):
+                raise ValueError(f"Unsafe wheel member path rejected: {raw_name!r}")
+            unix_mode = (info.external_attr >> 16) & 0o170000
+            if stat.S_ISLNK(unix_mode):
+                raise ValueError(f"Unsafe wheel symlink rejected: {raw_name!r}")
+            if info.is_dir():
+                continue
+
+            parts = PurePosixPath(name).parts
+            suffix = Path(name).suffix.lower()
+            if suffix in cross_suffixes:
+                raise ValueError(f"Cross-OS native binary rejected in wheel: {raw_name!r}")
+
+            if parts[0] == "chimera_tp":
+                if any(p in _SKIP_DIR_NAMES for p in parts) or suffix in _SKIP_SUFFIXES:
+                    continue
+            elif name in _ROOT_ENTRYPOINTS:
+                pass
+            else:
+                continue
+
+            target = (dest_resolved / name).resolve()
+            try:
+                target.relative_to(dest_resolved)
+            except ValueError as exc:
+                raise ValueError(f"Wheel member escapes destination: {raw_name!r}") from exc
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(info, "r") as src_f, open(target, "wb") as out_f:
+                shutil.copyfileobj(src_f, out_f)
+            extracted += 1
+    return extracted, wheel_tags
 
 
 def context_hygiene_audit(workspace_paths: list[str] | None = None) -> dict[str, Any]:
@@ -247,42 +419,46 @@ class ReleaseConductor:
         return ""
 
     def _find_native_donor(self, exclude_epoch: str = "") -> Path | None:
-        """Locate an existing release carrying platform-native `_chimera_core` & `chimera-hook`."""
-        native_name = "_chimera_core.pyd" if os.name == "nt" else "_chimera_core.so"
-        alt_name = "_chimera_core.dll" if os.name == "nt" else "_chimera_core.so"
+        """Locate an existing release carrying host-native `_chimera_core`, `_axiom_numeric`, PTX, or `chimera-hook*`."""
+        native_relpaths = (*_host_native_relpaths(), *_NEUTRAL_SIDECAR_RELPATHS)
         candidates: list[Path] = []
         active = self.active_epoch()
         if active and active != exclude_epoch:
             candidates.append(self.releases_root / active)
         if self.releases_root.is_dir():
             for d in sorted(self.releases_root.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
-                if d.is_dir() and d.name != exclude_epoch and d not in candidates:
+                if d.is_dir() and not d.name.startswith(".") and d.name != exclude_epoch and d not in candidates:
                     candidates.append(d)
         for cand in candidates:
-            pkg = cand / "chimera_tp"
-            if (pkg / native_name).is_file() or (pkg / alt_name).is_file():
+            if any((cand / rel).is_file() for rel in native_relpaths):
+                return cand
+            bin_dir = cand / "bin"
+            if bin_dir.is_dir() and any(fp.is_file() and _is_host_hook_name(fp.name) for fp in bin_dir.iterdir()):
                 return cand
         return None
 
     def _preserve_platform_binaries(self, target_release: Path, donor: Path | None) -> list[str]:
+        """Copy missing host-OS native sidecars, platform-neutral PTX, and host `bin/chimera-hook*` from `donor`."""
         preserved: list[str] = []
         if donor is None or not donor.is_dir():
             return preserved
-        pkg_names = ("_chimera_core.dll", "_chimera_core.pyd") if os.name == "nt" else ("_chimera_core.so",)
-        for fn in pkg_names:
-            src = donor / "chimera_tp" / fn
-            dst = target_release / "chimera_tp" / fn
+        for rel in (*_host_native_relpaths(), *_NEUTRAL_SIDECAR_RELPATHS):
+            src = donor / rel
+            dst = target_release / rel
             if src.is_file() and not dst.is_file():
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dst)
-                preserved.append(f"chimera_tp/{fn}")
-        hook_name = "chimera-hook.exe" if os.name == "nt" else "chimera-hook"
-        src_h = donor / "bin" / hook_name
-        dst_h = target_release / "bin" / hook_name
-        if src_h.is_file() and not dst_h.is_file():
-            dst_h.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src_h, dst_h)
-            preserved.append(f"bin/{hook_name}")
+                preserved.append(rel)
+        donor_bin = donor / "bin"
+        if donor_bin.is_dir():
+            for src_h in sorted(donor_bin.iterdir(), key=lambda p: p.name):
+                if not src_h.is_file() or not _is_host_hook_name(src_h.name):
+                    continue
+                dst_h = target_release / "bin" / src_h.name
+                if not dst_h.is_file():
+                    dst_h.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src_h, dst_h)
+                    preserved.append(f"bin/{src_h.name}")
         return preserved
 
     def stage_release(
@@ -303,23 +479,48 @@ class ReleaseConductor:
         self.releases_root.mkdir(parents=True, exist_ok=True)
         dest = self.releases_root / ep
         tmp_dir = Path(tempfile.mkdtemp(prefix=f".stage-{ep}-", dir=str(self.releases_root)))
+        cross_suffixes = _cross_os_binary_suffixes()
         try:
             def _ignore(_d: str, names: list[str]) -> set[str]:
-                return {n for n in names if n in _SKIP_DIR_NAMES or Path(n).suffix in _SKIP_SUFFIXES}
+                skip: set[str] = set()
+                for n in names:
+                    suf = Path(n).suffix.lower()
+                    if n in _SKIP_DIR_NAMES or suf in _SKIP_SUFFIXES or suf in cross_suffixes:
+                        skip.add(n)
+                return skip
 
             shutil.copytree(src_pkg, tmp_dir / "chimera_tp", ignore=_ignore)
+            for root_ep in _ROOT_ENTRYPOINTS:
+                src_ep = src / root_ep
+                if src_ep.is_file():
+                    shutil.copy2(src_ep, tmp_dir / root_ep)
             src_bin = src / "bin"
             if src_bin.is_dir():
-                shutil.copytree(src_bin, tmp_dir / "bin")
-            preserved = self._preserve_platform_binaries(tmp_dir, self._find_native_donor(exclude_epoch=ep))
+                def _ignore_bin(_d: str, names: list[str]) -> set[str]:
+                    skip: set[str] = set()
+                    for n in names:
+                        suf = Path(n).suffix.lower()
+                        if n in _SKIP_DIR_NAMES or suf in _SKIP_SUFFIXES or suf in cross_suffixes:
+                            skip.add(n)
+                        elif n.lower().startswith("chimera-hook") and not _is_host_hook_name(n):
+                            skip.add(n)
+                    return skip
 
-            compile_errors = _compile_tree_py(tmp_dir / "chimera_tp")
+                shutil.copytree(src_bin, tmp_dir / "bin", ignore=_ignore_bin)
+            preserved = self._preserve_platform_binaries(tmp_dir, self._find_native_donor(exclude_epoch=ep))
+            preserved_sha256 = {rel: _sha256_file(tmp_dir / rel) for rel in preserved if (tmp_dir / rel).is_file()}
+
+            extra_py = [tmp_dir / rp for rp in _ROOT_ENTRYPOINTS if (tmp_dir / rp).is_file()]
+            compile_errors = _compile_tree_py(tmp_dir / "chimera_tp", extra_files=extra_py)
             if compile_errors:
                 with self._lock:
                     self._stats["rejected"] += 1
+                shutil.rmtree(tmp_dir, ignore_errors=True)
                 return {"ok": False, "epoch": ep, "error": "py_compile_failed", "compile_errors": compile_errors[:10]}
 
             staged_sha, staged_count, _ = _compute_tree_manifest(tmp_dir / "chimera_tp")
+            binary_sha256 = _collect_binary_receipts(tmp_dir)
+            has_genesis = (tmp_dir / "chimera_genesis.py").is_file()
             manifest = {
                 "schema": "chimera.release.manifest.v1",
                 "epoch": ep,
@@ -327,7 +528,10 @@ class ReleaseConductor:
                 "py_files": staged_count,
                 "staged_at": round(time.time(), 3),
                 "source_dir": str(src),
+                "has_chimera_genesis": has_genesis,
                 "preserved_binaries": preserved,
+                "preserved_binary_sha256": preserved_sha256,
+                "binary_sha256": binary_sha256,
             }
             _atomic_write_json(tmp_dir / "RELEASE_MANIFEST.json", manifest)
 
@@ -359,32 +563,184 @@ class ReleaseConductor:
             "staged_dir": str(dest),
             "tree_sha256": staged_sha,
             "py_files": staged_count,
+            "has_chimera_genesis": has_genesis,
             "preserved_binaries": preserved,
+            "preserved_binary_sha256": preserved_sha256,
+            "binary_sha256": binary_sha256,
             "verify": ver_res,
             "desired": desired_res,
         }
 
-    def verify_standby(self, epoch: str, timeout_s: float = 12.0) -> dict[str, Any]:
-        """Verify a staged release out-of-band WITHOUT stopping the active daemon."""
-        ep = sanitize_epoch(epoch)
-        rel_dir = self.releases_root / ep
+    def stage_from_wheel(
+        self,
+        wheel_path: str | Path,
+        *,
+        epoch: str | None = None,
+        expected_sha256: str | None = None,
+        verify: bool = True,
+        write_desired: bool = False,
+    ) -> dict[str, Any]:
+        """Verify and stage a platform wheel into an immutable release dir, then atomically publish it."""
+        whl = Path(wheel_path).expanduser().resolve()
+        ep_requested = sanitize_epoch(epoch) if epoch is not None else None
+        if not whl.is_file():
+            with self._lock:
+                self._stats["rejected"] += 1
+            return {"ok": False, "epoch": ep_requested or "", "wheel_path": str(whl), "error": f"wheel_not_found:{whl}"}
+
+        wheel_sha256 = _sha256_file(whl)
+        if expected_sha256 is not None:
+            exp_sha = str(expected_sha256).strip().lower()
+            if not exp_sha or not hmac.compare_digest(wheel_sha256, exp_sha):
+                with self._lock:
+                    self._stats["rejected"] += 1
+                return {
+                    "ok": False,
+                    "epoch": ep_requested or "",
+                    "wheel_path": str(whl),
+                    "wheel_sha256": wheel_sha256,
+                    "expected_sha256": exp_sha,
+                    "error": "wheel_sha256_mismatch",
+                }
+
+        self.releases_root.mkdir(parents=True, exist_ok=True)
+        tmp_dir = Path(tempfile.mkdtemp(prefix=f".wheel-{ep_requested or wheel_sha256[:12]}-", dir=str(self.releases_root)))
+        try:
+            try:
+                extracted_files, wheel_tags = _safe_extract_wheel(whl, tmp_dir)
+            except zipfile.BadZipFile as exc:
+                raise ValueError(f"invalid_wheel_zip:{exc}") from exc
+
+            pkg_dir = tmp_dir / "chimera_tp"
+            if not pkg_dir.is_dir():
+                raise ValueError("Wheel missing chimera_tp package directory")
+
+            staged_sha, staged_count, _ = _compute_tree_manifest(pkg_dir)
+            ep = ep_requested or sanitize_epoch(f"wheel_{staged_sha[:12]}")
+            preserved = self._preserve_platform_binaries(tmp_dir, self._find_native_donor(exclude_epoch=ep))
+            preserved_sha256 = {rel: _sha256_file(tmp_dir / rel) for rel in preserved if (tmp_dir / rel).is_file()}
+
+            extra_py = [tmp_dir / rp for rp in _ROOT_ENTRYPOINTS if (tmp_dir / rp).is_file()]
+            compile_errors = _compile_tree_py(pkg_dir, extra_files=extra_py)
+            if compile_errors:
+                with self._lock:
+                    self._stats["rejected"] += 1
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+                return {
+                    "ok": False,
+                    "epoch": ep,
+                    "wheel_path": str(whl),
+                    "wheel_sha256": wheel_sha256,
+                    "error": "py_compile_failed",
+                    "compile_errors": compile_errors[:10],
+                }
+            pyc_ok = bool(compileall.compile_dir(str(pkg_dir), quiet=1))
+            for ep_file in extra_py:
+                pyc_ok = bool(compileall.compile_file(str(ep_file), quiet=1)) and pyc_ok
+            if not pyc_ok:
+                raise ValueError("compileall_failed")
+
+            binary_sha256 = _collect_binary_receipts(tmp_dir)
+            has_genesis = (tmp_dir / "chimera_genesis.py").is_file()
+            manifest = {
+                "schema": "chimera.release.manifest.v1",
+                "epoch": ep,
+                "tree_sha256": staged_sha,
+                "py_files": staged_count,
+                "staged_at": round(time.time(), 3),
+                "source_wheel": str(whl),
+                "wheel_sha256": wheel_sha256,
+                "wheel_tags": wheel_tags,
+                "has_chimera_genesis": has_genesis,
+                "preserved_binaries": preserved,
+                "preserved_binary_sha256": preserved_sha256,
+                "binary_sha256": binary_sha256,
+            }
+            _atomic_write_json(tmp_dir / "RELEASE_MANIFEST.json", manifest)
+
+            ver_res = self._verify_release_dir(tmp_dir, ep) if verify else {"ok": True, "skipped": True}
+            if not ver_res.get("ok"):
+                with self._lock:
+                    self._stats["rejected"] += 1
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+                return {
+                    "ok": False,
+                    "epoch": ep,
+                    "wheel_path": str(whl),
+                    "wheel_sha256": wheel_sha256,
+                    "error": "standby_verification_failed",
+                    "verify": ver_res,
+                }
+
+            dest = self.releases_root / ep
+            if dest.exists():
+                backup_old = self.releases_root / f".replaced-{ep}-{time.time_ns()}"
+                os.replace(dest, backup_old)
+                shutil.rmtree(backup_old, ignore_errors=True)
+            os.replace(tmp_dir, dest)
+        except Exception as exc:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            with self._lock:
+                self._stats["rejected"] += 1
+            return {
+                "ok": False,
+                "epoch": ep_requested or "",
+                "wheel_path": str(whl),
+                "wheel_sha256": wheel_sha256,
+                "error": str(exc),
+            }
+
+        with self._lock:
+            self._stats["staged"] += 1
+
+        desired_res = None
+        if write_desired:
+            desired_res = self.write_desired_manifest(ep, verify_first=False)
+
+        return {
+            "ok": True,
+            "epoch": ep,
+            "staged_dir": str(dest),
+            "wheel_path": str(whl),
+            "wheel_sha256": wheel_sha256,
+            "wheel_tags": wheel_tags,
+            "extracted_files": extracted_files,
+            "tree_sha256": staged_sha,
+            "py_files": staged_count,
+            "pyc_compiled": pyc_ok,
+            "has_chimera_genesis": has_genesis,
+            "preserved_binaries": preserved,
+            "preserved_binary_sha256": preserved_sha256,
+            "binary_sha256": binary_sha256,
+            "verify": ver_res,
+            "desired": desired_res,
+        }
+
+    def _verify_release_dir(self, rel_dir: Path, epoch: str, timeout_s: float = 12.0) -> dict[str, Any]:
+        """Run py_compile + isolated import & MCP invariant probe against `rel_dir`."""
         pkg_dir = rel_dir / "chimera_tp"
         if not pkg_dir.is_dir():
-            return {"ok": False, "epoch": ep, "error": f"release_not_found:{ep}"}
+            return {"ok": False, "epoch": epoch, "error": f"release_not_found:{epoch}"}
 
-        compile_errors = _compile_tree_py(pkg_dir)
+        extra_py = [rel_dir / rp for rp in _ROOT_ENTRYPOINTS if (rel_dir / rp).is_file()]
+        compile_errors = _compile_tree_py(pkg_dir, extra_files=extra_py)
         if compile_errors:
-            return {"ok": False, "epoch": ep, "error": "py_compile_failed", "compile_errors": compile_errors[:10]}
+            return {"ok": False, "epoch": epoch, "error": "py_compile_failed", "compile_errors": compile_errors[:10]}
 
         # Isolated subprocess import probe (confirms zero SyntaxError/ImportError in standby,
-        # and strictly imports ONLY from `rel_dir` with stdlib — proving Law 7 zero-bloat!)
+        # strictly imports ONLY from `rel_dir` with stdlib, and enforces exact 6 MCP tools when present!)
         probe_code = (
-            "import sys, json, importlib; "
-            "sys.path.insert(0, sys.argv[1]); "
+            "import sys, json, importlib\n"
+            "sys.path.insert(0, sys.argv[1])\n"
             "mods = ['chimera_tp.omega_spine', 'chimera_tp.omega_spine.streamable_mcp', "
-            "'chimera_tp.omega_spine.hook_router', 'chimera_tp.omega_spine.release_conductor']; "
-            "loaded = [m for m in mods if importlib.import_module(m) is not None]; "
-            "print(json.dumps({'ok': True, 'loaded': loaded}))"
+            "'chimera_tp.omega_spine.hook_router', 'chimera_tp.omega_spine.release_conductor']\n"
+            "loaded = [m for m in mods if importlib.import_module(m) is not None]\n"
+            "mcp_mod = importlib.import_module('chimera_tp.omega_spine.streamable_mcp')\n"
+            "tools = getattr(mcp_mod, 'EAGER_SUPER_TOOLS', None)\n"
+            "tools_n = len(tools) if tools is not None else None\n"
+            "if tools_n is not None and tools_n != 6:\n"
+            "    raise SystemExit(f'invalid_mcp_tools_count:{tools_n}')\n"
+            "print(json.dumps({'ok': True, 'loaded': loaded, 'mcp_tools_count': tools_n}))\n"
         )
         creation_flags = 0x08000000 if os.name == "nt" else 0
         t0 = time.perf_counter()
@@ -401,26 +757,32 @@ class ReleaseConductor:
             if proc.returncode != 0:
                 return {
                     "ok": False,
-                    "epoch": ep,
+                    "epoch": epoch,
                     "error": "standby_import_failed",
                     "stderr": (proc.stderr or "")[-600:],
                     "ms": ms,
                 }
             parsed = json.loads((proc.stdout or "{}").strip().splitlines()[-1])
         except Exception as exc:
-            return {"ok": False, "epoch": ep, "error": f"standby_probe_error:{exc}"}
+            return {"ok": False, "epoch": epoch, "error": f"standby_probe_error:{exc}"}
 
         tree_sha, py_count, _ = _compute_tree_manifest(pkg_dir)
         with self._lock:
             self._stats["verified"] += 1
         return {
             "ok": bool(parsed.get("ok")),
-            "epoch": ep,
+            "epoch": epoch,
             "tree_sha256": tree_sha,
             "py_files": py_count,
             "loaded": parsed.get("loaded", []),
+            "mcp_tools_count": parsed.get("mcp_tools_count"),
             "ms": ms,
         }
+
+    def verify_standby(self, epoch: str, timeout_s: float = 12.0) -> dict[str, Any]:
+        """Verify a staged release out-of-band WITHOUT stopping the active daemon."""
+        ep = sanitize_epoch(epoch)
+        return self._verify_release_dir(self.releases_root / ep, ep, timeout_s=timeout_s)
 
     def write_desired_manifest(
         self,
@@ -464,16 +826,24 @@ class ReleaseConductor:
             raise ValueError(f"Release not found: {rel_dir}")
         tree_sha, py_count, _ = _compute_tree_manifest(pkg_dir)
         buf = io.BytesIO()
+        packed_artifacts: dict[str, str] = {}
         with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=6) as tf:
             for dirpath, dirnames, filenames in os.walk(pkg_dir):
                 dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIR_NAMES)
                 for fn in sorted(filenames):
-                    # Do NOT ship Windows .dll/.pyd to Linux peer (peer preserves its own .so!)
-                    if Path(fn).suffix.lower() in (".pyc", ".pyo", ".dll", ".pyd", ".so", ".exe"):
+                    # Do NOT ship OS-specific binaries across peers (each peer preserves its own or stages its wheel!)
+                    if Path(fn).suffix.lower() in _PACK_EXCLUDE_SUFFIXES:
                         continue
                     fp = Path(dirpath) / fn
                     arcname = fp.relative_to(rel_dir).as_posix()
                     tf.add(fp, arcname=arcname, recursive=False)
+                    if arcname in _NEUTRAL_SIDECAR_RELPATHS:
+                        packed_artifacts[arcname] = _sha256_file(fp)
+            for root_ep in _ROOT_ENTRYPOINTS:
+                ep_fp = rel_dir / root_ep
+                if ep_fp.is_file():
+                    tf.add(ep_fp, arcname=root_ep, recursive=False)
+                    packed_artifacts[root_ep] = _sha256_file(ep_fp)
         archive_bytes = buf.getvalue()
         if len(archive_bytes) > _MAX_ARCHIVE_BYTES:
             raise ValueError(f"Release archive exceeds limit ({len(archive_bytes)} > {_MAX_ARCHIVE_BYTES})")
@@ -483,6 +853,8 @@ class ReleaseConductor:
             "epoch": ep,
             "tree_sha256": tree_sha,
             "py_files": py_count,
+            "has_chimera_genesis": "chimera_genesis.py" in packed_artifacts,
+            "packed_artifacts_sha256": dict(sorted(packed_artifacts.items())),
             "archive_sha256": archive_sha,
             "archive_bytes": len(archive_bytes),
             "hmac_sha256": _sign_digest(archive_sha, ep),
@@ -526,14 +898,17 @@ class ReleaseConductor:
         dest = self.releases_root / ep
         tmp_dir = Path(tempfile.mkdtemp(prefix=f".recv-{ep}-", dir=str(self.releases_root)))
         try:
-            extracted_files = _safe_extract_tar_gz(archive_bytes, tmp_dir)
+            extracted_files = _safe_extract_tar_gz(archive_bytes, tmp_dir, reject_cross_os_binaries=True)
             if not (tmp_dir / "chimera_tp").is_dir():
                 raise ValueError("Archive missing chimera_tp root directory")
             preserved = self._preserve_platform_binaries(tmp_dir, self._find_native_donor(exclude_epoch=ep))
+            preserved_sha256 = {rel: _sha256_file(tmp_dir / rel) for rel in preserved if (tmp_dir / rel).is_file()}
             tree_sha, py_count, _ = _compute_tree_manifest(tmp_dir / "chimera_tp")
             expected_tree = str(payload.get("tree_sha256") or "").strip().lower()
             if expected_tree and not hmac.compare_digest(tree_sha, expected_tree):
                 raise ValueError(f"tree_sha256 mismatch: {tree_sha} != {expected_tree}")
+            binary_sha256 = _collect_binary_receipts(tmp_dir)
+            has_genesis = (tmp_dir / "chimera_genesis.py").is_file()
             _atomic_write_json(
                 tmp_dir / "RELEASE_MANIFEST.json",
                 {
@@ -542,7 +917,10 @@ class ReleaseConductor:
                     "tree_sha256": tree_sha,
                     "py_files": py_count,
                     "received_at": round(time.time(), 3),
+                    "has_chimera_genesis": has_genesis,
                     "preserved_binaries": preserved,
+                    "preserved_binary_sha256": preserved_sha256,
+                    "binary_sha256": binary_sha256,
                 },
             )
             if dest.exists():
@@ -575,7 +953,10 @@ class ReleaseConductor:
             "extracted_files": extracted_files,
             "tree_sha256": tree_sha,
             "py_files": py_count,
+            "has_chimera_genesis": has_genesis,
             "preserved_binaries": preserved,
+            "preserved_binary_sha256": preserved_sha256,
+            "binary_sha256": binary_sha256,
             "verify": verify_res,
             "desired": desired_res,
         }
@@ -599,8 +980,13 @@ class ReleaseConductor:
             method="POST",
         )
         t0 = time.perf_counter()
+        opener = (
+            urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            if _is_loopback_url(url)
+            else urllib.request.build_opener()
+        )
         try:
-            with urllib.request.urlopen(req, timeout=max(5.0, float(timeout_s))) as resp:
+            with opener.open(req, timeout=max(5.0, float(timeout_s))) as resp:
                 raw = resp.read().decode("utf-8", errors="replace")
                 peer_res = json.loads(raw)
         except urllib.error.HTTPError as exc:

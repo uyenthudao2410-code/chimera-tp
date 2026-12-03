@@ -16,6 +16,74 @@ import time
 from typing import Any
 
 
+def compile_adaptive_ptx(template: bytes, sm: str = "7.5", *, unroll: int = 1) -> bytes:
+    """Adapt inline PTX header across Kepler sm_30 (Quadro K4000) .. Hopper sm_90."""
+    raw_sm = str(sm or "7.5").strip().replace(".", "")
+    if not raw_sm.isdigit():
+        sm_num = 75
+    elif len(raw_sm) == 1:
+        sm_num = int(raw_sm) * 10
+    else:
+        sm_num = int(raw_sm[:2])
+    if sm_num <= 35:
+        ver, tgt = b"4.2", f"sm_{max(30, sm_num)}".encode("ascii")
+    elif sm_num < 50:
+        ver, tgt = b"5.0", b"sm_50"
+    elif sm_num < 60:
+        ver, tgt = b"5.0", f"sm_{sm_num}".encode("ascii")
+    elif sm_num < 70:
+        ver, tgt = b"6.0", f"sm_{sm_num}".encode("ascii")
+    elif sm_num < 80:
+        ver, tgt = b"7.0", f"sm_{sm_num}".encode("ascii")
+    else:
+        ver, tgt = b"8.0", f"sm_{min(90, sm_num)}".encode("ascii")
+
+    out = template.replace(b".version 7.0", b".version " + ver, 1).replace(b".target sm_75", b".target " + tgt, 1)
+    if sm_num < 35 and b"fma.rn.f32" in out:
+        # Safe wide compatibility for older Kepler toolchains without FMA fusion assumptions
+        out = out.replace(b"fma.rn.f32 %f3, %f2, %f4, %f1;", b"mul.f32 %f3, %f2, %f4;\n    add.f32 %f3, %f3, %f1;")
+    if unroll > 1 and b"// @UNROLL_HINT" in out:
+        out = out.replace(b"// @UNROLL_HINT", f"// unroll={int(unroll)}".encode("ascii"))
+    return out
+
+
+_PTX_GF256_XOR = b"""
+.version 7.0
+.target sm_75
+.address_size 64
+.visible .entry gf256_xor_shards(
+    .param .u64 p_a,
+    .param .u64 p_b,
+    .param .u64 p_out,
+    .param .u32 p_words
+) {
+    .reg .pred %p<2>;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<9>;
+    ld.param.u64 %rd1, [p_a];
+    ld.param.u64 %rd2, [p_b];
+    ld.param.u64 %rd3, [p_out];
+    ld.param.u32 %r1, [p_words];
+    mov.u32 %r2, %ctaid.x;
+    mov.u32 %r3, %ntid.x;
+    mov.u32 %r4, %tid.x;
+    mad.lo.s32 %r2, %r2, %r3, %r4;
+    setp.ge.u32 %p1, %r2, %r1;
+    @%p1 bra DONE;
+    mul.wide.u32 %rd4, %r2, 4;
+    add.s64 %rd5, %rd1, %rd4;
+    add.s64 %rd6, %rd2, %rd4;
+    add.s64 %rd7, %rd3, %rd4;
+    ld.global.u32 %r3, [%rd5];
+    ld.global.u32 %r4, [%rd6];
+    xor.b32 %r3, %r3, %r4;
+    st.global.u32 [%rd7], %r3;
+DONE:
+    ret;
+}
+"""
+
+
 _PTX_VEC_MUL = b"""
 .version 7.0
 .target sm_75
@@ -165,8 +233,15 @@ def _foreground_exe_win() -> str:
     if os.name != "nt":
         return ""
     try:
-        user32 = ctypes.windll.user32
-        kernel32 = ctypes.windll.kernel32
+        from ctypes import wintypes
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
         hwnd = user32.GetForegroundWindow()
         if not hwnd:
             return ""
@@ -179,7 +254,7 @@ def _foreground_exe_win() -> str:
             return ""
         try:
             buf = ctypes.create_unicode_buffer(260)
-            sz = ctypes.c_uint32(260)
+            sz = wintypes.DWORD(260)
             if kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(sz)):
                 return os.path.basename(buf.value).lower()
         finally:
@@ -196,6 +271,25 @@ def isolate_daemon_cuda() -> None:
     """Route all CUDA engine instances in this Windows daemon to private workers."""
     global _isolate_daemon_cuda
     _isolate_daemon_cuda = os.name == "nt"
+
+
+class WorkstationGpuReservedError(RuntimeError):
+    """Raised when an active workstation GPU reservation defers a CUDA kernel launch."""
+
+    status = "deferred"
+
+    def __init__(self, reason: str = "workstation_gpu_reserved") -> None:
+        self.reason = reason
+        super().__init__(reason)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "ok": False,
+            "status": self.status,
+            "reason": self.reason,
+            "vram_retained_mb": 0.0,
+            "lease_active": False,
+        }
 
 
 class NvCudaPtxEngine:
@@ -292,6 +386,28 @@ class NvCudaPtxEngine:
         exe = _foreground_exe_win()
         return (exe in _VIP_GPU_EXES), exe
 
+    @staticmethod
+    def is_workstation_gpu_reserved() -> bool:
+        if os.name != "nt":
+            return False
+        from .gpu_reservation import workstation_gpu_reserved
+
+        return bool(workstation_gpu_reserved())
+
+    def _enforce_workstation_reservation_locked(self) -> None:
+        if not self.is_workstation_gpu_reserved():
+            return
+        self._vip_yields += 1
+        if not self._destroy_ctx_locked(reason="workstation_gpu_reserved"):
+            self._last_release_reason = "workstation_gpu_reserved"
+        raise WorkstationGpuReservedError("workstation_gpu_reserved")
+
+    def _enforce_workstation_reservation(self) -> None:
+        if not self.is_workstation_gpu_reserved():
+            return
+        with self._lock:
+            self._enforce_workstation_reservation_locked()
+
     def _start_lease_watcher_locked(self) -> None:
         if self._watch_thread is not None and self._watch_thread.is_alive():
             return
@@ -306,6 +422,10 @@ class NvCudaPtxEngine:
                     if vip:
                         self._vip_yields += 1
                         self._destroy_ctx_locked(reason=f"vip_focus:{exe}")
+                        return
+                    if self.is_workstation_gpu_reserved():
+                        self._vip_yields += 1
+                        self._destroy_ctx_locked(reason="workstation_gpu_reserved")
                         return
                     if time.monotonic() >= self._lease_expires_at:
                         self._destroy_ctx_locked(reason="idle_timeout")
@@ -347,6 +467,7 @@ class NvCudaPtxEngine:
     def lease_status(self) -> dict[str, Any]:
         with self._lock:
             vip, exe = self.is_vip_gpu_focused()
+            reserved = self.is_workstation_gpu_reserved()
             rem = max(0.0, self._lease_expires_at - time.monotonic()) if self._ctx is not None else 0.0
             return {
                 "lease_active": self._ctx is not None,
@@ -360,15 +481,19 @@ class NvCudaPtxEngine:
                 "last_release_reason": self._last_release_reason,
                 "foreground_exe": exe,
                 "vip_focused": vip,
+                "workstation_gpu_reserved": reserved,
                 "vram_retained_mb": 0.0 if self._ctx is None else -1.0,
             }
 
     def _acquire_kernel_locked(self, key: str, ptx_src: bytes, fn_name: bytes, *, use_lease: bool) -> tuple[ctypes.c_void_p, bool, bool]:
         """Return (fn_handle, lease_reused, must_destroy_after)."""
+        self._enforce_workstation_reservation_locked()
         cu = self._cu
         vip_now, _ = self.is_vip_gpu_focused()
         keep_lease = bool(use_lease and not vip_now)
 
+        sm_key = f"{key}@{self._sm or '7.5'}"
+        ptx_adapted = compile_adaptive_ptx(ptx_src, self._sm or "7.5")
         if self._ctx is not None:
             if not keep_lease:
                 if vip_now:
@@ -376,16 +501,16 @@ class NvCudaPtxEngine:
                 self._destroy_ctx_locked(reason="vip_focus_pre_call" if vip_now else "one_shot_override")
             else:
                 if cu.cuCtxSetCurrent(self._ctx) == 0:
-                    fn = self._funcs.get(key)
+                    fn = self._funcs.get(sm_key)
                     if fn is None:
                         mod = ctypes.c_void_p()
-                        if cu.cuModuleLoadData(ctypes.byref(mod), ptx_src) != 0:
-                            raise RuntimeError(f"cuModuleLoadData {key} failed")
+                        if cu.cuModuleLoadData(ctypes.byref(mod), ptx_adapted) != 0:
+                            raise RuntimeError(f"cuModuleLoadData {sm_key} failed")
                         fn = ctypes.c_void_p()
                         if cu.cuModuleGetFunction(ctypes.byref(fn), mod, fn_name) != 0:
-                            raise RuntimeError(f"cuModuleGetFunction {key} failed")
-                        self._modules[key] = mod
-                        self._funcs[key] = fn
+                            raise RuntimeError(f"cuModuleGetFunction {sm_key} failed")
+                        self._modules[sm_key] = mod
+                        self._funcs[sm_key] = fn
                     self._lease_hits += 1
                     self._lease_expires_at = time.monotonic() + self._lease_ttl_s
                     self._start_lease_watcher_locked()
@@ -399,17 +524,17 @@ class NvCudaPtxEngine:
         if cu.cuCtxCreate_v2(ctypes.byref(ctx), 0, dev) != 0:
             raise RuntimeError("cuCtxCreate_v2 failed")
         mod = ctypes.c_void_p()
-        if cu.cuModuleLoadData(ctypes.byref(mod), ptx_src) != 0:
+        if cu.cuModuleLoadData(ctypes.byref(mod), ptx_adapted) != 0:
             cu.cuCtxDestroy_v2(ctx)
-            raise RuntimeError(f"cuModuleLoadData {key} failed")
+            raise RuntimeError(f"cuModuleLoadData {sm_key} failed")
         fn = ctypes.c_void_p()
         if cu.cuModuleGetFunction(ctypes.byref(fn), mod, fn_name) != 0:
             cu.cuCtxDestroy_v2(ctx)
-            raise RuntimeError(f"cuModuleGetFunction {key} failed")
+            raise RuntimeError(f"cuModuleGetFunction {sm_key} failed")
 
         self._ctx = ctx
-        self._modules = {key: mod}
-        self._funcs = {key: fn}
+        self._modules = {sm_key: mod}
+        self._funcs = {sm_key: fn}
         self._lease_creates += 1
         if keep_lease:
             self._lease_expires_at = time.monotonic() + self._lease_ttl_s
@@ -419,6 +544,7 @@ class NvCudaPtxEngine:
 
     def run_vec_dot_kernel(self, vec_a: list[float], vec_b: list[float], *, use_lease: bool = False) -> dict[str, Any]:
         """Execute elementwise product on GTX 1650 silicon via inline PTX JIT."""
+        self._enforce_workstation_reservation()
         info = self.probe()
         if not info["available"]:
             raise RuntimeError("nvcuda PTX JIT not available on this host")
@@ -483,6 +609,7 @@ class NvCudaPtxEngine:
         use_lease: bool = False,
     ) -> dict[str, Any]:
         """Hardware xor.b32 + popc.b32 VSA 10,000-bit Hamming batch search on GTX 1650."""
+        self._enforce_workstation_reservation()
         info = self.probe()
         if not info["available"]:
             raise RuntimeError("nvcuda PTX JIT not available on this host")
@@ -564,6 +691,7 @@ class NvCudaPtxEngine:
         use_lease: bool = False,
     ) -> dict[str, Any]:
         """Hardware fma.rn.f32 ES perturbation (`theta + scale * eps`) on GTX 1650."""
+        self._enforce_workstation_reservation()
         info = self.probe()
         if not info["available"]:
             raise RuntimeError("nvcuda PTX JIT not available on this host")
@@ -623,5 +751,74 @@ class NvCudaPtxEngine:
             "total_ms": round((time.perf_counter() - t0) * 1000.0, 3),
             "lease_reused": lease_reused,
             "lease_active": self._ctx is not None,
+            "vram_retained_mb": 0.0 if must_destroy else -1.0,
+        }
+
+    def run_gf256_xor_kernel(
+        self,
+        shard_a: bytes | bytearray,
+        shard_b: bytes | bytearray,
+        *,
+        use_lease: bool = False,
+    ) -> dict[str, Any]:
+        """Hardware xor.b32 GF(256) shard parity kernel (adaptive sm_30..sm_90)."""
+        self._enforce_workstation_reservation()
+        info = self.probe()
+        if not info["available"]:
+            raise RuntimeError("nvcuda PTX JIT not available on this host")
+        raw_a, raw_b = bytes(shard_a), bytes(shard_b)
+        nbytes = min(len(raw_a), len(raw_b))
+        if nbytes <= 0:
+            return {"ok": True, "parity": b"", "bytes": 0, "device": self._device_name, "vram_retained_mb": 0.0}
+        pad = (-nbytes) % 4
+        padded = nbytes + pad
+        words = padded // 4
+        buf_a = raw_a[:nbytes] + (b"\x00" * pad)
+        buf_b = raw_b[:nbytes] + (b"\x00" * pad)
+
+        t0 = time.perf_counter()
+        with self._lock:
+            cu = self._cu
+            da, db, do = ctypes.c_uint64(0), ctypes.c_uint64(0), ctypes.c_uint64(0)
+            fn, lease_reused, must_destroy = self._acquire_kernel_locked(
+                "gf256_xor_shards", _PTX_GF256_XOR, b"gf256_xor_shards", use_lease=use_lease
+            )
+            try:
+                ca = ctypes.create_string_buffer(buf_a, padded)
+                cb = ctypes.create_string_buffer(buf_b, padded)
+                cout = ctypes.create_string_buffer(padded)
+                assert cu.cuMemAlloc_v2(ctypes.byref(da), padded) == 0
+                assert cu.cuMemAlloc_v2(ctypes.byref(db), padded) == 0
+                assert cu.cuMemAlloc_v2(ctypes.byref(do), padded) == 0
+                t_k = time.perf_counter()
+                cu.cuMemcpyHtoD_v2(da, ca, padded)
+                cu.cuMemcpyHtoD_v2(db, cb, padded)
+                c_words = ctypes.c_uint32(words)
+                params = (ctypes.c_void_p * 4)(
+                    ctypes.addressof(da), ctypes.addressof(db), ctypes.addressof(do), ctypes.addressof(c_words)
+                )
+                grid_x = (words + 255) // 256
+                assert cu.cuLaunchKernel(fn, grid_x, 1, 1, 256, 1, 1, 0, None, params, None) == 0
+                assert cu.cuCtxSynchronize() == 0
+                cu.cuMemcpyDtoH_v2(cout, do, padded)
+                kernel_ms = (time.perf_counter() - t_k) * 1000.0
+                parity = bytes(cout.raw[:nbytes])
+                self._runs += 1
+            finally:
+                for ptr in (da, db, do):
+                    if ptr.value:
+                        cu.cuMemFree_v2(ptr)
+                if must_destroy:
+                    self._destroy_ctx_locked(reason="one_shot_done")
+
+        return {
+            "ok": True,
+            "device": self._device_name,
+            "sm": self._sm,
+            "bytes": nbytes,
+            "parity": parity,
+            "kernel_ms": round(kernel_ms, 3),
+            "total_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+            "lease_reused": lease_reused,
             "vram_retained_mb": 0.0 if must_destroy else -1.0,
         }

@@ -12,6 +12,7 @@ import re
 import shutil
 import stat
 import tempfile
+import time
 from typing import Any, Callable
 import zlib
 
@@ -130,21 +131,46 @@ def execute_deterministic_cas_op(
     return out_bytes, result, output_digest, output_cas_hash
 
 
+def _canonical_path_matches(path):
+    resolved = path.resolve()
+    if resolved == path:
+        return True
+    if os.name == "nt":
+        raw_path = str(path)
+        raw_resolved = str(resolved)
+        if not raw_path.startswith("\\\\?\\"):
+            if raw_resolved.startswith("\\\\?\\UNC\\"):
+                raw_resolved = "\\\\" + raw_resolved[8:]
+            elif raw_resolved.startswith("\\\\?\\"):
+                raw_resolved = raw_resolved[4:]
+            if Path(raw_resolved) == path and not path.is_symlink() and not path.parent.is_symlink():
+                return True
+    return False
+
+
 def _object(root, digest):
     digest = _digest(digest)
     path = root / "objects" / digest[:2] / digest
-    if path.resolve() != path:
+    if not _canonical_path_matches(path):
         raise ValueError("unsafe_cas_path")
     return path
 
 
 def _read(path, digest, size=None):
-    with path.open("rb") as stream:
-        info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_BYTES or (
-                size is not None and info.st_size != size):
-            raise ValueError("cas_object_size_mismatch")
-        data = stream.read(info.st_size + 1)
+    attempts = 8 if os.name == "nt" else 1
+    for attempt in range(attempts):
+        try:
+            with path.open("rb") as stream:
+                info = os.fstat(stream.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_BYTES or (
+                        size is not None and info.st_size != size):
+                    raise ValueError("cas_object_size_mismatch")
+                data = stream.read(info.st_size + 1)
+            break
+        except PermissionError:
+            if attempt + 1 >= attempts:
+                raise
+            time.sleep(0.002 * (attempt + 1))
     if len(data) != info.st_size or _cas_id(data) != digest:
         raise ValueError("cas_object_corrupt")
     return data
@@ -154,7 +180,16 @@ def _publish(root, digest, data):
     path = _object(root, digest)
     if _cas_id(data) != digest or len(data) > _MAX_BYTES:
         raise ValueError("invalid_cas_payload")
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    for attempt in range(5 if os.name == "nt" else 1):
+        try:
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            break
+        except PermissionError:
+            if path.parent.is_dir():
+                break
+            if attempt + 1 >= 5:
+                raise
+            time.sleep(0.002 * (attempt + 1))
     if path.exists():
         _read(path, digest, len(data))
         return
@@ -168,13 +203,23 @@ def _publish(root, digest, data):
             os.link(name, path)
         except FileExistsError:
             _read(path, digest, len(data))
+        except (PermissionError, OSError):
+            if path.exists():
+                _read(path, digest, len(data))
+            else:
+                try:
+                    os.replace(name, path)
+                except (PermissionError, FileExistsError, OSError):
+                    if not path.exists():
+                        raise
+                    _read(path, digest, len(data))
     finally:
         Path(name).unlink(missing_ok=True)
 
 
 def _cas_root(value):
     path = Path(value).expanduser()
-    if not path.is_absolute() or path == Path(path.anchor) or ".." in path.parts or path.resolve() != path:
+    if not path.is_absolute() or path == Path(path.anchor) or ".." in path.parts or not _canonical_path_matches(path):
         raise ValueError("invalid_receiver_cas_root")
     return path
 
