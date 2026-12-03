@@ -1,0 +1,17 @@
+{
+  "peer": "svhome",
+  "status": "verified",
+  "generation": 3,
+  "frame_bytes": 95,
+  "source_host": "DESKTOP-63643J4",
+  "raw_snapshot_bytes": 32776,
+  "cold_sync_wire_bytes": 60182,
+  "warm_wire_bytes": 537,
+  "full_wire_bytes": 43853,
+  "warm_ratio": 81.66294227188082,
+  "cold_and_first_stage_bytes": 60719,
+  "sha256": "1a3833cb9fadc011ca5af05dccbe72666e3cd50d7df36b9a51da885b2a39b2a0",
+  "temporary_bootstrap_bytes": 8637,
+  "transport": "SSH",
+  "byte_scope": "bidirectional application frames including JSON/base64/newlines"
+}

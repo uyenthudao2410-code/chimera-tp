@@ -1742,6 +1742,33 @@ class ChimeraClient:
                 pass
         return self._frontier_fallback_call(action, **kwargs)
 
+    def tala_status(self) -> dict[str, Any]:
+        """Return CHIMERA-TALA (Part XXXVIII) integration status (lazy, 0 B boot RSS)."""
+        if self.available:
+            try:
+                return self._get_json("/v1/frontier/tala/status")
+            except Exception:
+                pass
+        from .frontier.engine import PART_38_ACTIONS
+
+        st = self._frontier_fallback_call("status")
+        return {
+            "ok": bool(st.get("ok", True)),
+            "part": "XXXVIII_CHIMERA_TALA",
+            "promotion": st.get("lab_extensions", {}).get("XXXVIII", {}).get("promotion", "shadow_ready"),
+            "subsystems": 7,
+            "actions": list(PART_38_ACTIONS),
+            "auto_activated": False,
+            "via": "in_process_fallback",
+        }
+
+    def tala_dispatch(self, action: str, **kwargs: Any) -> dict[str, Any]:
+        """Dispatch any CHIMERA-TALA action (tala_ab, tala_spine, tala_facts, tala_scores, tala_search, tala_exchange, tala_cache_budget, tala_infer)."""
+        act = str(action or "tala_ab").strip().lower()
+        if not act.startswith("tala_"):
+            act = "tala_" + act
+        return self.frontier_dispatch(act, **kwargs)
+
 
 def connect(
     app: str | None = None,

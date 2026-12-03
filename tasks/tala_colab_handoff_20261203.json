@@ -1,0 +1,29 @@
+{
+  "session": "tala-90fbf8ef7ce4",
+  "approved_cu": 0.1,
+  "before": {
+    "balance_cu": 348.92,
+    "usage_rate_hr": 0.0,
+    "active_assignments": 0
+  },
+  "profile": "CPU",
+  "dataset": "generated integer sequences only",
+  "source_revision": "78c96fcae40deaa9aa8009b86302e8647f457f2e",
+  "after": {
+    "balance_cu": 348.92,
+    "usage_rate_hr": 0.0,
+    "active_assignments": 0
+  },
+  "meter_delta_cu": 0.0,
+  "elapsed_s": 11.547,
+  "handoff": {
+    "os": "Linux",
+    "processor": "x86_64",
+    "forwarded_by": "svhome",
+    "generation": 3,
+    "bytes": 32776,
+    "sha256": "1a3833cb9fadc011ca5af05dccbe72666e3cd50d7df36b9a51da885b2a39b2a0",
+    "stage_envelope_bytes": 174,
+    "base_setup": "shared synthetic seed"
+  }
+}

@@ -2090,6 +2090,19 @@ class PlatformSubstrate:
                 return 200, fr.activation_status()
             if path == "/v1/frontier/evaluate":
                 return 200, fr.run_full_before_after_evaluation()
+            if path in ("/v1/frontier/tala", "/v1/frontier/tala/status"):
+                from .frontier.engine import PART_38_ACTIONS
+
+                st = fr.status()
+                return 200, {
+                    "ok": True,
+                    "part": "XXXVIII_CHIMERA_TALA",
+                    "promotion": st.get("lab_extensions", {}).get("XXXVIII", {}).get("promotion", "shadow_ready"),
+                    "subsystems": 7,
+                    "actions": list(PART_38_ACTIONS),
+                    "auto_activated": False,
+                    "lazy_boot_rss": True,
+                }
             return 404, {"ok": False, "error": f"unknown_frontier_route:{path}"}
 
         # --- v20 CHIMERA-COSMOS GET routes ---
@@ -4045,6 +4058,15 @@ class PlatformSubstrate:
                 "/v1/frontier/ozaki-solve": "ozaki_solve",
                 "/v1/frontier/egraph": "egraph_ab",
                 "/v1/frontier/tropical": "tropical_ab",
+                "/v1/frontier/tala/ab": "tala_ab",
+                "/v1/frontier/tala/spine": "tala_spine",
+                "/v1/frontier/tala/object": "tala_object",
+                "/v1/frontier/tala/facts": "tala_facts",
+                "/v1/frontier/tala/exchange": "tala_exchange",
+                "/v1/frontier/tala/search": "tala_search",
+                "/v1/frontier/tala/scores": "tala_scores",
+                "/v1/frontier/tala/cache-budget": "tala_cache_budget",
+                "/v1/frontier/tala/infer": "tala_infer",
             }
             if path == "/v1/frontier/activation":
                 res_f = fr.set_activation(

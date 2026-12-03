@@ -1,0 +1,82 @@
+{
+  "comparison_git_head": "4e5f505cfc9443624ff4b2354d88e5393d2a0f5f",
+  "initial_full_suite": {
+    "tests": 1236,
+    "failures": 33,
+    "errors": 0,
+    "skipped": 48,
+    "seconds": 736.796,
+    "junit_sha256": "0691bca1ac084a1074614ab7ca5da4263b60b158d17d91839bcf339ff4dc1c63",
+    "pytest_summary": {
+      "passed": 809,
+      "failed": 33,
+      "skipped": 48,
+      "subtests_passed": 346,
+      "exit_code": 1
+    }
+  },
+  "selected": "the 33 failures from the full run",
+  "baseline": {
+    "tests": 33,
+    "failures": 14,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 111.027,
+    "junit_sha256": "1fbf03ed4087073a24d7ceebd6bba2d78e9807e1aa00c2c56823190715606655"
+  },
+  "candidate": {
+    "tests": 33,
+    "failures": 14,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 126.97,
+    "junit_sha256": "4d4c8457af342a2e54fb9238f85d87646592c29dc0af6d7567effb48602586f4"
+  },
+  "common_failed_test_ids": [
+    "tests.test_chimera_pure_substrate_20261129.PureChimeraSubstrateTests::test_dynamic_steps_pipeline_chaining_and_rollback",
+    "tests.test_chimera_pure_substrate_20261129.PureChimeraSubstrateTests::test_program_as_patch_regex_line_ops_py_transform_and_sandbox",
+    "tests.test_hyperion_evolution.TestHyperionEvolution::test_06_immune_swarm_zero_knowledge_and_sovereignty_boundaries",
+    "tests.test_mycelium_mesh.TestMyceliumMesh::test_04_dashboard_ui_markers_and_live_mode_switch_flow",
+    "tests.test_noosphere_organism.TestChimeraNoosphereOrganism::test_04_subconscious_side_query_engine_zero_google_tokens_under_5ms",
+    "tests.test_omega_leap_mutations_1_to_5::test_mutation_5_cryo_leaf_working_set_sculptor_safety",
+    "tests.test_prepare_rc_commits::test_cli_dry_run_and_print_commands_on_live_repo",
+    "tests.test_v15_trinity_cortex.TestV15TrinityCortex::test_packed_dashboard_wire_budget",
+    "tests.test_v19_v21_omega_entity.TestV19ToV21OmegaEntity::test_aether_leaves_other_processes_and_power_policy_to_windows",
+    "tests.test_v24_exile_handoff.TestV24ExileHandoff::test_04_coordinator_pulse_governor_cas_delta_and_agent_exile_no_window",
+    "tests.test_v4_hyperos.TestV4HyperOS::test_daemon_v4_endpoints_and_zero_weight_rss",
+    "tests.test_v6_synergy.TestV6Synergy::test_daemon_v6_synergy_endpoints_and_tquota_tunnel_forward",
+    "tests.test_v7_omega.TestOmegaV7Protocol::test_daemon_omega_endpoints_and_isolated_zero_weight_rss",
+    "tests.test_v8_singularity.TestSingularityV8Protocol::test_daemon_singularity_endpoints_and_isolated_zero_weight_rss"
+  ],
+  "candidate_only_failed_test_ids": [],
+  "pass_on_both_reruns": [
+    "tests.test_daily_autopilot.DailyAutopilotTests::test_peer_http_uses_installed_origin_and_never_relays_credentials",
+    "tests.test_exocortex_hooks_wire.TestExocortexHooksAndWire::test_02_turn0_genesis_injection_and_zero_drift_turn2",
+    "tests.test_exocortex_hooks_wire.TestExocortexHooksAndWire::test_03_pre_tool_veto_firewall_antibodies_and_readonly_shortcircuit",
+    "tests.test_exocortex_hooks_wire.TestExocortexHooksAndWire::test_04_post_tool_read_auto_capsule_and_causal_whisper",
+    "tests.test_exocortex_hooks_wire.TestExocortexHooksAndWire::test_05_post_tool_edit_mark_stale_and_inline_syntax_catch",
+    "tests.test_exocortex_hooks_wire.TestExocortexHooksAndWire::test_06_speculative_cache_lru_and_sub_5ms_hit",
+    "tests.test_exocortex_hooks_wire.TestExocortexHooksAndWire::test_07_live_http_exocortex_routes_and_mcp_actions",
+    "tests.test_exocortex_hooks_wire.TestExocortexHooksAndWire::test_08_strict_protojson_wire_contract_and_overwrite_auto_heal",
+    "tests.test_guarded_build.SnapshotTests::test_worktree_changes_modes_and_exact_verification",
+    "tests.test_hyperion_evolution.TestHyperionEvolution::test_02_continuum_follow_the_sun_git_diff_scrub_and_non_destructive_receive",
+    "tests.test_noosphere_organism.TestChimeraNoosphereOrganism::test_06_nocturnal_dream_consolidator_and_autonomic_pulse_end_to_end",
+    "tests.test_omega_leap_mutations_1_to_5::test_mutation_3_dirty_overlay_bundle_collects_uncommitted_edits",
+    "tests.test_omega_spine_mcp_hooks.TestOmegaSpineMcpHooks::test_04_shadow_tournament_ranks_cleans_and_promotes_winner",
+    "tests.test_omega_spine_mcp_hooks.TestOmegaSpineMcpHooks::test_06_live_http_mcp_hooks_and_omega_routes",
+    "tests.test_transcendence_level3::test_leap_1_chrono_precog_sub_2ms_time_travel_hit",
+    "tests.test_transcendence_systems::test_proof_gate_all_outcomes_and_review_diff",
+    "tests.test_v20_symbiote_zero_iq_loss.TestV20SymbioteZeroIqLoss::test_05_precog_verify_and_live_http_routes",
+    "tests.test_v24_packaging_repro.TestV24PackagingRepro::test_02_all_chimera_modules_compile_and_resolve_local_imports",
+    "tests.test_v26_singularity_stream.TestV26SingularityStream::test_05_akashic_mcp_tools_zero_daemon_rss"
+  ],
+  "focused_tala": {
+    "passed": 16,
+    "exit_code": 0
+  },
+  "mandatory_dependency_audit": {
+    "passed": true,
+    "exit_code": 0
+  },
+  "wheel_sha256": "93664e05266e9bd5e4d04312b424c6896e0dd2cbd38c7f0ca93aacbbbd5f8ae8"
+}

@@ -14,13 +14,19 @@ class GPUDeferred(RuntimeError):
     pass
 
 
+class BankCacheMiss(RuntimeError):
+    pass
+
+
 class LocalReactor:
     def __init__(self, engine=None):
         self.engine = NvCudaPtxEngine(lease_ttl_s=2.0) if engine is None else engine
         self.source = Path(__file__).with_name("axiom_reactor.ptx").read_bytes() + b"\0"
         self.last_ms = None
+        self.last_upload_bytes = 0
+        self.last_bank_hit = False
 
-    def _launch(self, name, args, grid, threads, out):
+    def _launch(self, name, args, grid, threads, out, *, source=None, retain_first=None):
         """Each buffer is a typed host array; integer scalars occupy four kernel-parameter bytes."""
         eng = self.engine
         if not eng.probe()["available"] or not hasattr(eng, "_acquire_kernel_locked"):
@@ -42,15 +48,33 @@ class LocalReactor:
 
         with eng._lock:
             cu = eng._cu
+            self.last_upload_bytes = 0
+            self.last_bank_hit = False
             alloc, params = [], []
             try:
                 check_workstation()
-                fn, _, once = eng._acquire_kernel_locked(name, self.source, name.encode(), use_lease=True)
+                fn, _, once = eng._acquire_kernel_locked(name, source or self.source, name.encode(), use_lease=True)
                 if once:
                     raise GPUDeferred("foreground_gpu_reserved")
                 check_workstation()
-                for arg in args:
+                for index, arg in enumerate(args):
+                    if index == 0 and arg is None and retain_first is not None:
+                        cached = getattr(eng, "_tala_bank", None)
+                        if cached and cached[0] == eng._lease_creates and cached[1] == retain_first:
+                            params.append(cached[2])
+                            self.last_bank_hit = True
+                            continue
+                        raise BankCacheMiss("resident_bank_miss")
                     if isinstance(arg, array):
+                        cacheable = index == 0 and retain_first is not None
+                        cached = getattr(eng, "_tala_bank", None) if cacheable else None
+                        if cached and cached[0] == eng._lease_creates:
+                            if cached[1] == retain_first:
+                                params.append(cached[2])
+                                self.last_bank_hit = True
+                                continue
+                            check(cu.cuMemFree_v2(cached[2]), "replace resident bank")
+                            eng._tala_bank = None
                         ptr = C.c_uint64(0)
                         size = len(arg) * arg.itemsize
                         check(cu.cuMemAlloc_v2(C.byref(ptr), C.c_size_t(size)), "alloc")
@@ -60,6 +84,12 @@ class LocalReactor:
                                 cu.cuMemcpyHtoD_v2(ptr, C.c_void_p(arg.buffer_info()[0]), C.c_size_t(size)),
                                 "upload",
                             )
+                            self.last_upload_bytes += size
+                            if cacheable:
+                                # Context destruction frees this pointer. The monotonically
+                                # increasing lease generation prevents stale-pointer reuse.
+                                eng._tala_bank = (eng._lease_creates, retain_first, ptr)
+                                alloc.pop()
                         else:
                             outptr = ptr
                         params.append(ptr)
@@ -79,6 +109,11 @@ class LocalReactor:
                 )
                 eng._runs += 1
                 eng._lease_expires_at = time.monotonic() + 2
+            except BankCacheMiss:
+                for ptr in alloc:
+                    cu.cuMemFree_v2(ptr)
+                alloc.clear()
+                raise
             except BaseException:
                 for ptr in alloc:
                     cu.cuMemFree_v2(ptr)

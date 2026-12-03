@@ -33,6 +33,12 @@ PART_34_ACTIONS = (
 )
 
 
+PART_38_ACTIONS = (
+    "tala_spine", "tala_object", "tala_facts", "tala_exchange", "tala_search", "tala_scores",
+    "tala_cache_budget", "tala_infer", "tala_ab",
+)
+
+
 PART_37_ACTIONS = (
     "axiom_silicon", "axiom_cbf", "axiom_conformal", "axiom_oram", "axiom_session",
     "axiom_vdf", "axiom_lrc", "axiom_concolic", "axiom_ab",
@@ -642,7 +648,9 @@ class ChimeraFrontierEngine:
                 "XXXV_CHIMERA_HIJACK",
                 "XXXVI_CHIMERA_HYPERSTRUCTURES",
                 "XXXVII_CHIMERA_AXIOM_ZERO",
+                "XXXVIII_CHIMERA_TALA",
             ],
+            "lab_extensions": {"XXXVIII": {"subsystems": 7, "promotion": "shadow_ready", "actions": list(PART_38_ACTIONS)}},
             "subsystems_total": 42,
             "modules_total": sum(1 for f in Path(__file__).parent.glob("*.py") if f.name != "__init__.py"),
             "loaded_components": loaded,
@@ -672,7 +680,8 @@ class ChimeraFrontierEngine:
         return {
             "ok": True,
             "schema": "chimera.frontier.abi.v1",
-            "parts": ["XXXII", "XXXIII", "XXXIV", "XXXV", "XXXVI", "XXXVII"],
+            "parts": ["XXXII", "XXXIII", "XXXIV", "XXXV", "XXXVI", "XXXVII", "XXXVIII"],
+            "lab_extensions": {"XXXVIII": {"subsystems": 7, "promotion": "shadow_ready", "actions": list(PART_38_ACTIONS)}},
             "subsystems_count": 42,
             "subsystems_total": 42,
             "boot_rss_bytes": None,
@@ -698,6 +707,14 @@ class ChimeraFrontierEngine:
                 "ozaki_solve": f"{base}/v1/frontier/ozaki-solve",
                 "egraph_opt": f"{base}/v1/frontier/egraph",
                 "tropical_admit": f"{base}/v1/frontier/tropical",
+                "tala_status": f"{base}/v1/frontier/tala/status",
+                "tala_ab": f"{base}/v1/frontier/tala/ab",
+                "tala_spine": f"{base}/v1/frontier/tala/spine",
+                "tala_facts": f"{base}/v1/frontier/tala/facts",
+                "tala_scores": f"{base}/v1/frontier/tala/scores",
+                "tala_search": f"{base}/v1/frontier/tala/search",
+                "tala_exchange": f"{base}/v1/frontier/tala/exchange",
+                "tala_infer": f"{base}/v1/frontier/tala/infer",
             },
             "actions": [
                 "status",
@@ -726,6 +743,7 @@ class ChimeraFrontierEngine:
                 "dp4a_live_ab",
                 *PART_34_ACTIONS,
                 *PART_37_ACTIONS,
+                *PART_38_ACTIONS,
                 "evaluate_all",
             ],
         }
@@ -801,6 +819,9 @@ class ChimeraFrontierEngine:
 
     def dispatch(self, action: str, **kwargs: Any) -> dict[str, Any]:
         act = str(action or "status").strip().lower()
+        if act in PART_38_ACTIONS:
+            from .tala_lab import dispatch
+            return dispatch(act, kwargs, repo_root=self._repo_root)
         if act in PART_37_ACTIONS:
             from .axiom_zero import dispatch as dispatch_axiom
             return dispatch_axiom(act,kwargs)

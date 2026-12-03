@@ -1,0 +1,30 @@
+{
+  "ok": true,
+  "abi_actions": [
+    "tala_spine",
+    "tala_object",
+    "tala_facts",
+    "tala_exchange",
+    "tala_search",
+    "tala_scores",
+    "tala_cache_budget",
+    "tala_infer",
+    "tala_ab"
+  ],
+  "daemon_rss_before_actions": 44748800,
+  "daemon_rss_peak_sample_bytes": 46174208,
+  "daemon_rss_after_bytes": 46166016,
+  "rss_sample_count": 40,
+  "lazy_at_boot": true,
+  "torch_in_daemon": false,
+  "model": {
+    "ok": false,
+    "auto_activated": false,
+    "status": "unconfigured",
+    "required_environment": [
+      "CHIMERA_TALA_PYTHON",
+      "CHIMERA_TALA_UPSTREAM",
+      "CHIMERA_TALA_HEAD"
+    ]
+  }
+}

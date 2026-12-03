@@ -1,0 +1,99 @@
+{
+  "platform": "Windows-10-10.0.29683-SP0",
+  "python": "3.11.7",
+  "cpu_budget_ns_per_arm": 500000000,
+  "rss_budget_bytes_per_arm": 67108864,
+  "branches": 4,
+  "candidate_ceiling_per_search": 64,
+  "arms": [
+    {
+      "rounds": 1,
+      "completed_searches": 340,
+      "candidate_evaluations": 3400,
+      "last_accepted_cpu_ns": 500000000,
+      "elapsed_cpu_ns": 500000000,
+      "peak_process_rss_bytes": 28106752,
+      "base_sha256": "e086be8059785705aa912956a58419303ff64d3029e3f1baaa46183cd651526c",
+      "work_before": 23,
+      "best_work_after": 19,
+      "best_grid_points": 243,
+      "best_moves": [
+        [
+          "L",
+          "factor"
+        ]
+      ]
+    },
+    {
+      "rounds": 4,
+      "completed_searches": 125,
+      "candidate_evaluations": 8000,
+      "last_accepted_cpu_ns": 500000000,
+      "elapsed_cpu_ns": 500000000,
+      "peak_process_rss_bytes": 28315648,
+      "base_sha256": "e086be8059785705aa912956a58419303ff64d3029e3f1baaa46183cd651526c",
+      "work_before": 23,
+      "best_work_after": 13,
+      "best_grid_points": 243,
+      "best_moves": [
+        [
+          "L",
+          "factor"
+        ],
+        [
+          "RR",
+          "identity"
+        ],
+        [
+          "RL",
+          "double"
+        ]
+      ]
+    },
+    {
+      "rounds": 4,
+      "completed_searches": 261,
+      "candidate_evaluations": 16704,
+      "last_accepted_cpu_ns": 500000000,
+      "elapsed_cpu_ns": 500000000,
+      "peak_process_rss_bytes": 28491776,
+      "base_sha256": "e086be8059785705aa912956a58419303ff64d3029e3f1baaa46183cd651526c",
+      "work_before": 23,
+      "best_work_after": 13,
+      "best_grid_points": 243,
+      "best_moves": [
+        [
+          "L",
+          "factor"
+        ],
+        [
+          "RR",
+          "identity"
+        ],
+        [
+          "RL",
+          "double"
+        ]
+      ]
+    },
+    {
+      "rounds": 1,
+      "completed_searches": 767,
+      "candidate_evaluations": 7670,
+      "last_accepted_cpu_ns": 500000000,
+      "elapsed_cpu_ns": 500000000,
+      "peak_process_rss_bytes": 28192768,
+      "base_sha256": "e086be8059785705aa912956a58419303ff64d3029e3f1baaa46183cd651526c",
+      "work_before": 23,
+      "best_work_after": 19,
+      "best_grid_points": 243,
+      "best_moves": [
+        [
+          "L",
+          "factor"
+        ]
+      ]
+    }
+  ],
+  "four_rounds_improve_in_both_orders": true
+}

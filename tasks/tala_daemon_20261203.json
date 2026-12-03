@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "abi_actions": [
+    "tala_spine",
+    "tala_object",
+    "tala_facts",
+    "tala_exchange",
+    "tala_search",
+    "tala_scores",
+    "tala_cache_budget",
+    "tala_infer"
+  ],
+  "daemon_rss_before_actions": 44347392,
+  "daemon_rss_peak_sample_bytes": 50765824,
+  "daemon_rss_after_bytes": 48013312,
+  "rss_sample_count": 1706,
+  "lazy_at_boot": true,
+  "torch_in_daemon": false,
+  "model": {
+    "ok": true,
+    "auto_activated": false,
+    "predictions": [
+      {
+        "label": "read",
+        "depth": 1,
+        "abstained": false
+      }
+    ],
+    "model_sha256": "a398cf97b5e372dd597f04e416f688594a9c71c983ace78ea399a819292b097b",
+    "model_scope": "synthetic four-action classification",
+    "device": "cuda",
+    "worker_exited": true,
+    "wall_ms": 22046.999999991385
+  }
+}

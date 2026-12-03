@@ -56,6 +56,164 @@ API unsigned ax_caps(void) {
     return flags;
 }
 
+/* Up to 256 projected signed-int8 products per coefficient. A single
+ * int32 product fits; summing across a latent row requires int64. */
+static ISA(SIMD512 ",avx512bw") void tala_dot_rows_avx512(const int8_t *bank, const int32_t *q,
+                                                          int64_t *out, unsigned rows, unsigned width) {
+    for (unsigned r = 0; r < rows; ++r) {
+        const int8_t *v = bank + (size_t)r * width;
+        __m512i acc_lo = _mm512_setzero_si512();
+        __m512i acc_hi = _mm512_setzero_si512();
+        unsigned i = 0;
+        for (; i + 16 <= width; i += 16) {
+            __m128i bytes = _mm_loadu_si128((const __m128i *)(v + i));
+            __m512i lhs = _mm512_cvtepi8_epi32(bytes);
+            __m512i rhs = _mm512_loadu_si512((const void *)(q + i));
+            __m512i products = _mm512_mullo_epi32(lhs, rhs);
+            __m256i lo8 = _mm512_castsi512_si256(products);
+            __m256i hi8 = _mm512_extracti64x4_epi64(products, 1);
+            acc_lo = _mm512_add_epi64(acc_lo, _mm512_cvtepi32_epi64(lo8));
+            acc_hi = _mm512_add_epi64(acc_hi, _mm512_cvtepi32_epi64(hi8));
+        }
+        __m512i acc = _mm512_add_epi64(acc_lo, acc_hi);
+        int64_t lanes[8];
+        _mm512_storeu_si512((void *)lanes, acc);
+        int64_t sum = lanes[0] + lanes[1] + lanes[2] + lanes[3]
+                    + lanes[4] + lanes[5] + lanes[6] + lanes[7];
+        for (; i < width; ++i) sum += (int64_t)v[i] * q[i];
+        out[r] = sum;
+    }
+}
+
+static ISA("avx2") void tala_dot_rows_avx2(const int8_t *bank, const int32_t *q,
+                                           int64_t *out, unsigned rows, unsigned width) {
+    for (unsigned r = 0; r < rows; ++r) {
+        const int8_t *v = bank + (size_t)r * width;
+        __m256i acc_lo = _mm256_setzero_si256();
+        __m256i acc_hi = _mm256_setzero_si256();
+        unsigned i = 0;
+        for (; i + 8 <= width; i += 8) {
+            __m128i bytes = _mm_loadl_epi64((const __m128i *)(v + i));
+            __m256i lhs = _mm256_cvtepi8_epi32(bytes);
+            __m256i rhs = _mm256_loadu_si256((const __m256i *)(q + i));
+            __m256i products = _mm256_mullo_epi32(lhs, rhs);
+            __m128i lo4 = _mm256_castsi256_si128(products);
+            __m128i hi4 = _mm256_extracti128_si256(products, 1);
+            acc_lo = _mm256_add_epi64(acc_lo, _mm256_cvtepi32_epi64(lo4));
+            acc_hi = _mm256_add_epi64(acc_hi, _mm256_cvtepi32_epi64(hi4));
+        }
+        __m256i acc = _mm256_add_epi64(acc_lo, acc_hi);
+        int64_t lanes[4];
+        _mm256_storeu_si256((__m256i *)lanes, acc);
+        int64_t sum = lanes[0] + lanes[1] + lanes[2] + lanes[3];
+        for (; i < width; ++i) sum += (int64_t)v[i] * q[i];
+        out[r] = sum;
+    }
+}
+
+static void tala_dot_rows_scalar(const int8_t *bank, const int32_t *q,
+                                 int64_t *out, unsigned rows, unsigned width) {
+    for (unsigned r = 0; r < rows; ++r) {
+        const int8_t *v = bank + (size_t)r * width;
+        int64_t sum = 0;
+        for (unsigned i = 0; i < width; ++i) sum += (int64_t)v[i] * q[i];
+        out[r] = sum;
+    }
+}
+
+static void tala_dot_dispatch(unsigned caps, const int8_t *bank, const int32_t *q,
+                              int64_t *out, unsigned rows, unsigned width) {
+    if (caps & AVX512_OS) tala_dot_rows_avx512(bank, q, out, rows, width);
+    else if (caps & AVX2_OS) tala_dot_rows_avx2(bank, q, out, rows, width);
+    else tala_dot_rows_scalar(bank, q, out, rows, width);
+}
+
+static void tala_project_one(const int8_t *decoder, const int8_t *query,
+                             int32_t *proj, unsigned width, unsigned head_dim) {
+    for (unsigned w = 0; w < width; ++w) {
+        const int8_t *d = decoder + (size_t)w * head_dim;
+        int32_t acc = 0;
+        for (unsigned h = 0; h < head_dim; ++h) acc += (int32_t)d[h] * (int32_t)query[h];
+        proj[w] = acc;
+    }
+}
+
+API int ax_tala_dot(const int8_t *bank, const int32_t *q, int64_t *out,
+                    unsigned rows, unsigned width) {
+    unsigned caps = ax_caps();
+    if (!(caps & (AVX512_OS | AVX2_OS)) || !rows || rows > 4096 || !width || width > 1024) return 0;
+    for (unsigned i = 0; i < width; ++i)
+        if (q[i] < -4194304 || q[i] > 4194304) return 0;
+    tala_dot_dispatch(caps, bank, q, out, rows, width);
+    return 1;
+}
+
+API int ax_tala_project(const int8_t *decoder, const int8_t *queries, int32_t *projected,
+                        unsigned width, unsigned head_dim, unsigned n_queries) {
+    if (!width || width > 1024 || !head_dim || head_dim > 256 || !n_queries || n_queries > 64) return 0;
+    for (unsigned qi = 0; qi < n_queries; ++qi) {
+        tala_project_one(decoder, queries + (size_t)qi * head_dim,
+                         projected + (size_t)qi * width, width, head_dim);
+    }
+    return 1;
+}
+
+API int ax_tala_dot_batch(const int8_t *bank, const int32_t *q_batch, int64_t *out,
+                          unsigned rows, unsigned width, unsigned n_queries) {
+    unsigned caps = ax_caps();
+    if (!rows || rows > 4096 || !width || width > 1024 || !n_queries || n_queries > 64) return 0;
+    if ((size_t)rows * width > (1u << 19) || (size_t)rows * n_queries > 65536u) return 0;
+    for (unsigned qi = 0; qi < n_queries; ++qi) {
+        const int32_t *q = q_batch + (size_t)qi * width;
+        for (unsigned i = 0; i < width; ++i)
+            if (q[i] < -4194304 || q[i] > 4194304) return 0;
+        tala_dot_dispatch(caps, bank, q, out + (size_t)qi * rows, rows, width);
+    }
+    return (caps & AVX512_OS) ? 2 : ((caps & AVX2_OS) ? 1 : 3);
+}
+
+API int ax_tala_scores_batch(const int8_t *bank, const int8_t *decoder, const int8_t *queries,
+                             int64_t *out, unsigned rows, unsigned width,
+                             unsigned head_dim, unsigned n_queries) {
+    unsigned caps = ax_caps();
+    if (!rows || rows > 4096 || !width || width > 1024 || !head_dim || head_dim > 256
+        || !n_queries || n_queries > 64) return 0;
+    if ((size_t)rows * width > (1u << 19) || (size_t)rows * n_queries > 65536u) return 0;
+    int32_t proj[1024];
+    for (unsigned qi = 0; qi < n_queries; ++qi) {
+        tala_project_one(decoder, queries + (size_t)qi * head_dim, proj, width, head_dim);
+        tala_dot_dispatch(caps, bank, proj, out + (size_t)qi * rows, rows, width);
+    }
+    return (caps & AVX512_OS) ? 2 : ((caps & AVX2_OS) ? 1 : 3);
+}
+
+API int ax_tala_pack_digits(const int32_t *projected, int8_t *digits,
+                            unsigned n_queries, unsigned width, unsigned words) {
+    if (!n_queries || n_queries > 64 || !width || width > 1024 || words != (width + 3u) / 4u) return 0;
+    unsigned stride = words * 4u;
+    for (unsigned qi = 0; qi < n_queries; ++qi) {
+        const int32_t *src = projected + (size_t)qi * width;
+        int32_t higher[1024];
+        for (unsigned i = 0; i < width; ++i) {
+            if (src[i] < -4194304 || src[i] > 4194304) return 0;
+            higher[i] = src[i];
+        }
+        for (unsigned plane = 0; plane < 4; ++plane) {
+            int8_t *dst = digits + ((size_t)qi * 4u + plane) * stride;
+            for (unsigned i = 0; i < width; ++i) {
+                int32_t v = higher[i];
+                int32_t rem = (v + 64) % 128;
+                if (rem < 0) rem += 128;
+                int32_t d = rem - 64;
+                dst[i] = (int8_t)d;
+                higher[i] = (v - d) / 128;
+            }
+            for (unsigned i = width; i < stride; ++i) dst[i] = 0;
+        }
+    }
+    return 1;
+}
+
 static ISA("pclmul,sse2") void clmul_batch(const uint64_t *a, const uint64_t *b, uint64_t *out, size_t n) {
     const __m128i poly = _mm_set_epi64x(0, 27);
     for (size_t i = 0; i < n; i++) {

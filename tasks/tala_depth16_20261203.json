@@ -1,0 +1,21 @@
+{
+  "device": "cpu",
+  "profile": "tiny",
+  "rounds": 16,
+  "model_sha256": "3d4fb1b1439b42ce4fed56a715bf9e7d63c500b087ae655aaa5565145c2b4f42",
+  "token_base_unique": 5,
+  "cold_hits": 0,
+  "permuted_hits": 5,
+  "resume_after": 3,
+  "resumed_rounds": 13,
+  "native_max_abs_error": 0.0,
+  "cached_base_max_abs_error": 2.300739288330078e-05,
+  "resume_max_abs_error": 0.0,
+  "reordered_checkpoint_rejected": true,
+  "shared_object_count": 3,
+  "cold_tensor_bytes": 768,
+  "new_raw_carry_bytes": 768,
+  "compressed_carry_bytes": 760,
+  "manifest_bytes": 690,
+  "input_tokens": 6
+}

@@ -45,6 +45,50 @@ def _execute(engine, channel, header):
         if type(size) is not int or not 1 <= size <= 4 * 1024 * 1024:
             raise ValueError("invalid frontier batch length")
         return _serve(json.loads(_buffer(channel, size)), engine=engine)
+    if op == "tala_scores_bin":
+        import time
+        from chimera_tp.platform.frontier.ptx_reactor import BankCacheMiss, GPUDeferred, LocalReactor
+        from chimera_tp.platform.frontier.tala_ptx import run_binary
+
+        rows = int(header["rows"])
+        width = int(header["width"])
+        queries = int(header["queries"])
+        bank_bytes = int(header["bank_bytes"])
+        digits_bytes_len = int(header["digits_bytes"])
+        bank_digest = bytes.fromhex(str(header["bank_sha256"]))
+        bank_raw = _buffer(channel, bank_bytes) if bank_bytes > 0 else None
+        digits_raw = _buffer(channel, digits_bytes_len)
+        reactor = LocalReactor(engine)
+        try:
+            scores_arr = run_binary(
+                reactor,
+                bank_digest=bank_digest,
+                bank_padded=bank_raw,
+                digits_bytes=digits_raw,
+                rows=rows,
+                width=width,
+                count=queries,
+            )
+        except BankCacheMiss:
+            return {"ok": False, "status": "bank_miss", "bank_hit": False}
+        except GPUDeferred as exc:
+            return {"ok": False, "status": "deferred", "reason": str(exc)}
+        idle_s = None
+        if header.get("observe_idle"):
+            tick = time.monotonic()
+            while engine.lease_status()["lease_active"] and time.monotonic() - tick < 3.5:
+                time.sleep(0.025)
+            idle_s = time.monotonic() - tick
+        return {
+            "ok": True,
+            "scores_q": scores_arr,
+            "kernel_ms": reactor.last_ms,
+            "upload_bytes": reactor.last_upload_bytes,
+            "bank_hit": reactor.last_bank_hit,
+            "idle": engine.lease_status(),
+            "observed_idle_s": idle_s,
+            "lease_reused": bool(reactor.last_bank_hit),
+        }
     if op == "vsa_bench":
         from chimera_tp.platform.aeon_dynamo import AeonDynamoCore
         return AeonDynamoCore._run_green_ptx_benchmark(engine, int(header["rows"]))
@@ -105,6 +149,8 @@ def serve(handle, ttl):
                         if len(payload) > BUFFER_LIMIT:
                             raise ValueError("frontier response exceeds worker limit")
                         result["payload_bytes"] = len(payload)
+                    elif "scores_q" in result:
+                        payload = result.pop("scores_q")
                     elif "distances" in result:
                         payload = array("I", result.pop("distances"))
                     elif "out" in result:

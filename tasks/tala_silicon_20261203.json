@@ -1,0 +1,317 @@
+{
+  "cases": [
+    {
+      "rows": 17,
+      "latent_width": 17,
+      "head_width": 8,
+      "queries": 1,
+      "cpu_backend": "avx512",
+      "checked_scores": 17,
+      "median_ms": {
+        "materialized_numpy": 0.0639,
+        "absorbed_numpy": 0.0208,
+        "cpu": 0.1266,
+        "gpu": 5.7808
+      },
+      "samples_ms": {
+        "materialized_numpy": [
+          0.101,
+          0.0437,
+          0.0639,
+          0.043,
+          0.096
+        ],
+        "absorbed_numpy": [
+          0.0314,
+          0.0079,
+          0.0208,
+          0.0081,
+          0.0292
+        ],
+        "cpu": [
+          0.2842,
+          0.1266,
+          0.1024,
+          0.1409,
+          0.0962
+        ],
+        "gpu": [
+          9.4226,
+          3.8844,
+          5.7808,
+          7.532,
+          4.8633
+        ]
+      },
+      "first_gpu_ms": 2226.6988,
+      "kernel_median_ms": 0.12635,
+      "gpu_uploads": [
+        {
+          "bank_hit": false,
+          "bytes": 420
+        },
+        {
+          "bank_hit": true,
+          "bytes": 80
+        },
+        {
+          "bank_hit": true,
+          "bytes": 80
+        },
+        {
+          "bank_hit": true,
+          "bytes": 80
+        },
+        {
+          "bank_hit": true,
+          "bytes": 80
+        },
+        {
+          "bank_hit": true,
+          "bytes": 80
+        }
+      ],
+      "gpu_wins": false
+    },
+    {
+      "rows": 256,
+      "latent_width": 32,
+      "head_width": 24,
+      "queries": 8,
+      "cpu_backend": "avx512",
+      "checked_scores": 2048,
+      "median_ms": {
+        "materialized_numpy": 0.5311,
+        "absorbed_numpy": 0.1448,
+        "cpu": 3.8799,
+        "gpu": 12.9348
+      },
+      "samples_ms": {
+        "materialized_numpy": [
+          0.3688,
+          0.5482,
+          0.2952,
+          1.0164,
+          0.5311
+        ],
+        "absorbed_numpy": [
+          0.1232,
+          0.1498,
+          0.0951,
+          0.3011,
+          0.1448
+        ],
+        "cpu": [
+          3.6366,
+          5.2444,
+          8.238,
+          3.7027,
+          3.8799
+        ],
+        "gpu": [
+          12.9348,
+          11.0264,
+          13.0743,
+          11.8626,
+          15.0204
+        ]
+      },
+      "first_gpu_ms": 16.0479,
+      "kernel_median_ms": 0.08960000000000001,
+      "gpu_uploads": [
+        {
+          "bank_hit": false,
+          "bytes": 9216
+        },
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        },
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        },
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        },
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        },
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        }
+      ],
+      "gpu_wins": false
+    },
+    {
+      "rows": 1024,
+      "latent_width": 48,
+      "head_width": 32,
+      "queries": 16,
+      "cpu_backend": "avx512",
+      "checked_scores": 16384,
+      "median_ms": {
+        "materialized_numpy": 3.4678,
+        "absorbed_numpy": 1.3205,
+        "cpu": 28.7624,
+        "gpu": 60.7435
+      },
+      "samples_ms": {
+        "materialized_numpy": [
+          5.3934,
+          4.4467,
+          3.4678,
+          3.1103,
+          2.8017
+        ],
+        "absorbed_numpy": [
+          2.4826,
+          1.3205,
+          2.2672,
+          1.1893,
+          1.2436
+        ],
+        "cpu": [
+          29.8686,
+          50.8256,
+          21.6795,
+          28.7624,
+          24.685
+        ],
+        "gpu": [
+          65.5638,
+          60.7435,
+          54.0662,
+          63.3892,
+          59.5623
+        ]
+      },
+      "first_gpu_ms": 95.4875,
+      "kernel_median_ms": 0.0852,
+      "gpu_uploads": [
+        {
+          "bank_hit": false,
+          "bytes": 52224
+        },
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        },
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        },
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        },
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        },
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        }
+      ],
+      "gpu_wins": false
+    },
+    {
+      "rows": 2048,
+      "latent_width": 64,
+      "head_width": 64,
+      "queries": 32,
+      "cpu_backend": "avx512",
+      "checked_scores": 65536,
+      "median_ms": {
+        "materialized_numpy": 29.3306,
+        "absorbed_numpy": 12.2797,
+        "cpu": 81.4002,
+        "gpu": 174.7545
+      },
+      "samples_ms": {
+        "materialized_numpy": [
+          26.7442,
+          25.8326,
+          29.3306,
+          33.8716,
+          29.404
+        ],
+        "absorbed_numpy": [
+          11.7607,
+          12.5922,
+          10.029,
+          12.2797,
+          14.278
+        ],
+        "cpu": [
+          76.7944,
+          81.4002,
+          83.4631,
+          119.9531,
+          79.763
+        ],
+        "gpu": [
+          163.5026,
+          157.8594,
+          174.7545,
+          223.8469,
+          406.3651
+        ]
+      },
+      "first_gpu_ms": 168.2507,
+      "kernel_median_ms": 0.33075,
+      "gpu_uploads": [
+        {
+          "bank_hit": false,
+          "bytes": 139264
+        },
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        },
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        },
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        },
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        },
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        }
+      ],
+      "gpu_wins": false
+    }
+  ],
+  "idle": {
+    "lease_active": false,
+    "ttl_s": 2.0,
+    "remaining_s": 0.0,
+    "cached_kernels": [],
+    "lease_creates": 1,
+    "lease_hits": 24,
+    "lease_releases": 1,
+    "vip_yields": 0,
+    "last_release_reason": "idle_timeout",
+    "foreground_exe": "chrome.exe",
+    "vip_focused": false,
+    "workstation_gpu_reserved": false,
+    "vram_retained_mb": 0.0
+  },
+  "idle_after_s": 2.0780000000086147,
+  "reserved_requests": 10,
+  "kernel_deferred": 10,
+  "model_deferred": 10,
+  "automatic_gpu_min_products": null,
+  "promotion": "lab"
+}

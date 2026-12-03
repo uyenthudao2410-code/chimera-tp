@@ -22,7 +22,11 @@ def _serve(message, *, engine=None):
         jobs = message["jobs"]
         if not 1 <= len(jobs) <= 32:
             raise ValueError("expected 1..32 kernels")
+        from functools import partial
+        from .tala_ptx import run as tala_scores
+
         implementations = {
+            "tala_scores": partial(tala_scores, reactor),
             "gemm": reactor.gemm,
             "polar": reactor.polar,
             "rays": reactor.rays,
@@ -31,9 +35,10 @@ def _serve(message, *, engine=None):
         for job in jobs:
             tick = time.perf_counter_ns()
             value = implementations[job["kernel"]](**job["arguments"])
-            results.append(
-                dict(value=value, kernel_ms=reactor.last_ms, call_ms=(time.perf_counter_ns() - tick) / 1e6)
-            )
+            item = dict(value=value, kernel_ms=reactor.last_ms, call_ms=(time.perf_counter_ns() - tick) / 1e6)
+            if job["kernel"] == "tala_scores":
+                item.update(upload_bytes=reactor.last_upload_bytes, bank_hit=reactor.last_bank_hit)
+            results.append(item)
         active = reactor.engine.lease_status()
         if message.get("observe_idle"):
             tick = time.monotonic()
@@ -91,8 +96,48 @@ def invoke(jobs, *, observe_idle=False):
         timeout=60,
     )
     if proc.returncode:
-        return dict(ok=False, status="worker_failed", detail=proc.stderr[-600:])
+        return dict(ok=False, status="worker_failed", detail=err[-600:] if (err := proc.stderr) else "")
     return json.loads(proc.stdout)
+
+
+_DEFAULT_INVOKE = invoke
+
+
+def invoke_tala_scores_binary(
+    *,
+    bank_sha256: str,
+    bank_padded,
+    digits_bytes,
+    rows: int,
+    width: int,
+    queries: int,
+    observe_idle: bool = False,
+):
+    """Windows zero-JSON binary CUDA pipe for TALA absorbed scoring."""
+    if os.name != "nt":
+        return None
+    from ..gpu_reservation import workstation_gpu_reserved
+
+    if workstation_gpu_reserved():
+        return dict(ok=False, status="deferred", reason="workstation_gpu_reserved")
+    from ..cuda_worker_client import CudaWorkerEngine
+
+    global _worker
+    with _worker_lock:
+        if _worker is None:
+            _worker = CudaWorkerEngine(lease_ttl_s=2)
+    try:
+        return _worker.run_tala_scores_bin(
+            bank_sha256=bank_sha256,
+            bank_padded=bank_padded,
+            digits_bytes=digits_bytes,
+            rows=rows,
+            width=width,
+            queries=queries,
+            observe_idle=observe_idle,
+        )
+    except (ValueError, RuntimeError, OSError) as exc:
+        return dict(ok=False, status="kernel_error", reason=str(exc))
 
 
 _cuda_probe_cache = None

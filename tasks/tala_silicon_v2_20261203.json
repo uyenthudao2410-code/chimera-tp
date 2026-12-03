@@ -1,0 +1,389 @@
+{
+  "cases": [
+    {
+      "rows": 17,
+      "latent_width": 17,
+      "head_width": 8,
+      "queries": 1,
+      "cpu_backend": "avx512",
+      "gpu_backend": "dp4a_bin",
+      "checked_scores": 17,
+      "median_ms": {
+        "materialized_numpy": 0.0503,
+        "absorbed_numpy": 0.0074,
+        "cpu_list": 0.1255,
+        "gpu_list": 1.6919,
+        "cpu_packed": 0.0331,
+        "gpu_packed": 1.6496
+      },
+      "samples_ms": {
+        "materialized_numpy": [
+          0.0326,
+          0.1615,
+          0.0451,
+          0.0503,
+          0.1274
+        ],
+        "absorbed_numpy": [
+          0.0061,
+          0.0067,
+          0.009,
+          0.0074,
+          0.0096
+        ],
+        "cpu_list": [
+          0.1405,
+          0.1255,
+          0.1155,
+          0.15,
+          0.1079
+        ],
+        "gpu_list": [
+          1.6402,
+          2.0936,
+          1.4977,
+          1.8755,
+          1.6919
+        ],
+        "cpu_packed": [
+          0.0269,
+          0.0511,
+          0.0331,
+          0.0359,
+          0.0265
+        ],
+        "gpu_packed": [
+          1.4355,
+          2.1317,
+          1.6496,
+          2.4686,
+          1.2802
+        ]
+      },
+      "first_gpu_ms": 317.759,
+      "kernel_median_ms": 0.0461,
+      "gpu_uploads": [
+        {
+          "bank_hit": true,
+          "bytes": 80
+        },
+        {
+          "bank_hit": true,
+          "bytes": 80
+        },
+        {
+          "bank_hit": true,
+          "bytes": 80
+        },
+        {
+          "bank_hit": true,
+          "bytes": 80
+        },
+        {
+          "bank_hit": true,
+          "bytes": 80
+        },
+        {
+          "bank_hit": true,
+          "bytes": 80
+        }
+      ],
+      "gpu_wins_packed": false,
+      "cpu_packed_vs_numpy_x": 0.22
+    },
+    {
+      "rows": 256,
+      "latent_width": 32,
+      "head_width": 24,
+      "queries": 8,
+      "cpu_backend": "avx512",
+      "gpu_backend": "dp4a_bin",
+      "checked_scores": 2048,
+      "median_ms": {
+        "materialized_numpy": 0.3021,
+        "absorbed_numpy": 0.0774,
+        "cpu_list": 1.2517,
+        "gpu_list": 2.9696,
+        "cpu_packed": 0.094,
+        "gpu_packed": 1.2845
+      },
+      "samples_ms": {
+        "materialized_numpy": [
+          0.3188,
+          0.3021,
+          0.2853,
+          0.3021,
+          0.3233
+        ],
+        "absorbed_numpy": [
+          0.0774,
+          0.0768,
+          0.0756,
+          0.0918,
+          0.1056
+        ],
+        "cpu_list": [
+          1.3073,
+          1.2486,
+          1.2339,
+          1.2517,
+          1.3702
+        ],
+        "gpu_list": [
+          2.9696,
+          14.5717,
+          3.1432,
+          2.4662,
+          2.5722
+        ],
+        "cpu_packed": [
+          0.0768,
+          0.0581,
+          0.193,
+          0.15,
+          0.094
+        ],
+        "gpu_packed": [
+          1.2845,
+          1.3972,
+          1.5848,
+          1.1956,
+          1.2501
+        ]
+      },
+      "first_gpu_ms": 4.325,
+      "kernel_median_ms": 0.0362,
+      "gpu_uploads": [
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        },
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        },
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        },
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        },
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        },
+        {
+          "bank_hit": true,
+          "bytes": 1024
+        }
+      ],
+      "gpu_wins_packed": false,
+      "cpu_packed_vs_numpy_x": 0.82
+    },
+    {
+      "rows": 1024,
+      "latent_width": 48,
+      "head_width": 32,
+      "queries": 16,
+      "cpu_backend": "avx512",
+      "gpu_backend": "dp4a_bin",
+      "checked_scores": 16384,
+      "median_ms": {
+        "materialized_numpy": 2.3666,
+        "absorbed_numpy": 1.0068,
+        "cpu_list": 6.7973,
+        "gpu_list": 8.1335,
+        "cpu_packed": 0.1751,
+        "gpu_packed": 1.8075
+      },
+      "samples_ms": {
+        "materialized_numpy": [
+          2.6312,
+          2.2165,
+          2.8033,
+          2.1595,
+          2.3666
+        ],
+        "absorbed_numpy": [
+          1.0068,
+          0.831,
+          1.1552,
+          1.0869,
+          0.9115
+        ],
+        "cpu_list": [
+          6.5864,
+          6.9203,
+          6.7973,
+          7.3812,
+          6.3516
+        ],
+        "gpu_list": [
+          8.4097,
+          8.8634,
+          8.1335,
+          8.0462,
+          8.0338
+        ],
+        "cpu_packed": [
+          0.2638,
+          0.1796,
+          0.1732,
+          0.1688,
+          0.1751
+        ],
+        "gpu_packed": [
+          1.8075,
+          2.018,
+          1.5762,
+          1.7609,
+          2.4076
+        ]
+      },
+      "first_gpu_ms": 9.985,
+      "kernel_median_ms": 0.0572,
+      "gpu_uploads": [
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        },
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        },
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        },
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        },
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        },
+        {
+          "bank_hit": true,
+          "bytes": 3072
+        }
+      ],
+      "gpu_wins_packed": false,
+      "cpu_packed_vs_numpy_x": 5.75
+    },
+    {
+      "rows": 2048,
+      "latent_width": 64,
+      "head_width": 64,
+      "queries": 32,
+      "cpu_backend": "avx512",
+      "gpu_backend": "dp4a_bin",
+      "checked_scores": 65536,
+      "median_ms": {
+        "materialized_numpy": 16.9062,
+        "absorbed_numpy": 5.4647,
+        "cpu_list": 18.253,
+        "gpu_list": 20.3551,
+        "cpu_packed": 0.6559,
+        "gpu_packed": 2.5817
+      },
+      "samples_ms": {
+        "materialized_numpy": [
+          17.1419,
+          17.8713,
+          16.1532,
+          15.4885,
+          16.9062
+        ],
+        "absorbed_numpy": [
+          5.6445,
+          5.4879,
+          5.4647,
+          5.4107,
+          5.26
+        ],
+        "cpu_list": [
+          17.9546,
+          18.253,
+          19.8548,
+          18.6905,
+          17.9966
+        ],
+        "gpu_list": [
+          20.3551,
+          20.0338,
+          19.7959,
+          25.0377,
+          28.9017
+        ],
+        "cpu_packed": [
+          0.618,
+          0.741,
+          0.6207,
+          0.6873,
+          0.6559
+        ],
+        "gpu_packed": [
+          2.5817,
+          2.6159,
+          2.6827,
+          2.4212,
+          2.4787
+        ]
+      },
+      "first_gpu_ms": 21.453,
+      "kernel_median_ms": 0.2777,
+      "gpu_uploads": [
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        },
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        },
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        },
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        },
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        },
+        {
+          "bank_hit": true,
+          "bytes": 8192
+        }
+      ],
+      "gpu_wins_packed": false,
+      "cpu_packed_vs_numpy_x": 8.33
+    }
+  ],
+  "idle": {
+    "lease_active": false,
+    "ttl_s": 2.0,
+    "remaining_s": 0.0,
+    "cached_kernels": [],
+    "lease_creates": 1,
+    "lease_hits": 48,
+    "lease_releases": 1,
+    "vip_yields": 0,
+    "last_release_reason": "idle_timeout",
+    "foreground_exe": "",
+    "vip_focused": false,
+    "workstation_gpu_reserved": false,
+    "vram_retained_mb": 0.0
+  },
+  "idle_after_s": 2.1719999999913853,
+  "reserved_requests": 10,
+  "kernel_deferred": 10,
+  "model_deferred": 10,
+  "automatic_gpu_min_products": null,
+  "promotion": "shadow_ready"
+}

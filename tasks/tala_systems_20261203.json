@@ -1,0 +1,95 @@
+{
+  "spine": {
+    "rounds": 15,
+    "tokenizer": "cl100k_base",
+    "baseline_tokens": 83515,
+    "stage_tokens": 7109,
+    "token_ratio": 11.747784498522998,
+    "prefix_edits": 0,
+    "permuted_manifest_equal": true,
+    "retrieves_original_constraint": true,
+    "full_history_retrieves_constraint": true
+  },
+  "memory": {
+    "summaries": 20,
+    "injected": [
+      4,
+      8,
+      12,
+      16,
+      20
+    ],
+    "detected": [
+      4,
+      8,
+      12,
+      16,
+      20
+    ],
+    "false_positives": [],
+    "original_mutations": 0
+  },
+  "rom": {
+    "entities": 10000,
+    "rounds": 500,
+    "updates_per_round": 20,
+    "permutations_hits": 10000,
+    "p50_us": 26.7,
+    "p95_us": 57.2,
+    "p99_us": 84.7,
+    "max_us": 2079.1,
+    "rss_before_bytes": 80252928,
+    "rss_hot_bytes": 81526784,
+    "rss_on_reopen_bytes": 81125376,
+    "rss_delta_bytes": 1273856,
+    "sqlite_cache_kib": 1024
+  },
+  "godel": [
+    {
+      "max_rounds": 1,
+      "branch_limit": 4,
+      "candidate_budget": 64,
+      "evaluated": 10,
+      "peak_traced_bytes": 41502,
+      "cpu_ns": 0,
+      "work_before": 23,
+      "work_after": 19,
+      "rounds_executed": 1,
+      "grid_points": 243,
+      "moves": [
+        [
+          "L",
+          "factor"
+        ]
+      ],
+      "worktrees": 0
+    },
+    {
+      "max_rounds": 4,
+      "branch_limit": 4,
+      "candidate_budget": 64,
+      "evaluated": 64,
+      "peak_traced_bytes": 60052,
+      "cpu_ns": 0,
+      "work_before": 23,
+      "work_after": 13,
+      "rounds_executed": 4,
+      "grid_points": 243,
+      "moves": [
+        [
+          "L",
+          "factor"
+        ],
+        [
+          "RR",
+          "identity"
+        ],
+        [
+          "RL",
+          "double"
+        ]
+      ],
+      "worktrees": 0
+    }
+  ]
+}

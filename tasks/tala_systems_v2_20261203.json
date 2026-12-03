@@ -1,0 +1,110 @@
+{
+  "spine": {
+    "rounds": 15,
+    "tokenizer": "regex_fallback_no_tiktoken",
+    "baseline_tokens": 70859,
+    "stage_tokens": 5684,
+    "token_ratio": 12.466396903589022,
+    "prefix_edits": 0,
+    "permuted_manifest_equal": true,
+    "retrieves_original_constraint": true,
+    "full_history_retrieves_constraint": true,
+    "multi_region_baseline_tokens": 64090,
+    "multi_region_stage_tokens": 6991,
+    "multi_region_token_ratio": 9.167501072807896,
+    "multi_region_multi_hunk_stages": 15
+  },
+  "memory": {
+    "summaries": 20,
+    "injected": [
+      4,
+      8,
+      12,
+      16,
+      20
+    ],
+    "detected": [
+      4,
+      8,
+      12,
+      16,
+      20
+    ],
+    "false_positives": [],
+    "original_mutations": 0,
+    "sheaf_cycle_consistent": false,
+    "sheaf_non_local_detected": true,
+    "sheaf_h1_dimension": 1,
+    "sheaf_pairwise_conflicts": 0,
+    "sheaf_minimum_cut": [
+      "b1@1:v0->v1"
+    ]
+  },
+  "rom": {
+    "entities": 10000,
+    "rounds": 500,
+    "updates_per_round": 20,
+    "permutations_hits": 10000,
+    "p50_us": 24.9,
+    "p95_us": 46.4,
+    "p99_us": 63.8,
+    "max_us": 230.2,
+    "rss_before_bytes": 34361344,
+    "rss_hot_bytes": 34775040,
+    "rss_on_reopen_bytes": 33800192,
+    "rss_delta_bytes": 413696,
+    "sqlite_cache_kib": 1024
+  },
+  "godel": [
+    {
+      "max_rounds": 1,
+      "branch_limit": 4,
+      "candidate_budget": 64,
+      "evaluated": 10,
+      "peak_traced_bytes": 129968,
+      "mean_cpu_ns": 13916015,
+      "mean_wall_ns": 14165684,
+      "timing_repeats": 64,
+      "work_before": 23,
+      "work_after": 19,
+      "rounds_executed": 1,
+      "grid_points": 243,
+      "moves": [
+        [
+          "L",
+          "factor"
+        ]
+      ],
+      "worktrees": 0
+    },
+    {
+      "max_rounds": 4,
+      "branch_limit": 4,
+      "candidate_budget": 64,
+      "evaluated": 64,
+      "peak_traced_bytes": 85392,
+      "mean_cpu_ns": 15136718,
+      "mean_wall_ns": 15105878,
+      "timing_repeats": 64,
+      "work_before": 23,
+      "work_after": 13,
+      "rounds_executed": 4,
+      "grid_points": 243,
+      "moves": [
+        [
+          "L",
+          "factor"
+        ],
+        [
+          "RR",
+          "identity"
+        ],
+        [
+          "RL",
+          "double"
+        ]
+      ],
+      "worktrees": 0
+    }
+  ]
+}

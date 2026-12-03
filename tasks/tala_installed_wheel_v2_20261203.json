@@ -1,0 +1,67 @@
+{
+  "wheel": "e:\\DEV\\chimera-tp\\dist\\tala_v2_20261203\\chimera_tp-18.0.0-py3-none-win_amd64.whl",
+  "wheel_bytes": 2236360,
+  "wheel_sha256": "e412e0886d91c5ca45aaae4f74c3a3fdf7be49d1fa9cbbca286fd29e3a5ffa7a",
+  "crc_bad_member": null,
+  "isolated_rc": 0,
+  "isolated_tala_ab": {
+    "ok": true,
+    "auto_activated": false,
+    "schema": "chimera.tala.ab.v2",
+    "elapsed_ms": 288.24,
+    "engines": {
+      "tala_spine_multi_hunk": {
+        "ok": true,
+        "format": "multi_hunk",
+        "hunk_count": 2,
+        "stage_bytes": 201,
+        "full_bytes": 5817,
+        "compression_x": 28.94
+      },
+      "tala_base_rom": {
+        "ok": true,
+        "permuted_hits": 64
+      },
+      "tala_mnemosyne_sheaf": {
+        "ok": true,
+        "h1_dimension": 1,
+        "non_local_cycle_detected": true,
+        "minimum_cut": [
+          "b1@1:v0->v1"
+        ]
+      },
+      "tala_telepathy": {
+        "ok": true,
+        "frame_bytes": 92,
+        "wire_bytes": 170,
+        "reconstructed_bytes": 13208
+      },
+      "tala_godel_crossover": {
+        "ok": true,
+        "default_work": "23->13",
+        "ozaki_work": "17->13",
+        "crossover_hits": 6,
+        "concolic_verified": true
+      },
+      "tala_matabsorb_silicon": {
+        "ok": true,
+        "backend": "avx512",
+        "wall_ms": 29.6754
+      },
+      "tala_cerebellum_budget": {
+        "ok": true,
+        "paper_64k_mib": 1744.0,
+        "paper_swa2k_64k_mib": 209.5,
+        "compact_swa2k_64k_mib": 56.0,
+        "paper_compression_x": 11.93,
+        "swa_compression_x": 99.32
+      }
+    }
+  },
+  "isolated_stderr": null,
+  "import_audit": {
+    "missing_local_imports": [],
+    "required_third_party_imports": {},
+    "optional_third_party_count": 11
+  }
+}

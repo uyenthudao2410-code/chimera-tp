@@ -1,0 +1,20 @@
+{
+  "device": "NVIDIA GeForce GTX 1650",
+  "tokens": 8,
+  "revision": "78c96fcae40deaa9aa8009b86302e8647f457f2e",
+  "dtype": "float16",
+  "tala": {
+    "allocated_storage_bytes": 223232,
+    "unique_storages": 91,
+    "per_token": 27904.0,
+    "parameters": 445937312
+  },
+  "vanilla": {
+    "allocated_storage_bytes": 2663424,
+    "unique_storages": 162,
+    "per_token": 332928.0,
+    "parameters": 452753280
+  },
+  "ratio": 11.931192660550458,
+  "torch": "2.8.0+cu126"
+}

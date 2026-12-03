@@ -32,6 +32,7 @@ class CudaWorkerEngine:
         self._last_reason = "init"
         self._last_worker = None
         self._worker_count = 0
+        self._resident_tala_bank = None
 
     def _start(self):
         import _winapi
@@ -119,25 +120,33 @@ class CudaWorkerEngine:
                 result = message["result"]
                 if response_type is not None:
                     code, key = response_type
-                    if code == "json":
-                        size = result.pop("payload_bytes")
-                        if type(size) is not int or not 0 < size <= BUFFER_LIMIT:
-                            raise RuntimeError("invalid frontier result length")
-                    else:
-                        size = count * (1 if code == "B" else 4)
-                    if not self._pipe.poll(max(0., expiration - time.monotonic())):
-                        raise TimeoutError("CUDA worker returned no numeric payload")
-                    data = self._pipe.recv_bytes(max(1, size))
-                    if len(data) != size:
-                        raise RuntimeError("CUDA worker output length mismatch")
-                    if code == "json":
-                        result[key] = json.loads(data)
-                    elif code == "B":
-                        result[key] = data
-                    else:
-                        values = array(code)
-                        values.frombytes(data)
-                        result[key] = values.tolist()
+                    skip_payload = code == "q_opt" and not result.get("ok")
+                    if not skip_payload:
+                        if code == "json":
+                            size = result.pop("payload_bytes")
+                            if type(size) is not int or not 0 < size <= BUFFER_LIMIT:
+                                raise RuntimeError("invalid frontier result length")
+                        elif code == "q_opt":
+                            size = count * 8
+                        else:
+                            size = count * (1 if code == "B" else array(code).itemsize)
+                        if not self._pipe.poll(max(0., expiration - time.monotonic())):
+                            raise TimeoutError("CUDA worker returned no numeric payload")
+                        data = self._pipe.recv_bytes(max(1, size))
+                        if len(data) != size:
+                            raise RuntimeError("CUDA worker output length mismatch")
+                        if code == "json":
+                            result[key] = json.loads(data)
+                        elif code == "B":
+                            result[key] = data
+                        elif code == "q_opt":
+                            values = array("q")
+                            values.frombytes(data)
+                            result[key] = values
+                        else:
+                            values = array(code)
+                            values.frombytes(data)
+                            result[key] = values.tolist()
                 self._last_worker = {"pid": message["pid"], "peak_bytes": message["peak_bytes"], "exited": False}
                 self._status = message["status"]
                 self._last_reason = self._status["last_release_reason"]
@@ -239,6 +248,62 @@ class CudaWorkerEngine:
             raise ValueError("invalid frontier batch length")
         return self._kernel({"op": "frontier_batch", "bytes": len(data), "use_lease": True},
                             [data], ("json", "results"))
+
+    def run_tala_scores_bin(
+        self,
+        *,
+        bank_sha256: str,
+        bank_padded,
+        digits_bytes,
+        rows: int,
+        width: int,
+        queries: int,
+        observe_idle: bool = False,
+    ):
+        """Zero-JSON binary pipe path with resident VRAM bank_id caching."""
+        dview = memoryview(digits_bytes).cast("B")
+        key = (int(rows), int(width), str(bank_sha256))
+        with self._lock:
+            can_skip_bank = (
+                self._alive()
+                and self._deadline > time.monotonic()
+                and self._resident_tala_bank == (self._worker_count, key)
+            )
+            if can_skip_bank:
+                req = {
+                    "op": "tala_scores_bin",
+                    "rows": int(rows),
+                    "width": int(width),
+                    "queries": int(queries),
+                    "bank_sha256": str(bank_sha256),
+                    "bank_bytes": 0,
+                    "digits_bytes": len(dview),
+                    "observe_idle": bool(observe_idle),
+                    "use_lease": True,
+                }
+                res = self._kernel(req, (dview,), ("q_opt", "scores_flat"), int(rows) * int(queries))
+                if res.get("ok"):
+                    return res
+                if res.get("status") != "bank_miss":
+                    return res
+            bview = memoryview(bank_padded).cast("B")
+            req = {
+                "op": "tala_scores_bin",
+                "rows": int(rows),
+                "width": int(width),
+                "queries": int(queries),
+                "bank_sha256": str(bank_sha256),
+                "bank_bytes": len(bview),
+                "digits_bytes": len(dview),
+                "observe_idle": bool(observe_idle),
+                "use_lease": True,
+            }
+            res = self._kernel(req, (bview, dview), ("q_opt", "scores_flat"), int(rows) * int(queries))
+            if res.get("ok"):
+                self._resident_tala_bank = (self._worker_count, key) if not observe_idle else None
+            else:
+                self._resident_tala_bank = None
+            return res
 
     def run_dot_benchmark(self, count):
         return self._kernel({"op": "dot_bench", "count": count}, ())

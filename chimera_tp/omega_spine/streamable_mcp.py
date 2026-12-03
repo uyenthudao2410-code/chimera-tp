@@ -1299,8 +1299,11 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                         "apex_radar_check",
                         "apex_pain_antibody",
                         "apex_broker_route",
+                        "tala_dispatch",
                     ],
                 },
+                "tala_action": {"type": "string"},
+                "tala_params": {"type": "object"},
                 "mission": {"type": "string"},
                 "next_steps": {"type": "array", "items": {"type": "string"}},
                 "caller_source": {"type": "string"},
@@ -5190,6 +5193,18 @@ class StreamableMcpServer:
                 requires_os=str(args.get("requires_os") or ""),
                 requires_tool=str(args.get("requires_tool") or ""),
             )
+
+        if action == "tala_dispatch":
+            from ..platform.frontier.engine import ChimeraFrontierEngine, PART_38_ACTIONS
+
+            tala_act = str(args.get("tala_action") or "tala_ab").strip().lower()
+            if not tala_act.startswith("tala_"):
+                tala_act = "tala_" + tala_act
+            if tala_act not in PART_38_ACTIONS:
+                return {"ok": False, "error": f"unknown_tala_action:{tala_act}", "allowed": list(PART_38_ACTIONS)}
+            repo = self._resolve_repo_for_call(args)
+            tala_params = dict(args.get("tala_params") or {})
+            return ChimeraFrontierEngine(repo_root=repo).dispatch(tala_act, **tala_params)
 
         raise ValueError(f"Unsupported hive_cortex action: {action}")
 

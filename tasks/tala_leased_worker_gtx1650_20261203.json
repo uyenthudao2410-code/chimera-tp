@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "cold_wall_ms": 17516.0,
+  "warm_wall_ms_samples": [
+    62.0,
+    63.0,
+    62.0,
+    47.0,
+    47.0
+  ],
+  "warm_wall_ms_median": 62.0,
+  "speedup_vs_cold_x": 282.52,
+  "all_warm_reused": true,
+  "exited_after_2s_idle": true,
+  "idle_exit_s": 2.38,
+  "sample_prediction": {
+    "label": "read",
+    "depth": 1,
+    "abstained": false
+  }
+}

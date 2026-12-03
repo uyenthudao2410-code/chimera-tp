@@ -1,0 +1,38 @@
+{
+  "wheel": "chimera_tp-18.0.0-py3-none-win_amd64.whl",
+  "wheel_sha256": "0fd6ee0b6d51b6ba493baadd69a60029b4d48aa384f0eb94538d6606bb3ea6aa",
+  "numeric": [
+    [
+      -3185
+    ]
+  ],
+  "checkpoint": {
+    "ok": true,
+    "auto_activated": false,
+    "predictions": [],
+    "model_sha256": "6069590719d570b8f02fc1d3fc48876905990f3d4e78de8ea9b30855e4b09632",
+    "device": "cuda",
+    "model_scope": "synthetic four-action classification",
+    "token_base_hits": 0,
+    "checkpoint_sha256": "3995902f87ef397ad31a88cb2cc6472fd7435f7771fc049d33d42132f23a5c79",
+    "worker_exited": true,
+    "wall_ms": 23812.999999994645
+  },
+  "continued": {
+    "ok": true,
+    "auto_activated": false,
+    "predictions": [
+      {
+        "label": "read",
+        "depth": 4,
+        "abstained": false
+      }
+    ],
+    "model_sha256": "6069590719d570b8f02fc1d3fc48876905990f3d4e78de8ea9b30855e4b09632",
+    "device": "cuda",
+    "model_scope": "synthetic four-action classification",
+    "token_base_hits": 0,
+    "worker_exited": true,
+    "wall_ms": 24562.999999994645
+  }
+}

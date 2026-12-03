@@ -943,3 +943,9 @@ Tất cả 8 ý tưởng đều giữ nguyên tuyệt đối **7 Luật Bất Bi
 3. Hoặc muốn đẩy độ điên rồ lệch sang một nhánh khác nữa (ví dụ: **tầng mạng/vật lý, tầng nén ngữ nghĩa/tư duy, hay tầng tự tiến hóa phần mềm**).
 
 </details>
+
+## Phần XXXVIII — CHIMERA-TALA
+
+Ngày 03/12/2026, bảy hạng mục có triển khai ở cấp **Lab** trên CHIMERA-TP 18.0.0. SPINE và BASE-ROM lưu một bản gốc cùng các thay đổi có kiểm SHA-256. MNEMOSYNE tách bằng chứng khỏi diễn giải. STAGE-TELEPATHY bàn giao trạng thái đã xác minh qua Windows, Linux và Colab. GÖDEL phát lại chuỗi viết lại đại số. MATABSORB thực thi trên AVX-512 hoặc GTX 1650. CEREBELLUM chạy mô hình TALA trong worker riêng và hỗ trợ dừng, lưu và tiếp tục theo vòng.
+
+Phép đo trên GTX cho cache nhỏ hơn 11,93 lần. Sau vòng nâng cấp & tích hợp v2 (`shadow_ready`, nạp trễ `0 B` boot RSS, `auto_activated=False`) vào `ChimeraFrontierEngine`, `PlatformSubstrate` (`/v1/frontier/tala/*`), `ChimeraClient` và `StreamableMcpServer` (`chimera_hive_cortex.tala_dispatch`, giữ đúng 6 MCP Eager Super-Tools): `MatAbsorb` AVX-512 C theo lô giảm `81,40 → 0,656 ms` (**124,1×**, vượt NumPy **8,33×**), `dp4a_bin` giảm `174,75 → 2,58 ms` (**67,7×**, `0,0 MiB` VRAM rảnh); `TALA-SPINE` multi-hunk (`TA2`) đạt **9,17×** trên bài sửa hai đầu tệp; `TALA-MNEMOSYNE` bắt chu trình mâu thuẫn phi cục bộ $H^1$ qua `GraphSheaf` đa đỉnh (`0` xung đột từng cặp); `TALA-GÖDEL` bổ sung Cross-Round Crossover + `ozaki_memory` (`17 → 13`) + cổng `ConcolicProver`; `TALA-CEREBELLUM` thêm ngân sách `tala_swa` (`209,5 MiB` ở 64K, nén `99,32×`) & `cerebellum_s` (`56,0 MiB`) cùng worker sống theo lease 2s kéo độ trễ ấm trên GTX 1650 xuống **`62,0 ms` trung vị (`47,0 ms` đáy, tự thoát sau `2,38 s` rảnh)**. [Báo cáo nghiệm thu, phạm vi và hướng dẫn chạy](reports/CHIMERA_TALA_2026-12-03.md)

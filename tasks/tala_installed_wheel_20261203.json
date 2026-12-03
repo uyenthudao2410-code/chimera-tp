@@ -1,0 +1,45 @@
+{
+  "wheel": "chimera_tp-18.0.0-py3-none-win_amd64.whl",
+  "wheel_sha256": "93664e05266e9bd5e4d04312b424c6896e0dd2cbd38c7f0ca93aacbbbd5f8ae8",
+  "cpu": {
+    "ok": true,
+    "auto_activated": false,
+    "scores": [
+      [
+        -3185
+      ]
+    ],
+    "backend": "avx512",
+    "wall_ms": 52.4101,
+    "gpu_fallback": null
+  },
+  "checkpoint": {
+    "ok": true,
+    "auto_activated": false,
+    "predictions": [],
+    "model_sha256": "6069590719d570b8f02fc1d3fc48876905990f3d4e78de8ea9b30855e4b09632",
+    "device": "cuda",
+    "model_scope": "synthetic four-action classification",
+    "token_base_hits": 0,
+    "checkpoint_sha256": "3995902f87ef397ad31a88cb2cc6472fd7435f7771fc049d33d42132f23a5c79",
+    "worker_exited": true,
+    "wall_ms": 21703.000000008615
+  },
+  "continued": {
+    "ok": true,
+    "auto_activated": false,
+    "predictions": [
+      {
+        "label": "read",
+        "depth": 4,
+        "abstained": false
+      }
+    ],
+    "model_sha256": "6069590719d570b8f02fc1d3fc48876905990f3d4e78de8ea9b30855e4b09632",
+    "device": "cuda",
+    "model_scope": "synthetic four-action classification",
+    "token_base_hits": 0,
+    "worker_exited": true,
+    "wall_ms": 33875.0
+  }
+}

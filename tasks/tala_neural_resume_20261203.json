@@ -1,0 +1,21 @@
+{
+  "device": "cuda:0",
+  "profile": "paper",
+  "rounds": 4,
+  "model_sha256": "a398cf97b5e372dd597f04e416f688594a9c71c983ace78ea399a819292b097b",
+  "token_base_unique": 5,
+  "cold_hits": 0,
+  "permuted_hits": 5,
+  "resume_after": 3,
+  "resumed_rounds": 1,
+  "native_max_abs_error": 0.0,
+  "cached_base_max_abs_error": 0.015625,
+  "resume_max_abs_error": 0.0,
+  "reordered_checkpoint_rejected": true,
+  "shared_object_count": 19,
+  "cold_tensor_bytes": 15360,
+  "new_raw_carry_bytes": 13824,
+  "compressed_carry_bytes": 12746,
+  "manifest_bytes": 1762,
+  "input_tokens": 6
+}
