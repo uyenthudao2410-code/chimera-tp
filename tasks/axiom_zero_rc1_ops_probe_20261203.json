@@ -1,0 +1,1021 @@
+{
+  "schema": "chimera.axiom-zero-rc1-ops-probe/1",
+  "generated_utc": "2026-12-03T00:11:45.325905+00:00",
+  "agent": "ops-readiness",
+  "branch": "codex/workstation-integration-20261127",
+  "head_commit": "3aaae2a",
+  "read_only_guarantee": {
+    "daemons_restarted": false,
+    "svhome_modified": false,
+    "git_mutated": false,
+    "source_files_edited": false,
+    "only_written_file": "tasks/axiom_zero_rc1_ops_probe_20261203.json"
+  },
+  "win_desktop_live": {
+    "beacon_url": "http://127.0.0.1:9780/.well-known/chimera.json",
+    "health_url": "http://127.0.0.1:9780/api/health",
+    "reachable": true,
+    "node_name": "win-desktop",
+    "role": "controller",
+    "os": "windows",
+    "pid": 20988,
+    "started_at": "2026-12-02T16:47:39+07:00",
+    "runtime_source_dir": "C:/Users/Admin/AppData/Local/chimera/releases/trust_shield_42e0e2fca059",
+    "version": "18.0.0",
+    "package_version": "18.0.0",
+    "capability_version": "21.0.0",
+    "api_version": "12.0.0",
+    "genesis": {
+      "protocol": 29,
+      "loaded": true,
+      "status": "/v1/genesis/status",
+      "intent": "/v1/intent/submit"
+    },
+    "peer": {
+      "peer_name": "svhome",
+      "peer_ipv4": "100.116.112.22"
+    },
+    "memory": {
+      "beacon_rss_bytes": 18546688,
+      "beacon_ram_mb": 17.69,
+      "health_rss_bytes": 19128320,
+      "health_ram_mb": 18.24,
+      "peak_rss_bytes": 79630336,
+      "peak_ram_mib": 75.94,
+      "budget_mb": 80.0,
+      "peak_headroom_mib": 4.06,
+      "zero_weight_ok": true,
+      "peak_within_budget": true,
+      "host_free_ram_gb": 8.32,
+      "host_total_ram_gb": 30.85,
+      "cpu_threads": 12
+    },
+    "hardware_flags": {
+      "native": true,
+      "gfni": true,
+      "avx2": true,
+      "avx512f": true
+    },
+    "mcp_live": {
+      "tools_count": 6,
+      "tools": [
+        "chimera_bootstrap",
+        "chimera_xray_batch",
+        "chimera_surgical_bundle",
+        "chimera_atomic_patch",
+        "chimera_commit_verify",
+        "chimera_hive_cortex"
+      ],
+      "release_promote_stats": {
+        "promotions_ok": 0,
+        "promotions_failed": 0,
+        "rollbacks_ok": 0,
+        "canary_failures": 0
+      }
+    },
+    "cartridges": {
+      "total": 19,
+      "active_count": 17,
+      "active": [
+        "agent_hyper_bus",
+        "bios",
+        "blackbox",
+        "browser_grid",
+        "connect",
+        "cosmos_entity",
+        "diskless_secrets",
+        "egress_membrane",
+        "hybrid_search",
+        "hyper_desk",
+        "immortal_jobs",
+        "omega_entity",
+        "prometheus",
+        "pulse",
+        "vault_sql",
+        "vgpu_pareto",
+        "zygote_canary"
+      ],
+      "lazy_ready": [
+        "ncm"
+      ],
+      "disabled": [
+        "ghost_bubble"
+      ],
+      "evidence_summary": {
+        "verified": 2,
+        "unverified": 18,
+        "violated": 0,
+        "disabled": 1
+      }
+    },
+    "session_id_parity": {
+      "interactive_probe_pid": 33196,
+      "interactive_reservation_diagnostics": {
+        "supported": true,
+        "reserved": false,
+        "local_reserved": false,
+        "global_reserved": false,
+        "session_id": 1
+      },
+      "daemon_pid": 20988,
+      "daemon_session_lookup_ok": true,
+      "daemon_session_id": 1,
+      "daemon_session_win32_err": 0,
+      "same_session": true,
+      "local_event_name": "Local\\ChimeraTP.WorkstationGpuReservation.v1",
+      "global_event_name": "Global\\ChimeraTP.WorkstationGpuReservation.v1",
+      "verdict": "DIRECTLY_VISIBLE_SAME_SESSION",
+      "operational_note": "Both the live Windows daemon (PID 20988) and interactive workstation processes run in Terminal Session 1 because ScheduledTask \\ChimeraHyperDashboard uses Logon Mode 'Interactive only' (Run As User: Admin). Therefore Local\\ChimeraTP.WorkstationGpuReservation.v1 is directly visible without SeCreateGlobalPrivilege. Operational invariant: NEVER convert \\ChimeraHyperDashboard to a Session 0 service or 'Run whether user is logged on or not' task unless Global\\ namespace creation with explicit DACL/privilege is added."
+    },
+    "supervisor_task_scheduler": {
+      "all_chimera_tasks": [
+        {
+          "name": "\\ChimeraHyperDashboard",
+          "status": "Running",
+          "next_run": "N/A"
+        },
+        {
+          "name": "\\ChimeraHyperDaily",
+          "status": "Ready",
+          "next_run": "03/12/2026 8:00:00 SA"
+        }
+      ],
+      "watcher_task_installed": false,
+      "daemon_task": {
+        "task_name": "\\ChimeraHyperDashboard",
+        "host_name": "DESKTOP-63643J4",
+        "status": "Running",
+        "state": "Enabled",
+        "logon_mode": "Interactive only",
+        "run_as_user": "Admin",
+        "schedule_type": "At logon time",
+        "task_to_run": "C:\\Program Files\\Python311\\pythonw.exe -m chimera_tp daemon",
+        "start_in": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\trust_shield_42e0e2fca059",
+        "last_run_time": "02/12/2026 4:47:38 CH",
+        "last_result": 267009,
+        "execution_time_limit": "72:00:00",
+        "power_management": "Stop On Battery Mode, No Start On Batteries"
+      },
+      "operational_caveat": "ExecutionTimeLimit is 72:00:00 (Task Scheduler will terminate the daemon after 72h, which would break any 24h soak started >48h after daemon launch). Recommend setting ExecutionTimeLimit=PT0S (unlimited) before starting a 24h soak, or starting the soak immediately after fresh release convergence."
+    },
+    "releases_state": {
+      "releases_root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases",
+      "epoch_dir_count": 32,
+      "active_epoch": "trust_shield_42e0e2fca059",
+      "desired_release_json": {
+        "schema": "chimera.desired_release.v1",
+        "epoch": "trust_shield_42e0e2fca059",
+        "rollback_epoch": "",
+        "tree_sha256": "42e0e2fca0595df57068352f0a957c4680594d55ec683df49588738ceba126e3",
+        "py_files": 211,
+        "requested_at": 1796095718.937,
+        "health_endpoints": [
+          "/.well-known/chimera.json",
+          "/mcp"
+        ]
+      },
+      "release_receipt_present": false,
+      "devdrive_rollback_root": "V:\\releases",
+      "devdrive_rollback_bundle_count": 11
+    }
+  },
+  "svhome_live": {
+    "probe_transport": "ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 svhome \"python3 -I -B -S -\"",
+    "reachable": true,
+    "rc": 0,
+    "node_name": "svhome",
+    "role": "server",
+    "os": "linux",
+    "pid": 1931117,
+    "started_at": "2026-12-03T02:46:21+07:00",
+    "previous_known_pid_20261202": 1767502,
+    "runtime_source_dir": "/home/svhome/.local/share/chimera/releases/trust_shield_42e0e2fca059",
+    "proc_cwd": "/home/svhome/.local/share/chimera/releases/trust_shield_42e0e2fca059",
+    "cmdline": [
+      "/usr/bin/python3",
+      "-m",
+      "chimera_tp",
+      "daemon"
+    ],
+    "python_version": "3.14.4",
+    "pyc_precompile": {
+      "py_files": 216,
+      "pyc_files": 216,
+      "precompiled_ratio_pct": 100.0
+    },
+    "version": "18.0.0",
+    "package_version": "18.0.0",
+    "capability_version": "21.0.0",
+    "api_version": "12.0.0",
+    "genesis": {
+      "protocol": 29,
+      "loaded": true,
+      "status": "/v1/genesis/status",
+      "intent": "/v1/intent/submit"
+    },
+    "hardware_flags": {
+      "native": true,
+      "gfni": false,
+      "avx2": true,
+      "avx512f": false
+    },
+    "memory": {
+      "proc_vm_rss_kb": 61780,
+      "proc_vm_rss_mib": 60.33,
+      "proc_vm_hwm_kb": 68124,
+      "proc_vm_hwm_mib": 66.53,
+      "proc_rss_anon_kb": 41560,
+      "proc_rss_file_kb": 20188,
+      "proc_rss_shmem_kb": 32,
+      "threads": 37,
+      "beacon_rss_bytes": 63262720,
+      "beacon_peak_rss_bytes": 69758976,
+      "systemd_cgroup_memory_current_bytes": 56569856,
+      "systemd_cgroup_memory_current_mib": 53.95,
+      "systemd_cgroup_memory_peak_bytes": 89624576,
+      "systemd_cgroup_memory_peak_mib": 85.47,
+      "systemd_memory_high_setting": "85M",
+      "hard_budget_mib": 80.0,
+      "soak_svhome_rss_target_mib": 55.0,
+      "within_80mib_budget": true,
+      "within_55mib_target": false,
+      "above_55mib_target_by_mib": 5.33
+    },
+    "environ_audit": {
+      "CHIMERA_COMPACT_INDEX_CACHE": null,
+      "CHIMERA_COMPACT_INDEX_CACHE_is_set_to_1": false,
+      "effect_when_enabled": "Activates PRAGMA cache_size=-384 (384 KiB SQLite page cache cap) on CodeSearchIndex in chimera_tp/code_search.py:107-108",
+      "MALLOC_ARENA_MAX": null,
+      "PYTHONOPTIMIZE": null,
+      "PYTHONDONTWRITEBYTECODE": null,
+      "jemalloc_dropin_active": true,
+      "jemalloc_settings": {
+        "LD_PRELOAD": "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2",
+        "PYTHONMALLOC": "malloc",
+        "MALLOC_CONF": "narenas:1,dirty_decay_ms:500,muzzy_decay_ms:500,tcache:false"
+      },
+      "present_chimera_env_names": [
+        "CHIMERA_COMPUTE_URL",
+        "CHIMERA_DEV_DRIVE",
+        "CHIMERA_EGRESS_PROXY",
+        "CHIMERA_OPENAI_BASE",
+        "CHIMERA_OPERATOR_HOSTS",
+        "CHIMERA_URL"
+      ]
+    },
+    "cartridges": {
+      "total": 19,
+      "active_count": 15,
+      "active": [
+        "agent_hyper_bus",
+        "blackbox",
+        "browser_grid",
+        "connect",
+        "cosmos_entity",
+        "diskless_secrets",
+        "egress_membrane",
+        "hybrid_search",
+        "hyper_desk",
+        "immortal_jobs",
+        "omega_entity",
+        "pulse",
+        "vault_sql",
+        "vgpu_pareto",
+        "zygote_canary"
+      ],
+      "evidence_summary": {
+        "verified": 1,
+        "unverified": 17,
+        "violated": 0,
+        "disabled": 1
+      }
+    },
+    "systemd": {
+      "unit": "chimera-hyper-daemon.service",
+      "scope": "user",
+      "load_state": "loaded",
+      "active_state": "active",
+      "sub_state": "running",
+      "main_pid": 1931117,
+      "fragment_path": "/home/svhome/.config/systemd/user/chimera-hyper-daemon.service",
+      "working_directory": "/home/svhome/.local/share/chimera/releases/trust_shield_42e0e2fca059",
+      "dropin_paths_in_order": [
+        "/home/svhome/.config/systemd/user/chimera-hyper-daemon.service.d/96-devdrive.conf",
+        "/home/svhome/.config/systemd/user/chimera-hyper-daemon.service.d/97-operator-hosts.conf",
+        "/home/svhome/.config/systemd/user/chimera-hyper-daemon.service.d/zzzz-svhome-allocator.conf",
+        "/home/svhome/.config/systemd/user/chimera-hyper-daemon.service.d/zzzzzzzzzz-quota-shield-20261129.conf"
+      ],
+      "release_watcher": {
+        "path_unit": "chimera-release-watcher.path",
+        "path_unit_state": "enabled",
+        "path_unit_active": "active",
+        "watched_file": "/home/svhome/.local/share/chimera/releases/DESIRED_RELEASE.json",
+        "service_unit": "chimera-release-watcher.service",
+        "exec_start": "/usr/bin/python3 /home/svhome/DEV/chimera-tp/scripts/chimera_release_watcher.py --converge --releases-root /home/svhome/.local/share/chimera/releases"
+      },
+      "other_user_units": [
+        "chimera-zygote.service (enabled)",
+        "chimera-hyper-daily.timer (enabled)",
+        "chimera-organ-nightly.timer (enabled)",
+        "chimera-tmp-janitor.timer (enabled)",
+        "app-chimeraguest_m512_c100_t128.slice (static)"
+      ],
+      "system_units": [
+        "mnt-chimera-dev.mount (enabled)",
+        "mnt-chimera-organ.automount (generated)",
+        "mnt-chimera-rescue.automount (generated)"
+      ],
+      "critical_dropin_precedence_blocker": {
+        "detected": true,
+        "conflicting_dropin": "zzzzzzzzzz-quota-shield-20261129.conf",
+        "watcher_dropin": "zz-workstation-active-release.conf",
+        "problem": "scripts/chimera_release_watcher.py:61 writes WorkingDirectory into zz-workstation-active-release.conf, which sorts lexicographically BEFORE existing zzzzzzzzzz-quota-shield-20261129.conf. Systemd applies drop-ins in lexicographic order so last wins: zzzzzzzzzz-quota-shield-20261129.conf silently overrides zz-workstation-active-release.conf and pins WorkingDirectory to trust_shield_42e0e2fca059, causing any watcher-driven promotion to fail its epoch health check and roll back.",
+        "required_remediation_before_stage1": "Remove (or rename to 99-previous-release.conf) zzzzzzzzzz-quota-shield-20261129.conf and add Environment=CHIMERA_COMPACT_INDEX_CACHE=1 in a dedicated drop-in (e.g. 98-compact-index.conf) before triggering DESIRED_RELEASE.json convergence."
+      }
+    },
+    "host_health": {
+      "cpu_threads": 4,
+      "loadavg": [
+        0.16,
+        0.27,
+        0.26
+      ],
+      "load1": 0.16,
+      "uptime_s": 2972438.8,
+      "uptime_days": 34.4,
+      "mem_total_bytes": 11397640192,
+      "mem_total_gib": 10.61,
+      "mem_available_bytes": 7616962560,
+      "mem_available_gib": 7.09,
+      "mem_free_bytes": 1267195904,
+      "swap_total_bytes": 10737410048,
+      "swap_free_bytes": 9876475904,
+      "cpu_package_temp_c": 46.0,
+      "temps_c": {
+        "coretemp.Package id 0": 46.0,
+        "coretemp.Core 0": 45.0,
+        "coretemp.Core 1": 46.0,
+        "acpitz.temp1_input": 45.0,
+        "acpitz.temp2_input": 0.0,
+        "acpitz.temp3_input": 37.0,
+        "acpitz.temp4_input": 37.0,
+        "acpitz.temp5_input": 32.0,
+        "acpitz.temp6_input": 114.0
+      },
+      "temp_sensor_note": "acpitz.temp6_input=114.0C is a known static unconnected ACPI sensor (identical 114.0C reading in tasks/axiom_zero_physical_20261202.json); true CPU package/core temps are 45-46C.",
+      "disk_root": {
+        "total_bytes": 116833570816,
+        "free_bytes": 33400283136,
+        "total_gib": 108.81,
+        "free_gib": 31.11
+      },
+      "disk_home": {
+        "total_bytes": 116833570816,
+        "free_bytes": 33400283136,
+        "total_gib": 108.81,
+        "free_gib": 31.11,
+        "same_filesystem_as_root": true
+      }
+    },
+    "releases_state": {
+      "releases_root": "/home/svhome/.local/share/chimera/releases",
+      "existing_epochs": [
+        "bios_13f684d79832",
+        "peer_scope_bc6f6200c001bd99",
+        "quota_shield_ca230bfa35dd",
+        "sovereign_trinity_22a573657cfd",
+        "streaming_f91340b4c977c63d",
+        "trust_shield_42e0e2fca059"
+      ],
+      "desired_release_present": false,
+      "release_receipt_present": false,
+      "rollbacks_dir_exists": false
+    }
+  },
+  "rollout_soak_and_measurement_tooling": {
+    "atomic_release_promotion_and_rollback": {
+      "mechanism_1_immutable_epoch_conductor_and_watcher": {
+        "source_files": [
+          "chimera_tp/omega_spine/release_conductor.py",
+          "scripts/chimera_release_watcher.py",
+          "chimera_tp/omega_spine/streamable_mcp.py#L4047-L4068"
+        ],
+        "stage_and_verify_mcp": "chimera_hive_cortex(action='release_stage', repo='E:/DEV/chimera-tp', epoch='<epoch>', verify=True, write_desired=False)",
+        "replicate_to_svhome_mcp": "chimera_hive_cortex(action='release_replicate', epoch='<epoch>', peer_url='http://100.116.112.22:9780', write_desired=True)",
+        "windows_converge_dry_run_cmd": "python scripts/chimera_release_watcher.py --converge --dry-run --releases-root \"C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\" --anchor-url http://127.0.0.1:9780",
+        "windows_converge_cmd": "python scripts/chimera_release_watcher.py --converge --releases-root \"C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\" --anchor-url http://127.0.0.1:9780",
+        "svhome_converge_trigger": "Automatic via active systemd user unit chimera-release-watcher.path on DESIRED_RELEASE.json write, or manual: ssh svhome \"/usr/bin/python3 /home/svhome/DEV/chimera-tp/scripts/chimera_release_watcher.py --converge --releases-root /home/svhome/.local/share/chimera/releases\"",
+        "health_gate": "Polls /.well-known/chimera.json (epoch in runtime_source_dir) + POST /mcp tools/list (>= 6 tools) for up to 12.0s; on failure automatically switches supervisor back to rollback_epoch and re-probes for 10.0s, writing atomic RELEASE_RECEIPT.json.",
+        "instant_rollback_windows_cmd": "Write DESIRED_RELEASE.json with epoch='trust_shield_42e0e2fca059' and execute: python scripts/chimera_release_watcher.py --converge --releases-root \"C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\" --anchor-url http://127.0.0.1:9780",
+        "instant_rollback_svhome_cmd": "Write DESIRED_RELEASE.json with epoch='trust_shield_42e0e2fca059' (triggers chimera-release-watcher.path) OR direct systemd: printf '[Service]\\nWorkingDirectory=/home/svhome/.local/share/chimera/releases/trust_shield_42e0e2fca059\\n' > ~/.config/systemd/user/chimera-hyper-daemon.service.d/zz-workstation-active-release.conf && systemctl --user daemon-reload && systemctl --user restart chimera-hyper-daemon.service",
+        "source_parity_audit_cmd": "python scripts/verify_node_source_parity.py --peer svhome --out tasks/node_source_parity_<epoch>.json"
+      },
+      "mechanism_2_inplace_file_release_promote_engine": {
+        "source_files": [
+          "chimera_tp/platform/agent_symbiont.py#L2674-L3034",
+          "chimera_tp/platform/substrate.py#L1677-L1678",
+          "chimera_tp/platform/substrate.py#L3184-L3203"
+        ],
+        "status_endpoint": "GET http://127.0.0.1:9780/v1/agent/release-promote",
+        "promote_endpoint": "POST http://127.0.0.1:9780/v1/agent/release-promote",
+        "promote_payload_template": {
+          "action": "promote",
+          "source_dir": "E:/DEV/chimera-tp",
+          "target_dir": "auto",
+          "files": [
+            "chimera_tp/..."
+          ],
+          "canary_imports": [
+            "chimera_tp",
+            "chimera_tp.platform.frontier.axiom_zero"
+          ],
+          "verified_summary": "axiom_zero_rc1",
+          "dry_run": false
+        },
+        "rollback_payload_template": {
+          "action": "rollback",
+          "epoch_id": "<rel_epoch_id>",
+          "rollback_dir": "V:/releases/rollback_<rel_epoch_id>"
+        },
+        "safety_gates": [
+          "Pre-flight AST/JSON/TOML syntax gate before touching target or claiming lock",
+          "Single-gate Release-Epoch lock (120s TTL)",
+          "Immutable backup bundle in V:\\releases\\rollback_<epoch_id>\\ (or <target>\\.chimera_rollbacks\\) with manifest.json",
+          "Atomic os.replace copy + isolated subprocess canary import smoke check (20s timeout) with automatic full restore on canary failure",
+          "Zero-spawn supervisor target detection reading C:\\Windows\\System32\\Tasks\\ChimeraHyperDashboard (Windows) or systemd unit + drop-ins (Linux)"
+        ]
+      }
+    },
+    "soak_24h_certification": {
+      "source_files": [
+        "scripts/monitor_daemon_budget.py",
+        "scripts/check_daemon_soak.py",
+        "scripts/verify_node_source_parity.py"
+      ],
+      "collector_cmd": "python scripts/monitor_daemon_budget.py --out tasks/live_daemon_soak_<epoch>.json --release <release_id> --rollout tasks/workstation_rollout_<epoch>.json --windows-pid <WIN_PID> --linux-pid <LINUX_PID> --interval 120",
+      "collector_reattach_flag": "--reattach (starts fresh 24h window after a restart of the same verified release)",
+      "certifier_cmd": "python scripts/check_daemon_soak.py tasks/live_daemon_soak_<epoch>.json --rollout tasks/workstation_rollout_<epoch>.json",
+      "exit_codes": {
+        "0": "passed",
+        "1": "running or awaiting_first_sample",
+        "2": "failed, stale, or unverified"
+      },
+      "enforced_invariants": {
+        "required_seconds": 86400,
+        "exclusive_limit_bytes": 83886080,
+        "exclusive_limit_mib": 80.0,
+        "svhome_rss_target_bytes": 57671680,
+        "svhome_rss_target_mib": 55.0,
+        "source_check_interval_seconds": 3600,
+        "interval_seconds_range": "15..300",
+        "max_observation_gap_formula": "2 * interval_seconds + 20",
+        "process_identity_invariant": "Zero PID or started_at changes on either win-desktop or svhome across full 86400s window",
+        "source_attestation": "Hourly and final SHA-256 verification of all chimera_tp/**/*.py + mapped _chimera_core.dll (Windows) and _chimera_core.so (svhome) against chimera.workstation-rollout/1 receipt"
+      }
+    },
+    "autocad_presentmon_p99_ab": {
+      "source_files": [
+        "scripts/measure_cad_build.mjs",
+        "scripts/cad_frame_metrics.mjs",
+        "scripts/cad_viewport.ps1",
+        "scripts/cad_probe_runtime.mjs",
+        "scripts/bench_axiom_autocad.py"
+      ],
+      "etw_preflight_cmd": "node scripts/measure_cad_build.mjs preflight --presentmon <PATH_TO_PRESENTMON_2_6_X64_EXE> --out <NEW_DIR>",
+      "peer_preflight_cmd": "node scripts/measure_cad_build.mjs peer-preflight --service-p95-ms <LIMIT_MS> --out <NEW_DIR>",
+      "interactive_10pair_ab_cmd": "node scripts/measure_cad_build.mjs run --service-p95-ms <LIMIT_MS> --pairs 10 --seconds 30 --presentmon <PATH_TO_PRESENTMON_2_6_X64_EXE> --dwg \"C:\\Program Files\\Autodesk\\AutoCAD 2027\\Sample\\Database Connectivity\\Floor Plan Sample.dwg\" --out <NEW_DIR>",
+      "presentmon_cli_flags": [
+        "--v2_metrics",
+        "--process_id <ACAD_PID>",
+        "--qpc_time_ms",
+        "--session_name ChimeraCad_<UUID>",
+        "--output_stdout",
+        "--no_console_stats",
+        "--timed <SECONDS>",
+        "--terminate_after_timed"
+      ],
+      "cad_viewport_driver": "scripts/cad_viewport.ps1 via COM AutoCAD.Application (60Hz ZoomWindow camera sweep on read-only copy of DWG, tracking QPC overlap, foreground/exposure misses)",
+      "frame_acceptance_gates": {
+        "min_alternating_pairs": 10,
+        "alternation_order": "AB/BA (odd pairs local-first, even pairs remote-first)",
+        "min_displayed_intervals_per_arm": 100,
+        "display_coverage_range": "0.70..1.05",
+        "stall_threshold_ms": 50,
+        "min_service_probes_per_arm": 20,
+        "max_service_probe_errors": 0,
+        "offload_pass_criteria": "median_paired_p99_reduction_pct >= 20, median_paired_job_increase_pct <= 10, worst_service_p95_ms <= service_budget_ms, zero peer threshold breaches"
+      },
+      "headless_accoreconsole_ab_cmd": "python scripts/bench_axiom_autocad.py --exe \"C:\\Program Files\\Autodesk\\AutoCAD 2027\\accoreconsole.exe\" --drawing \"C:\\Program Files\\Autodesk\\AutoCAD 2027\\Sample\\Database Connectivity\\Floor Plan Sample.dwg\" --regens 48 --reserve --out tasks/axiom_zero_autocad_rc1_<date>.json"
+    }
+  },
+  "hardware_and_local_tooling_readiness": {
+    "autocad_2027": {
+      "ready": true,
+      "acad_exe_exists": true,
+      "acad_exe_path": "C:/Program Files/Autodesk/AutoCAD 2027/acad.exe",
+      "accoreconsole_exe_exists": true,
+      "accoreconsole_exe_path": "C:/Program Files/Autodesk/AutoCAD 2027/accoreconsole.exe",
+      "sample_dwg_exists": true,
+      "sample_dwg_path": "C:/Program Files/Autodesk/AutoCAD 2027/Sample/Database Connectivity/Floor Plan Sample.dwg",
+      "additional_installed_versions": [
+        "AutoCAD 2026"
+      ]
+    },
+    "presentmon": {
+      "ready": false,
+      "env_PRESENTMON": null,
+      "on_path": null,
+      "default_temp_tool_path": "C:/Users/Admin/AppData/Local/Temp/chimera-performance-tools/PresentMon-2.6.0-x64.exe",
+      "default_temp_dir_exists": false,
+      "broad_search_hits": [],
+      "action_required": "Install Intel PresentMon 2.6.x console x64 executable (supporting --v2_metrics --qpc_time_ms) into %TEMP%\\chimera-performance-tools\\PresentMon-2.6.0-x64.exe or set PRESENTMON env var before Stage 2 Gate 2 interactive AutoCAD P99 A/B certification."
+    },
+    "cold_vault_f_drive": {
+      "ready": false,
+      "f_drive_mounted": false,
+      "path_exists": false,
+      "expected_path": "F:/ChimeraColdVault",
+      "mounted_drives": [
+        "C:/",
+        "D:/",
+        "E:/",
+        "V:/"
+      ],
+      "action_required": "Mount external ColdVault drive at F:/ before running physical ORAM/LRC ColdVault drill (optional if ORAM/LRC remains opt-in Tier B)."
+    },
+    "dev_drive_v": {
+      "ready": true,
+      "mounted": true,
+      "releases_dir_exists": true,
+      "historical_rollback_bundles": 11
+    },
+    "colab_cli_bridge": {
+      "ready": true,
+      "cli_found": true,
+      "cli_path": "C:\\Users\\Admin\\.local\\bin\\colab.EXE",
+      "live_bridge_endpoint": "http://127.0.0.1:9780/v1/vgpu/colab/status",
+      "live_bridge_ok": true,
+      "via": "local_colab_cli",
+      "balance_cu": 348.92,
+      "usage_rate_hr": 0.0,
+      "active_assignments": 0,
+      "active_sessions": [],
+      "autonomous_mode_label": "AUTO:SLEEP",
+      "policy": {
+        "enabled": true,
+        "idle_ttl_s": 180.0,
+        "auto_min_batch": 16,
+        "protect_workstation": true,
+        "warm_session_reuse": true,
+        "default_gpu_profile": "T4"
+      },
+      "sandbox_note": "colab.EXE is a uv trampoline executable that fails inside Windows AppContainer sandbox with 'uv trampoline failed to canonicalize script path', but works cleanly outside sandbox and via the live host daemon."
+    }
+  },
+  "git_hygiene_and_commit_slicing": {
+    "snapshot_utc": "2026-12-03T00:11:33+00:00",
+    "branch": "codex/workstation-integration-20261127",
+    "head_commit": "3aaae2a",
+    "working_tree_totals": {
+      "modified_files": 42,
+      "untracked_files": 182,
+      "total_non_ignored_files": 224,
+      "planned_commit_files": 180,
+      "excluded_untracked_files": 44,
+      "slice_overlaps": 0,
+      "uncovered_files": 0,
+      "concurrent_phase2_rc1_outputs_note": "During this parallel swarm, release-builder, ops-readiness, and rc1-verifier also produce tasks/axiom_zero_rc1_*_20261203.{json,xml} and docs/reports/CHIMERA_AXIOM_ZERO_RC1_PROMOTION_2026-12-03.md; include those final RC1 outputs in Slice 5."
+    },
+    "line_ending_drift_warnings": {
+      "count": 12,
+      "files": [
+        "chimera_tp/cli.py",
+        "chimera_tp/platform/substrate.py",
+        "docs/MOONSHOT_VAULT.md",
+        "plugins/chimera-cortex/mcp_instructions.md",
+        "plugins/chimera-cortex/rules/AGENTS.md",
+        "pyproject.toml",
+        "scripts/verify_clean_build.py",
+        "tasks/lessons.md",
+        "tests/test_chimera.py",
+        "tests/test_ncm_evolution.py",
+        "tests/test_omega_spine_mcp_hooks.py",
+        "tests/test_v24_packaging_repro.py"
+      ],
+      "recommendation": "Check git config core.autocrlf / .gitattributes before committing Slice 1 and Slice 5 so diffs stay clean across Windows and Linux/WSL2."
+    },
+    "secret_scan": {
+      "scanned_text_files": 219,
+      "skipped_binary_files": 0,
+      "real_secrets_found": 0,
+      "false_positive_test_fixtures_verified": [
+        {
+          "file": "chimera_tp/platform/frontier/coprime_kv_swarm.py",
+          "line": 158,
+          "rule": "openai_key",
+          "verified_reason": "Synthetic benchmark fixture string ('sk-1234567890abcdef1234567890') used inside synthetic module body"
+        },
+        {
+          "file": "tests/test_chimera_phoenix_reincarnation.py",
+          "line": 39,
+          "rule": "openai_key",
+          "verified_reason": "Synthetic unit-test PII/secret-scrub input ('sk-proj-1234567890abcdefghijklmnop')"
+        },
+        {
+          "file": "tests/test_kioxia_organ_20261130.py",
+          "line": 245,
+          "rule": "openai_key",
+          "verified_reason": "Synthetic unit-test _scrub_text input ('sk-1234567890abcdefghijklmnop')"
+        }
+      ]
+    },
+    "commit_slices": [
+      {
+        "slice_id": "slice_1",
+        "order": 1,
+        "suggested_commit_message": "feat(omega-spine,platform): harden Omega-Spine, Symbiont, Dashboard/Mesh core & workstation organs",
+        "file_count": 70,
+        "modified_count": 34,
+        "untracked_count": 36,
+        "verification_cmd": "python -m pytest -q tests/test_chimera.py tests/test_omega_spine_mcp_hooks.py tests/test_ncm_evolution.py tests/test_quota_cliff_defense.py tests/test_sentinel_429_mesh.py tests/test_kioxia_organ_20261130.py",
+        "files": [
+          "chimera_tp/_dashboard_deflate.py",
+          "chimera_tp/cli.py",
+          "chimera_tp/dashboard.py",
+          "chimera_tp/omega_spine/__init__.py",
+          "chimera_tp/omega_spine/chrono_memory.py",
+          "chimera_tp/omega_spine/codex_overdrive.py",
+          "chimera_tp/omega_spine/contract_gate.py",
+          "chimera_tp/omega_spine/csharp_xray.py",
+          "chimera_tp/omega_spine/devdrive_wormhole.py",
+          "chimera_tp/omega_spine/godmode.py",
+          "chimera_tp/omega_spine/hook_router.py",
+          "chimera_tp/omega_spine/hyper_synapse.py",
+          "chimera_tp/omega_spine/iron_cage.py",
+          "chimera_tp/omega_spine/mnemosyne_cortex.py",
+          "chimera_tp/omega_spine/phoenix_reincarnation.py",
+          "chimera_tp/omega_spine/precog_tournament.py",
+          "chimera_tp/omega_spine/quota_shield.py",
+          "chimera_tp/omega_spine/roslyn_zygote.py",
+          "chimera_tp/omega_spine/sentinel_mesh.py",
+          "chimera_tp/omega_spine/serial_coroner.py",
+          "chimera_tp/omega_spine/streamable_mcp.py",
+          "chimera_tp/omega_spine/transcendence.py",
+          "chimera_tp/platform/_blake2.py",
+          "chimera_tp/platform/aether_cli.py",
+          "chimera_tp/platform/agent_probe.py",
+          "chimera_tp/platform/agent_symbiont.py",
+          "chimera_tp/platform/apex_symbiont.py",
+          "chimera_tp/platform/app_harness.py",
+          "chimera_tp/platform/client.py",
+          "chimera_tp/platform/cloud_sync.py",
+          "chimera_tp/platform/colab_cli_bridge.py",
+          "chimera_tp/platform/discovery.py",
+          "chimera_tp/platform/egress_membrane.py",
+          "chimera_tp/platform/hyper_desk.py",
+          "chimera_tp/platform/hyperion_mesh.py",
+          "chimera_tp/platform/kernel_exorcist.py",
+          "chimera_tp/platform/kioxia_organ.py",
+          "chimera_tp/platform/mycelium_mesh.py",
+          "chimera_tp/platform/ncm/engine.py",
+          "chimera_tp/platform/noosphere_organism.py",
+          "chimera_tp/platform/nvdriver_fabric.py",
+          "chimera_tp/platform/phantom_silicon.py",
+          "chimera_tp/platform/substrate.py",
+          "chimera_tp/platform/zygote_worker.py",
+          "chimera_tp/universe_ui.py",
+          "docs/MOONSHOT_VAULT.md",
+          "plugins/chimera-cortex/mcp_instructions.md",
+          "plugins/chimera-cortex/rules/AGENTS.md",
+          "tasks/lessons.md",
+          "tests/test_apex_symbiont_20261201.py",
+          "tests/test_app_harness_20261201.py",
+          "tests/test_chimera.py",
+          "tests/test_chimera_aegis_shield.py",
+          "tests/test_chimera_phoenix_reincarnation.py",
+          "tests/test_chrono_memory_20261201.py",
+          "tests/test_codex_overdrive.py",
+          "tests/test_crlf_noosphere_hooks_20261129.py",
+          "tests/test_godmode_level4.py",
+          "tests/test_kernel_exorcist_20261201.py",
+          "tests/test_kioxia_organ_20261130.py",
+          "tests/test_mnemosyne_v2_and_codex_sleeptrap.py",
+          "tests/test_ncm_evolution.py",
+          "tests/test_nvdriver_silicon_fabric_20261201.py",
+          "tests/test_omega_combo_abc.py",
+          "tests/test_omega_leap_mutations_1_to_5.py",
+          "tests/test_omega_spine_mcp_hooks.py",
+          "tests/test_quota_cliff_defense.py",
+          "tests/test_scout_and_program_patch_20261129.py",
+          "tests/test_sentinel_429_mesh.py",
+          "tests/test_work_efficiently_defense.py"
+        ]
+      },
+      {
+        "slice_id": "slice_2",
+        "order": 2,
+        "suggested_commit_message": "feat(genesis): add Protocol v29 Genesis substrate, standalone entrypoint, winprobe builder & tests",
+        "file_count": 31,
+        "modified_count": 0,
+        "untracked_count": 31,
+        "verification_cmd": "python -m pytest -q tests/test_genesis_anchor.py tests/test_genesis_evolution.py tests/test_genesis_protocol.py tests/test_dashboard_genesis_resilience_20261201.py",
+        "files": [
+          "chimera_genesis.py",
+          "chimera_tp/platform/genesis/__init__.py",
+          "chimera_tp/platform/genesis/_win32_abi.py",
+          "chimera_tp/platform/genesis/capability.py",
+          "chimera_tp/platform/genesis/cells.py",
+          "chimera_tp/platform/genesis/discovery.py",
+          "chimera_tp/platform/genesis/evolution.py",
+          "chimera_tp/platform/genesis/guarded_worker.py",
+          "chimera_tp/platform/genesis/http.py",
+          "chimera_tp/platform/genesis/intent.py",
+          "chimera_tp/platform/genesis/kernel.py",
+          "chimera_tp/platform/genesis/linux_probe.py",
+          "chimera_tp/platform/genesis/peers.py",
+          "chimera_tp/platform/genesis/service.py",
+          "chimera_tp/platform/genesis/sodium.py",
+          "chimera_tp/platform/genesis/spore_proof.py",
+          "chimera_tp/platform/genesis/spores.py",
+          "chimera_tp/platform/genesis/trust.py",
+          "chimera_tp/platform/genesis/uploads.py",
+          "chimera_tp/platform/genesis/wasm_worker.py",
+          "chimera_tp/platform/genesis/windows_probe.py",
+          "chimera_tp/platform/genesis/wire.py",
+          "chimera_tp/platform/genesis/workers.py",
+          "docs/GENESIS_V29.md",
+          "scripts/build_genesis_winprobe.py",
+          "scripts/verify_genesis.py",
+          "scripts/verify_genesis_membership.py",
+          "tests/test_dashboard_genesis_resilience_20261201.py",
+          "tests/test_genesis_anchor.py",
+          "tests/test_genesis_evolution.py",
+          "tests/test_genesis_protocol.py"
+        ]
+      },
+      {
+        "slice_id": "slice_3",
+        "order": 3,
+        "suggested_commit_message": "feat(frontier): add Parts XXXIV-XXXVI Frontier & Transcendence lazy-loaded engines and tests",
+        "file_count": 28,
+        "modified_count": 0,
+        "untracked_count": 28,
+        "verification_cmd": "python -m pytest -q tests/test_frontier_evolution.py tests/test_transcendence_level3.py tests/test_transcendence_math.py tests/test_transcendence_systems.py",
+        "files": [
+          "chimera_tp/platform/frontier/__init__.py",
+          "chimera_tp/platform/frontier/causal_koopman.py",
+          "chimera_tp/platform/frontier/coprime_kv_swarm.py",
+          "chimera_tp/platform/frontier/crystal_exchange.py",
+          "chimera_tp/platform/frontier/egraph_optimizer.py",
+          "chimera_tp/platform/frontier/engine.py",
+          "chimera_tp/platform/frontier/functor_os.py",
+          "chimera_tp/platform/frontier/godel_engine.py",
+          "chimera_tp/platform/frontier/hijack_engines.py",
+          "chimera_tp/platform/frontier/hyperstructures.py",
+          "chimera_tp/platform/frontier/integer_rewrites.py",
+          "chimera_tp/platform/frontier/maxwell_demon.py",
+          "chimera_tp/platform/frontier/noether_invariant.py",
+          "chimera_tp/platform/frontier/ozaki_rns.py",
+          "chimera_tp/platform/frontier/padic_cortex.py",
+          "chimera_tp/platform/frontier/propagator_mind.py",
+          "chimera_tp/platform/frontier/rns_vsa_wire.py",
+          "chimera_tp/platform/frontier/session_pi.py",
+          "chimera_tp/platform/frontier/sheaf_cohomology.py",
+          "chimera_tp/platform/frontier/sketch_iblt_proof.py",
+          "chimera_tp/platform/frontier/transcendence.py",
+          "chimera_tp/platform/frontier/transcendence_bench.py",
+          "chimera_tp/platform/frontier/tropical_calculus.py",
+          "chimera_tp/platform/frontier/wasserstein_fluid.py",
+          "tests/test_frontier_evolution.py",
+          "tests/test_transcendence_level3.py",
+          "tests/test_transcendence_math.py",
+          "tests/test_transcendence_systems.py"
+        ]
+      },
+      {
+        "slice_id": "slice_4",
+        "order": 4,
+        "suggested_commit_message": "feat(axiom-zero-rc1): add Part XXXVII native C/CUDA sidecars & P0-P2 RC1 security/latency hardening",
+        "file_count": 28,
+        "modified_count": 5,
+        "untracked_count": 23,
+        "verification_cmd": "python -m pytest -q tests/test_axiom_control.py tests/test_axiom_hardening.py tests/test_axiom_storage.py tests/test_cuda_worker.py",
+        "files": [
+          "chimera_tp/platform/cuda_worker.py",
+          "chimera_tp/platform/cuda_worker_client.py",
+          "chimera_tp/platform/frontier/axiom_bench.py",
+          "chimera_tp/platform/frontier/axiom_reactor.ptx",
+          "chimera_tp/platform/frontier/axiom_silicon_bench.py",
+          "chimera_tp/platform/frontier/axiom_zero.py",
+          "chimera_tp/platform/frontier/cbf_governor.py",
+          "chimera_tp/platform/frontier/concolic_prover.py",
+          "chimera_tp/platform/frontier/conformal_shield.py",
+          "chimera_tp/platform/frontier/lrc_diamond.py",
+          "chimera_tp/platform/frontier/oram_channel.py",
+          "chimera_tp/platform/frontier/oram_store.py",
+          "chimera_tp/platform/frontier/path_oram.py",
+          "chimera_tp/platform/frontier/ptx_reactor.py",
+          "chimera_tp/platform/frontier/reactor_worker.py",
+          "chimera_tp/platform/frontier/silicon_forge.py",
+          "chimera_tp/platform/frontier/vdf_arithmetic.py",
+          "chimera_tp/platform/frontier/vdf_chronos.py",
+          "chimera_tp/platform/frontier/wx_arithmetic.py",
+          "chimera_tp/platform/gpu_reservation.py",
+          "chimera_tp/platform/guarded_cas.py",
+          "chimera_tp/platform/nvcuda_ptx.py",
+          "native/axiom_numeric/kernels.c",
+          "native/axiom_numeric/reactor.cu",
+          "tests/test_axiom_control.py",
+          "tests/test_axiom_hardening.py",
+          "tests/test_axiom_storage.py",
+          "tests/test_cuda_worker.py"
+        ]
+      },
+      {
+        "slice_id": "slice_5",
+        "order": 5,
+        "suggested_commit_message": "build(rc1): add AXIOM-ZERO packaging/build/verify scripts, canonical RC1 receipts & promotion reports",
+        "file_count": 23,
+        "modified_count": 3,
+        "untracked_count": 20,
+        "verification_cmd": "python -m pytest -q tests/test_v24_packaging_repro.py && python scripts/verify_clean_build.py",
+        "files": [
+          "docs/reports/CHIMERA_AXIOM_ZERO_2026-12-03.md",
+          "docs/reports/CHIMERA_FRONTIER_EVALUATION_2026-12-02.md",
+          "docs/reports/CHIMERA_TRANSCENDENCE_2026-12-02.md",
+          "pyproject.toml",
+          "scripts/bench_axiom_autocad.py",
+          "scripts/bench_axiom_zero.py",
+          "scripts/bench_chimera_frontier.py",
+          "scripts/bench_transcendence.py",
+          "scripts/build_axiom_numeric.py",
+          "scripts/build_axiom_ptx.py",
+          "scripts/check_transcendence_mutations.py",
+          "scripts/compare_axiom_ntt_wheels.py",
+          "scripts/verify_axiom_wheel.py",
+          "scripts/verify_clean_build.py",
+          "setup.py",
+          "tasks/axiom_zero_autocad_reserved_20261203.json",
+          "tasks/axiom_zero_physical_20261202.json",
+          "tasks/axiom_zero_rc1_ntt_windows_20261203.json",
+          "tasks/axiom_zero_rc1_package_windows_20261203.json",
+          "tasks/axiom_zero_rc1_package_wsl_20261203.json",
+          "tasks/axiom_zero_rc1_windows_20261203.json",
+          "tasks/axiom_zero_rc1_wsl_20261203.json",
+          "tests/test_v24_packaging_repro.py"
+        ],
+        "expected_concurrent_rc1_additions": [
+          "tasks/axiom_zero_rc1_ops_probe_20261203.json",
+          "tasks/axiom_zero_rc1_delivery_20261203.json",
+          "tasks/axiom_zero_rc1_regression_20261203.xml",
+          "tasks/axiom_zero_rc1_ntt_wsl_20261203.json",
+          "docs/reports/CHIMERA_AXIOM_ZERO_RC1_PROMOTION_2026-12-03.md"
+        ]
+      }
+    ],
+    "excluded_and_cleanup": {
+      "untracked_superseded_interim_receipts_do_not_commit": {
+        "count": 44,
+        "action": "Archive out-of-tree or remove before tagging RC1; superseded by canonical tasks/axiom_zero_rc1_*_20261203.json receipts.",
+        "files": [
+          "tasks/axiom_zero_acceptance_windows_20261203.json",
+          "tasks/axiom_zero_acceptance_windows_priority_20261203.json",
+          "tasks/axiom_zero_acceptance_wsl_20261203.json",
+          "tasks/axiom_zero_acceptance_wsl_priority_20261203.json",
+          "tasks/axiom_zero_after_20261202.json",
+          "tasks/axiom_zero_autocad_ab_20261203.json",
+          "tasks/axiom_zero_autocad_core_20261203.json",
+          "tasks/axiom_zero_autocad_entry_20261203.json",
+          "tasks/axiom_zero_before_20261202.json",
+          "tasks/axiom_zero_bridge_and_audit_20261203.xml",
+          "tasks/axiom_zero_cross_platform_check_20261203.json",
+          "tasks/axiom_zero_delivery_20261203.json",
+          "tasks/axiom_zero_delivery_regression_20261203.xml",
+          "tasks/axiom_zero_final_audit_20261203.json",
+          "tasks/axiom_zero_frontier_20261203.json",
+          "tasks/axiom_zero_frontier_priority_20261203.json",
+          "tasks/axiom_zero_frontier_verified_20261203.json",
+          "tasks/axiom_zero_infrastructure_20261203.xml",
+          "tasks/axiom_zero_package_windows_20261203.json",
+          "tasks/axiom_zero_package_windows_priority_20261203.json",
+          "tasks/axiom_zero_package_wsl_20261203.json",
+          "tasks/axiom_zero_package_wsl_priority_20261203.json",
+          "tasks/axiom_zero_paired_ntt_windows_20261203.json",
+          "tasks/axiom_zero_paired_ntt_windows_priority_20261203.json",
+          "tasks/axiom_zero_paired_ntt_wsl_20261203.json",
+          "tasks/axiom_zero_paired_ntt_wsl_priority_20261203.json",
+          "tasks/axiom_zero_regression_20261203.xml",
+          "tasks/axiom_zero_regression_final_20261203.xml",
+          "tasks/axiom_zero_regression_verified_20261203.xml",
+          "tasks/axiom_zero_transfer_counter_checks_20261203.json",
+          "tasks/axiom_zero_transfer_metric_20261203.json",
+          "tasks/axiom_zero_transfer_metric_pooled_20261203.xml",
+          "tasks/axiom_zero_wheel_windows_20261203.json",
+          "tasks/axiom_zero_wheel_wsl_20261203.json",
+          "tasks/axiom_zero_windows_20261203.json",
+          "tasks/axiom_zero_windows_verified_20261203.json",
+          "tasks/axiom_zero_workstation_regression_20261203.xml",
+          "tasks/axiom_zero_wsl_20261203.json",
+          "tasks/axiom_zero_wx_nt_20261203.json",
+          "tasks/axiom_zero_wx_posix_20261203.json",
+          "tasks/frontier_before_after_receipt_20261202.json",
+          "tasks/ncm_after_verification.json",
+          "tasks/transcendence_before_after_20261202.json",
+          "tasks/transcendence_ozaki_memory_20261202.json"
+        ]
+      },
+      "already_gitignored_workspace_clutter_to_clean": {
+        "non_pycache_total": 346,
+        "categories": {
+          "bak_authority_files": {
+            "count": 5,
+            "gitignored_by": "*.bak-authority-*",
+            "samples": [
+              ".github/copilot-instructions.md.bak-authority-20261127T173050Z",
+              "AGENTS.md.bak-authority-20261127T115947Z",
+              "AGENTS.md.bak-authority-20261127T173050Z",
+              "GEMINI.md.bak-authority-20261127T115947Z",
+              "GEMINI.md.bak-authority-20261127T173050Z"
+            ]
+          },
+          "prev_binary_backups": {
+            "count": 1,
+            "gitignored_by": "*.dll.prev",
+            "samples": [
+              "chimera_tp/_chimera_core.dll.prev"
+            ]
+          },
+          "error_reports": {
+            "count": 1,
+            "gitignored_by": "/ErrorReports/",
+            "samples": [
+              "ErrorReports/9d6767a77b9d2cce90e03082e1302957689eeac5/cer.log"
+            ]
+          },
+          "dist_wheels": {
+            "count": 10,
+            "gitignored_by": "dist/",
+            "samples": [
+              "dist/chimera_tp-18.0.0-py3-none-any.whl",
+              "dist/frontier-xxxiv/chimera_tp-18.0.0-py3-none-any.whl",
+              "dist/frontier-xxxvii/chimera_tp-18.0.0-py3-none-linux_x86_64.whl",
+              "dist/frontier-xxxvii/chimera_tp-18.0.0-py3-none-win_amd64.whl",
+              "dist/frontier-xxxvii/verified/chimera_tp-18.0.0-py3-none-linux_x86_64.whl",
+              "dist/frontier-xxxvii/verified/chimera_tp-18.0.0-py3-none-win_amd64.whl",
+              "dist/frontier-xxxvii/workstation-priority/chimera_tp-18.0.0-py3-none-linux_x86_64.whl",
+              "dist/frontier-xxxvii/workstation-priority/chimera_tp-18.0.0-py3-none-win_amd64.whl",
+              "dist/frontier-xxxvii/official-rc1/chimera_tp-18.0.0-py3-none-linux_x86_64.whl",
+              "dist/frontier-xxxvii/official-rc1/chimera_tp-18.0.0-py3-none-win_amd64.whl"
+            ]
+          },
+          "build_and_egg_info": {
+            "build_files": 243,
+            "egg_info_files": 6,
+            "gitignored_by": "build/, *.egg-info/"
+          },
+          "compiled_native_binaries": {
+            "count": 14,
+            "gitignored_by": "*.dll, *.so, *.pdb, *.lib, *.exp, native/chimera_core/target/",
+            "samples": [
+              "chimera_tp/_chimera_core.dll",
+              "chimera_tp/_chimera_core.so",
+              "chimera_tp/platform/frontier/_axiom_numeric.dll",
+              "chimera_tp/platform/frontier/_axiom_numeric.so"
+            ]
+          },
+          "bin_dir": {
+            "count": 3,
+            "gitignored_by": "/bin/",
+            "samples": [
+              "bin/chimera-hook.exe",
+              "bin/chimera-hook.pdb",
+              "bin/rg.exe"
+            ]
+          },
+          "ruff_cache": {
+            "count": 15,
+            "gitignored_by": ".ruff_cache/.gitignore"
+          },
+          "soak_artifacts": {
+            "count": 2,
+            "gitignored_by": "tasks/live_daemon_soak_*.json*"
+          },
+          "other_ignored_local_outputs": {
+            "count": 48,
+            "samples": [
+              "GEMINI.md",
+              "chimera_eval.json",
+              "chimera_hyper_dashboard.html",
+              "chimera_v*_live_summary.html"
+            ]
+          }
+        }
+      },
+      "recommended_gitignore_additions": [
+        ".ruff_cache/",
+        "tasks/*.xml",
+        "*.prev"
+      ]
+    }
+  }
+}

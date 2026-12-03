@@ -11,6 +11,8 @@ import hashlib
 import json
 import os
 import platform
+import re
+import tomllib
 import shutil
 import subprocess
 import sys
@@ -32,6 +34,10 @@ _EXCLUDED_DIR_NAMES = frozenset({
     "venv",
     ".pytest_cache",
 })
+_NATIVE_PAYLOADS = tuple(
+    f"chimera_tp/{stem}{suffix}" for stem in ("_chimera_core", "platform/frontier/_axiom_numeric")
+    for suffix in (".dll", ".so")
+)
 _EXCLUDED_SUFFIXES = (".pyc", ".pyo", ".pyd", ".prev", ".pdb", ".lib", ".exp", ".tmp")
 
 
@@ -198,6 +204,29 @@ def _git_status_and_ls(repo_root: Path) -> dict[str, Any]:
     }
 
 
+def _guarded_imports(tree: ast.AST) -> set[ast.AST]:
+    """Imports executed inside a handler that can actually recover from ImportError."""
+    guarded = set()
+    for block in ast.walk(tree):
+        if not isinstance(block, ast.Try):
+            continue
+        catches_import = any(
+            (handler.type is None or any(isinstance(n, ast.Name) and n.id in
+             {"ImportError", "ModuleNotFoundError", "Exception"} for n in ast.walk(handler.type)))
+            and not any(isinstance(n, ast.Raise) for statement in handler.body for n in ast.walk(statement))
+            for handler in block.handlers
+        )
+        if catches_import:
+            pending = list(block.body)
+            while pending:
+                item = pending.pop()
+                if isinstance(item, (ast.Import, ast.ImportFrom)):
+                    guarded.add(item)
+                elif not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                    pending.extend(ast.iter_child_nodes(item))
+    return guarded
+
+
 def audit_git_candidate(repo_root: Path) -> dict[str, Any]:
     """Scan git ls-files, git status, and Python AST imports across chimera_tp/ and tests/."""
     git_info = _git_status_and_ls(repo_root)
@@ -218,7 +247,28 @@ def audit_git_candidate(repo_root: Path) -> dict[str, Any]:
             mod_name = ".".join(mod_parts)
         local_mods[mod_name] = py_path
 
+    with (repo_root / "pyproject.toml").open("rb") as handle:
+        packaging = tomllib.load(handle)
+    root_modules = set(packaging.get("tool", {}).get("setuptools", {}).get("py-modules", []))
+    root_modules = {name for name in root_modules if (repo_root / (name + ".py")).is_file()}
+    legacy = local_mods.get("chimera_tp.legacy")
+    if legacy is not None and "_install_previous_names(__path__)" in local_mods["chimera_tp"].read_text("utf-8"):
+        for stmt in ast.parse(legacy.read_text("utf-8")).body:
+            if (isinstance(stmt, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_NAMES" for t in stmt.targets)
+                    and isinstance(stmt.value, ast.Call) and isinstance(stmt.value.func, ast.Name)
+                    and stmt.value.func.id == "frozenset" and len(stmt.value.args) == 1):
+                for name in ast.literal_eval(stmt.value.args[0]):
+                    target = local_mods.get("chimera_tp.legacy." + name)
+                    if target:
+                        local_mods["chimera_tp." + name] = target
+    genesis_extra = {re.split(r"[<=>!~;\[]", spec, maxsplit=1)[0].strip().lower().replace("-", "_")
+                     for spec in packaging.get("project", {}).get("optional-dependencies", {}).get("genesis", [])}
+    if "pynacl" in genesis_extra:
+        genesis_extra.update({"nacl", "_cffi_backend"})  # PyNaCl uses CFFI for its native bindings.
+
     missing_local_imports: list[dict[str, str]] = []
+    core_external: dict[str, set[str]] = {}
+    optional_external: dict[str, set[str]] = {}
     runtime_external_imports: dict[str, set[str]] = {}
     test_external_imports: dict[str, set[str]] = {}
     import_edges: dict[str, set[str]] = {}
@@ -240,6 +290,18 @@ def audit_git_candidate(repo_root: Path) -> dict[str, Any]:
             edges = import_edges.setdefault(rel_posix, set())
             ext_bucket = runtime_external_imports if is_runtime_pkg else test_external_imports
             ignored_local_tops = ("benchmarks", "tests") if is_runtime_pkg else ("benchmarks", "tests", "scripts")
+            guarded = _guarded_imports(tree) if is_runtime_pkg else set()
+
+            def record_external(name: str, item: ast.AST) -> None:
+                if name in root_modules:
+                    edges.add(name + ".py")
+                    return
+                ext_bucket.setdefault(name, set()).add(rel_posix)
+                if is_runtime_pkg:
+                    extra = rel_posix.startswith("chimera_tp/platform/genesis/") and name in genesis_extra
+                    bucket = optional_external if extra or item in guarded else core_external
+                    bucket.setdefault(name, set()).add(rel_posix)
+
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
                     for alias in node.names:
@@ -250,7 +312,7 @@ def audit_git_candidate(repo_root: Path) -> dict[str, Any]:
                             else:
                                 edges.add(local_mods[alias.name].relative_to(repo_root).as_posix())
                         elif top not in stdlib and top not in ignored_local_tops:
-                            ext_bucket.setdefault(top, set()).add(rel_posix)
+                            record_external(top, node)
                 elif isinstance(node, ast.ImportFrom):
                     if node.level > 0:
                         cur_pkg = pkg_parts
@@ -276,7 +338,7 @@ def audit_git_candidate(repo_root: Path) -> dict[str, Any]:
                     elif node.level == 0 and base_mod:
                         top = base_mod.split(".")[0]
                         if top not in stdlib and top not in ignored_local_tops:
-                            ext_bucket.setdefault(top, set()).add(rel_posix)
+                            record_external(top, node)
 
     # Transitive BFS from tracked chimera_tp/ and tests/ files to find every untracked module they require
     untracked_imported_mods: set[str] = set()
@@ -330,6 +392,8 @@ def audit_git_candidate(repo_root: Path) -> dict[str, Any]:
         "untracked_imported_by_tracked": sorted(untracked_imported_mods),
         "missing_local_imports": missing_local_imports,
         "external_third_party_imports": {k: sorted(v) for k, v in sorted(runtime_external_imports.items())},
+        "required_third_party_imports": {k: sorted(v) for k, v in sorted(core_external.items())},
+        "optional_third_party_imports": {k: sorted(v) for k, v in sorted(optional_external.items())},
         "test_external_imports": {k: sorted(v) for k, v in sorted(test_external_imports.items())},
         "excluded_artifacts": sorted(set(excluded_artifacts)),
         "native_binaries_in_workspace": native_binaries,
@@ -355,7 +419,7 @@ def _copy_candidate_to_temp_git(
         rel = Path(rel_str)
         if _should_exclude_rel(rel.parts, rel.name):
             continue
-        if rel_str in ("chimera_tp/_chimera_core.dll", "chimera_tp/_chimera_core.so"):
+        if rel_str in _NATIVE_PAYLOADS:
             continue
         src = repo_root / rel
         if not src.is_file():
@@ -373,19 +437,19 @@ def _copy_candidate_to_temp_git(
 
     has_dll = False
     has_so = False
-    for bin_name in ("_chimera_core.dll", "_chimera_core.so"):
-        src_bin = repo_root / "chimera_tp" / bin_name
+    added_native = False
+    for bin_name in _NATIVE_PAYLOADS:
+        src_bin = repo_root / bin_name
         if src_bin.is_file():
-            dst_bin = stage_repo / "chimera_tp" / bin_name
+            dst_bin = stage_repo / bin_name
             dst_bin.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src_bin, dst_bin)
-            _run(["git", "add", "-f", f"chimera_tp/{bin_name}"], cwd=stage_repo)
-            if bin_name == "_chimera_core.dll":
-                has_dll = True
-            else:
-                has_so = True
+            _run(["git", "add", "-f", bin_name], cwd=stage_repo)
+            added_native = True
+            has_dll |= bin_name == "chimera_tp/_chimera_core.dll"
+            has_so |= bin_name == "chimera_tp/_chimera_core.so"
 
-    if has_dll or has_so:
+    if added_native:
         _run(["git", "commit", "-m", "Add built native core binary for wheel audit"], cwd=stage_repo)
 
     staged_files = _run(["git", "ls-files"], cwd=stage_repo).stdout.splitlines()
@@ -425,7 +489,7 @@ def _verify_wheel_in_venv(
         raise AssertionError(f"Wheel {wheel_path.name} unexpectedly contains .prev files: {prev_files}")
     if expect_native and os.name == "nt" and not contains_dll:
         raise AssertionError(f"Native Windows wheel {wheel_path.name} is missing chimera_tp/_chimera_core.dll")
-    if not expect_native and (contains_dll or contains_so):
+    if not expect_native and any(member in names for member in _NATIVE_PAYLOADS):
         raise AssertionError(f"Pure-Python fallback wheel {wheel_path.name} unexpectedly contains native binary")
 
     _run([sys.executable, "-m", "venv", str(venv_dir)], env=_clean_subprocess_env())
@@ -564,7 +628,7 @@ def run_clean_build_verification(
             wheel_native,
             tmp_root / "venv_native",
             empty_cwd,
-            expect_native=bool(has_dll or has_so),
+            expect_native=has_dll if os.name == "nt" else has_so,
             check_all_v21_v23=True,
         )
         native_res["build_mode"] = build_mode
@@ -587,7 +651,8 @@ def run_clean_build_verification(
     # Strip large tracked_files list from saved summary while keeping counts and untracked audit
     audit_summary = {k: v for k, v in audit.items() if k != "tracked_files"}
     report: dict[str, Any] = {
-        "ok": bool(native_res["ok"] and pure_res["ok"] and not audit["missing_local_imports"]),
+        "ok": bool(native_res["ok"] and pure_res["ok"] and not audit["missing_local_imports"]
+                   and not audit["required_third_party_imports"]),
         "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "platform": {
             "os": platform.system().lower(),

@@ -36,11 +36,14 @@ dependencies = []
 
 [project.optional-dependencies]
 aether = ["cryptography", "imageio-ffmpeg", "openpyxl", "Pillow"]
+genesis = ["PyNaCl>=1.5,<2", "wasmtime>=51,<52", "psutil>=5.9,<8", "httptools>=0.7,<0.8", "embit==0.8.0"]
 
 [project.scripts]
 chimera-tp = "chimera_tp.cli:main"
+chimera-genesis = "chimera_genesis:main"
 
 [tool.setuptools]
+py-modules = ["chimera_genesis"]
 include-package-data = false
 
 [tool.setuptools.dynamic]
@@ -51,6 +54,7 @@ include = ["chimera_tp*"]
 
 [tool.setuptools.package-data]
 chimera_tp = ["_chimera_core.dll", "_chimera_core.so"]
+"chimera_tp.platform.frontier" = ["_axiom_numeric.dll", "_axiom_numeric.so", "axiom_reactor.ptx"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["*.prev", "*.pdb", "*.lib", "*.exp"]

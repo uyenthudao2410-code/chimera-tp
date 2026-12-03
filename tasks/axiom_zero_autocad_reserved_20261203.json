@@ -1,0 +1,117 @@
+{
+  "ok": true,
+  "utc": "2026-12-02T18:16:37.597111+00:00",
+  "source": "VW252-02-0300.dwg",
+  "source_sha256": "48430f5ff08e15405c93b430165e75540077719894622a424c0a4a666b4ce357",
+  "source_unchanged": true,
+  "regens_per_visit": 48,
+  "headless": true,
+  "workstation_reservation": true,
+  "samples": [
+    {
+      "mode": "baseline",
+      "returncode": 0,
+      "wall_s": 4.97,
+      "entities": 3710,
+      "regen_ms": 782,
+      "completed_during_regens": [],
+      "reservation": true,
+      "requests_held_back": 0,
+      "gpu_errors": [],
+      "ok": true
+    },
+    {
+      "mode": "gpu",
+      "returncode": 0,
+      "wall_s": 3.827,
+      "entities": 3710,
+      "regen_ms": 547,
+      "completed_during_regens": [],
+      "reservation": true,
+      "requests_held_back": 26,
+      "gpu_errors": [],
+      "ok": true,
+      "idle_released": true
+    },
+    {
+      "mode": "gpu",
+      "returncode": 0,
+      "wall_s": 3.951,
+      "entities": 3710,
+      "regen_ms": 578,
+      "completed_during_regens": [],
+      "reservation": true,
+      "requests_held_back": 29,
+      "gpu_errors": [],
+      "ok": true,
+      "idle_released": true
+    },
+    {
+      "mode": "baseline",
+      "returncode": 0,
+      "wall_s": 3.806,
+      "entities": 3710,
+      "regen_ms": 468,
+      "completed_during_regens": [],
+      "reservation": true,
+      "requests_held_back": 0,
+      "gpu_errors": [],
+      "ok": true
+    },
+    {
+      "mode": "gpu",
+      "returncode": 0,
+      "wall_s": 3.962,
+      "entities": 3710,
+      "regen_ms": 531,
+      "completed_during_regens": [],
+      "reservation": true,
+      "requests_held_back": 24,
+      "gpu_errors": [],
+      "ok": true,
+      "idle_released": true
+    },
+    {
+      "mode": "baseline",
+      "returncode": 0,
+      "wall_s": 3.635,
+      "entities": 3710,
+      "regen_ms": 547,
+      "completed_during_regens": [],
+      "reservation": true,
+      "requests_held_back": 0,
+      "gpu_errors": [],
+      "ok": true
+    },
+    {
+      "mode": "baseline",
+      "returncode": 0,
+      "wall_s": 4.347,
+      "entities": 3710,
+      "regen_ms": 641,
+      "completed_during_regens": [],
+      "reservation": true,
+      "requests_held_back": 0,
+      "gpu_errors": [],
+      "ok": true
+    },
+    {
+      "mode": "gpu",
+      "returncode": 0,
+      "wall_s": 4.017,
+      "entities": 3710,
+      "regen_ms": 531,
+      "completed_during_regens": [],
+      "reservation": true,
+      "requests_held_back": 29,
+      "gpu_errors": [],
+      "ok": true,
+      "idle_released": true
+    }
+  ],
+  "median_batch_ms": {
+    "baseline": 594.0,
+    "gpu": 539.0
+  },
+  "delta_percent": -9.259259259259256
+}

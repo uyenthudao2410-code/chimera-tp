@@ -40,3 +40,7 @@ tasks/*.zip
 tasks/*.pdf
 tasks/*.patch
 tasks/windows_reader_*/
+.ruff_cache/
+tasks/*.xml
+*.prev
+

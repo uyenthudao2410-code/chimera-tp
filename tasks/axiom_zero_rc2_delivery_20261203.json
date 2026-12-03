@@ -1,0 +1,437 @@
+{
+  "utc": "2026-12-03T02:15:00+00:00",
+  "release": "AXIOM-ZERO-RC2",
+  "version": "18.0.0",
+  "git_head": "3aaae2a2ce8bc83838ca8757c1e80df7e964d7b3",
+  "branch": "codex/workstation-integration-20261127",
+  "snapshot": "working tree (Phase-3 RC2 rollout-hardened, frontier-polished, proxy-immune & Stage-0 deterministic)",
+  "packages": {
+    "windows": {
+      "path": "dist/frontier-xxxvii/official-rc2/chimera_tp-18.0.0-py3-none-win_amd64.whl",
+      "sha256": "c113850832b5a9072c1f0f2eb19e633094810e51a5ef6ce322abae537f0f6994",
+      "bytes": 2182112,
+      "matching_package_sources_and_native_files": 263,
+      "mismatched_files": [],
+      "disk_py_missing_from_wheel": [],
+      "cross_os_binaries": [],
+      "dist_info_files": 6,
+      "native_and_entrypoint_bytes": {
+        "chimera_genesis.py": 8259,
+        "chimera_tp/_chimera_core.dll": 273920,
+        "chimera_tp/platform/frontier/_axiom_numeric.dll": 108544,
+        "chimera_tp/platform/frontier/axiom_reactor.ptx": 30302
+      },
+      "host": "Windows-10-10.0.29683-SP0",
+      "python": "3.11.7",
+      "tags": [
+        "Wheel-Version: 1.0",
+        "Generator: setuptools (75.8.2)",
+        "Root-Is-Purelib: false",
+        "Tag: py3-none-win_amd64",
+        ""
+      ],
+      "dispatch": "native_dll",
+      "wx_enabled": false,
+      "wx_plans": [],
+      "wx_plans_cache_len": 0,
+      "native_core": true,
+      "libcrypto": true,
+      "isolated_tests": [
+        "test_axiom_control",
+        "test_axiom_storage",
+        "test_axiom_hardening"
+      ],
+      "isolated_hardening_tests": 9,
+      "build_exit": 0,
+      "install_exit": 0,
+      "tests_exit": 0,
+      "fallback_exit": 0,
+      "benchmark_exit": 0,
+      "imported_at_boot": [],
+      "cold_daemon_mib": 39.82,
+      "sampled_peak_daemon_mib": 49.67,
+      "ending_daemon_mib": 48.41,
+      "rss_samples": 173,
+      "mcp_eager": 6,
+      "mcp_tools": [
+        "chimera_bootstrap",
+        "chimera_xray_batch",
+        "chimera_surgical_bundle",
+        "chimera_atomic_patch",
+        "chimera_commit_verify",
+        "chimera_hive_cortex"
+      ],
+      "patch_gates": {
+        "symbiont": "numeric_gate",
+        "mcp": "numeric_gate",
+        "symbiont_unchanged": true,
+        "mcp_unchanged": true
+      },
+      "benchmarks": {
+        "gf64_median_ms": 0.055,
+        "gf64_p95_ms": 0.0972,
+        "affine_median_ms": 0.0053,
+        "cbf_box_qp_us": 1.3,
+        "cbf_coupled_qp_us": 3.4,
+        "cbf_init_and_coupled_qp_us": 10.4,
+        "vdf_steps": 20000,
+        "vdf_prove_ms": 404.8918,
+        "vdf_verify_ms": 0.4599,
+        "vdf_verify_p95_ms": 0.6035,
+        "vdf_ratio": 880.39,
+        "vdf_challenge": "eff28703cb1320cafc5139ed99b2f97d",
+        "vdf_rejected_mutants": "10/10",
+        "large_oram_ratio": 390.39,
+        "oram_path_mi_bits": 0.001394,
+        "lrc_list_decode_ms": 104.8281,
+        "wildcard_vs_regex": {
+          "short_literal_anchored": {
+            "chars": 67616,
+            "pattern_len": 15,
+            "wildcard_count": 5,
+            "matches": 1952,
+            "ntt_ms": 6.2415,
+            "python_re_ms": 0.9653,
+            "ntt_vs_re_speedup": 0.155,
+            "winner": "python_re"
+          },
+          "long_dense_wildcard": {
+            "chars": 65536,
+            "pattern_len": 256,
+            "wildcard_count": 127,
+            "matches": 64,
+            "ntt_ms": 6.44,
+            "python_re_ms": 14.8475,
+            "ntt_vs_re_speedup": 2.306,
+            "winner": "ntt"
+          }
+        }
+      },
+      "gpu": {
+        "ok": true,
+        "reused_worker": true,
+        "cold_gemm_call_ms": 126.3109,
+        "vram_before_mib": 3106,
+        "vram_after_mib": 3105,
+        "idle_lease_active": false,
+        "idle_cached_kernels": [],
+        "idle_vram_retained_mb": 0.0,
+        "worker_exited": true,
+        "worker_peak_bytes": 149901312,
+        "ntt_device_comparison": {
+          "batch_rows": 24,
+          "length": 128,
+          "cpu_python_median_ms": 4.7446,
+          "cpu_native_median_ms": 0.5653,
+          "gpu_call_ms": 2.5696,
+          "gpu_kernel_ms": 0.0536,
+          "gpu_vs_cpu_native_ratio": 4.546,
+          "gpu_vs_cpu_native_speedup": 0.22,
+          "gpu_kernel_vs_cpu_native_ratio": 0.095,
+          "recommended_device": "cpu_native"
+        },
+        "cpu_gemm_ms": 2.2509,
+        "gpu_gemm_call_ms": 3.4601,
+        "cpu_ray_ms": 9.3704,
+        "gpu_ray_call_ms": 2.8847,
+        "gpu_polar_call_ms": 2.5019,
+        "polar_frames": 32
+      }
+    },
+    "wsl": {
+      "path": "dist/frontier-xxxvii/official-rc2/chimera_tp-18.0.0-py3-none-linux_x86_64.whl",
+      "sha256": "4873ec46317cff23369b1dfab1d2a638a38a4b7b35cbbc500949353570d82353",
+      "bytes": 2021840,
+      "matching_package_sources_and_native_files": 263,
+      "mismatched_files": [],
+      "disk_py_missing_from_wheel": [],
+      "cross_os_binaries": [],
+      "dist_info_files": 6,
+      "native_and_entrypoint_bytes": {
+        "chimera_genesis.py": 8259,
+        "chimera_tp/_chimera_core.so": 144136,
+        "chimera_tp/platform/frontier/_axiom_numeric.so": 31672,
+        "chimera_tp/platform/frontier/axiom_reactor.ptx": 30302
+      },
+      "host": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "tags": [
+        "Wheel-Version: 1.0",
+        "Generator: setuptools (75.8.2)",
+        "Root-Is-Purelib: false",
+        "Tag: py3-none-linux_x86_64",
+        ""
+      ],
+      "dispatch": "native_dll",
+      "wx_enabled": false,
+      "wx_plans": [],
+      "wx_plans_cache_len": 0,
+      "native_core": true,
+      "libcrypto": true,
+      "isolated_tests": [
+        "test_axiom_control",
+        "test_axiom_storage",
+        "test_axiom_hardening"
+      ],
+      "isolated_hardening_tests": 9,
+      "build_exit": 0,
+      "install_exit": 0,
+      "tests_exit": 0,
+      "fallback_exit": 0,
+      "benchmark_exit": 0,
+      "imported_at_boot": [],
+      "cold_daemon_mib": 46.14,
+      "sampled_peak_daemon_mib": 54.34,
+      "ending_daemon_mib": 54.34,
+      "rss_samples": 642,
+      "mcp_eager": 6,
+      "mcp_tools": [
+        "chimera_bootstrap",
+        "chimera_xray_batch",
+        "chimera_surgical_bundle",
+        "chimera_atomic_patch",
+        "chimera_commit_verify",
+        "chimera_hive_cortex"
+      ],
+      "patch_gates": {
+        "symbiont": "guarded_build_required",
+        "mcp": "numeric_gate",
+        "symbiont_unchanged": true,
+        "mcp_unchanged": true
+      },
+      "benchmarks": {
+        "gf64_median_ms": 0.042,
+        "gf64_p95_ms": 0.103,
+        "affine_median_ms": 0.0045,
+        "cbf_box_qp_us": 1.121,
+        "cbf_coupled_qp_us": 2.76,
+        "cbf_init_and_coupled_qp_us": 9.165,
+        "vdf_steps": 20000,
+        "vdf_prove_ms": 396.2706,
+        "vdf_verify_ms": 0.4185,
+        "vdf_verify_p95_ms": 0.5644,
+        "vdf_ratio": 946.98,
+        "vdf_challenge": "eff28703cb1320cafc5139ed99b2f97d",
+        "vdf_rejected_mutants": "10/10",
+        "large_oram_ratio": 390.39,
+        "oram_path_mi_bits": 0.001218,
+        "lrc_list_decode_ms": 64.1576,
+        "wildcard_vs_regex": {
+          "short_literal_anchored": {
+            "chars": 67616,
+            "pattern_len": 15,
+            "wildcard_count": 5,
+            "matches": 1952,
+            "ntt_ms": 6.4508,
+            "python_re_ms": 1.3987,
+            "ntt_vs_re_speedup": 0.217,
+            "winner": "python_re"
+          },
+          "long_dense_wildcard": {
+            "chars": 65536,
+            "pattern_len": 256,
+            "wildcard_count": 127,
+            "matches": 64,
+            "ntt_ms": 6.4387,
+            "python_re_ms": 10.4739,
+            "ntt_vs_re_speedup": 1.627,
+            "winner": "ntt"
+          }
+        }
+      }
+    }
+  },
+  "rc2_symbols_verified_in_both_wheels": {
+    "stage_from_wheel": true,
+    "StripedDiamond": true,
+    "wildcard_match_auto": true,
+    "recommend_device": true,
+    "FRONTIER_PROMOTION_TIERS": true,
+    "WorkstationGpuReservedError": true,
+    "wx_enabled_false_default": true,
+    "canonical_N_half_VDF": true,
+    "axiom_zero_rc2_dispatch": true
+  },
+  "rc2_polish_runtime_metrics": {
+    "striped_diamond_16kib": {
+      "encode_median_ms": 0.481,
+      "encode_throughput_mibs": 32.48,
+      "repair_single_shard_ms": 0.0138,
+      "repair_shards_read": 2,
+      "recover_3node_group_loss_ms": 0.6324,
+      "shards": 18,
+      "sha256_verified": true
+    },
+    "wildcard_match_auto": {
+      "short_anchored_backend": "python_re",
+      "long_dense_wildcard_backend": "ntt_native"
+    },
+    "recommend_device": {
+      "ntt_24x128": "cpu_native",
+      "gemm_24x64x20": "cpu",
+      "rays_96": "gpu",
+      "polar_16": "gpu",
+      "reserved_override": "cpu_or_cpu_native"
+    },
+    "frontier_governance": {
+      "subsystems_total": 42,
+      "auto_activated": false,
+      "tier_b_auto_activate_forbidden": true,
+      "tier_a_active_candidates_count": 7,
+      "tier_b_opt_in_only_count": 13
+    }
+  },
+  "source_receipts": {
+    "dist/frontier-xxxvii/official-rc2/chimera_tp-18.0.0-py3-none-win_amd64.whl": "c113850832b5a9072c1f0f2eb19e633094810e51a5ef6ce322abae537f0f6994",
+    "dist/frontier-xxxvii/official-rc2/chimera_tp-18.0.0-py3-none-linux_x86_64.whl": "4873ec46317cff23369b1dfab1d2a638a38a4b7b35cbbc500949353570d82353",
+    "tasks/axiom_zero_rc2_windows_20261203.json": "2a459c1d0eee191a23976118987a7a5c36bda47c568883c5130212b3490093d8",
+    "tasks/axiom_zero_rc2_package_windows_20261203.json": "a2eaa3b34c71d3469826aab8a522774f78959f1a11ce27f4caa9f62c94668db0",
+    "tasks/axiom_zero_rc2_wsl_20261203.json": "8f847e67c7fa3462cd09b2d38087a86555515826b42b11bace401ed65f9680f1",
+    "tasks/axiom_zero_rc2_package_wsl_20261203.json": "bcbfbb1bcd48e39780dc04cfe67c1441fb8b7593d6c610638dc906fb6c72e256",
+    "tasks/axiom_zero_rc2_regression_20261203.xml": "ef39e4889788e1fffcbd4595a0a7aa6e62ec9032b6c7727967f3b3acdd458759"
+  },
+  "prior_artifacts_untouched": {
+    "dist/frontier-xxxvii/workstation-priority/chimera_tp-18.0.0-py3-none-win_amd64.whl": "d78507b803c5040301095486559de5d80082146e1d40e39e0dd2401598b3ae47",
+    "dist/frontier-xxxvii/workstation-priority/chimera_tp-18.0.0-py3-none-linux_x86_64.whl": "4c80f7dde751e5a39c356e95d2e295a4e40666aa9060edb2badd86acac271eff",
+    "dist/frontier-xxxvii/official-rc1/chimera_tp-18.0.0-py3-none-win_amd64.whl": "673a00b0e7a665d3d70f367f581335aa6b373034793f5d35ad39ede55691d752",
+    "dist/frontier-xxxvii/official-rc1/chimera_tp-18.0.0-py3-none-linux_x86_64.whl": "2218abed51f95e2a170de038af9ffab1d7cac7bd995728a9f6699c2a293f0233"
+  },
+  "checks": {
+    "hardening_invariants": {
+      "wx_enabled_default": false,
+      "dispatch_default": "native_dll",
+      "wx_plans_default": [],
+      "wx_plans_cache_len": 0,
+      "frontier_modules_imported_at_boot": 0,
+      "mcp_eager_tools": 6,
+      "windows_daemon_rss_under_80_mib": true,
+      "wsl_daemon_rss_under_80_mib": true,
+      "loopback_proxy_immune": true
+    },
+    "junit_28_file_windows_regression": {
+      "command": "python -m pytest -q -rs --junitxml=tasks/axiom_zero_rc2_regression_20261203.xml <28 test files>",
+      "no_proxy_manual_override_needed": false,
+      "files": 28,
+      "junit_modules": 28,
+      "junit_tests": 414,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 4,
+      "pytest_passed": 224,
+      "pytest_skipped": 4,
+      "pytest_subtests_passed": 186,
+      "time_s": 178.336,
+      "timestamp": "2026-12-03T09:10:33.261661+07:00",
+      "hostname": "DESKTOP-63643J4",
+      "exit_code": 0,
+      "source": "tasks/axiom_zero_rc2_regression_20261203.xml",
+      "ok": true
+    },
+    "wsl2_linux_verification": {
+      "command": "wsl.exe -d Ubuntu --cd /mnt/e/DEV/chimera-tp -- python3 -m unittest -v tests/test_peer_guard.py tests/test_release_rollout_hardening.py tests/test_frontier_rc2_polish.py",
+      "suites": {
+        "test_peer_guard": 9,
+        "test_release_rollout_hardening": 10,
+        "test_frontier_rc2_polish": 9
+      },
+      "ran": 28,
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "elapsed_s": 4.748,
+      "exit_code": 0,
+      "ok": true
+    },
+    "cross_os_oram_bridge": {
+      "command": "CHIMERA_TEST_ORAM_WSL_DISTRO=Ubuntu python -m pytest -q -rs tests/test_axiom_storage.py::PathStorageTests::test_private_client_reopens_external_bucket_peer",
+      "distro": "Ubuntu",
+      "passed": 1,
+      "failed": 0,
+      "elapsed_s": 15.54,
+      "exit_code": 0,
+      "ok": true
+    },
+    "transcendence_mutations": {
+      "command": "python scripts/check_transcendence_mutations.py",
+      "baseline_ok": true,
+      "baseline_failures": {},
+      "killed": 8,
+      "total": 8,
+      "per_engine": {
+        "sheaf_cohomology": true,
+        "wasserstein_fluid": true,
+        "noether_invariant": true,
+        "padic_cortex": true,
+        "propagator_mind": true,
+        "maxwell_demon": true,
+        "godel_engine": true,
+        "functor_os": true
+      },
+      "exit_code": 0,
+      "ok": true
+    },
+    "watcher_preflight_audit": {
+      "command": "python scripts/chimera_release_watcher.py --audit-only",
+      "exit_code": 0,
+      "live_reachable": true,
+      "live_healthy": true,
+      "live_pid": 20988,
+      "live_epoch": "trust_shield_42e0e2fca059",
+      "mcp_tools": 6,
+      "rss_mib": 31.69,
+      "same_session": true,
+      "windows_schtask_logon_type": "Interactive",
+      "windows_schtask_execution_time_limit": "PT72H",
+      "findings": [
+        "schtask:execution_time_limit_capped:PT72H"
+      ],
+      "ok": true
+    },
+    "stage0_commit_slicer": {
+      "command": "python scripts/prepare_rc_commits.py --dry-run",
+      "exit_code": 0,
+      "unclassified": [],
+      "secret_hits": [],
+      "clutter": [],
+      "overlap": [],
+      "excluded_interim_receipts_count": 36,
+      "slice_counts_with_rc2_deliverables": {
+        "omega-spine-platform": 71,
+        "genesis-v29": 32,
+        "frontier-xxxiv-xxxvi": 27,
+        "axiom-zero-rc2": 33,
+        "packaging-scripts-reports": 36
+      },
+      "ok": true
+    },
+    "import_audit": {
+      "missing_internal": 0,
+      "required_external": 0,
+      "optional_external": [
+        "_cffi_backend",
+        "embit",
+        "httptools",
+        "lz4",
+        "nacl",
+        "numpy",
+        "psutil",
+        "pypdf",
+        "wasmtime"
+      ],
+      "ok": true
+    },
+    "live_daemon_untouched": {
+      "url": "http://127.0.0.1:9780/.well-known/chimera.json",
+      "node_name": "win-desktop",
+      "version": "18.0.0",
+      "pid": 20988,
+      "started_at": "2026-12-02T16:47:39+07:00",
+      "runtime_source_dir": "C:/Users/Admin/AppData/Local/chimera/releases/trust_shield_42e0e2fca059",
+      "rss_mib": 25.48,
+      "zero_weight_ok": true,
+      "mcp_tools_count": 6,
+      "untouched": true
+    }
+  },
+  "ok": true
+}

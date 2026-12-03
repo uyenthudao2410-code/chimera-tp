@@ -1,0 +1,49 @@
+{
+  "ok": true,
+  "wheel": "chimera_tp-18.0.0-py3-none-linux_x86_64.whl",
+  "sha256": "2218abed51f95e2a170de038af9ffab1d7cac7bd995728a9f6699c2a293f0233",
+  "bytes": 2012703,
+  "tags": [
+    "Wheel-Version: 1.0",
+    "Generator: setuptools (75.8.2)",
+    "Root-Is-Purelib: false",
+    "Tag: py3-none-linux_x86_64",
+    ""
+  ],
+  "tests_exit": 0,
+  "hardening_tests": 9,
+  "fallback_exit": 0,
+  "build_exit": 0,
+  "install_exit": 0,
+  "benchmark_exit": 0,
+  "host": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "installed": {
+    "isa": {
+      "native": true,
+      "dispatch": "native_dll",
+      "wx_enabled": false,
+      "pclmul": true,
+      "avx2": true,
+      "avx512f_bw": true,
+      "gfni": true,
+      "wx_plans": []
+    },
+    "wx_plans_cache_len": 0,
+    "native_core": true,
+    "libcrypto": true,
+    "from_venv": true
+  },
+  "fallback": {
+    "ntt_roundtrip": true,
+    "oram_roundtrip": true,
+    "vdf": true,
+    "native": false,
+    "wx_enabled": false
+  },
+  "tests": [
+    "test_axiom_control",
+    "test_axiom_storage",
+    "test_axiom_hardening"
+  ],
+  "result": "axiom_zero_rc1_wsl_20261203.json"
+}

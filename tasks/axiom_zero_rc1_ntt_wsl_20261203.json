@@ -1,0 +1,185 @@
+{
+  "ok": true,
+  "utc": "2026-12-03T00:12:17.162866+00:00",
+  "host": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "packages": {
+    "before": {
+      "wheel": "chimera_tp-18.0.0-py3-none-any.whl",
+      "sha256": "55ebc59db13e61b33f920d4e5932331f7ae7d9e6787f6bb3f3d07218f26aa645",
+      "matcher_sha256": "a13af23efccca2d849bfcfb3029e880ea790e2ec7192df53e37753b74d5a9290"
+    },
+    "after": {
+      "wheel": "chimera_tp-18.0.0-py3-none-linux_x86_64.whl",
+      "sha256": "2218abed51f95e2a170de038af9ffab1d7cac7bd995728a9f6699c2a293f0233",
+      "matcher_sha256": "0150b86b27491664f2d41c39121723024fcd93fdc002b00f6b13dcd4082438ff"
+    }
+  },
+  "order": [
+    "before",
+    "after",
+    "after",
+    "before"
+  ],
+  "warmups_per_process_and_case": 1,
+  "cases": [
+    {
+      "case_kind": "short_literal_anchored",
+      "chars": 2113,
+      "pattern_len": 15,
+      "wildcard_count": 5,
+      "matches": 61,
+      "copies": 1,
+      "before": {
+        "median_ms": 48.8430485,
+        "samples_ns": [
+          48575185,
+          46394847,
+          49110912,
+          49422534,
+          46993589,
+          49919586
+        ]
+      },
+      "after": {
+        "median_ms": 0.1570865,
+        "samples_ns": [
+          195443,
+          140729,
+          133063,
+          156802,
+          165512,
+          157371
+        ]
+      },
+      "python_re": {
+        "median_ms": 0.0343655,
+        "samples_ns": [
+          55291,
+          47041,
+          44353,
+          42030,
+          25021,
+          24070,
+          35733,
+          26367,
+          38721,
+          32998,
+          26750,
+          26471
+        ]
+      },
+      "speedup": 310.9309106766018,
+      "ntt_vs_python_re_speedup": 0.21876800361584225,
+      "python_re_vs_ntt_speedup": 4.571052363562293,
+      "winner": "python_re"
+    },
+    {
+      "case_kind": "short_literal_anchored",
+      "chars": 67616,
+      "pattern_len": 15,
+      "wildcard_count": 5,
+      "matches": 1952,
+      "copies": 32,
+      "before": {
+        "median_ms": 2681.9929305,
+        "samples_ns": [
+          2737583799,
+          2801907396,
+          2675719178,
+          2629902904,
+          2652517239,
+          2688266683
+        ]
+      },
+      "after": {
+        "median_ms": 7.050364,
+        "samples_ns": [
+          7642858,
+          7922353,
+          7419122,
+          6681606,
+          6540253,
+          6524047
+        ]
+      },
+      "python_re": {
+        "median_ms": 0.945559,
+        "samples_ns": [
+          919390,
+          971728,
+          1033194,
+          834942,
+          1218678,
+          1382555,
+          824930,
+          1041771,
+          1057064,
+          838820,
+          869270,
+          754052
+        ]
+      },
+      "speedup": 380.4048883859046,
+      "ntt_vs_python_re_speedup": 0.13411491945664084,
+      "python_re_vs_ntt_speedup": 7.456291992355844,
+      "winner": "python_re"
+    }
+  ],
+  "adversarial_cases": [
+    {
+      "case_kind": "long_dense_wildcard",
+      "chars": 65536,
+      "pattern_len": 256,
+      "wildcard_count": 127,
+      "matches": 64,
+      "before": {
+        "median_ms": 2090.945343,
+        "samples_ns": [
+          2088204276,
+          2093686410,
+          2156855779,
+          2046680237,
+          2296165581,
+          2029807326
+        ]
+      },
+      "after": {
+        "median_ms": 6.310606,
+        "samples_ns": [
+          8243636,
+          6237073,
+          6459635,
+          6241074,
+          6276284,
+          6344928
+        ]
+      },
+      "python_re": {
+        "median_ms": 10.908296,
+        "samples_ns": [
+          11008501,
+          11178389,
+          10991703,
+          10716593,
+          10679665,
+          10490732,
+          10252162,
+          13249201,
+          13184853,
+          12161555,
+          10678735,
+          10824889
+        ]
+      },
+      "speedup": 331.33828082437725,
+      "ntt_vs_python_re_speedup": 1.7285655292059114,
+      "python_re_vs_ntt_speedup": 0.5785143710805061,
+      "winner": "ntt"
+    }
+  ],
+  "summary": {
+    "short_literal_anchored_winner": "python_re",
+    "long_dense_wildcard_winner": "ntt"
+  }
+}

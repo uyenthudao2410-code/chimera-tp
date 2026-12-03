@@ -1,0 +1,346 @@
+{
+  "utc": "2026-12-03T00:17:49.322834+00:00",
+  "release": "AXIOM-ZERO-RC1",
+  "version": "18.0.0",
+  "git_head": "3aaae2a2ce8bc83838ca8757c1e80df7e964d7b3",
+  "branch": "codex/workstation-integration-20261127",
+  "snapshot": "working tree (post-hardening RC1)",
+  "packages": {
+    "windows": {
+      "path": "dist/frontier-xxxvii/official-rc1/chimera_tp-18.0.0-py3-none-win_amd64.whl",
+      "sha256": "673a00b0e7a665d3d70f367f581335aa6b373034793f5d35ad39ede55691d752",
+      "bytes": 2172972,
+      "matching_package_sources_and_native_files": 263,
+      "mismatched_files": [],
+      "dist_info_files": 6,
+      "host": "Windows-10-10.0.29683-SP0",
+      "python": "3.11.7",
+      "tags": [
+        "Wheel-Version: 1.0",
+        "Generator: setuptools (75.8.2)",
+        "Root-Is-Purelib: false",
+        "Tag: py3-none-win_amd64",
+        ""
+      ],
+      "dispatch": "native_dll",
+      "wx_enabled": false,
+      "wx_plans": [],
+      "wx_plans_cache_len": 0,
+      "native_core": true,
+      "libcrypto": true,
+      "isolated_tests": [
+        "test_axiom_control",
+        "test_axiom_storage",
+        "test_axiom_hardening"
+      ],
+      "isolated_hardening_tests": 9,
+      "tests_exit": 0,
+      "fallback_exit": 0,
+      "benchmark_exit": 0,
+      "imported_at_boot": [],
+      "cold_daemon_mib": 39.71,
+      "sampled_peak_daemon_mib": 49.43,
+      "ending_daemon_mib": 48.86,
+      "mcp_eager": 6,
+      "mcp_tools": [
+        "chimera_bootstrap",
+        "chimera_xray_batch",
+        "chimera_surgical_bundle",
+        "chimera_atomic_patch",
+        "chimera_commit_verify",
+        "chimera_hive_cortex"
+      ],
+      "patch_gates": {
+        "symbiont": "numeric_gate",
+        "mcp": "numeric_gate",
+        "symbiont_unchanged": true,
+        "mcp_unchanged": true
+      },
+      "benchmarks": {
+        "gf64_median_ms": 0.0463,
+        "gf64_p95_ms": 0.1053,
+        "affine_median_ms": 0.0057,
+        "cbf_box_qp_us": 1.2,
+        "cbf_coupled_qp_us": 3.2,
+        "vdf_steps": 20000,
+        "vdf_prove_ms": 423.578,
+        "vdf_verify_ms": 0.4764,
+        "vdf_rejected_mutants": "10/10",
+        "large_oram_ratio": 390.39
+      },
+      "paired_ntt": [
+        {
+          "case_kind": "short_literal_anchored",
+          "chars": 2113,
+          "pattern_len": 15,
+          "wildcard_count": 5,
+          "matches": 61,
+          "before_ms": 55.5595,
+          "after_ms": 0.1477,
+          "python_re_ms": 0.0466,
+          "wheel_speedup": 376.165,
+          "ntt_vs_python_re_speedup": 0.3158,
+          "winner": "python_re",
+          "copies": 1
+        },
+        {
+          "case_kind": "short_literal_anchored",
+          "chars": 67616,
+          "pattern_len": 15,
+          "wildcard_count": 5,
+          "matches": 1952,
+          "before_ms": 2896.4613,
+          "after_ms": 6.2897,
+          "python_re_ms": 1.0567,
+          "wheel_speedup": 460.505,
+          "ntt_vs_python_re_speedup": 0.168,
+          "winner": "python_re",
+          "copies": 32
+        },
+        {
+          "case_kind": "long_dense_wildcard",
+          "chars": 65536,
+          "pattern_len": 256,
+          "wildcard_count": 127,
+          "matches": 64,
+          "before_ms": 2452.3131,
+          "after_ms": 6.2491,
+          "python_re_ms": 14.4644,
+          "wheel_speedup": 392.427,
+          "ntt_vs_python_re_speedup": 2.3146,
+          "winner": "ntt"
+        }
+      ],
+      "paired_ntt_summary": {
+        "short_literal_anchored_winner": "python_re",
+        "long_dense_wildcard_winner": "ntt"
+      },
+      "gpu": {
+        "ok": true,
+        "reused_worker": true,
+        "vram_before_mib": 1323,
+        "vram_after_mib": 1323,
+        "idle_lease_active": false,
+        "ntt_device_comparison": {
+          "batch_rows": 24,
+          "length": 128,
+          "cpu_python_median_ms": 3.9015,
+          "cpu_native_median_ms": 0.5831,
+          "gpu_call_ms": 2.3613,
+          "gpu_kernel_ms": 0.0398,
+          "gpu_vs_cpu_native_ratio": 4.05,
+          "gpu_vs_cpu_native_speedup": 0.2469,
+          "gpu_kernel_vs_cpu_native_ratio": 0.068,
+          "recommended_device": "cpu_native"
+        }
+      }
+    },
+    "wsl": {
+      "path": "dist/frontier-xxxvii/official-rc1/chimera_tp-18.0.0-py3-none-linux_x86_64.whl",
+      "sha256": "2218abed51f95e2a170de038af9ffab1d7cac7bd995728a9f6699c2a293f0233",
+      "bytes": 2012703,
+      "matching_package_sources_and_native_files": 263,
+      "mismatched_files": [],
+      "dist_info_files": 6,
+      "host": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "tags": [
+        "Wheel-Version: 1.0",
+        "Generator: setuptools (75.8.2)",
+        "Root-Is-Purelib: false",
+        "Tag: py3-none-linux_x86_64",
+        ""
+      ],
+      "dispatch": "native_dll",
+      "wx_enabled": false,
+      "wx_plans": [],
+      "wx_plans_cache_len": 0,
+      "native_core": true,
+      "libcrypto": true,
+      "isolated_tests": [
+        "test_axiom_control",
+        "test_axiom_storage",
+        "test_axiom_hardening"
+      ],
+      "isolated_hardening_tests": 9,
+      "tests_exit": 0,
+      "fallback_exit": 0,
+      "benchmark_exit": 0,
+      "imported_at_boot": [],
+      "cold_daemon_mib": 40.12,
+      "sampled_peak_daemon_mib": 48.25,
+      "ending_daemon_mib": 48.25,
+      "mcp_eager": 6,
+      "mcp_tools": [
+        "chimera_bootstrap",
+        "chimera_xray_batch",
+        "chimera_surgical_bundle",
+        "chimera_atomic_patch",
+        "chimera_commit_verify",
+        "chimera_hive_cortex"
+      ],
+      "patch_gates": {
+        "symbiont": "guarded_build_required",
+        "mcp": "numeric_gate",
+        "symbiont_unchanged": true,
+        "mcp_unchanged": true
+      },
+      "benchmarks": {
+        "gf64_median_ms": 0.0388,
+        "gf64_p95_ms": 0.0857,
+        "affine_median_ms": 0.0047,
+        "cbf_box_qp_us": 1.09,
+        "cbf_coupled_qp_us": 2.549,
+        "vdf_steps": 20000,
+        "vdf_prove_ms": 407.756,
+        "vdf_verify_ms": 0.3967,
+        "vdf_rejected_mutants": "10/10",
+        "large_oram_ratio": 390.39
+      },
+      "paired_ntt": [
+        {
+          "case_kind": "short_literal_anchored",
+          "chars": 2113,
+          "pattern_len": 15,
+          "wildcard_count": 5,
+          "matches": 61,
+          "before_ms": 48.843,
+          "after_ms": 0.1571,
+          "python_re_ms": 0.0344,
+          "wheel_speedup": 310.931,
+          "ntt_vs_python_re_speedup": 0.2188,
+          "winner": "python_re",
+          "copies": 1
+        },
+        {
+          "case_kind": "short_literal_anchored",
+          "chars": 67616,
+          "pattern_len": 15,
+          "wildcard_count": 5,
+          "matches": 1952,
+          "before_ms": 2681.9929,
+          "after_ms": 7.0504,
+          "python_re_ms": 0.9456,
+          "wheel_speedup": 380.405,
+          "ntt_vs_python_re_speedup": 0.1341,
+          "winner": "python_re",
+          "copies": 32
+        },
+        {
+          "case_kind": "long_dense_wildcard",
+          "chars": 65536,
+          "pattern_len": 256,
+          "wildcard_count": 127,
+          "matches": 64,
+          "before_ms": 2090.9453,
+          "after_ms": 6.3106,
+          "python_re_ms": 10.9083,
+          "wheel_speedup": 331.338,
+          "ntt_vs_python_re_speedup": 1.7286,
+          "winner": "ntt"
+        }
+      ],
+      "paired_ntt_summary": {
+        "short_literal_anchored_winner": "python_re",
+        "long_dense_wildcard_winner": "ntt"
+      }
+    }
+  },
+  "source_receipts": {
+    "dist/frontier-xxxiv/chimera_tp-18.0.0-py3-none-any.whl": "55ebc59db13e61b33f920d4e5932331f7ae7d9e6787f6bb3f3d07218f26aa645",
+    "dist/frontier-xxxvii/official-rc1/chimera_tp-18.0.0-py3-none-win_amd64.whl": "673a00b0e7a665d3d70f367f581335aa6b373034793f5d35ad39ede55691d752",
+    "dist/frontier-xxxvii/official-rc1/chimera_tp-18.0.0-py3-none-linux_x86_64.whl": "2218abed51f95e2a170de038af9ffab1d7cac7bd995728a9f6699c2a293f0233",
+    "tasks/axiom_zero_before_20261202.json": "c2d44fb728e1441b0d855e7fcfef364d9b7de51dc9156fd8a5993c61e66d93ef",
+    "tasks/axiom_zero_rc1_windows_20261203.json": "fd8505d50ead1669d3891937480e293f44105872b8908feabb9d9887f5f587f5",
+    "tasks/axiom_zero_rc1_package_windows_20261203.json": "5a31f759115e6eb6985396544c3f22d0b71a3f7d149a123cd39a6fe8961b9df0",
+    "tasks/axiom_zero_rc1_wsl_20261203.json": "3ac003b4c32090fa8a9a03b85d19d6df5b678bdc94907611e4c64df3e28cb259",
+    "tasks/axiom_zero_rc1_package_wsl_20261203.json": "ce788e3db4e3efa6e500a80e260cb86bcf1887b65b98dd96047539fdd8e82734",
+    "tasks/axiom_zero_rc1_ntt_windows_20261203.json": "477a328d94f9c4140ee083eab686a2b3e2bbd59833996bfad091462b854f42bc",
+    "tasks/axiom_zero_rc1_ntt_wsl_20261203.json": "9f1a3cfc431e4e8c45c89243e0532db1299c7b22af1392dc1c5a8546ce6fd523",
+    "tasks/axiom_zero_rc1_regression_20261203.xml": "d0f05b1a258750ac9c54e568e3a4287e3e5b0e327732169e14137dcf2abaee49"
+  },
+  "checks": {
+    "baseline_matcher_sha256": "a13af23efccca2d849bfcfb3029e880ea790e2ec7192df53e37753b74d5a9290",
+    "rc1_matcher_sha256": "0150b86b27491664f2d41c39121723024fcd93fdc002b00f6b13dcd4082438ff",
+    "hardening_invariants": {
+      "wx_enabled_default": false,
+      "dispatch_default": "native_dll",
+      "wx_plans_default": [],
+      "wx_plans_cache_len": 0,
+      "frontier_modules_imported_at_boot": 0,
+      "mcp_eager_tools": 6,
+      "windows_daemon_rss_under_80_mib": true,
+      "wsl_daemon_rss_under_80_mib": true
+    },
+    "wsl_peer_guard": {
+      "command": "wsl.exe -d Ubuntu --cd /mnt/e/DEV/chimera-tp -- python3 -m unittest discover -s tests -p test_peer_guard.py -v",
+      "ran": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "elapsed_s": 0.086,
+      "exit_code": 0,
+      "ok": true
+    },
+    "cross_os_oram_bridge": {
+      "command": "CHIMERA_TEST_ORAM_WSL_DISTRO=Ubuntu python -m pytest -q -rs tests/test_axiom_storage.py::PathStorageTests::test_private_client_reopens_external_bucket_peer",
+      "distro": "Ubuntu",
+      "passed": 1,
+      "failed": 0,
+      "elapsed_s": 16.26,
+      "exit_code": 0,
+      "ok": true
+    },
+    "transcendence_mutations": {
+      "command": "python scripts/check_transcendence_mutations.py",
+      "baseline_ok": true,
+      "baseline_failures": {},
+      "killed": 8,
+      "total": 8,
+      "per_engine": {
+        "sheaf_cohomology": true,
+        "wasserstein_fluid": true,
+        "noether_invariant": true,
+        "padic_cortex": true,
+        "propagator_mind": true,
+        "maxwell_demon": true,
+        "godel_engine": true,
+        "functor_os": true
+      },
+      "exit_code": 0,
+      "ok": true
+    },
+    "import_audit": {
+      "missing_internal": 0,
+      "required_external": 0,
+      "optional_external": [
+        "_cffi_backend",
+        "embit",
+        "httptools",
+        "lz4",
+        "nacl",
+        "numpy",
+        "psutil",
+        "pypdf",
+        "wasmtime"
+      ]
+    },
+    "junit": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "4",
+      "tests": "384",
+      "time": "163.090",
+      "timestamp": "2026-12-03T07:13:15.216113+07:00",
+      "hostname": "DESKTOP-63643J4",
+      "files": 25,
+      "pytest_passed": 198,
+      "pytest_skipped": 4,
+      "pytest_subtests_passed": 182,
+      "exit_code": 0,
+      "source": "tasks/axiom_zero_rc1_regression_20261203.xml"
+    }
+  },
+  "ok": true
+}

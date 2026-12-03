@@ -1,0 +1,83 @@
+{
+  "utc": "2026-12-02T16:56:04.970755+00:00",
+  "svhome": {
+    "pid": 1767502,
+    "cwd": "/home/svhome/.local/share/chimera/releases/trust_shield_42e0e2fca059",
+    "load1": 0.2802734375,
+    "mem_available_gib": 7.153362274169922,
+    "rss_mib": 61.5546875,
+    "hwm_mib": 67.80078125,
+    "temperature_c": {
+      "coretemp.Core 1": 47.0,
+      "coretemp.Package id 0": 47.0,
+      "coretemp.Core 0": 46.0,
+      "acpitz.temp6_input": 114.0,
+      "acpitz.temp3_input": 37.0,
+      "acpitz.temp4_input": 37.0,
+      "acpitz.temp1_input": 46.0,
+      "acpitz.temp5_input": 32.0,
+      "acpitz.temp2_input": 0.0
+    },
+    "beacon": {
+      "node": "svhome",
+      "keys": [
+        "anchor_url",
+        "apps_summary",
+        "autoload",
+        "capability_version",
+        "cartridge_status_basis",
+        "cartridges",
+        "egress_proxy_port",
+        "egress_proxy_url",
+        "evidence_summary",
+        "genesis",
+        "node_name",
+        "ok",
+        "os",
+        "package_version",
+        "peer_ipv4",
+        "peer_name",
+        "pid",
+        "role",
+        "runtime_source_dir",
+        "schema",
+        "started_at",
+        "version",
+        "zero_weight"
+      ],
+      "frontier": false
+    }
+  },
+  "win_desktop": {
+    "beacon_keys": [
+      "anchor_url",
+      "apps_summary",
+      "autoload",
+      "capability_version",
+      "cartridge_status_basis",
+      "cartridges",
+      "egress_proxy_port",
+      "egress_proxy_url",
+      "evidence_summary",
+      "genesis",
+      "node_name",
+      "ok",
+      "os",
+      "package_version",
+      "peer_ipv4",
+      "peer_name",
+      "pid",
+      "role",
+      "runtime_source_dir",
+      "schema",
+      "started_at",
+      "version",
+      "zero_weight"
+    ],
+    "node": "win-desktop",
+    "version": "18.0.0",
+    "frontier": false,
+    "gpu_csv": "NVIDIA GeForce GTX 1650, 621.01, 4096, 1267, 50.20",
+    "cpu": "Intel64 Family 6 Model 167 Stepping 1, GenuineIntel"
+  }
+}

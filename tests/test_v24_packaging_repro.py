@@ -65,11 +65,13 @@ class TestV24PackagingRepro(unittest.TestCase):
             f"Missing local chimera_tp imports: {audit['missing_local_imports']}",
         )
         self.assertEqual(
-            audit["external_third_party_imports"],
+            audit["required_third_party_imports"],
             {},
-            f"Unexpected third-party deps in chimera_tp runtime violate zero-dependency requirement: {audit['external_third_party_imports']}",
+            f"Unexpected required third-party imports: {audit['required_third_party_imports']}",
         )
 
+        self.assertEqual(set(audit["external_third_party_imports"]),
+                         set(audit["optional_third_party_imports"]) | set(audit["required_third_party_imports"]))
         with tempfile.TemporaryDirectory(prefix="chimera-compile-") as tmp:
             tmp_dir = Path(tmp)
             compiled = 0
@@ -83,6 +85,33 @@ class TestV24PackagingRepro(unittest.TestCase):
                 compiled += 1
             self.assertGreaterEqual(compiled, 70)
 
+    def test_audit_distinguishes_missing_required_and_optional_imports(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="chimera-import-audit-") as tmp:
+            root = Path(tmp)
+            pkg = root / "chimera_tp"
+            pkg.mkdir()
+            (root / "pyproject.toml").write_text("[project]\nname = 'audit-fixture'\n", encoding="utf-8")
+            (pkg / "__init__.py").write_text("", encoding="utf-8")
+            (pkg / "probe.py").write_text(
+                "import chimera_tp.missing_fixture\n"
+                "import audit_required\n"
+                "try:\n"
+                "    import audit_optional\n"
+                "except ImportError:\n"
+                "    audit_optional = None\n"
+                "try:\n"
+                "    import audit_reraised\n"
+                "except ImportError:\n"
+                "    raise\n",
+                encoding="utf-8",
+            )
+            findings = audit_git_candidate(root)
+        self.assertEqual(findings["missing_local_imports"], [
+            {"file": "chimera_tp/probe.py", "import": "chimera_tp.missing_fixture"}
+        ])
+        self.assertEqual(set(findings["required_third_party_imports"]), {"audit_required", "audit_reraised"})
+        self.assertEqual(set(findings["optional_third_party_imports"]), {"audit_optional"})
+
     def test_03_clean_isolated_native_and_pure_wheel_reproducibility(self) -> None:
         tmp_root = Path(tempfile.mkdtemp(prefix="chimera-pkg-test-"))
         try:
@@ -92,7 +121,7 @@ class TestV24PackagingRepro(unittest.TestCase):
 
             def _export_clean_tree(dest: Path, *, include_native: bool) -> None:
                 dest.mkdir(parents=True, exist_ok=True)
-                for fname in ("pyproject.toml", "README.md", "LICENSE"):
+                for fname in ("pyproject.toml", "setup.py", "README.md", "LICENSE", "chimera_genesis.py"):
                     src = REPO_ROOT / fname
                     if src.is_file():
                         shutil.copy2(src, dest / fname)
@@ -102,7 +131,7 @@ class TestV24PackagingRepro(unittest.TestCase):
                     rel = src.relative_to(REPO_ROOT)
                     if "__pycache__" in rel.parts or src.name.endswith((".pyc", ".pyo", ".prev", ".tmp")):
                         continue
-                    if not include_native and src.name in ("_chimera_core.dll", "_chimera_core.so"):
+                    if not include_native and src.name in ("_chimera_core.dll", "_chimera_core.so", "_axiom_numeric.dll", "_axiom_numeric.so"):
                         continue
                     out = dest / rel
                     out.parent.mkdir(parents=True, exist_ok=True)
@@ -120,12 +149,17 @@ class TestV24PackagingRepro(unittest.TestCase):
             self.assertFalse(any(n.lower().endswith(".prev") for n in names))
             if os.name == "nt" and has_dll:
                 self.assertIn("chimera_tp/_chimera_core.dll", names)
+                self.assertTrue(whl_native.name.endswith("win_amd64.whl"))
+                self.assertFalse(any(name.endswith(".so") for name in names))
+            if sys.platform.startswith("linux") and has_so:
+                self.assertTrue(whl_native.name.endswith("linux_x86_64.whl"))
+                self.assertFalse(any(name.endswith(".dll") for name in names))
 
             res_native = _verify_wheel_in_venv(
                 whl_native,
                 tmp_root / "venv_native",
                 empty_cwd,
-                expect_native=bool(has_dll or has_so),
+                expect_native=has_dll if os.name == "nt" else has_so,
                 check_all_v21_v23=True,
             )
             self.assertTrue(res_native["ok"])
@@ -139,6 +173,9 @@ class TestV24PackagingRepro(unittest.TestCase):
             src_pure = tmp_root / "src_pure"
             _export_clean_tree(src_pure, include_native=False)
             whl_pure = _build_wheel(src_pure, tmp_root / "w_pure", builder_py, build_mode)
+            self.assertTrue(whl_pure.name.endswith("py3-none-any.whl"))
+            with zipfile.ZipFile(whl_pure) as archive:
+                self.assertFalse(any(n.endswith((".dll", ".so")) for n in archive.namelist()))
             res_pure = _verify_wheel_in_venv(
                 whl_pure,
                 tmp_root / "venv_pure",
