@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 import threading
 import time
@@ -65,14 +66,122 @@ FRONTIER_PROMOTION_TIERS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+FRONTIER_PARTS_32_36_ENGINES: tuple[str, ...] = (
+    "ozaki_rns",
+    "rns_vsa_memory",
+    "combinatorial_wire",
+    "coprime_cognition",
+    "canonical_kv_compiler",
+    "egraph_optimizer",
+    "tropical_calculus",
+    "pearl_causal",
+    "koopman_thermal",
+    "sketch_iblt_proof",
+    "dixon_exact_solver",
+    "gfni_crypto_alu",
+    "video_asic_delta",
+    "rt_core_bvh",
+    "prefill_hijack",
+    "ntt_wildcard_qmc",
+    "live_dp4a_ptx",
+    "vcg_truthful_auction",
+    "polar_code_wire",
+    "succinct_wavelet_tree",
+    "fugue_tree_crdt",
+    "fiedler_spectral_partition",
+)
+
+FRONTIER_ALL_TIERS: dict[str, tuple[str, ...]] = {
+    "tier_a_active_candidates": FRONTIER_PROMOTION_TIERS["tier_a_active_candidates"],
+    "tier_b_opt_in_only": FRONTIER_PROMOTION_TIERS["tier_b_opt_in_only"],
+    "parts_32_36_engines": FRONTIER_PARTS_32_36_ENGINES,
+}
+
+FRONTIER_TIER_ALIASES: dict[str, str] = {
+    "tier_a": "tier_a",
+    "tier_a_active_candidates": "tier_a",
+    "tier_b": "tier_b",
+    "tier_b_opt_in_only": "tier_b",
+    "parts_32_36": "parts_32_36",
+    "parts_32_36_engines": "parts_32_36",
+}
+
+FRONTIER_TIER_TO_CATALOG_KEY: dict[str, str] = {
+    "tier_a": "tier_a_active_candidates",
+    "tier_b": "tier_b_opt_in_only",
+    "parts_32_36": "parts_32_36_engines",
+}
+
+CANONICAL_TIER_ORDER: tuple[str, ...] = ("tier_a", "tier_b", "parts_32_36")
+VALID_ACTIVATION_MODES: tuple[str, ...] = ("shadow", "tier_a", "full_active")
+LAW6_AUTO_ROLLBACK_RSS_MIB: float = 78.0
+
+IMMUTABLE_SAFETY_FUSES: dict[str, bool] = {
+    "gpu_reservation_autocad_yield": True,
+    "nvcuda_ptx_autocad_yield": True,
+    "peer_guard_hard_fuse": True,
+    "wx_disabled_native_dll": True,
+    "godel_proof_review_gate": True,
+    "law6_rss_auto_rollback": True,
+    "law7_lazy_zero_boot_rss": True,
+}
+
+
+def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.parent / f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+    raw = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    try:
+        with tmp_path.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(raw)
+            fh.flush()
+            try:
+                os.fsync(fh.fileno())
+            except OSError:
+                pass
+        os.replace(tmp_path, path)
+    except Exception:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def _normalize_tier_names(tiers: list[str] | tuple[str, ...] | None) -> tuple[list[str], str | None]:
+    if tiers is None:
+        return [], None
+    if isinstance(tiers, (str, bytes)) or not isinstance(tiers, (list, tuple, set)):
+        return [], "invalid_tiers_type"
+    seen: set[str] = set()
+    for raw in tiers:
+        key = FRONTIER_TIER_ALIASES.get(str(raw or "").strip().lower())
+        if key is None:
+            return [], f"unknown_frontier_tier:{raw}"
+        seen.add(key)
+    ordered = [t for t in CANONICAL_TIER_ORDER if t in seen]
+    return ordered, None
+
 
 class ChimeraFrontierEngine:
     """Lazy coordinator shared by the HTTP, MCP probe and in-process client entry points."""
 
-    def __init__(self, *, repo_root: str | Path | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        repo_root: str | Path | None = None,
+        state_path: str | Path | None = None,
+    ) -> None:
         self._lock = threading.RLock()
         self._repo_root = str(Path(repo_root).expanduser().resolve()) if repo_root else str(Path.cwd())
+        self._state_path: Path | None = Path(state_path).expanduser() if state_path else None
         self._created_at = time.time()
+        self._activation_mode: str = "shadow"
+        self._operator_authorized: bool = False
+        self._active_tiers: list[str] = []
+        self._activation_reason: str = "default_shadow"
+        self._activation_updated_at: float | None = None
+        self._rollback_history: list[dict[str, Any]] = []
         self._ozaki_solver: Any = None
         self._ozaki_gemm: Any = None
         self._blind_swarm: Any = None
@@ -91,6 +200,249 @@ class ChimeraFrontierEngine:
         self._dixon: Any = None
         self._video_delta: Any = None
         self._rt_bvh: Any = None
+        self._load_initial_activation_state()
+
+    def _load_initial_activation_state(self) -> None:
+        """Load persisted operator activation policy or env override without importing submodules."""
+        if self._state_path is not None and self._state_path.is_file():
+            try:
+                raw = json.loads(self._state_path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    mode = str(raw.get("activation_mode") or raw.get("mode") or "shadow").strip().lower()
+                    auth = raw.get("operator_authorized") is True
+                    raw_tiers = raw.get("active_tiers")
+                    tiers, err = _normalize_tier_names(raw_tiers if isinstance(raw_tiers, list) else [])
+                    if err is None and mode in VALID_ACTIVATION_MODES:
+                        if mode == "full_active":
+                            if auth:
+                                self._activation_mode = "full_active"
+                                self._operator_authorized = True
+                                self._active_tiers = tiers or list(CANONICAL_TIER_ORDER)
+                                self._activation_reason = str(raw.get("reason") or "persisted_operator_policy")
+                                self._activation_updated_at = raw.get("updated_at")
+                        elif mode == "tier_a":
+                            if "tier_b" not in tiers:
+                                self._activation_mode = "tier_a"
+                                self._operator_authorized = auth
+                                self._active_tiers = tiers or ["tier_a"]
+                                self._activation_reason = str(raw.get("reason") or "persisted_operator_policy")
+                                self._activation_updated_at = raw.get("updated_at")
+                        else:
+                            self._activation_mode = "shadow"
+                            self._operator_authorized = False
+                            self._active_tiers = []
+                            self._activation_reason = str(raw.get("reason") or "default_shadow")
+                            self._activation_updated_at = raw.get("updated_at")
+                        hist = raw.get("rollback_history")
+                        if isinstance(hist, list):
+                            self._rollback_history = [h for h in hist[-16:] if isinstance(h, dict)]
+                    return
+            except Exception:
+                return
+
+        env_mode = os.environ.get("CHIMERA_FRONTIER_ACTIVATION_MODE", "").strip().lower()
+        if not env_mode or env_mode == "shadow":
+            return
+        if env_mode == "tier_a":
+            self._activation_mode = "tier_a"
+            self._operator_authorized = True
+            self._active_tiers = ["tier_a"]
+            self._activation_reason = "env_CHIMERA_FRONTIER_ACTIVATION_MODE"
+            self._activation_updated_at = time.time()
+        elif env_mode == "full_active":
+            auth_env = os.environ.get("CHIMERA_FRONTIER_OPERATOR_AUTHORIZED", "1").strip().lower()
+            if auth_env not in ("0", "false", "no"):
+                self._activation_mode = "full_active"
+                self._operator_authorized = True
+                self._active_tiers = list(CANONICAL_TIER_ORDER)
+                self._activation_reason = "env_CHIMERA_FRONTIER_ACTIVATION_MODE"
+                self._activation_updated_at = time.time()
+
+    def _active_subsystem_names(self) -> list[str]:
+        names: list[str] = []
+        seen: set[str] = set()
+        for tier in self._active_tiers:
+            cat_key = FRONTIER_TIER_TO_CATALOG_KEY.get(tier)
+            if not cat_key:
+                continue
+            for item in FRONTIER_ALL_TIERS.get(cat_key, ()):
+                if item not in seen:
+                    seen.add(item)
+                    names.append(item)
+        return names
+
+    def _is_all_tiers_open(self) -> bool:
+        return (
+            self._activation_mode == "full_active"
+            and self._operator_authorized is True
+            and set(self._active_tiers) == set(CANONICAL_TIER_ORDER)
+        )
+
+    def _persist_activation_state(self) -> bool:
+        if self._state_path is None:
+            return False
+        payload = {
+            "schema": "chimera.frontier.activation.v1",
+            "activation_mode": self._activation_mode,
+            "operator_authorized": self._operator_authorized,
+            "active_tiers": list(self._active_tiers),
+            "all_tiers_open": self._is_all_tiers_open(),
+            "active_subsystems": len(self._active_subsystem_names()),
+            "reason": self._activation_reason,
+            "updated_at": self._activation_updated_at,
+            "safety_fuses": dict(IMMUTABLE_SAFETY_FUSES),
+            "law6_auto_rollback_rss_mib": LAW6_AUTO_ROLLBACK_RSS_MIB,
+            "rollback_history": list(self._rollback_history[-16:]),
+        }
+        _atomic_write_json(self._state_path, payload)
+        return True
+
+    def activation_status(self) -> dict[str, Any]:
+        with self._lock:
+            active_names = self._active_subsystem_names()
+            all_open = self._is_all_tiers_open()
+            tier_b_active = "tier_b" in self._active_tiers and self._operator_authorized is True
+            return {
+                "ok": True,
+                "activation_mode": self._activation_mode,
+                "operator_authorized": self._operator_authorized,
+                "auto_activated": False,
+                "tier_b_auto_activate_forbidden": True,
+                "tier_b_operator_activated": tier_b_active,
+                "active_tiers": list(self._active_tiers),
+                "all_tiers_open": all_open,
+                "active_subsystems": len(active_names),
+                "active_subsystem_names": active_names,
+                "subsystems_total": 42,
+                "all_tiers": {k: list(v) for k, v in FRONTIER_ALL_TIERS.items()},
+                "tier_counts": {
+                    "tier_a": len(FRONTIER_ALL_TIERS["tier_a_active_candidates"]),
+                    "tier_b": len(FRONTIER_ALL_TIERS["tier_b_opt_in_only"]),
+                    "parts_32_36": len(FRONTIER_ALL_TIERS["parts_32_36_engines"]),
+                    "total": sum(len(v) for v in FRONTIER_ALL_TIERS.values()),
+                },
+                "safety_fuses": dict(IMMUTABLE_SAFETY_FUSES),
+                "law6_auto_rollback_rss_mib": LAW6_AUTO_ROLLBACK_RSS_MIB,
+                "reason": self._activation_reason,
+                "updated_at": self._activation_updated_at,
+                "state_path": str(self._state_path) if self._state_path is not None else None,
+                "persisted": bool(self._state_path is not None and self._state_path.is_file()),
+                "rollback_count": len(self._rollback_history),
+                "last_rollback": dict(self._rollback_history[-1]) if self._rollback_history else None,
+            }
+
+    def set_activation(
+        self,
+        *,
+        mode: str,
+        operator_authorized: bool = False,
+        tiers: list[str] | tuple[str, ...] | None = None,
+        reason: str = "operator_request",
+    ) -> dict[str, Any]:
+        mode_norm = str(mode or "").strip().lower()
+        if mode_norm not in VALID_ACTIVATION_MODES:
+            return {
+                "ok": False,
+                "error": f"invalid_activation_mode:{mode_norm}",
+                "valid_modes": list(VALID_ACTIVATION_MODES),
+            }
+        norm_tiers, tier_err = _normalize_tier_names(tiers)
+        if tier_err is not None:
+            return {"ok": False, "error": tier_err}
+
+        auth = operator_authorized is True
+        with self._lock:
+            if mode_norm == "full_active":
+                if not auth:
+                    return {
+                        "ok": False,
+                        "error": "operator_authorization_required",
+                        "detail": "full_active activation requires explicit operator_authorized=True",
+                        "activation_mode": self._activation_mode,
+                        "all_tiers_open": self._is_all_tiers_open(),
+                        "tier_b_auto_activate_forbidden": True,
+                    }
+                resolved_tiers = norm_tiers if norm_tiers else list(CANONICAL_TIER_ORDER)
+                self._activation_mode = "full_active"
+                self._operator_authorized = True
+                self._active_tiers = resolved_tiers
+                self._activation_reason = str(reason or "operator_request")
+                self._activation_updated_at = time.time()
+            elif mode_norm == "tier_a":
+                if "tier_b" in norm_tiers:
+                    return {
+                        "ok": False,
+                        "error": "operator_authorization_required",
+                        "detail": "Tier B cannot be activated under mode='tier_a'; use mode='full_active' with operator_authorized=True",
+                        "activation_mode": self._activation_mode,
+                        "all_tiers_open": self._is_all_tiers_open(),
+                        "tier_b_auto_activate_forbidden": True,
+                    }
+                resolved_tiers = norm_tiers if norm_tiers else ["tier_a"]
+                self._activation_mode = "tier_a"
+                self._operator_authorized = auth
+                self._active_tiers = resolved_tiers
+                self._activation_reason = str(reason or "operator_request")
+                self._activation_updated_at = time.time()
+            else:
+                self._activation_mode = "shadow"
+                self._operator_authorized = False
+                self._active_tiers = []
+                self._activation_reason = str(reason or "operator_request")
+                self._activation_updated_at = time.time()
+
+            self._persist_activation_state()
+            return self.activation_status()
+
+    def check_law6_rss_guard(
+        self,
+        rss_mib: float | None = None,
+        ceiling_mib: float = LAW6_AUTO_ROLLBACK_RSS_MIB,
+    ) -> dict[str, Any]:
+        if rss_mib is None:
+            from ..zygote_worker import current_rss_mib
+
+            rss_val = float(current_rss_mib() or 0.0)
+        else:
+            rss_val = float(rss_mib)
+        ceiling = float(ceiling_mib)
+        with self._lock:
+            previous_mode = self._activation_mode
+            if previous_mode != "shadow" and rss_val >= ceiling:
+                now = time.time()
+                event = {
+                    "ts": now,
+                    "previous_mode": previous_mode,
+                    "previous_tiers": list(self._active_tiers),
+                    "rss_mib": round(rss_val, 3),
+                    "ceiling_mib": ceiling,
+                    "reason": "law6_rss_auto_rollback",
+                }
+                self._rollback_history.append(event)
+                if len(self._rollback_history) > 16:
+                    self._rollback_history = self._rollback_history[-16:]
+                self._activation_mode = "shadow"
+                self._operator_authorized = False
+                self._active_tiers = []
+                self._activation_reason = "law6_rss_auto_rollback"
+                self._activation_updated_at = now
+                self._persist_activation_state()
+                snap = self.activation_status()
+                return {
+                    **snap,
+                    "rolled_back": True,
+                    "previous_mode": previous_mode,
+                    "rss_mib": round(rss_val, 3),
+                    "ceiling_mib": ceiling,
+                }
+            snap = self.activation_status()
+            return {
+                **snap,
+                "rolled_back": False,
+                "previous_mode": previous_mode,
+                "rss_mib": round(rss_val, 3),
+                "ceiling_mib": ceiling,
+            }
 
     @property
     def ozaki_solver(self) -> Any:
@@ -279,6 +631,7 @@ class ChimeraFrontierEngine:
             )
             if obj is not None
         ]
+        act = self.activation_status()
         return {
             "ok": True,
             "engine": "CHIMERA-FRONTIER",
@@ -300,12 +653,22 @@ class ChimeraFrontierEngine:
             "boot_rss_delta_bytes": None,
             "auto_activated": False,
             "promotion_tiers": {k: list(v) for k, v in FRONTIER_PROMOTION_TIERS.items()},
+            "all_tiers": act["all_tiers"],
             "tier_b_auto_activate_forbidden": True,
+            "tier_b_operator_activated": act["tier_b_operator_activated"],
+            "activation_mode": act["activation_mode"],
+            "operator_authorized": act["operator_authorized"],
+            "active_tiers": act["active_tiers"],
+            "active_subsystems": act["active_subsystems"],
+            "all_tiers_open": act["all_tiers_open"],
+            "safety_fuses": act["safety_fuses"],
+            "law6_auto_rollback_rss_mib": LAW6_AUTO_ROLLBACK_RSS_MIB,
             "uptime_s": round(time.time() - self._created_at, 2),
         }
 
     def open_abi_manifest(self, *, anchor_url: str = "http://127.0.0.1:9780") -> dict[str, Any]:
         base = str(anchor_url).rstrip("/")
+        act = self.activation_status()
         return {
             "ok": True,
             "schema": "chimera.frontier.abi.v1",
@@ -316,10 +679,20 @@ class ChimeraFrontierEngine:
             "laws_enforced": [1, 2, 3, 4, 5, 6, 7],
             "auto_activated": False,
             "promotion_tiers": {k: list(v) for k, v in FRONTIER_PROMOTION_TIERS.items()},
+            "all_tiers": act["all_tiers"],
             "tier_b_auto_activate_forbidden": True,
+            "tier_b_operator_activated": act["tier_b_operator_activated"],
+            "activation_mode": act["activation_mode"],
+            "operator_authorized": act["operator_authorized"],
+            "active_tiers": act["active_tiers"],
+            "active_subsystems": act["active_subsystems"],
+            "all_tiers_open": act["all_tiers_open"],
+            "safety_fuses": act["safety_fuses"],
+            "law6_auto_rollback_rss_mib": LAW6_AUTO_ROLLBACK_RSS_MIB,
             "endpoints": {
                 "status": f"{base}/v1/frontier/status",
                 "abi": f"{base}/v1/frontier/abi",
+                "activation": f"{base}/v1/frontier/activation",
                 "dispatch": f"{base}/v1/frontier/dispatch",
                 "evaluate": f"{base}/v1/frontier/evaluate",
                 "ozaki_solve": f"{base}/v1/frontier/ozaki-solve",
@@ -329,6 +702,9 @@ class ChimeraFrontierEngine:
             "actions": [
                 "status",
                 "abi",
+                "activation_status",
+                "set_activation",
+                "law6_rss_guard",
                 "ozaki_solve",
                 "ozaki_matmul",
                 "blind_swarm",
@@ -435,6 +811,22 @@ class ChimeraFrontierEngine:
             return self.status()
         if act == "abi":
             return self.open_abi_manifest(anchor_url=str(kwargs.get("anchor_url") or "http://127.0.0.1:9780"))
+        if act == "activation_status":
+            return self.activation_status()
+        if act == "set_activation":
+            return self.set_activation(
+                mode=str(kwargs.get("mode") or ""),
+                operator_authorized=kwargs.get("operator_authorized", False) is True,
+                tiers=kwargs.get("tiers"),
+                reason=str(kwargs.get("reason") or "operator_request"),
+            )
+        if act == "law6_rss_guard":
+            rss_raw = kwargs.get("rss_mib")
+            ceil_raw = kwargs.get("ceiling_mib", LAW6_AUTO_ROLLBACK_RSS_MIB)
+            return self.check_law6_rss_guard(
+                rss_mib=None if rss_raw is None else float(rss_raw),
+                ceiling_mib=float(ceil_raw),
+            )
         if act == "ozaki_solve":
             return self.ozaki_solver.solve(
                 fmt=str(kwargs.get("fmt") or "int8"),
@@ -529,10 +921,16 @@ _DEFAULT_FRONTIER: ChimeraFrontierEngine | None = None
 _DEFAULT_LOCK = threading.Lock()
 
 
-def get_default_frontier(*, repo_root: str | Path | None = None) -> ChimeraFrontierEngine:
+def get_default_frontier(
+    *,
+    repo_root: str | Path | None = None,
+    state_path: str | Path | None = None,
+) -> ChimeraFrontierEngine:
     global _DEFAULT_FRONTIER
-    if _DEFAULT_FRONTIER is None:
-        with _DEFAULT_LOCK:
-            if _DEFAULT_FRONTIER is None:
-                _DEFAULT_FRONTIER = ChimeraFrontierEngine(repo_root=repo_root)
-    return _DEFAULT_FRONTIER
+    resolved_state = Path(state_path).expanduser() if state_path is not None else None
+    with _DEFAULT_LOCK:
+        if _DEFAULT_FRONTIER is None:
+            _DEFAULT_FRONTIER = ChimeraFrontierEngine(repo_root=repo_root, state_path=resolved_state)
+        elif resolved_state is not None and _DEFAULT_FRONTIER._state_path != resolved_state:
+            _DEFAULT_FRONTIER = ChimeraFrontierEngine(repo_root=repo_root, state_path=resolved_state)
+        return _DEFAULT_FRONTIER

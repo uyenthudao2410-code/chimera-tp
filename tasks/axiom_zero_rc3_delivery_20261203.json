@@ -1,0 +1,140 @@
+{
+  "utc": "2026-12-03T03:55:34+00:00",
+  "release": "AXIOM-ZERO-RC3-FULL-ACTIVE",
+  "version": "18.0.0",
+  "branch": "codex/workstation-integration-20261127",
+  "parent_commit": "d840a4058053f95cedc6c28c08abbabdff3e133e",
+  "tag": "v18.0.0-axiom-zero-full-active",
+  "py_tree_sha256": "c8b2707ac5a7581d5a9b8e7f557f2ba3dfc3a5e8073f0359599be21d25971b44",
+  "py_files_count": 259,
+  "packages": {
+    "windows": {
+      "path": "dist/frontier-xxxvii/official-rc3/chimera_tp-18.0.0-py3-none-win_amd64.whl",
+      "sha256": "e1ad94d285dba5a3e8715d0bd2ae48deef3928c55238f46afc5c9f58f833feb9",
+      "bytes": 2186033,
+      "tags": [
+        "Wheel-Version: 1.0",
+        "Generator: setuptools (84.2.1)",
+        "Root-Is-Purelib: false",
+        "Tag: py3-none-win_amd64",
+        ""
+      ],
+      "host": "Windows-10-10.0.29683-SP0",
+      "dispatch": "native_dll",
+      "wx_enabled": false,
+      "native_core": true,
+      "libcrypto": true,
+      "isolated_hardening_tests": 9,
+      "tests_exit": 0,
+      "fallback_exit": 0,
+      "benchmark_exit": 0,
+      "imported_at_boot": [],
+      "cold_daemon_mib": 39.85,
+      "peak_daemon_mib": 49.85,
+      "ending_daemon_mib": 48.63,
+      "mcp_eager": 6,
+      "mcp_tools": [
+        "chimera_bootstrap",
+        "chimera_xray_batch",
+        "chimera_surgical_bundle",
+        "chimera_atomic_patch",
+        "chimera_commit_verify",
+        "chimera_hive_cortex"
+      ],
+      "gpu_ok": true
+    },
+    "wsl": {
+      "path": "dist/frontier-xxxvii/official-rc3/chimera_tp-18.0.0-py3-none-linux_x86_64.whl",
+      "sha256": "f4fd8c868ee16f7fb756878ff97556178d9058c23d751dd50f75cb5396bb1429",
+      "bytes": 2025761,
+      "tags": [
+        "Wheel-Version: 1.0",
+        "Generator: setuptools (84.2.1)",
+        "Root-Is-Purelib: false",
+        "Tag: py3-none-linux_x86_64",
+        ""
+      ],
+      "host": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "dispatch": "native_dll",
+      "wx_enabled": false,
+      "native_core": true,
+      "libcrypto": true,
+      "isolated_hardening_tests": 9,
+      "tests_exit": 0,
+      "fallback_exit": 0,
+      "benchmark_exit": 0,
+      "imported_at_boot": [],
+      "cold_daemon_mib": 39.87,
+      "peak_daemon_mib": 50.17,
+      "ending_daemon_mib": 48.29,
+      "mcp_eager": 6,
+      "mcp_tools": [
+        "chimera_bootstrap",
+        "chimera_xray_batch",
+        "chimera_surgical_bundle",
+        "chimera_atomic_patch",
+        "chimera_commit_verify",
+        "chimera_hive_cortex"
+      ]
+    }
+  },
+  "full_tier_activation": {
+    "default_mode": "shadow",
+    "auto_activated": false,
+    "tier_b_auto_activate_forbidden": true,
+    "operator_authorized_modes": [
+      "shadow",
+      "tier_a",
+      "full_active"
+    ],
+    "tiers": {
+      "tier_a_active_candidates": 7,
+      "tier_b_opt_in_only": 13,
+      "parts_32_36_engines": 22,
+      "total_subsystems": 42
+    },
+    "law6_auto_rollback_rss_mib": 78.0,
+    "immutable_safety_fuses": {
+      "gpu_reservation_autocad_yield": true,
+      "nvcuda_ptx_autocad_yield": true,
+      "peer_guard_hard_fuse": true,
+      "wx_disabled_native_dll": true,
+      "godel_proof_review_gate": true,
+      "law6_rss_auto_rollback": true,
+      "law7_lazy_zero_boot_rss": true
+    },
+    "http_routes": [
+      "GET /v1/frontier/activation",
+      "POST /v1/frontier/activation",
+      "POST /v1/cartridges/enable-all"
+    ],
+    "state_file": "frontier_activation.json",
+    "cartridges_total": 20
+  },
+  "checks": {
+    "core_7_suites": {
+      "passed": 73,
+      "skipped": 1,
+      "subtests_passed": 42,
+      "exit_code": 0
+    },
+    "gpu_and_packaging_2_suites": {
+      "passed": 13,
+      "skipped": 0,
+      "exit_code": 0
+    },
+    "transcendence_mutations": {
+      "baseline_ok": true,
+      "killed": 8,
+      "total": 8,
+      "exit_code": 0
+    }
+  },
+  "prior_artifacts_untouched": {
+    "dist/frontier-xxxvii/official-rc1/chimera_tp-18.0.0-py3-none-win_amd64.whl": "673a00b0e7a665d3d70f367f581335aa6b373034793f5d35ad39ede55691d752",
+    "dist/frontier-xxxvii/official-rc1/chimera_tp-18.0.0-py3-none-linux_x86_64.whl": "2218abed51f95e2a170de038af9ffab1d7cac7bd995728a9f6699c2a293f0233",
+    "dist/frontier-xxxvii/official-rc2/chimera_tp-18.0.0-py3-none-win_amd64.whl": "c113850832b5a9072c1f0f2eb19e633094810e51a5ef6ce322abae537f0f6994",
+    "dist/frontier-xxxvii/official-rc2/chimera_tp-18.0.0-py3-none-linux_x86_64.whl": "4873ec46317cff23369b1dfab1d2a638a38a4b7b35cbbc500949353570d82353"
+  },
+  "ok": true
+}

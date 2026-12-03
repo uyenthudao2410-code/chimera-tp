@@ -131,6 +131,7 @@ AXIOM_ZERO_EXACT_PATHS: frozenset[str] = frozenset({
     "tests/test_cuda_worker.py",
     "tests/test_release_rollout_hardening.py",
     "tests/test_frontier_rc2_polish.py",
+    "tests/test_full_tier_activation.py",
 })
 
 # Slice 2: Genesis-specific exact paths & tests (including tests importing genesis.*)
@@ -311,7 +312,9 @@ def classify_path(rel_path: str) -> tuple[str, str]:
         if norm in PACKAGING_EXACT_PATHS:
             return ("slice", "packaging-scripts-reports")
         if len(parts) == 2 and name.endswith(".json") and (
-            name.startswith("axiom_zero_rc2_") or name.startswith("axiom_zero_rc1_")
+            name.startswith("axiom_zero_rc3_")
+            or name.startswith("axiom_zero_rc2_")
+            or name.startswith("axiom_zero_rc1_")
         ):
             return ("slice", "packaging-scripts-reports")
         return ("excluded_interim_receipt", "excluded_interim_receipts")

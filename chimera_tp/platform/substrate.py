@@ -300,10 +300,11 @@ class PlatformSubstrate:
         if self._frontier is None:
             from .frontier.engine import ChimeraFrontierEngine, get_default_frontier
 
+            state_path = Path(self.daemon.ops_dir) / "frontier_activation.json"
             if self.ephemeral:
-                self._frontier = ChimeraFrontierEngine()
+                self._frontier = ChimeraFrontierEngine(state_path=state_path)
             else:
-                self._frontier = get_default_frontier()
+                self._frontier = get_default_frontier(state_path=state_path)
         return self._frontier
 
     @property
@@ -545,6 +546,36 @@ class PlatformSubstrate:
             pass
         return {"ok": True, "cartridge": name, "enabled": bool(enabled), "cartridges": dict(self._cartridge_enabled)}
 
+    def enable_all_cartridges(self) -> dict[str, Any]:
+        previously_disabled = [k for k, v in self._cartridge_enabled.items() if not v]
+        for k in list(self._cartridge_enabled.keys()):
+            self._cartridge_enabled[k] = True
+        _atomic_write_text(self._cart_cfg_path, json.dumps(self._cartridge_enabled, indent=2))
+        if "hyper_desk" in previously_disabled:
+            try:
+                self.hyper_desk.start_autonomic()
+            except Exception:
+                pass
+        self.write_beacons()
+        try:
+            self.daemon.record_flow(
+                "compute",
+                "cortex-ui",
+                "all_cartridges",
+                "CARTRIDGE_ENABLE_ALL",
+                detail=f"enabled={len(self._cartridge_enabled)} previously_disabled={len(previously_disabled)}",
+                ok=True,
+            )
+        except Exception:
+            pass
+        return {
+            "ok": True,
+            "enabled_count": len(self._cartridge_enabled),
+            "total_cartridges": len(self._cartridge_enabled),
+            "previously_disabled": previously_disabled,
+            "cartridges": dict(self._cartridge_enabled),
+        }
+
     def _trim_memory_if_needed(self, ram_mb: float) -> None:
         """Keep Linux jemalloc/glibc RSS strictly under Law 7 (< 80 MiB) with auto-purge + safety molt."""
         self._trim_tick += 1
@@ -560,6 +591,19 @@ class PlatformSubstrate:
             after_mb = ram_mb
             try:
                 gc.collect()
+            except Exception:
+                pass
+
+        # Law-6 Auto-Rollback guard: if Frontier is loaded and RSS >= 78.0 MiB, revert activation to shadow.
+        if self._frontier is not None and after_mb >= 78.0:
+            try:
+                guard = self._frontier.check_law6_rss_guard(rss_mib=after_mb)
+                if guard.get("rolled_back"):
+                    self.daemon.store.log_event(
+                        "WARN",
+                        "FRONTIER_LAW6_ROLLBACK",
+                        f"Auto-rolled back Frontier activation from {guard.get('previous_mode')} to shadow at {after_mb:.1f} MiB",
+                    )
             except Exception:
                 pass
 
@@ -950,9 +994,18 @@ class PlatformSubstrate:
                 ),
                 "endpoint": f"{anchor}/v1/frontier/status",
                 "abi_endpoint": f"{anchor}/v1/frontier/abi",
+                "activation_endpoint": f"{anchor}/v1/frontier/activation",
                 "dispatch_endpoint": f"{anchor}/v1/frontier/dispatch",
                 "evaluate_endpoint": f"{anchor}/v1/frontier/evaluate",
                 "lazy_loaded": self._frontier is None,
+                **(
+                    {
+                        "activation_mode": self._frontier.activation_status()["activation_mode"],
+                        "all_tiers_open": self._frontier.activation_status()["all_tiers_open"],
+                    }
+                    if self._frontier is not None
+                    else {}
+                ),
                 "subsystems_count": 42,
                 "description": "CHIMERA-FRONTIER (Parts XXXII–XXXVII), with AXIOM-ZERO numerical, control, storage and protocol primitives, including the opt-in TRANSCENDENCE math engines and Functor-OS: Ozaki-II RNS, Blind RRNS, RNS-VSA, Combinatorial Wire, Coprime Cognition, KV-Compiler, E-Graph, Tropical Calculus, Pearl Do-Calculus, Koopman EDMD, 1-RTT IBLT, DDSketch, IVC Folding, CHIMERA-HIJACK (Dixon p-adic, GFNI/GF(2^64), Video Delta, RT-BVH, Prefill-Hijack, NTT/QMC) & CHIMERA-HYPERSTRUCTURES (Live GTX 1650 dp4a PTX, VCG Auction, Polar Codes, Wavelet Tree, Fugue CRDT, Fiedler Spectral Cut). Frontier loads on the first request.",
             },
@@ -2033,6 +2086,8 @@ class PlatformSubstrate:
                 return 200, fr.status()
             if path == "/v1/frontier/abi":
                 return 200, fr.open_abi_manifest(anchor_url=self.anchor_url)
+            if path == "/v1/frontier/activation":
+                return 200, fr.activation_status()
             if path == "/v1/frontier/evaluate":
                 return 200, fr.run_full_before_after_evaluation()
             return 404, {"ok": False, "error": f"unknown_frontier_route:{path}"}
@@ -2374,6 +2429,9 @@ class PlatformSubstrate:
                 return 200, self.set_cartridge(str(body.get("name") or ""), bool(body.get("enabled", True)))
             except ValueError as exc:
                 return 400, {"error": str(exc)}
+
+        if path == "/v1/cartridges/enable-all":
+            return 200, self.enable_all_cartridges()
 
         if path == "/v1/vgpu/route":
             if not self._cartridge_enabled.get("vgpu_pareto", True):
@@ -3988,14 +4046,27 @@ class PlatformSubstrate:
                 "/v1/frontier/egraph": "egraph_ab",
                 "/v1/frontier/tropical": "tropical_ab",
             }
-            if path == "/v1/frontier/dispatch":
+            if path == "/v1/frontier/activation":
+                res_f = fr.set_activation(
+                    mode=str(body.get("mode") or ""),
+                    operator_authorized=body.get("operator_authorized", False) is True,
+                    tiers=body.get("tiers"),
+                    reason=str(body.get("reason") or "operator_request"),
+                )
+                if res_f.get("ok"):
+                    self.write_beacons()
+            elif path == "/v1/frontier/dispatch":
                 act_f = str(body.get("action") or "status").strip().lower()
                 res_f = fr.dispatch(act_f, **{k: v for k, v in body.items() if k != "action"})
+                if act_f in ("set_activation", "law6_rss_guard") and res_f.get("ok"):
+                    self.write_beacons()
             elif path in fr_map:
                 res_f = fr.dispatch(fr_map[path], **body)
             else:
                 return 404, {"ok": False, "error": f"unknown_frontier_route:{path}"}
-            return (200 if res_f.get("ok") else 400), res_f
+            if res_f.get("ok"):
+                return 200, res_f
+            return (403 if res_f.get("error") == "operator_authorization_required" else 400), res_f
 
         # --- v20 CHIMERA-COSMOS POST routes ---
         if path.startswith("/v1/cosmos/"):
