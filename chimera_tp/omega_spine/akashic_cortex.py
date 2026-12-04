@@ -364,6 +364,7 @@ class AkashicCortex:
         invariants: list[str],
         line_range: str = "",
         author: str = "",
+        runtime_shape: str = "",
     ) -> dict[str, Any]:
         """Store/upsert a bounded (< 1024 B) symbol capsule keyed by (repo, rel_path, symbol)."""
         n_repo = _norm_repo(repo)
@@ -372,9 +373,15 @@ class AkashicCortex:
         n_sha = str(file_sha256 or "").strip()
         n_lr = str(line_range or "").strip()[:48]
         n_auth = str(author or "").strip()[:64]
+        eff_invariants = list(invariants or [])
+        clean_shape = " ".join(str(runtime_shape or "").split())[:220]
+        if clean_shape:
+            shape_entry = f"runtime_shape:{clean_shape}"
+            if shape_entry not in eff_invariants:
+                eff_invariants.insert(0, shape_entry)
 
         bounded_sum, bounded_inv, byte_size = self._bound_capsule_fields(
-            n_repo, n_path, n_sha, n_sym, summary, invariants, n_lr, n_auth
+            n_repo, n_path, n_sha, n_sym, summary, eff_invariants, n_lr, n_auth
         )
         inv_json = json.dumps(bounded_inv, ensure_ascii=False)
         now = time.time()

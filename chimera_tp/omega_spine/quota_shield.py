@@ -754,6 +754,43 @@ class QuotaShieldEngine:
             "serial_waste_tax_total": 0.0,
             "harness_regressions_detected": 0,
             "endocrine_cortisol_pulses": 0,
+            "stream_64k_continuations": 0,
+            "stream_64k_reingest_tokens_est": 0,
+        }
+        self._pure_gemini_weights: dict[str, float] = {
+            "uncached": 1.0,
+            "cached": 0.05,
+            "output": 5.0,
+            "continuation_cliff_tokens": 65536.0,
+            "ultra_short_to_weekly_ratio": 4.0,
+            "ultra_prehold_settle_s": 135.0,
+        }
+
+    def record_stream_continuation(
+        self,
+        *,
+        output_tokens: int,
+        stream_calls: int = 1,
+        turns: int = 1,
+    ) -> dict[str, Any]:
+        """Track hidden agy >= 65,536-token auto-continuation re-ingest events."""
+        out = max(0, int(output_tokens or 0))
+        safe_turns = max(1, int(turns or 1))
+        hidden = max(0, int(stream_calls or safe_turns) - safe_turns)
+        if hidden == 0 and out >= 65536:
+            hidden = out // 65536
+        reingest_est = min(out, hidden * 65536) if hidden > 0 else 0
+        with self._lock:
+            if hidden > 0:
+                self._stats["stream_64k_continuations"] = int(self._stats.get("stream_64k_continuations", 0)) + hidden
+                self._stats["stream_64k_reingest_tokens_est"] = (
+                    int(self._stats.get("stream_64k_reingest_tokens_est", 0)) + reingest_est
+                )
+        return {
+            "ok": True,
+            "cliff_crossed": hidden > 0 or out >= 65536,
+            "hidden_continuations": hidden,
+            "estimated_reingest_tokens": reingest_est,
         }
 
     # --- Internal Helpers (caller holds self._lock) ---
@@ -2607,6 +2644,13 @@ class QuotaShieldEngine:
                 ],
                 "top_sessions": sessions_summary,
                 "session": session_detail,
+                "pure_gemini_economics": {
+                    **self._pure_gemini_weights,
+                    "stream_64k_continuations": int(self._stats.get("stream_64k_continuations", 0)),
+                    "stream_64k_reingest_tokens_est": int(self._stats.get("stream_64k_reingest_tokens_est", 0)),
+                    "default_ultra_model": "gemini-4-neon-xhigh",
+                    "surgical_patch_model": "gemini-4-carbon-high",
+                },
                 "stats": dict(self._stats),
             }
 

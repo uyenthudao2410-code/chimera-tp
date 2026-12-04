@@ -1,0 +1,65 @@
+{
+  "schema": "chimera.node-source-parity/1",
+  "measured_utc": "2026-12-03T09:35:51.147151+00:00",
+  "scope": "Hashes of saved Python files on disk. A running interpreter may still hold older modules.",
+  "windows": {
+    "root": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\tala_full_20261203",
+    "root_basis": "directory_of_native_library_mapped_by_serving_pid",
+    "root_error": null,
+    "pid": 17964,
+    "node": "win-desktop",
+    "version": "18.0.0",
+    "reachable": true,
+    "last_error": null,
+    "package_version": "18.0.0",
+    "started_at": "2026-12-03T16:29:35+07:00",
+    "route_status": {
+      "/api/health": 200,
+      "/v1/truth-matrix": 200
+    },
+    "process_working_set_mib": {
+      "current": 25.754,
+      "process_peak": 54.664
+    },
+    "evidence_counts": {
+      "verified": 4,
+      "unverified": 18,
+      "violated": 0,
+      "disabled": 0
+    }
+  },
+  "linux": {
+    "pid": 2176099,
+    "node": "svhome",
+    "version": "18.0.0",
+    "package_version": "18.0.0",
+    "root": "/home/svhome/.local/share/chimera/releases/tala_full_20261203",
+    "process_memory_bytes": {
+      "VmHWM": 57942016,
+      "VmRSS": 56463360
+    },
+    "mapped_native_sha256": "64b84cd38d1b71f7cd2d8401bf761ad74c6b4c3d3adbabacdc016f91626adc00",
+    "evidence_counts": {
+      "verified": 3,
+      "unverified": 17,
+      "violated": 0,
+      "disabled": 0
+    }
+  },
+  "platform": {
+    "windows_files": 182,
+    "linux_files": 182,
+    "windows_only": [],
+    "linux_only": [],
+    "identical": 182,
+    "different": {}
+  },
+  "package": {
+    "windows_files": 273,
+    "linux_files": 273,
+    "windows_only": [],
+    "linux_only": [],
+    "identical": 273,
+    "different": {}
+  }
+}

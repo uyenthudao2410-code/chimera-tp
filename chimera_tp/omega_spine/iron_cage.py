@@ -208,6 +208,15 @@ def _load_kernel32() -> Any:
         ("GetExitCodeProcess", wintypes.BOOL, [handle, ctypes.POINTER(dword)]),
         ("GlobalMemoryStatusEx", wintypes.BOOL, [ctypes.POINTER(_MemoryStatusEx)]),
         (
+            "GetSystemTimes",
+            wintypes.BOOL,
+            [
+                ctypes.POINTER(_FileTime),
+                ctypes.POINTER(_FileTime),
+                ctypes.POINTER(_FileTime),
+            ],
+        ),
+        (
             "GetProcessTimes",
             wintypes.BOOL,
             [
@@ -654,7 +663,18 @@ class IronCage:
         self._last_sweep_at: float = 0.0
         self._sweep_count: int = 0
         self._sweeper_stop = threading.Event()
+        self._sweeper_wake = threading.Event()
         self._sweeper_thread: threading.Thread | None = None
+        self._sweeper_min_interval_s: float = 4.0
+        self._sweeper_max_interval_s: float = 24.0
+        self._sweeper_current_interval_s: float = 4.0
+        self._sweeper_backoff_factor: float = 1.5
+        self._sweeper_calm_streak: int = 0
+        self._sweeper_backoff_steps: int = 0
+        self._sweeper_snap_resets: int = 0
+        self._sweeper_last_reason: str = "init"
+        self._last_sys_times: tuple[int, int] | None = None
+        self._last_cpu_pct: float = 0.0
         self._compiler_idle_since: float = 0.0
         self._compiler_reaps: int = 0
         self._last_reap_at: float = 0.0
@@ -857,6 +877,7 @@ class IronCage:
                 if len(self._caged) > 256:
                     oldest = min(self._caged.items(), key=lambda kv: kv[1].get("caged_at", 0.0))[0]
                     self._caged.pop(oldest, None)
+            self.notify_sweeper_activity("worker_caged")
         return res
 
     def spawn_caged(
@@ -1194,22 +1215,169 @@ class IronCage:
             "compiler_reap_triggered": reaped,
         }
 
-    def start_sweeper(self, interval_s: float = 4.0) -> bool:
-        """Start background daemon sweeper protecting UI 120Hz & reaping idle compiler servers."""
-        iv = max(1.0, float(interval_s))
+    def _sample_host_cpu_pct(self) -> float:
+        """Zero-subprocess host CPU utilization sample (Win32 GetSystemTimes / POSIX loadavg)."""
+        if _IS_WIN and _KERNEL32 is not None:
+            fn = getattr(_KERNEL32, "GetSystemTimes", None)
+            if fn is not None:
+                idle_ft, kern_ft, user_ft = _FileTime(), _FileTime(), _FileTime()
+                try:
+                    if fn(ctypes.byref(idle_ft), ctypes.byref(kern_ft), ctypes.byref(user_ft)):
+                        idle = (int(idle_ft.dwHighDateTime) << 32) | int(idle_ft.dwLowDateTime)
+                        tot = (
+                            ((int(kern_ft.dwHighDateTime) << 32) | int(kern_ft.dwLowDateTime))
+                            + ((int(user_ft.dwHighDateTime) << 32) | int(user_ft.dwLowDateTime))
+                        )
+                        with self._lock:
+                            prev = self._last_sys_times
+                            if prev is None:
+                                self._last_sys_times = (idle, tot)
+                                return self._last_cpu_pct
+                            di = idle - prev[0]
+                            dt = tot - prev[1]
+                            if dt < 500_000:
+                                return self._last_cpu_pct
+                            self._last_sys_times = (idle, tot)
+                            pct = max(0.0, min(100.0, (1.0 - (di / float(dt))) * 100.0))
+                            self._last_cpu_pct = round(pct, 1)
+                            return self._last_cpu_pct
+                except Exception:
+                    return self._last_cpu_pct
+            return self._last_cpu_pct
+        try:
+            if hasattr(os, "getloadavg"):
+                cpus = max(1, os.cpu_count() or 1)
+                pct = round(min(100.0, (os.getloadavg()[0] / float(cpus)) * 100.0), 1)
+                with self._lock:
+                    self._last_cpu_pct = pct
+                return pct
+        except Exception:
+            pass
+        return self._last_cpu_pct
+
+    def notify_sweeper_activity(self, reason: str = "external_activity") -> None:
+        """Snap adaptive sweeper interval immediately back to `min_interval_s` on activity."""
+        should_wake = False
+        with self._lock:
+            if self._sweeper_current_interval_s > self._sweeper_min_interval_s:
+                self._sweeper_snap_resets += 1
+            self._sweeper_current_interval_s = self._sweeper_min_interval_s
+            self._sweeper_calm_streak = 0
+            self._sweeper_last_reason = str(reason or "activity")[:48]
+            should_wake = bool(self._sweeper_thread is not None and self._sweeper_thread.is_alive())
+        if should_wake:
+            self._sweeper_wake.set()
+
+    def _update_sweeper_backoff(
+        self,
+        *,
+        caged_now_count: int,
+        compiler_reap_triggered: bool = False,
+        cpu_pct: float | None = None,
+        ram_pct: float | None = None,
+        calm_cpu_threshold_pct: float = 45.0,
+        calm_ram_threshold_pct: float = 75.0,
+    ) -> float:
+        """Advance or snap-reset adaptive sweeper backoff interval based on sweep activity and host calm."""
+        cur_cpu = self._sample_host_cpu_pct() if cpu_pct is None else float(cpu_pct)
+        cur_ram = _host_memory_load_pct() if ram_pct is None else float(ram_pct)
+        has_activity = (
+            int(caged_now_count) > 0
+            or bool(compiler_reap_triggered)
+            or cur_cpu >= float(calm_cpu_threshold_pct)
+            or cur_ram >= float(calm_ram_threshold_pct)
+        )
+        with self._lock:
+            if has_activity:
+                if self._sweeper_current_interval_s > self._sweeper_min_interval_s:
+                    self._sweeper_snap_resets += 1
+                self._sweeper_current_interval_s = self._sweeper_min_interval_s
+                self._sweeper_calm_streak = 0
+                if int(caged_now_count) > 0:
+                    self._sweeper_last_reason = "new_worker_caged"
+                elif compiler_reap_triggered:
+                    self._sweeper_last_reason = "compiler_reaped"
+                elif cur_cpu >= float(calm_cpu_threshold_pct):
+                    self._sweeper_last_reason = "cpu_busy"
+                else:
+                    self._sweeper_last_reason = "ram_pressure"
+            else:
+                self._sweeper_calm_streak += 1
+                next_iv = min(
+                    self._sweeper_max_interval_s,
+                    round(self._sweeper_current_interval_s * self._sweeper_backoff_factor, 3),
+                )
+                if next_iv > self._sweeper_current_interval_s:
+                    self._sweeper_backoff_steps += 1
+                self._sweeper_current_interval_s = next_iv
+                self._sweeper_last_reason = (
+                    "calm_max_backoff"
+                    if next_iv >= self._sweeper_max_interval_s
+                    else "calm_backoff"
+                )
+            return self._sweeper_current_interval_s
+
+    def start_sweeper(
+        self,
+        interval_s: float | None = None,
+        *,
+        min_interval_s: float = 4.0,
+        max_interval_s: float = 24.0,
+        backoff_factor: float = 1.5,
+        calm_cpu_threshold_pct: float = 45.0,
+        calm_ram_threshold_pct: float = 75.0,
+        host_metrics_fn: Callable[[], tuple[float, float]] | None = None,
+    ) -> bool:
+        """Start adaptive-backoff daemon sweeper protecting UI 120Hz & reaping idle compiler servers.
+
+        Backs off smoothly from `min_interval_s` (default 4.0s) up to `max_interval_s` (default 24.0s)
+        when 0 new workers are caged and host CPU/RAM are calm; snaps back immediately to `min_interval_s`
+        upon worker activity or host load.
+        """
+        eff_min = max(0.02, float(interval_s if interval_s is not None else min_interval_s))
+        eff_max = max(eff_min, float(max_interval_s))
+        eff_factor = max(1.05, float(backoff_factor))
         with self._lock:
             if self._sweeper_thread is not None and self._sweeper_thread.is_alive():
                 return False
             self._sweeper_stop.clear()
+            self._sweeper_wake.clear()
+            self._sweeper_min_interval_s = eff_min
+            self._sweeper_max_interval_s = eff_max
+            self._sweeper_current_interval_s = eff_min
+            self._sweeper_backoff_factor = eff_factor
+            self._sweeper_calm_streak = 0
+            self._sweeper_backoff_steps = 0
+            self._sweeper_snap_resets = 0
+            self._sweeper_last_reason = "started"
 
             def _loop() -> None:
                 while not self._sweeper_stop.is_set():
+                    self._sweeper_wake.clear()
+                    res: dict[str, Any] = {}
                     try:
-                        self.cage_sweep_agent_children(work_conserving=True, apply_affinity=False)
+                        res = self.cage_sweep_agent_children(work_conserving=True, apply_affinity=False)
                     except Exception:
                         pass
-                    if self._sweeper_stop.wait(iv):
+                    if self._sweeper_stop.is_set():
                         break
+                    cpu_v = ram_v = None
+                    if host_metrics_fn is not None:
+                        try:
+                            cpu_v, ram_v = host_metrics_fn()
+                        except Exception:
+                            cpu_v = ram_v = None
+                    wait_s = self._update_sweeper_backoff(
+                        caged_now_count=int(res.get("caged_now_count", 0) or 0),
+                        compiler_reap_triggered=bool(res.get("compiler_reap_triggered", False)),
+                        cpu_pct=cpu_v,
+                        ram_pct=ram_v,
+                        calm_cpu_threshold_pct=calm_cpu_threshold_pct,
+                        calm_ram_threshold_pct=calm_ram_threshold_pct,
+                    )
+                    if self._sweeper_stop.is_set():
+                        break
+                    self._sweeper_wake.wait(wait_s)
 
             t = threading.Thread(target=_loop, daemon=True, name="chimera-iron-cage-sweeper")
             self._sweeper_thread = t
@@ -1218,6 +1386,7 @@ class IronCage:
 
     def stop_sweeper(self) -> None:
         self._sweeper_stop.set()
+        self._sweeper_wake.set()
         with self._lock:
             t = self._sweeper_thread
             self._sweeper_thread = None
@@ -1294,6 +1463,9 @@ class IronCage:
                 _KERNEL32.CloseHandle(h)
 
         if not candidates:
+            with self._lock:
+                self._cryo_sculpts += 1
+                self._last_cryo_at = time.monotonic()
             return {
                 "ok": True,
                 "platform": os.name,
@@ -1364,6 +1536,14 @@ class IronCage:
             last_sweep_at = self._last_sweep_at
             sweep_count = self._sweep_count
             sweeper_active = bool(self._sweeper_thread is not None and self._sweeper_thread.is_alive())
+            sweeper_min_iv = self._sweeper_min_interval_s
+            sweeper_max_iv = self._sweeper_max_interval_s
+            sweeper_cur_iv = self._sweeper_current_interval_s
+            sweeper_factor = self._sweeper_backoff_factor
+            sweeper_calm_streak = self._sweeper_calm_streak
+            sweeper_backoff_steps = self._sweeper_backoff_steps
+            sweeper_snap_resets = self._sweeper_snap_resets
+            sweeper_last_reason = self._sweeper_last_reason
             compiler_reaps = self._compiler_reaps
             cryo_sculpts = self._cryo_sculpts
             cryo_reclaimed_mb_total = self._cryo_reclaimed_mb_total
@@ -1387,6 +1567,25 @@ class IronCage:
             "sweep_count": sweep_count,
             "last_sweep_at": last_sweep_at,
             "sweeper_active": sweeper_active,
+            "sweeper_adaptive": True,
+            "sweeper_min_interval_s": sweeper_min_iv,
+            "sweeper_max_interval_s": sweeper_max_iv,
+            "sweeper_current_interval_s": sweeper_cur_iv,
+            "sweeper_calm_streak": sweeper_calm_streak,
+            "sweeper_backoff_steps": sweeper_backoff_steps,
+            "sweeper_snap_resets": sweeper_snap_resets,
+            "sweeper_last_reason": sweeper_last_reason,
+            "sweeper_backoff": {
+                "adaptive": True,
+                "min_interval_s": sweeper_min_iv,
+                "max_interval_s": sweeper_max_iv,
+                "current_interval_s": sweeper_cur_iv,
+                "backoff_factor": sweeper_factor,
+                "calm_streak": sweeper_calm_streak,
+                "backoff_steps": sweeper_backoff_steps,
+                "snap_resets": sweeper_snap_resets,
+                "last_reason": sweeper_last_reason,
+            },
             "compiler_reaps": compiler_reaps,
             "cryo_sculpts": cryo_sculpts,
             "cryo_reclaimed_mb_total": cryo_reclaimed_mb_total,

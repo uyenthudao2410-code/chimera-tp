@@ -148,7 +148,7 @@ from .sentinel import SentinelEngine
 from .telepathy import DomainDictionary, TelepathicStore, train_domain_dictionary
 from .warp import WarpServer
 
-from .universe_ui import UNIVERSE_DASHBOARD_HTML as _DASHBOARD_HTML, build_kolmogorov_packed_html
+from .universe_ui import build_kolmogorov_packed_html, compact_dashboard_template
 
 
 if TYPE_CHECKING:
@@ -1190,7 +1190,7 @@ class ChimeraDaemon:
                     except Exception:
                         pass
                     safe_json = json.dumps(init_obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-                    hydrated = _DASHBOARD_HTML.replace(
+                    hydrated = compact_dashboard_template().replace(
                         "/*__INIT_STATE__*/null", safe_json, 1
                     ).replace("/*__INIT_ETAG__*/\"\"", json.dumps(etag), 1)
                     self._send_bytes(
@@ -1818,6 +1818,23 @@ class ChimeraDaemon:
                             max_hits_per_file=int(body.get("max_hits_per_file") or 6),
                         )
                         self._send_json(200 if res.get("ok") else 400, res)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                if parsed.path == "/v1/omega/quota/stream-continuation":
+                    try:
+                        raw_b = self._read_body()
+                        body = json.loads(raw_b.decode("utf-8") or "{}") if raw_b.strip() else {}
+                        if not isinstance(body, dict):
+                            body = {}
+                        qs = daemon_ref.omega_spine.quota_shield
+                        rec = qs.record_stream_continuation(
+                            output_tokens=int(body.get("output_tokens") or body.get("outputTokens") or 0),
+                            stream_calls=int(body.get("stream_calls") or body.get("streamCalls") or 1),
+                            turns=int(body.get("turns") or 1),
+                        )
+                        rec["pure_gemini_economics"] = qs.status().get("pure_gemini_economics")
+                        self._send_json(200, rec)
                     except Exception as exc:
                         self._send_json(400, {"ok": False, "error": str(exc)})
                     return

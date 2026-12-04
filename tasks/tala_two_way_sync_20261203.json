@@ -1,0 +1,241 @@
+{
+  "ok": true,
+  "win_desktop": {
+    "pid": 17964,
+    "runtime_source_dir": "C:/Users/Admin/AppData/Local/chimera/releases/tala_full_20261203",
+    "rss_mb": 23.9,
+    "zero_weight_ok": true,
+    "activation_mode": "full_active",
+    "all_tiers_open": true,
+    "tala_status": {
+      "ok": true,
+      "part": "XXXVIII_CHIMERA_TALA",
+      "promotion": "shadow_ready",
+      "subsystems": 7,
+      "actions": [
+        "tala_spine",
+        "tala_object",
+        "tala_facts",
+        "tala_exchange",
+        "tala_search",
+        "tala_scores",
+        "tala_cache_budget",
+        "tala_infer",
+        "tala_ab"
+      ],
+      "auto_activated": false,
+      "lazy_boot_rss": true
+    },
+    "tala_ab_ok": true,
+    "tala_silicon_backend": "avx512"
+  },
+  "svhome": {
+    "pid": 2176099,
+    "runtime_source_dir": "/home/svhome/.local/share/chimera/releases/tala_full_20261203",
+    "rss_mb": 57.86,
+    "zero_weight_ok": true,
+    "activation_mode": "full_active",
+    "all_tiers_open": true,
+    "tala_status": {
+      "ok": true,
+      "part": "XXXVIII_CHIMERA_TALA",
+      "promotion": "shadow_ready",
+      "subsystems": 7,
+      "actions": [
+        "tala_spine",
+        "tala_object",
+        "tala_facts",
+        "tala_exchange",
+        "tala_search",
+        "tala_scores",
+        "tala_cache_budget",
+        "tala_infer",
+        "tala_ab"
+      ],
+      "auto_activated": false,
+      "lazy_boot_rss": true
+    },
+    "tala_ab_ok": true,
+    "tala_silicon_backend": "avx2"
+  },
+  "two_way_tala_telepathy": {
+    "win_to_svhome": {
+      "expected_sha256": "2c5251a04bb17330fa994eb56260ca8d7fb2f6507477acd5cd911aaa6d7b41da",
+      "actual_sha256": "2c5251a04bb17330fa994eb56260ca8d7fb2f6507477acd5cd911aaa6d7b41da",
+      "match": true,
+      "stage_frame_bytes": 226,
+      "wire_bytes": 350,
+      "full_bytes": 6488,
+      "base_sync_inserted": 3
+    },
+    "svhome_to_win": {
+      "expected_sha256": "cdcb66b0bc8bd5a61b30a6c9d2dd47e06226a2daa2d75b50927a43dd262f661b",
+      "actual_sha256": "cdcb66b0bc8bd5a61b30a6c9d2dd47e06226a2daa2d75b50927a43dd262f661b",
+      "match": true,
+      "stage_frame_bytes": 226,
+      "wire_bytes": 350,
+      "full_bytes": 6488,
+      "zero_base_resync": true
+    }
+  },
+  "two_way_bios_and_memory_sync": {
+    "win_bios_sync": {
+      "ok": true,
+      "direction": "bidirectional",
+      "node_name": "win-desktop",
+      "peer_node": "svhome",
+      "peer_url": "http://100.116.112.22:9780",
+      "local_merkle_root": "f907d739404d3ac78ed858f2222d3abf",
+      "peer_merkle_root": "f907d739404d3ac78ed858f2222d3abf",
+      "merkle_converged": true,
+      "rtt_ms": 252.24,
+      "round_trips": 1,
+      "endocrine_wire_bytes": 12,
+      "endocrine_mmap_ok": true,
+      "peer_endocrine_mmap_ok": true,
+      "hormones": {
+        "adrenaline": 0.139572,
+        "cortisol": 0.100006,
+        "dopamine": 0.500006,
+        "melatonin": 0.249059,
+        "cytokine": 0.050003,
+        "oxytocin": 0.650003
+      },
+      "events_merged": 1,
+      "scars_synced": {
+        "pushed_to_peer": 0,
+        "pulled_from_peer": 0,
+        "total": 0
+      },
+      "alarms_synced": {
+        "pushed_to_peer": 0,
+        "pulled_from_peer": 0,
+        "total": 0
+      },
+      "seeds_synced": {
+        "pushed_to_peer": 0,
+        "pulled_from_peer": 0,
+        "total": 0
+      },
+      "local_bundle_sha256": "c936318668a4945b8e7388884d10a4dfd895947b7326677b9849e14958a4a27f",
+      "peer_bundle_sha256": "8740212df1cf23054921ce64416c899c4b61dc4810862b684a3df02b6f9a9b6e",
+      "auto_activated": false,
+      "receipt_sha256": "cd514be6fc123c2a00cb24ea4b6b65c8e4ddffa0620284e24a34e73764767e4d",
+      "transport": "explicit"
+    },
+    "win_memory_sync": {
+      "ok": true,
+      "node": "DESKTOP-63643J4",
+      "local_memories_sent": 122,
+      "local_edges_sent": 2,
+      "peers_synced": [
+        {
+          "peer": "svhome",
+          "pushed": {
+            "ok": true,
+            "origin_node": "DESKTOP-63643J4",
+            "blake2s_verified": true,
+            "memories_merged": 0,
+            "edges_merged": 0,
+            "shifts_merged": 0,
+            "auto_superseded": 0
+          },
+          "pulled": {
+            "ok": true,
+            "origin_node": "svhome",
+            "blake2s_verified": true,
+            "memories_merged": 0,
+            "edges_merged": 0,
+            "shifts_merged": 0,
+            "auto_superseded": 0
+          }
+        }
+      ],
+      "peers_unreachable": [
+        {
+          "peer": "DaoChienThang",
+          "error": "unreachable"
+        }
+      ]
+    },
+    "svhome_bios_sync": {
+      "ok": true,
+      "direction": "bidirectional",
+      "node_name": "svhome",
+      "peer_node": "win-desktop",
+      "peer_url": "http://127.0.0.1:9790",
+      "local_merkle_root": "f907d739404d3ac78ed858f2222d3abf",
+      "peer_merkle_root": "f907d739404d3ac78ed858f2222d3abf",
+      "merkle_converged": true,
+      "rtt_ms": 43.79,
+      "round_trips": 1,
+      "endocrine_wire_bytes": 12,
+      "endocrine_mmap_ok": true,
+      "peer_endocrine_mmap_ok": true,
+      "hormones": {
+        "adrenaline": 0.124615,
+        "cortisol": 0.100006,
+        "dopamine": 0.500006,
+        "melatonin": 0.319444,
+        "cytokine": 0.050003,
+        "oxytocin": 0.650003
+      },
+      "events_merged": 1,
+      "scars_synced": {
+        "pushed_to_peer": 0,
+        "pulled_from_peer": 0,
+        "total": 0
+      },
+      "alarms_synced": {
+        "pushed_to_peer": 0,
+        "pulled_from_peer": 0,
+        "total": 0
+      },
+      "seeds_synced": {
+        "pushed_to_peer": 0,
+        "pulled_from_peer": 0,
+        "total": 0
+      },
+      "local_bundle_sha256": "0ff276854634809e432746a7e2a0c31ce89049c42dfcef6776d32078c5d08eb8",
+      "peer_bundle_sha256": "7f2b0075892cd7cc026789bc68d1a6c63b9e359d8da8d1a5c9b68fb0546f7ac3",
+      "auto_activated": false,
+      "receipt_sha256": "b74940d672804b718e773087238ec5d55cb999f0aa8e46b9e62344dd8ae79619",
+      "transport": "phantom_5ms"
+    },
+    "svhome_memory_sync": {
+      "ok": true,
+      "node": "svhome",
+      "local_memories_sent": 122,
+      "local_edges_sent": 2,
+      "peers_synced": [
+        {
+          "peer": "win-desktop",
+          "pushed": {
+            "ok": true,
+            "origin_node": "svhome",
+            "blake2s_verified": true,
+            "memories_merged": 0,
+            "edges_merged": 0,
+            "shifts_merged": 0,
+            "auto_superseded": 0
+          },
+          "pulled": {
+            "ok": true,
+            "origin_node": "DESKTOP-63643J4",
+            "blake2s_verified": true,
+            "memories_merged": 0,
+            "edges_merged": 0,
+            "shifts_merged": 0,
+            "auto_superseded": 0
+          }
+        }
+      ],
+      "peers_unreachable": [
+        {
+          "peer": "DaoChienThang",
+          "error": "<urlopen error timed out>"
+        }
+      ]
+    }
+  }
+}

@@ -3,26 +3,32 @@
 Pure Python stdlib + isolated 64-bit Win32 ctypes / Linux /proc substrate (< 1 MiB RSS):
   1. HandleLeakGuillotine & SelfHandleExorcist — Tracks d(Handles)/dt per PID & self; patches vite watch.ignored.
   2. WindowsSpawnVaccine — Zero-spawn Win32 ctypes telemetry bridge (0 PowerShell/csc.exe/AMSI) + spawn-storm detector.
-  3. SiliconApartheidGovernor — 2-Nation CPU partitioning (VIP Urban 0..3 vs Industrial Gulag 6..11) + Win32 Job HARD_CAP
-     with dynamic PL1-Thermal-Surfing (35% -> 22% under sustained load so VIP cores surge back to Turbo).
-  4. HddBypassMirage — Real OneDrive Burst-Dam (EcoQoS + Idle + IoPriority VeryLow + WorkingSet trim) +
+  3. Law-2 Cooperative Silicon Governor (formerly Silicon-Apartheid) — On homogeneous P-core CPUs (e.g. i5-11400,
+     0 E-cores), defaults to cooperative OS hints (IoPriorityHint=VeryLow + MemoryPriority=VeryLow +
+     BELOW_NORMAL/IDLE priority + foreground MMCSS protection), NEVER hard-pinning affinity or EcoQoS by default.
+  4. HddBypassMirage — Law-2 cooperative OneDrive Burst-Dam (IoPriority/MemoryPriority VeryLow + RAM>=78% WS gate) +
      safe NTFS Junction relocation of hot HDD build caches (node_modules/.vite/dist/bin/obj) to flash V:\\.
   5. AsymmetricExileRouter — Authenticated cross-node build/test offload to 24/7 Linux `svhome` over Tailscale.
-  6. HydraWebViewCryoFreezer — Focus-safe EcoQoS + MemoryPriority=VeryLow + lossless EmptyWorkingSet on cold
-     msedgewebview2 / comet / background browser leaf renderers.
-  7. GlobalHardwareAdmissionGate — Anti-Thundering-Herd heavy-build semaphore across all concurrent AI agents.
+  6. HydraWebViewCryoFreezer — Focus-safe MemoryPriority=VeryLow + RAM>=78%-gated working-set sculpting on cold
+     msedgewebview2 / comet / background browser leaf renderers (zero NtSuspendProcess).
+  7. GlobalHardwareAdmissionGate + Friston/Law-6 Predictive Reflex & Auto-Rollback Guard — Anti-Thundering-Herd
+     heavy-build semaphore plus shadow-default (`auto_activated=False`) predictive dIOPS/dt & CPU spike reflex
+     with automatic Processor Queue degradation rollback & process exemption.
 """
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import ctypes
 import hashlib
 import json
+import math
 import os
 import platform
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import threading
@@ -32,7 +38,7 @@ import urllib.request
 import uuid
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 if os.name == "nt":
     from ctypes import wintypes
@@ -57,6 +63,7 @@ _MEMORY_PRIORITY_VERY_LOW = 1
 _MEMORY_PRIORITY_NORMAL = 5
 _IO_PRIORITY_VERY_LOW = 0
 _IO_PRIORITY_NORMAL = 2
+_RAM_WS_TRIM_THRESHOLD_PCT = 78.0
 
 _NEVER_TOUCH_EXES = frozenset(
     {
@@ -64,6 +71,14 @@ _NEVER_TOUCH_EXES = frozenset(
         "services.exe", "lsass.exe", "dwm.exe", "fontdrvhost.exe", "audiodg.exe", "explorer.exe",
         "svchost.exe", "sihost.exe", "taskhostw.exe", "ctfmon.exe", "memcompression",
         "acad.exe", "accoreconsole.exe", "t3 code (beta).exe", "t3 code.exe", "agy.exe",
+    }
+)
+
+_IPC_PROTECTED_EXES = frozenset(
+    {
+        "antigravity.exe", "language_server.exe", "code.exe", "cursor.exe",
+        "windowsterminal.exe", "conhost.exe", "tailscaled.exe", "cloudflared.exe",
+        "tquota.exe", "t3.exe", "ch-relay.exe", "chimera-tp.exe",
     }
 )
 
@@ -123,6 +138,10 @@ class _WinKernelAPI:
             ("QueryFullProcessImageNameW", BL, [H, DW, wintypes.LPWSTR, ctypes.POINTER(DW)]),
             ("GlobalMemoryStatusEx", BL, [VP]),
             ("GetSystemTimes", BL, [VP, VP, VP]),
+            ("GetProcessTimes", BL, [H, VP, VP, VP, VP]),
+            ("GetProcessIoCounters", BL, [H, VP]),
+            ("GetLogicalProcessorInformationEx", BL, [DW, VP, ctypes.POINTER(DW)]),
+            ("GetTickCount64", ctypes.c_uint64, []),
         )
         for name, rt, at in sigs:
             fn = getattr(self.k32, name, None)
@@ -141,11 +160,43 @@ class _WinKernelAPI:
         self.u32.GetWindowThreadProcessId.restype = DW
         self.u32.GetWindowTextW.argtypes = [H, wintypes.LPWSTR, ctypes.c_int]
         self.u32.GetWindowTextW.restype = ctypes.c_int
+        self.u32.GetLastInputInfo.argtypes = [VP]
+        self.u32.GetLastInputInfo.restype = BL
 
         self.ntdll.NtSetInformationProcess.argtypes = [H, ctypes.c_ulong, VP, ctypes.c_ulong]
         self.ntdll.NtSetInformationProcess.restype = ctypes.c_long
         self.ntdll.NtQueryInformationProcess.argtypes = [H, ctypes.c_ulong, VP, ctypes.c_ulong, ctypes.POINTER(DW)]
         self.ntdll.NtQueryInformationProcess.restype = ctypes.c_long
+        self.ntdll.NtQuerySystemInformation.argtypes = [ctypes.c_ulong, VP, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong)]
+        self.ntdll.NtQuerySystemInformation.restype = ctypes.c_long
+
+        self.avrt = None
+        try:
+            avrt = ctypes.WinDLL("avrt", use_last_error=True)
+            avrt.AvSetMmThreadCharacteristicsW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(DW)]
+            avrt.AvSetMmThreadCharacteristicsW.restype = H
+            avrt.AvRevertMmThreadCharacteristics.argtypes = [H]
+            avrt.AvRevertMmThreadCharacteristics.restype = BL
+            self.avrt = avrt
+        except OSError:
+            self.avrt = None
+
+        self.pdh = None
+        try:
+            pdh = ctypes.WinDLL("pdh", use_last_error=True)
+            pdh.PdhOpenQueryW.argtypes = [wintypes.LPCWSTR, ctypes.c_size_t, ctypes.POINTER(H)]
+            pdh.PdhOpenQueryW.restype = ctypes.c_ulong
+            pdh.PdhAddEnglishCounterW.argtypes = [H, wintypes.LPCWSTR, ctypes.c_size_t, ctypes.POINTER(H)]
+            pdh.PdhAddEnglishCounterW.restype = ctypes.c_ulong
+            pdh.PdhCollectQueryData.argtypes = [H]
+            pdh.PdhCollectQueryData.restype = ctypes.c_ulong
+            pdh.PdhGetFormattedCounterValue.argtypes = [H, DW, ctypes.POINTER(DW), VP]
+            pdh.PdhGetFormattedCounterValue.restype = ctypes.c_ulong
+            pdh.PdhCloseQuery.argtypes = [H]
+            pdh.PdhCloseQuery.restype = ctypes.c_ulong
+            self.pdh = pdh
+        except OSError:
+            self.pdh = None
 
         class _PE32W(ctypes.Structure):
             _fields_ = [
@@ -189,6 +240,22 @@ class _WinKernelAPI:
         class _FT(ctypes.Structure):
             _fields_ = [("dwLowDateTime", DW), ("dwHighDateTime", DW)]
 
+        class _IO_COUNTERS(ctypes.Structure):
+            _fields_ = [
+                ("ReadOperationCount", ctypes.c_uint64),
+                ("WriteOperationCount", ctypes.c_uint64),
+                ("OtherOperationCount", ctypes.c_uint64),
+                ("ReadTransferCount", ctypes.c_uint64),
+                ("WriteTransferCount", ctypes.c_uint64),
+                ("OtherTransferCount", ctypes.c_uint64),
+            ]
+
+        class _LASTINPUTINFO(ctypes.Structure):
+            _fields_ = [("cbSize", DW), ("dwTime", DW)]
+
+        class _PDH_FMT_VAL(ctypes.Structure):
+            _fields_ = [("CStatus", DW), ("_pad", DW), ("doubleValue", ctypes.c_double)]
+
         self._PE32W = _PE32W
         self._PMC = _PMC
         self._MEMSTAT = _MEMSTAT
@@ -197,7 +264,11 @@ class _WinKernelAPI:
         self._JOB_CPU = _JOB_CPU
         self._UNICODE_STRING = _UNICODE_STRING
         self._FT = _FT
+        self._IO_COUNTERS = _IO_COUNTERS
+        self._LASTINPUTINFO = _LASTINPUTINFO
+        self._PDH_FMT_VAL = _PDH_FMT_VAL
         self._prev_sys_times: tuple[int, int] | None = None
+        self._homogeneous_pcore_cache: bool | None = None
 
         self.k32.Process32FirstW.argtypes = [H, ctypes.POINTER(_PE32W)]
         self.k32.Process32FirstW.restype = BL
@@ -491,6 +562,162 @@ class _WinKernelAPI:
         if self.available and handle:
             self.k32.CloseHandle(ctypes.c_void_p(int(handle)))
 
+    def is_homogeneous_pcore_cpu(self) -> bool:
+        """Return True when CPU has no hybrid E-cores (e.g. Intel i5-11400 homogeneous P-cores)."""
+        if not self.available:
+            return True
+        if self._homogeneous_pcore_cache is not None:
+            return self._homogeneous_pcore_cache
+        try:
+            needed = wintypes.DWORD(0)
+            # RelationProcessorCore = 0
+            self.k32.GetLogicalProcessorInformationEx(0, None, ctypes.byref(needed))
+            if needed.value <= 0:
+                self._homogeneous_pcore_cache = True
+                return True
+            buf = (ctypes.c_ubyte * int(needed.value))()
+            if not self.k32.GetLogicalProcessorInformationEx(0, buf, ctypes.byref(needed)):
+                self._homogeneous_pcore_cache = True
+                return True
+            off = 0
+            eff_classes: set[int] = set()
+            total = int(needed.value)
+            while off + 10 <= total:
+                rel = ctypes.c_uint32.from_buffer(buf, off).value
+                sz = ctypes.c_uint32.from_buffer(buf, off + 4).value
+                if sz <= 0:
+                    break
+                if rel == 0:
+                    # SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX -> Processor.EfficiencyClass at offset +9
+                    eff_classes.add(int(buf[off + 9]))
+                off += int(sz)
+            self._homogeneous_pcore_cache = len(eff_classes) <= 1
+        except Exception:
+            self._homogeneous_pcore_cache = True
+        return bool(self._homogeneous_pcore_cache)
+
+    @contextmanager
+    def protect_foreground_mmcss(self, task: str = "Window Manager") -> Iterator[dict[str, Any]]:
+        """Cooperative Win32 MMCSS lane (`AvSetMmThreadCharacteristicsW`) with zero-leak revert."""
+        info: dict[str, Any] = {"registered": False, "task": str(task or "Window Manager"), "reverted": False}
+        handle = None
+        if self.available and self.avrt is not None:
+            try:
+                idx = wintypes.DWORD(0)
+                handle = self.avrt.AvSetMmThreadCharacteristicsW(info["task"], ctypes.byref(idx))
+                info["registered"] = bool(handle)
+                if handle:
+                    info["task_index"] = int(idx.value)
+            except Exception as exc:
+                info["error"] = str(exc)
+        try:
+            yield info
+        finally:
+            if handle and self.avrt is not None:
+                try:
+                    info["reverted"] = bool(self.avrt.AvRevertMmThreadCharacteristics(handle))
+                except Exception:
+                    pass
+
+    def user_idle_seconds(self) -> float | None:
+        if not self.available:
+            return None
+        try:
+            lii = self._LASTINPUTINFO()
+            lii.cbSize = ctypes.sizeof(lii)
+            if not self.u32.GetLastInputInfo(ctypes.byref(lii)):
+                return None
+            tick_now = int(self.k32.GetTickCount64()) & 0xFFFFFFFF
+            elapsed_ms = (tick_now - int(lii.dwTime)) & 0xFFFFFFFF
+            return round(elapsed_ms / 1000.0, 2)
+        except Exception:
+            return None
+
+    def process_io_cpu(self, pid: int) -> tuple[int, int] | None:
+        """Return `(read_ops + write_ops, kernel_ticks + user_ticks)` with zero handle leaks."""
+        if not self.available or pid <= 4:
+            return None
+        h = self.k32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+        if not h:
+            return None
+        try:
+            io = self._IO_COUNTERS()
+            io_ops = 0
+            if self.k32.GetProcessIoCounters(h, ctypes.byref(io)):
+                io_ops = int(io.ReadOperationCount) + int(io.WriteOperationCount)
+            fc, fe, fk, fu = self._FT(), self._FT(), self._FT(), self._FT()
+            cpu_ticks = 0
+            if self.k32.GetProcessTimes(h, ctypes.byref(fc), ctypes.byref(fe), ctypes.byref(fk), ctypes.byref(fu)):
+                k = (int(fk.dwHighDateTime) << 32) | int(fk.dwLowDateTime)
+                u = (int(fu.dwHighDateTime) << 32) | int(fu.dwLowDateTime)
+                cpu_ticks = k + u
+            return io_ops, cpu_ticks
+        except Exception:
+            return None
+        finally:
+            self.k32.CloseHandle(h)
+
+    def processor_queue_length(self) -> float:
+        """Read native OS Processor Queue Length (PDH -> NtQuerySystemInformation Ready threads -> /proc)."""
+        if not self.available:
+            try:
+                parts = Path("/proc/loadavg").read_text(encoding="ascii", errors="ignore").split()
+                if len(parts) >= 4 and "/" in parts[3]:
+                    running = int(parts[3].split("/", 1)[0])
+                    return float(max(0, running - 1))
+            except Exception:
+                pass
+            return 0.0
+
+        # 1) Try native PDH English counter first (works across all Windows locales outside restricted sandboxes)
+        if self.pdh is not None:
+            q = wintypes.HANDLE()
+            c = wintypes.HANDLE()
+            try:
+                if self.pdh.PdhOpenQueryW(None, 0, ctypes.byref(q)) == 0:
+                    try:
+                        if (
+                            self.pdh.PdhAddEnglishCounterW(q, r"\System\Processor Queue Length", 0, ctypes.byref(c)) == 0
+                            and self.pdh.PdhCollectQueryData(q) == 0
+                        ):
+                            val = self._PDH_FMT_VAL()
+                            if self.pdh.PdhGetFormattedCounterValue(c, 0x00000200, None, ctypes.byref(val)) == 0:
+                                return round(max(0.0, float(val.doubleValue)), 3)
+                    finally:
+                        self.pdh.PdhCloseQuery(q)
+            except Exception:
+                pass
+
+        # 2) Fallback: native Win64 NtQuerySystemInformation(SystemProcessInformation=5) Ready-thread count
+        if ctypes.sizeof(ctypes.c_void_p) == 8:
+            try:
+                rlen = ctypes.c_ulong(0)
+                self.ntdll.NtQuerySystemInformation(5, None, 0, ctypes.byref(rlen))
+                buf_sz = max(65536, int(rlen.value) + 65536)
+                buf = ctypes.create_string_buffer(buf_sz)
+                st = int(self.ntdll.NtQuerySystemInformation(5, buf, buf_sz, ctypes.byref(rlen))) & 0xFFFFFFFF
+                if st == 0 and rlen.value >= 256:
+                    raw = buf.raw[: int(rlen.value)]
+                    off = 0
+                    ready_threads = 0
+                    limit = len(raw)
+                    while off + 256 <= limit:
+                        nxt, nthr = struct.unpack_from("<II", raw, off)
+                        for i in range(int(nthr)):
+                            t_off = off + 256 + i * 80
+                            if t_off + 72 > limit:
+                                break
+                            tstate = struct.unpack_from("<I", raw, t_off + 68)[0]
+                            if tstate == 1:  # KTHREAD_STATE::Ready
+                                ready_threads += 1
+                        if nxt == 0:
+                            break
+                        off += int(nxt)
+                    return float(ready_threads)
+            except Exception:
+                pass
+        return 0.0
+
 
 # ---------------------------------------------------------------------------
 # PILLAR 7: Global Hardware Admission Gate (Anti-Thundering-Herd Semaphore)
@@ -625,6 +852,13 @@ class KernelExorcistEngine:
         self._gulag_cap_pct: int = 35
         self._gulag_pids: set[int] = set()
         self._onedrive_dam_active: bool = False
+        self._homogeneous_pcore: bool = self._api.is_homogeneous_pcore_cpu()
+        self._exempt_pids: set[int] = set()
+        self._exempt_exes: set[str] = set()
+        self._reflex_prev_io: dict[int, tuple[float, int, int]] = {}
+        self._reflex_spike_since: dict[int, float] = {}
+        self._reflex_active: dict[int, dict[str, Any]] = {}
+        self._reflex_history: list[dict[str, Any]] = []
         self._stats: dict[str, Any] = {
             "enforce_runs": 0,
             "gulag_caged_total": 0,
@@ -634,6 +868,10 @@ class KernelExorcistEngine:
             "junctions_created": 0,
             "vite_configs_patched": 0,
             "last_enforce_ts": 0.0,
+            "mmcss_protections": 0,
+            "predictive_reflex_evals": 0,
+            "predictive_reflex_applied": 0,
+            "law6_auto_rollbacks": 0,
         }
 
     def close(self) -> None:
@@ -800,7 +1038,7 @@ class KernelExorcistEngine:
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
-    # --- PILLAR 3: Silicon-Apartheid (2-Nation CPU Partitioning + PL1-Thermal-Surfing) ---
+    # --- PILLAR 3: Law-2 Cooperative Silicon Governor (Zero-Choke Default, Legacy Opt-In) ---
     def enforce_silicon_apartheid(
         self,
         *,
@@ -810,7 +1048,19 @@ class KernelExorcistEngine:
         pl1_surf_cap_pct: int = 22,
         pl1_trigger_cpu_pct: float = 60.0,
         dry_run: bool = False,
+        allow_hard_affinity: bool = False,
+        allow_eco_qos: bool = False,
+        allow_job_hard_cap: bool = False,
+        legacy_apartheid: bool = False,
+        protect_mmcss: bool = True,
     ) -> dict[str, Any]:
+        """Law-2 cooperative OS hint governor (IoPriorityVeryLow + MemoryPriorityVeryLow + BELOW_NORMAL/IDLE + MMCSS).
+
+        On homogeneous P-core CPUs (e.g. i5-11400 with 0 E-cores), hard affinity pinning (`gulag_mask`),
+        `EcoQoS`, and hard Job CPU caps are DISABLED by default to prevent Priority Inversion (`Processor Queue`).
+        Pass explicit opt-in flags (`allow_hard_affinity=True`, `allow_eco_qos=True`, or `legacy_apartheid=True`)
+        only when explicitly requested.
+        """
         snap = procs if procs is not None else self._api.snapshot_processes()
         hr = self._api.host_cpu_ram()
         cur_cpu = float(cpu_pct if cpu_pct is not None else hr.get("cpu_pct", 0.0))
@@ -819,10 +1069,14 @@ class KernelExorcistEngine:
         fg_fam = self._expand_family(snap, int(fg.get("pid") or 0))
         self_pid = os.getpid()
 
+        eff_hard_aff = bool(allow_hard_affinity or legacy_apartheid)
+        eff_eco_qos = bool(allow_eco_qos or legacy_apartheid)
+        eff_job_cap = bool(allow_job_hard_cap or legacy_apartheid)
+
         pl1_surfing = cur_cpu >= float(pl1_trigger_cpu_pct)
         target_cap = int(pl1_surf_cap_pct if pl1_surfing else normal_cap_pct)
 
-        if self._api.available and not dry_run:
+        if eff_job_cap and self._api.available and not dry_run:
             with self._lock:
                 if not self._gulag_job:
                     self._gulag_job = self._api.create_cpu_job(target_cap)
@@ -830,59 +1084,101 @@ class KernelExorcistEngine:
                     self._api.set_job_cpu_cap(self._gulag_job, target_cap)
                 self._gulag_cap_pct = target_cap
 
+        with self._lock:
+            exempt_pids = set(self._exempt_pids)
+            exempt_exes = set(self._exempt_exes)
+
         vip_elevated: list[int] = []
         gulag_caged: list[dict[str, Any]] = []
         job_assigned = 0
+        mmcss_protected = False
 
-        for p in snap:
-            pid = int(p["pid"])
-            exe = str(p["exe"])
-            cmd = str(p.get("cmd") or "").lower()
-            if pid <= 4:
-                continue
+        def _apply_loop() -> None:
+            nonlocal job_assigned
+            for p in snap:
+                pid = int(p["pid"])
+                exe = str(p["exe"]).lower()
+                cmd = str(p.get("cmd") or "").lower()
+                if pid <= 4:
+                    continue
 
-            # VIP Urban Sanctuary: foreground window + dwm + chimera_tp
-            if pid == self_pid or pid == fg.get("pid") or exe == "dwm.exe":
+                # VIP Urban Sanctuary: foreground window + dwm + chimera_tp
+                if pid == self_pid or pid == fg.get("pid") or exe == "dwm.exe":
+                    if not dry_run and self._api.available:
+                        self._api.set_priority(pid, _ABOVE_NORMAL_PRIORITY_CLASS)
+                        self._api.set_eco_qos(pid, False)
+                    vip_elevated.append(pid)
+                    continue
+
+                if pid in fg_fam or exe in _NEVER_TOUCH_EXES or pid in exempt_pids or exe in exempt_exes:
+                    continue
+
+                is_gulag = (
+                    exe in _GULAG_TARGET_EXES
+                    or "colab_cli" in cmd
+                    or "vite" in cmd
+                    or "electron-build" in cmd
+                    or (exe == "node.exe" and int(p.get("handles", 0)) >= 3000)
+                )
+                if not is_gulag:
+                    continue
+
+                is_sync = exe in _ONEDRIVE_EXES or "search" in exe
+                aff_ok = job_ok = eco_ok = io_ok = mem_ok = prio_ok = False
                 if not dry_run and self._api.available:
-                    self._api.set_priority(pid, _ABOVE_NORMAL_PRIORITY_CLASS)
-                    self._api.set_eco_qos(pid, False)
-                vip_elevated.append(pid)
-                continue
-
-            if pid in fg_fam or exe in _NEVER_TOUCH_EXES:
-                continue
-
-            is_gulag = (
-                exe in _GULAG_TARGET_EXES
-                or "colab_cli" in cmd
-                or "vite" in cmd
-                or "electron-build" in cmd
-                or (exe == "node.exe" and int(p["handles"]) >= 3000)
-            )
-            if not is_gulag:
-                continue
-
-            is_sync = exe in _ONEDRIVE_EXES or "search" in exe
-            aff_ok = job_ok = eco_ok = io_ok = False
-            if not dry_run and self._api.available:
-                aff_ok = self._api.set_affinity(pid, gulag_mask)
-                self._api.set_priority(pid, _IDLE_PRIORITY_CLASS if is_sync else _BELOW_NORMAL_PRIORITY_CLASS)
-                eco_ok = self._api.set_eco_qos(pid, True)
-                io_ok = self._api.set_io_priority(pid, _IO_PRIORITY_VERY_LOW)
-                self._api.set_memory_priority(pid, _MEMORY_PRIORITY_VERY_LOW)
-                job_ok = self._api.assign_to_job(self._gulag_job, pid)
-                if job_ok:
-                    job_assigned += 1
+                    # Law-2 cooperative OS hints (always safe on homogeneous P-core i5-11400)
+                    prio_ok = self._api.set_priority(pid, _IDLE_PRIORITY_CLASS if is_sync else _BELOW_NORMAL_PRIORITY_CLASS)
+                    io_ok = self._api.set_io_priority(pid, _IO_PRIORITY_VERY_LOW)
+                    mem_ok = self._api.set_memory_priority(pid, _MEMORY_PRIORITY_VERY_LOW)
+                    # Opt-in legacy choke primitives ONLY when explicitly enabled
+                    if eff_hard_aff:
+                        aff_ok = self._api.set_affinity(pid, gulag_mask)
+                    if eff_eco_qos:
+                        eco_ok = self._api.set_eco_qos(pid, True)
+                    if eff_job_cap and self._gulag_job:
+                        job_ok = self._api.assign_to_job(self._gulag_job, pid)
+                        if job_ok:
+                            job_assigned += 1
                     with self._lock:
                         self._gulag_pids.add(pid)
-            gulag_caged.append({"pid": pid, "exe": exe, "aff": aff_ok, "job": job_ok, "eco": eco_ok, "io": io_ok})
+                gulag_caged.append({
+                    "pid": pid,
+                    "exe": exe,
+                    "aff": aff_ok,
+                    "job": job_ok,
+                    "eco": eco_ok,
+                    "io": io_ok,
+                    "mem_prio": mem_ok,
+                    "prio": prio_ok,
+                    "mode": "legacy_apartheid" if (eff_hard_aff or eff_eco_qos or eff_job_cap) else "law2_cooperative",
+                })
 
+        if protect_mmcss and not dry_run and self._api.available:
+            with self._api.protect_foreground_mmcss("Window Manager") as mm_info:
+                mmcss_protected = bool(mm_info.get("registered"))
+                _apply_loop()
+            if mmcss_protected:
+                with self._lock:
+                    self._stats["mmcss_protections"] += 1
+        else:
+            _apply_loop()
+
+        law2_cooperative = not (eff_hard_aff or eff_eco_qos or eff_job_cap)
         with self._lock:
             self._stats["gulag_caged_total"] = len(gulag_caged)
 
         return {
             "ok": True,
             "dry_run": dry_run,
+            "law2_cooperative": law2_cooperative,
+            "law2_mode": "cooperative_os_hints" if law2_cooperative else "legacy_apartheid",
+            "homogeneous_pcore_cpu": self._homogeneous_pcore,
+            "allow_hard_affinity": eff_hard_aff,
+            "allow_eco_qos": eff_eco_qos,
+            "allow_job_hard_cap": eff_job_cap,
+            "legacy_apartheid": bool(legacy_apartheid),
+            "mmcss_protected": mmcss_protected,
+            "suspend_called": False,
             "cpu_pct": cur_cpu,
             "pl1_thermal_surfing": pl1_surfing,
             "gulag_hard_cap_pct": target_cap,
@@ -903,10 +1199,11 @@ class KernelExorcistEngine:
             if self._gulag_job:
                 self._api.set_job_cpu_cap(self._gulag_job, 100)
             self._gulag_cap_pct = 100
+            tracked_pids = set(self._gulag_pids) | set(self._reflex_active.keys())
         for p in snap:
             pid = int(p["pid"])
-            exe = str(p["exe"])
-            if exe in _GULAG_TARGET_EXES or pid in self._gulag_pids:
+            exe = str(p["exe"]).lower()
+            if exe in _GULAG_TARGET_EXES or pid in tracked_pids:
                 self._api.set_eco_qos(pid, False)
                 self._api.set_priority(pid, _NORMAL_PRIORITY_CLASS)
                 self._api.set_io_priority(pid, _IO_PRIORITY_NORMAL)
@@ -915,50 +1212,410 @@ class KernelExorcistEngine:
                 restored += 1
         with self._lock:
             self._gulag_pids.clear()
+            self._reflex_active.clear()
             self._onedrive_dam_active = False
         return {"ok": True, "restored": restored, "gulag_hard_cap_pct": 100}
 
-    # --- PILLAR 4: HDD-Bypass Mirage (OneDrive Burst-Dam + V:\ Flash Junction Engine) ---
-    def engage_onedrive_dam(self, *, procs: list[dict[str, Any]] | None = None, trim_ws: bool = True, dry_run: bool = False) -> dict[str, Any]:
+    # --- PILLAR 4: HDD-Bypass Mirage (Law-2 OneDrive Burst-Dam + V:\ Flash Junction Engine) ---
+    def engage_onedrive_dam(
+        self,
+        *,
+        procs: list[dict[str, Any]] | None = None,
+        trim_ws: bool = False,
+        dry_run: bool = False,
+        allow_hard_affinity: bool = False,
+        allow_eco_qos: bool = False,
+        legacy_apartheid: bool = False,
+        ram_pct: float | None = None,
+        ram_trim_threshold_pct: float = _RAM_WS_TRIM_THRESHOLD_PCT,
+        force_trim_ws: bool = False,
+    ) -> dict[str, Any]:
+        """Law-2 cooperative OneDrive Burst-Dam.
+
+        Applies `IoPriorityHint=VeryLow` + `MemoryPriority=VeryLow` + `IDLE_PRIORITY_CLASS`.
+        NEVER pins hard affinity, NEVER enables EcoQoS, and NEVER calls `EmptyWorkingSet` when
+        RAM < 78% unless explicitly opted in.
+        """
         snap = procs if procs is not None else self._api.snapshot_processes()
         _, gulag_mask, _ = self._compute_apartheid_masks()
-        targets = [p for p in snap if str(p["exe"]) in _ONEDRIVE_EXES]
+        hr = self._api.host_cpu_ram()
+        cur_ram_pct = float(ram_pct if ram_pct is not None else hr.get("ram_pct", 0.0))
+
+        eff_hard_aff = bool(allow_hard_affinity or legacy_apartheid)
+        eff_eco_qos = bool(allow_eco_qos or legacy_apartheid)
+        ws_trim_allowed = bool(trim_ws and (force_trim_ws or cur_ram_pct >= float(ram_trim_threshold_pct)))
+        ws_trim_skipped_low_ram = bool(trim_ws and not ws_trim_allowed)
+
+        with self._lock:
+            exempt_pids = set(self._exempt_pids)
+            exempt_exes = set(self._exempt_exes)
+
+        targets = [
+            p for p in snap
+            if str(p["exe"]).lower() in _ONEDRIVE_EXES
+            and int(p["pid"]) not in exempt_pids
+            and str(p["exe"]).lower() not in exempt_exes
+        ]
         throttled = 0
         reclaimed_mb = 0.0
         for p in targets:
             pid = int(p["pid"])
             if not dry_run and self._api.available:
-                self._api.set_affinity(pid, gulag_mask)
                 self._api.set_priority(pid, _IDLE_PRIORITY_CLASS)
-                self._api.set_eco_qos(pid, True)
                 self._api.set_io_priority(pid, _IO_PRIORITY_VERY_LOW)
                 self._api.set_memory_priority(pid, _MEMORY_PRIORITY_VERY_LOW)
-                if trim_ws:
+                if eff_hard_aff:
+                    self._api.set_affinity(pid, gulag_mask)
+                if eff_eco_qos:
+                    self._api.set_eco_qos(pid, True)
+                if ws_trim_allowed:
                     _, rec = self._api.empty_working_set(pid)
                     reclaimed_mb += rec
                 throttled += 1
         with self._lock:
             self._onedrive_dam_active = bool(throttled > 0)
             self._stats["onedrive_dam_runs"] += 1
+        law2_cooperative = not (eff_hard_aff or eff_eco_qos) and not ws_trim_skipped_low_ram
         return {
             "ok": True,
             "dry_run": dry_run,
+            "law2_cooperative": not (eff_hard_aff or eff_eco_qos),
+            "law2_mode": "cooperative_os_hints" if not (eff_hard_aff or eff_eco_qos) else "legacy_apartheid",
+            "allow_hard_affinity": eff_hard_aff,
+            "allow_eco_qos": eff_eco_qos,
+            "trim_ws_requested": bool(trim_ws),
+            "ws_trim_allowed": ws_trim_allowed,
+            "ws_trim_skipped_low_ram": ws_trim_skipped_low_ram,
+            "ram_pct": round(cur_ram_pct, 2),
+            "ram_trim_threshold_pct": float(ram_trim_threshold_pct),
+            "suspend_called": False,
             "targets": len(targets),
             "throttled": throttled,
             "reclaimed_mb": round(reclaimed_mb, 2),
             "pids": [int(p["pid"]) for p in targets],
+            "law2_strict": law2_cooperative,
         }
+
+    # --- FRISTON / LAW-6 PREDICTIVE IO REFLEX & AUTO-ROLLBACK GUARD ---
+    def evaluate_predictive_io_reflex(
+        self,
+        *,
+        procs: list[dict[str, Any]] | None = None,
+        user_interactive: bool | None = None,
+        iops_threshold: float = 500.0,
+        cpu_spike_pct: float = 30.0,
+        min_sustained_s: float = 0.0,
+        auto_activated: bool = False,
+        now_ts: float | None = None,
+        processor_queue_length: float | None = None,
+        latency_ms: float | None = None,
+        protect_mmcss: bool = True,
+    ) -> dict[str, Any]:
+        """Friston/Law-6 Predictive Reflex for sudden background dIOPS/dt or CPU spikes while user is interactive.
+
+        Defaults strictly to Shadow Mode (`auto_activated=False`) per Law 6. When explicitly activated
+        (`auto_activated=True`), applies ONLY Law-2 cooperative hints (`IoPriorityVeryLow`,
+        `MemoryPriorityVeryLow`, `BELOW_NORMAL_PRIORITY_CLASS`) + foreground MMCSS protection, and records
+        a baseline `Processor Queue` / latency snapshot for `verify_and_rollback_if_degraded()`.
+        """
+        now = float(now_ts if now_ts is not None else time.time())
+        with self._lock:
+            self._stats["predictive_reflex_evals"] += 1
+            exempt_pids = set(self._exempt_pids)
+            exempt_exes = set(self._exempt_exes)
+
+        if user_interactive is None:
+            idle_s = self._api.user_idle_seconds()
+            interactive = True if idle_s is None else (idle_s < 60.0)
+        else:
+            interactive = bool(user_interactive)
+
+        if not interactive:
+            return {
+                "ok": True,
+                "law2_compliant": True,
+                "auto_activated": bool(auto_activated),
+                "law6_shadow_only": not bool(auto_activated),
+                "user_interactive": False,
+                "skipped_reason": "user_idle",
+                "candidates": [],
+                "applied": [],
+                "exempt_pids": sorted(exempt_pids),
+                "exempt_exes": sorted(exempt_exes),
+            }
+
+        snap = procs if procs is not None else self._api.snapshot_processes()
+        fg = self._api.foreground_info()
+        fg_fam = self._expand_family(snap, int(fg.get("pid") or 0))
+        self_pid = os.getpid()
+        cpu_count = max(1, os.cpu_count() or 1)
+        baseline_q = float(
+            processor_queue_length
+            if processor_queue_length is not None
+            else self._api.processor_queue_length()
+        )
+        baseline_lat = float(latency_ms if latency_ms is not None else 0.0)
+
+        candidates: list[dict[str, Any]] = []
+        active_pids_seen: set[int] = set()
+
+        for p in snap:
+            pid = int(p["pid"])
+            exe = str(p["exe"]).lower()
+            active_pids_seen.add(pid)
+            if (
+                pid <= 4
+                or pid == self_pid
+                or pid in fg_fam
+                or exe in _NEVER_TOUCH_EXES
+                or exe in _IPC_PROTECTED_EXES
+                or pid in exempt_pids
+                or exe in exempt_exes
+            ):
+                continue
+
+            d_iops: float | None = None
+            proc_cpu: float | None = None
+            if "iops_per_s" in p or "diops_dt" in p:
+                d_iops = max(0.0, float(p.get("iops_per_s", p.get("diops_dt", 0.0)) or 0.0))
+            if "cpu_pct" in p:
+                proc_cpu = max(0.0, float(p.get("cpu_pct") or 0.0))
+
+            if d_iops is None or proc_cpu is None:
+                raw_io = p.get("io_ops")
+                raw_ticks = p.get("cpu_ticks")
+                if raw_io is None and procs is None:
+                    sample = self._api.process_io_cpu(pid)
+                    if sample is not None:
+                        raw_io, raw_ticks = sample
+                if raw_io is not None:
+                    cur_io = int(raw_io)
+                    cur_ticks = int(raw_ticks or 0)
+                    with self._lock:
+                        prev = self._reflex_prev_io.get(pid)
+                        self._reflex_prev_io[pid] = (now, cur_io, cur_ticks)
+                    if prev is not None and (now - prev[0]) > 0.05:
+                        dt = now - prev[0]
+                        if d_iops is None:
+                            d_iops = max(0.0, (cur_io - prev[1]) / dt)
+                        if proc_cpu is None and cur_ticks >= prev[2]:
+                            # Win32 GetProcessTimes ticks are 100-ns intervals (1e7 ticks = 1 CPU-sec)
+                            proc_cpu = min(100.0, max(0.0, ((cur_ticks - prev[2]) / (dt * 1e7 * cpu_count)) * 100.0))
+
+            eff_iops = float(d_iops or 0.0)
+            eff_cpu = float(proc_cpu or 0.0)
+            triggered = (eff_iops >= float(iops_threshold)) or (eff_cpu >= float(cpu_spike_pct))
+            if not triggered:
+                with self._lock:
+                    self._reflex_spike_since.pop(pid, None)
+                continue
+
+            with self._lock:
+                first_seen = self._reflex_spike_since.setdefault(pid, now)
+            sustained_s = max(0.0, now - first_seen)
+            if sustained_s < float(min_sustained_s):
+                continue
+
+            z_iops = eff_iops / max(100.0, float(iops_threshold))
+            z_cpu = eff_cpu / max(10.0, float(cpu_spike_pct))
+            surprise = round(max(0.0, min(1.0, 1.0 - math.exp(-0.5 * max(z_iops, z_cpu) ** 2))), 4)
+            candidates.append({
+                "pid": pid,
+                "exe": exe,
+                "d_iops_per_s": round(eff_iops, 2),
+                "cpu_pct": round(eff_cpu, 2),
+                "sustained_s": round(sustained_s, 2),
+                "surprise": surprise,
+                "recommended_action": "cooperative_io_very_low",
+                "applied": False,
+            })
+
+        # Prune stale PID entries from delta caches
+        with self._lock:
+            for stale_pid in list(self._reflex_prev_io.keys()):
+                if stale_pid not in active_pids_seen:
+                    self._reflex_prev_io.pop(stale_pid, None)
+                    self._reflex_spike_since.pop(stale_pid, None)
+
+        candidates.sort(key=lambda c: (c["surprise"], c["d_iops_per_s"], c["cpu_pct"]), reverse=True)
+        applied: list[dict[str, Any]] = []
+        mmcss_protected = False
+
+        if auto_activated and candidates:
+            def _apply_reflex() -> None:
+                for cand in candidates:
+                    pid = int(cand["pid"])
+                    io_ok = mem_ok = prio_ok = False
+                    if self._api.available:
+                        io_ok = self._api.set_io_priority(pid, _IO_PRIORITY_VERY_LOW)
+                        mem_ok = self._api.set_memory_priority(pid, _MEMORY_PRIORITY_VERY_LOW)
+                        prio_ok = self._api.set_priority(pid, _BELOW_NORMAL_PRIORITY_CLASS)
+                    cand["applied"] = True
+                    rec = {
+                        "pid": pid,
+                        "exe": cand["exe"],
+                        "applied_at": round(now, 3),
+                        "baseline_queue": round(baseline_q, 3),
+                        "baseline_latency_ms": round(baseline_lat, 3),
+                        "d_iops_per_s": cand["d_iops_per_s"],
+                        "cpu_pct": cand["cpu_pct"],
+                        "io_priority_set": io_ok,
+                        "memory_priority_set": mem_ok,
+                        "priority_set": prio_ok,
+                        "hard_affinity_used": False,
+                        "eco_qos_used": False,
+                        "suspend_used": False,
+                    }
+                    with self._lock:
+                        self._reflex_active[pid] = rec
+                        self._stats["predictive_reflex_applied"] += 1
+                    applied.append(rec)
+
+            if protect_mmcss and self._api.available:
+                with self._api.protect_foreground_mmcss("Window Manager") as mm_info:
+                    mmcss_protected = bool(mm_info.get("registered"))
+                    _apply_reflex()
+                if mmcss_protected:
+                    with self._lock:
+                        self._stats["mmcss_protections"] += 1
+            else:
+                _apply_reflex()
+
+        return {
+            "ok": True,
+            "law2_compliant": True,
+            "auto_activated": bool(auto_activated),
+            "law6_shadow_only": not bool(auto_activated),
+            "user_interactive": True,
+            "baseline_processor_queue": round(baseline_q, 3),
+            "baseline_latency_ms": round(baseline_lat, 3),
+            "mmcss_protected": mmcss_protected,
+            "candidates_count": len(candidates),
+            "candidates": candidates,
+            "applied_count": len(applied),
+            "applied": applied,
+            "exempt_pids": sorted(exempt_pids),
+            "exempt_exes": sorted(exempt_exes),
+        }
+
+    def verify_and_rollback_if_degraded(
+        self,
+        *,
+        pids: list[int] | None = None,
+        current_processor_queue: float | None = None,
+        current_latency_ms: float | None = None,
+        max_queue_delta: float = 2.0,
+        max_queue_abs: float = 12.0,
+        max_latency_delta_ms: float = 8.0,
+        exempt_by_exe: bool = True,
+    ) -> dict[str, Any]:
+        """Law-6 Auto-Rollback Guard: verify Processor Queue & latency after reflex; rollback & exempt if degraded."""
+        cur_q = float(
+            current_processor_queue
+            if current_processor_queue is not None
+            else self._api.processor_queue_length()
+        )
+        cur_lat = float(current_latency_ms) if current_latency_ms is not None else None
+
+        with self._lock:
+            target_pids = list(pids) if pids is not None else list(self._reflex_active.keys())
+            active_items = [
+                (int(p), dict(self._reflex_active[int(p)]))
+                for p in target_pids
+                if int(p) in self._reflex_active
+            ]
+
+        rolled_back: list[dict[str, Any]] = []
+        kept_active: list[dict[str, Any]] = []
+
+        for pid, rec in active_items:
+            base_q = float(rec.get("baseline_queue", 0.0))
+            base_lat = float(rec.get("baseline_latency_ms", 0.0))
+            q_delta = cur_q - base_q
+            lat_delta = (cur_lat - base_lat) if cur_lat is not None else 0.0
+
+            reasons: list[str] = []
+            if q_delta > float(max_queue_delta):
+                reasons.append(f"processor_queue_delta:{q_delta:+.2f}>{max_queue_delta}")
+            if cur_q >= float(max_queue_abs) and cur_q > base_q:
+                reasons.append(f"processor_queue_abs:{cur_q:.2f}>={max_queue_abs}")
+            if cur_lat is not None and lat_delta > float(max_latency_delta_ms):
+                reasons.append(f"latency_delta_ms:{lat_delta:+.2f}>{max_latency_delta_ms}")
+
+            if reasons:
+                if self._api.available:
+                    self._api.set_io_priority(pid, _IO_PRIORITY_NORMAL)
+                    self._api.set_memory_priority(pid, _MEMORY_PRIORITY_NORMAL)
+                    self._api.set_priority(pid, _NORMAL_PRIORITY_CLASS)
+                    self._api.set_eco_qos(pid, False)
+                exe = str(rec.get("exe") or "").lower()
+                with self._lock:
+                    self._reflex_active.pop(pid, None)
+                    self._exempt_pids.add(pid)
+                    if exempt_by_exe and exe:
+                        self._exempt_exes.add(exe)
+                    self._stats["law6_auto_rollbacks"] += 1
+                    rb_rec = {
+                        "pid": pid,
+                        "exe": exe,
+                        "reasons": reasons,
+                        "baseline_queue": base_q,
+                        "current_queue": round(cur_q, 3),
+                        "queue_delta": round(q_delta, 3),
+                        "baseline_latency_ms": base_lat,
+                        "current_latency_ms": round(cur_lat, 3) if cur_lat is not None else None,
+                        "latency_delta_ms": round(lat_delta, 3) if cur_lat is not None else None,
+                        "exempted_pid": True,
+                        "exempted_exe": bool(exempt_by_exe and exe),
+                        "rolled_back_at": round(time.time(), 3),
+                    }
+                    self._reflex_history.append(rb_rec)
+                    if len(self._reflex_history) > 64:
+                        self._reflex_history = self._reflex_history[-64:]
+                rolled_back.append(rb_rec)
+            else:
+                kept_active.append({
+                    "pid": pid,
+                    "exe": rec.get("exe", ""),
+                    "queue_delta": round(q_delta, 3),
+                    "latency_delta_ms": round(lat_delta, 3) if cur_lat is not None else None,
+                })
+
+        with self._lock:
+            ex_pids = sorted(self._exempt_pids)
+            ex_exes = sorted(self._exempt_exes)
+
+        return {
+            "ok": True,
+            "degraded": bool(rolled_back),
+            "rolled_back_count": len(rolled_back),
+            "rolled_back": rolled_back,
+            "kept_active_count": len(kept_active),
+            "kept_active": kept_active,
+            "current_processor_queue": round(cur_q, 3),
+            "current_latency_ms": round(cur_lat, 3) if cur_lat is not None else None,
+            "exempt_pids": ex_pids,
+            "exempt_exes": ex_exes,
+        }
+
+    def clear_reflex_exemptions(self) -> dict[str, Any]:
+        with self._lock:
+            n_p = len(self._exempt_pids)
+            n_e = len(self._exempt_exes)
+            self._exempt_pids.clear()
+            self._exempt_exes.clear()
+        return {"ok": True, "cleared_pids": n_p, "cleared_exes": n_e}
 
     def _manifest_path(self) -> Path:
         return self.flash_root / "manifest.json"
 
     def _load_junction_manifest(self) -> dict[str, Any]:
         mp = self._manifest_path()
-        if mp.is_file():
-            try:
+        try:
+            if mp.is_file():
                 return json.loads(mp.read_text(encoding="utf-8"))
-            except Exception:
-                pass
+        except Exception:
+            pass
         return {"schema": "chimera.hdd_bypass.v1", "junctions": {}}
 
     def _save_junction_manifest(self, data: dict[str, Any]) -> None:
@@ -1023,13 +1680,17 @@ class KernelExorcistEngine:
                     _walk(p_ent, depth + 1)
 
         _walk(root, 0)
+        flash_free_gb = 0.0
+        try:
+            if self.flash_root.exists() or Path(self.flash_root.anchor or "/").exists():
+                flash_free_gb = round(shutil.disk_usage(self.flash_root.anchor or str(self.flash_root)).free / 1073741824.0, 2)
+        except OSError:
+            flash_free_gb = 0.0
         return {
             "ok": True,
             "root": str(root),
             "flash_root": str(self.flash_root),
-            "flash_free_gb": round(shutil.disk_usage(self.flash_root.anchor or str(self.flash_root)).free / 1073741824.0, 2)
-            if (self.flash_root.exists() or Path(self.flash_root.anchor or "/").exists())
-            else 0.0,
+            "flash_free_gb": flash_free_gb,
             "dirs_scanned": dirs_scanned,
             "truncated": truncated,
             "hotspots_count": len(hotspots),
@@ -1188,19 +1849,33 @@ class KernelExorcistEngine:
         min_ws_mb: float = 35.0,
         max_targets: int = 64,
         dry_run: bool = False,
+        allow_eco_qos: bool = False,
+        ram_pct: float | None = None,
+        ram_trim_threshold_pct: float = _RAM_WS_TRIM_THRESHOLD_PCT,
+        force_trim_ws: bool = False,
     ) -> dict[str, Any]:
-        """Focus-safe EcoQoS + MemoryPriority=VeryLow + lossless EmptyWorkingSet on cold msedgewebview2/comet/browser leaves."""
+        """Law-2 focus-safe MemoryPriority=VeryLow + RAM>=78%-gated working-set sculpting on cold browser leaves."""
         snap = procs if procs is not None else self._api.snapshot_processes()
+        hr = self._api.host_cpu_ram()
+        cur_ram_pct = float(ram_pct if ram_pct is not None else hr.get("ram_pct", 0.0))
+        ws_trim_allowed = bool(force_trim_ws or cur_ram_pct >= float(ram_trim_threshold_pct))
+
         fg = self._api.foreground_info()
         fg_fam = self._expand_family(snap, int(fg.get("pid") or 0))
         parent_pids = {int(p["ppid"]) for p in snap if int(p["ppid"]) > 4}
         self_pid = os.getpid()
 
+        with self._lock:
+            exempt_pids = set(self._exempt_pids)
+            exempt_exes = set(self._exempt_exes)
+
         candidates: list[dict[str, Any]] = []
         for p in snap:
             pid = int(p["pid"])
-            exe = str(p["exe"])
+            exe = str(p["exe"]).lower()
             if pid <= 4 or pid == self_pid or pid in fg_fam or exe in _NEVER_TOUCH_EXES:
+                continue
+            if pid in exempt_pids or exe in exempt_exes:
                 continue
             if exe not in _HYDRA_CRYO_EXES:
                 continue
@@ -1217,14 +1892,20 @@ class KernelExorcistEngine:
         by_exe: Counter[str] = Counter()
         for p in candidates[:max_targets]:
             pid = int(p["pid"])
-            exe = str(p["exe"])
+            exe = str(p["exe"]).lower()
             if not dry_run and self._api.available:
-                self._api.set_eco_qos(pid, True)
                 self._api.set_memory_priority(pid, _MEMORY_PRIORITY_VERY_LOW)
-                ok, rec = self._api.empty_working_set(pid)
-                if ok:
+                self._api.set_io_priority(pid, _IO_PRIORITY_VERY_LOW)
+                if allow_eco_qos:
+                    self._api.set_eco_qos(pid, True)
+                if ws_trim_allowed:
+                    ok, rec = self._api.empty_working_set(pid)
+                    if ok:
+                        trimmed += 1
+                        reclaimed_mb += rec
+                        by_exe[exe] += 1
+                else:
                     trimmed += 1
-                    reclaimed_mb += rec
                     by_exe[exe] += 1
             else:
                 trimmed += 1
@@ -1236,6 +1917,10 @@ class KernelExorcistEngine:
         return {
             "ok": True,
             "dry_run": dry_run,
+            "law2_cooperative": not bool(allow_eco_qos),
+            "ram_pct": round(cur_ram_pct, 2),
+            "ram_trim_threshold_pct": float(ram_trim_threshold_pct),
+            "ws_trim_allowed": ws_trim_allowed,
             "candidates": len(candidates),
             "trimmed": trimmed,
             "reclaimed_mb": round(reclaimed_mb, 2),
@@ -1243,14 +1928,20 @@ class KernelExorcistEngine:
         }
 
     # --- UNIFIED 7-PILLAR SWEEP & STATUS ---
-    def enforce_all(self, *, dry_run: bool = False, trim_hydra: bool = True) -> dict[str, Any]:
-        """Run Pillars 1, 2, 3, 4 (OneDrive Dam), and 6 in one <150ms kernel sweep."""
+    def enforce_all(
+        self,
+        *,
+        dry_run: bool = False,
+        trim_hydra: bool = True,
+        trim_onedrive_ws: bool = False,
+    ) -> dict[str, Any]:
+        """Run Pillars 1, 2, 3, 4 (OneDrive Dam), and 6 in one <150ms Law-2 cooperative kernel sweep."""
         t0 = time.perf_counter()
         snap = self._api.snapshot_processes()
         p1 = self.audit_handles(procs=snap)
         p2 = self.win32_native_snapshot(procs=snap)
         p3 = self.enforce_silicon_apartheid(procs=snap, cpu_pct=p2["host"].get("cpu_pct"), dry_run=dry_run)
-        p4 = self.engage_onedrive_dam(procs=snap, trim_ws=True, dry_run=dry_run)
+        p4 = self.engage_onedrive_dam(procs=snap, trim_ws=trim_onedrive_ws, dry_run=dry_run)
         p6 = self.hydra_cryo_sweep(procs=snap, dry_run=dry_run) if trim_hydra else {"ok": True, "trimmed": 0, "reclaimed_mb": 0.0}
         with self._lock:
             self._stats["enforce_runs"] += 1
@@ -1258,6 +1949,7 @@ class KernelExorcistEngine:
         return {
             "ok": True,
             "dry_run": dry_run,
+            "law2_cooperative": True,
             "node": self._node_name,
             "pillar_1_handles": p1,
             "pillar_2_spawn_vaccine": p2,
@@ -1273,11 +1965,18 @@ class KernelExorcistEngine:
         h_audit = self.audit_handles(procs=snap)
         sp = self.win32_native_snapshot(procs=snap)
         man = self._load_junction_manifest()
+        with self._lock:
+            reflex_active_n = len(self._reflex_active)
+            ex_pids = sorted(self._exempt_pids)
+            ex_exes = sorted(self._exempt_exes)
+            stats_copy = dict(self._stats)
         return {
             "ok": True,
             "engine": "CHIMERA Kernel-Exorcist (7-Pillar OS Rescue & Multi-Agent Governor)",
             "node": self._node_name,
             "host_os": platform.system().lower(),
+            "law2_policy": "cooperative_os_hints_default",
+            "homogeneous_pcore_cpu": self._homogeneous_pcore,
             "host": sp["host"],
             "chimera_self_handles": h_audit["chimera_self"],
             "total_processes": h_audit["total_processes"],
@@ -1290,6 +1989,9 @@ class KernelExorcistEngine:
             "gulag_caged_pids": len(self._gulag_pids),
             "onedrive_dam_active": self._onedrive_dam_active,
             "flash_junctions": len(man.get("junctions") or {}),
+            "reflex_active_count": reflex_active_n,
+            "reflex_exempt_pids": ex_pids,
+            "reflex_exempt_exes": ex_exes,
             "admission_gate": self.admission.status(),
-            "stats": dict(self._stats),
+            "stats": stats_copy,
         }

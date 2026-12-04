@@ -441,6 +441,16 @@ class PlatformSubstrate:
         return inst
 
     @property
+    def host_upgrade_router(self) -> Any:
+        inst = getattr(self, "_host_upgrade_router", None)
+        if inst is None:
+            from .host_upgrade_api import HostUpgradeRouter
+
+            inst = HostUpgradeRouter(self)
+            self._host_upgrade_router = inst
+        return inst
+
+    @property
     def apex_symbiont(self) -> Any:
         inst = getattr(self, "_apex_symbiont", None)
         if inst is None:
@@ -802,6 +812,9 @@ class PlatformSubstrate:
             bus = getattr(self, "_agent_bus", None) or self.__dict__.get("agent_bus")
             if bus is not None:
                 bus.close()
+            hu = getattr(self, "_host_upgrade_router", None)
+            if hu is not None:
+                hu.close()
         self.evidence.flush_traffic()
         self.colab.close()
 
@@ -1993,6 +2006,18 @@ class PlatformSubstrate:
                 since = float((qs.get("since_ts") or ["0"])[0])
                 return 200, cg.export_spore(since_ts=since)
             return 404, {"ok": False, "error": f"unknown_memory_route:{path}"}
+
+        # --- CHIMERA HOST-UPGRADE (Strictly Lazy 0-B Boot RSS Unified Control Plane) GET routes ---
+        if path in ("/v1/host_upgrade", "/v1/host-upgrade") or path.startswith(("/v1/host_upgrade/", "/v1/host-upgrade/")):
+            mm = self.mycelium
+            hdr_ci_hu = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_hu = _is_trusted_operator_host(hdr_ci_hu.get("host") or "", client_ip=client_ip)
+            tok_hu = hdr_ci_hu.get("x-chimera-peer-auth") or hdr_ci_hu.get("authorization")
+            if not is_local_hu and not mm.verify_peer_auth(tok_hu, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            from .host_upgrade_api import handle_host_upgrade_get
+
+            return handle_host_upgrade_get(self, path, qs)
 
         # --- CHIMERA KERNEL-EXORCIST (7-Pillar OS Rescue & Multi-Agent Governor) GET routes ---
         if path == "/v1/exorcist" or path.startswith("/v1/exorcist/"):
@@ -3469,6 +3494,15 @@ class PlatformSubstrate:
             except Exception:
                 pass
             return (200 if res_m.get("ok") else 400), res_m
+
+        # --- CHIMERA HOST-UPGRADE (Strictly Lazy 0-B Boot RSS Unified Control Plane) POST routes ---
+        if path.startswith(("/v1/host_upgrade/", "/v1/host-upgrade/")):
+            is_lb_hu = client_ip in ("127.0.0.1", "::1", "localhost")
+            if not is_lb_hu:
+                return 403, {"ok": False, "error": "loopback_only"}
+            from .host_upgrade_api import handle_host_upgrade_post
+
+            return handle_host_upgrade_post(self, path, body if isinstance(body, dict) else {})
 
         # --- CHIMERA KERNEL-EXORCIST (7-Pillar OS Rescue & Multi-Agent Governor) POST routes ---
         if path.startswith("/v1/exorcist/"):

@@ -1,0 +1,44 @@
+# CHIMERA-TP Language Server Quarantine (.antigravityignore)
+# Keeps language_server.exe from scanning high-churn reports, archives,
+# cold backing stores, build artifacts, and virtual environments while
+# preserving source code, docs/, tests/, scripts/, and tasks/lessons.md.
+
+# High-volume telemetry, forensic reports, and archive blobs under tasks/
+tasks/*.json
+tasks/*.xml
+tasks/*.jsonl
+tasks/*.zip
+tasks/*.pdf
+tasks/*.patch
+tasks/devdrive_setup.log
+tasks/windows_reader_*/
+
+# Cold backing and backup trees
+.chimera_cold_backing/
+backups/
+
+# Tooling, dependency, and build caches
+node_modules/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+dist/
+build/
+*.egg-info/
+native/chimera_core/target/
+ErrorReports/
+
+# Binary/SQLite runtime artifacts
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.bak-authority-*
+*.dll
+*.dll.prev
+*.pdb
+*.so
+*.lib
+*.exp

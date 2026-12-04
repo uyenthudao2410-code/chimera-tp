@@ -580,15 +580,20 @@ class _FallbackAkashicCortex:
         invariants: list[str],
         line_range: str = "",
         author: str = "",
+        runtime_shape: str = "",
     ) -> dict[str, Any]:
         key = (str(repo).replace("\\", "/"), str(rel_path).replace("\\", "/"), str(symbol))
+        inv_list = [str(x)[:120] for x in (invariants or [])][:7]
+        clean_shape = " ".join(str(runtime_shape or "").split())[:220]
+        if clean_shape:
+            inv_list.insert(0, f"runtime_shape:{clean_shape}")
         cap = {
             "repo": key[0],
             "rel_path": key[1],
             "file_sha256": str(file_sha256),
             "symbol": key[2],
             "summary": str(summary)[:360],
-            "invariants": [str(x)[:120] for x in (invariants or [])][:8],
+            "invariants": inv_list[:8],
             "line_range": str(line_range or ""),
             "author": str(author or ""),
             "stale": 0,
@@ -1184,6 +1189,11 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "timeout_s": {"type": "number", "default": 60},
                 "force": {"type": "boolean", "default": False},
                 "auto_traceback_slice": {"type": "boolean", "default": True},
+                "strict_svg_gate": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Fail verification on any svg_geometry_gate violation (collapsed 0-px SVG lines fail by default).",
+                },
                 "conversation_id": {"type": "string"},
             },
             "required": [],
@@ -1240,6 +1250,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                         "turn_transaction",
                         "quota_radar_status",
                         "quota_pacer_check",
+                        "stream_continuation",
                         "trajectory_crystallize",
                         "prompt_hygiene_report",
                         "oauth_sovereignty_audit",
@@ -1384,6 +1395,22 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "since_seq": {"type": "integer"},
                 "ls_address": {"type": "string"},
                 "csrf_token": {"type": "string"},
+                "runtime_shape": {
+                    "type": "string",
+                    "description": "Compact runtime data shape snapshot (<= 220 chars) for put_capsule.",
+                },
+                "output_tokens": {
+                    "type": "integer",
+                    "description": "Total output tokens for stream_continuation 64K-cliff tracking.",
+                },
+                "stream_calls": {
+                    "type": "integer",
+                    "description": "Observed stream calls for stream_continuation tracking.",
+                },
+                "turns": {
+                    "type": "integer",
+                    "description": "Logical turns for stream_continuation tracking.",
+                },
             },
             "required": ["action"],
         },
@@ -3930,6 +3957,46 @@ class StreamableMcpServer:
             except Exception:
                 pass
 
+        # MITOSIS v4.2 CPU-Oracle Micro-Slice & SVG Geometry Gate (0 LLM tokens, < 3 ms)
+        try:
+            from .cpu_oracle import build_micro_slice_diagnostic, inspect_svg_geometry_contract
+
+            if not out.get("ok"):
+                oracle = build_micro_slice_diagnostic(
+                    repo,
+                    stderr=str(out.get("stderr") or ""),
+                    stdout=str(out.get("stdout") or ""),
+                    radius=12,
+                    max_slices=2,
+                    max_total_bytes=2200,
+                )
+                if oracle.get("slice_count", 0) > 0:
+                    out["cpu_oracle_slices"] = oracle["slices"]
+            html_targets = [f for f in changed_files if f.lower().endswith((".html", ".htm", ".svg"))][:4]
+            if html_targets:
+                geom_checks = []
+                for rel in html_targets:
+                    fp = repo / rel
+                    if fp.is_file():
+                        geom_checks.append(inspect_svg_geometry_contract(fp))
+                if geom_checks:
+                    out["svg_geometry_gate"] = geom_checks
+                    strict_svg = bool(args.get("strict_svg_gate", False))
+                    failed_geom = [
+                        g
+                        for g in geom_checks
+                        if g.get("has_collapsed_lines") or (strict_svg and not g.get("ok"))
+                    ]
+                    if failed_geom:
+                        out["ok"] = False
+                        out["svg_geometry_gate_failed"] = True
+                        bad_paths = ", ".join(str(g.get("path") or "svg") for g in failed_geom)
+                        gate_msg = f"svg_geometry_gate failed for: {bad_paths}"
+                        existing_err = str(out.get("stderr") or "").strip()
+                        out["stderr"] = f"{existing_err}\n{gate_msg}".strip() if existing_err else gate_msg
+        except Exception:
+            pass
+
         self.cortex.record_tool_outcome(
             cid,
             nrepo,
@@ -4002,6 +4069,10 @@ class StreamableMcpServer:
             if not sha:
                 target, rel_path = _confine_path(repo, rel_path)
                 sha = _sha256_file(target) if target.is_file() else hashlib.sha256(b"").hexdigest()
+            from .cpu_oracle import compact_runtime_shape
+
+            raw_shape = args.get("runtime_shape")
+            shape_str = compact_runtime_shape(raw_shape) if raw_shape is not None else ""
             return self.cortex.put_symbol_capsule(
                 nrepo,
                 rel_path,
@@ -4011,6 +4082,7 @@ class StreamableMcpServer:
                 list(args.get("invariants") or []),
                 line_range=str(args.get("line_range") or ""),
                 author=str(args.get("agent_id") or "mcp-agent"),
+                runtime_shape=shape_str,
             )
 
         if action == "recall_capsules":
@@ -4481,6 +4553,16 @@ class StreamableMcpServer:
             req_w = int(args.get("requested_workers") or 1)
             act_w = int(args["active_workers"]) if args.get("active_workers") is not None else None
             return qs.pacer_check(cid=cid_q, repo=repo_q, requested_workers=req_w, active_workers=act_w)
+
+        if action == "stream_continuation":
+            qs = self._get_quota_shield()
+            rec = qs.record_stream_continuation(
+                output_tokens=int(args.get("output_tokens") or args.get("outputTokens") or 0),
+                stream_calls=int(args.get("stream_calls") or args.get("streamCalls") or 1),
+                turns=int(args.get("turns") or 1),
+            )
+            rec["pure_gemini_economics"] = qs.status().get("pure_gemini_economics")
+            return rec
 
         if action == "trajectory_crystallize":
             qs = self._get_quota_shield()
@@ -5376,6 +5458,10 @@ class StreamableMcpServer:
                     cap_sha = _sha256_file(abs_cap)
                 except Exception:
                     cap_sha = ""
+            from .cpu_oracle import compact_runtime_shape
+
+            cap_raw_shape = capsule_spec.get("runtime_shape")
+            cap_shape_str = compact_runtime_shape(cap_raw_shape) if cap_raw_shape is not None else ""
             capsule_res = self.cortex.put_symbol_capsule(
                 nrepo,
                 cap_rel or "__turn_tx__",
@@ -5384,6 +5470,7 @@ class StreamableMcpServer:
                 str(capsule_spec.get("summary") or f"Patched {', '.join(written_files[:4])}")[:1200],
                 list(capsule_spec.get("invariants") or []),
                 line_range=str(capsule_spec.get("line_range") or ""),
+                runtime_shape=cap_shape_str,
             )
 
         qs = self._get_quota_shield()

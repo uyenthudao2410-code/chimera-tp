@@ -807,6 +807,319 @@ class TestReleaseRolloutHardening(unittest.TestCase):
             )
             self.assertIn("systemd_missing_compact_index_cache", payload["findings"])
 
+    def test_watcher_windows_soak_schtask_script_quoting_pt0s_and_parse(self) -> None:
+        watcher = _load_watcher_module()
+
+        ps = watcher._build_windows_soak_schtask_script(
+            r"C:\Program Files\Python312\pythonw.exe",
+            r"E:\DEV\chimera-tp\scripts\monitor_daemon_budget.py",
+            out_path=r"E:\DEV\O'Brien\tasks\live_daemon_soak_tala_full_20261203.json",
+            rollout_path=r"E:\DEV\O'Brien\tasks\workstation_rollout_tala_full_20261203.json",
+            release="tala_full_20261203",
+            windows_pid=17964,
+            linux_pid=2176099,
+            interval=120,
+            task_name="Chimera'Soak24h",
+            work_dir=r"E:\DEV\O'Brien\chimera-tp",
+            reattach=True,
+        )
+
+        self.assertIn("$taskName = 'Chimera''Soak24h';", ps)
+        self.assertIn("$settings.ExecutionTimeLimit = 'PT0S';", ps)
+        self.assertIn("$settings.RestartCount = 0;", ps)
+        self.assertIn("-LogonType Interactive -RunLevel Limited", ps)
+        self.assertIn("-MultipleInstances IgnoreNew", ps)
+        self.assertIn("Register-ScheduledTask -TaskName $taskName", ps)
+        self.assertIn("Start-ScheduledTask -TaskName $taskName", ps)
+        self.assertIn("--release tala_full_20261203", ps)
+        self.assertIn("--windows-pid 17964", ps)
+        self.assertIn("--linux-pid 2176099", ps)
+        self.assertIn("--interval 120", ps)
+        self.assertIn("--reattach", ps)
+        self.assertIn("O''Brien", ps)
+
+        with self.assertRaises(ValueError):
+            watcher._build_windows_soak_schtask_script(
+                "pythonw.exe", "monitor.py", out_path="a.json", rollout_path="r.json",
+                release="tala", windows_pid=0, linux_pid=10,
+            )
+        with self.assertRaises(ValueError):
+            watcher._build_windows_soak_schtask_script(
+                "pythonw.exe", "monitor.py", out_path="a.json", rollout_path="r.json",
+                release="tala", windows_pid=10, linux_pid=20, interval=5,
+            )
+        with self.assertRaises(ValueError):
+            watcher._build_windows_soak_schtask_script(
+                "pythonw.exe", "monitor.py", out_path="a.json\nRemove-Item C:\\", rollout_path="r.json",
+                release="tala", windows_pid=10, linux_pid=20,
+            )
+
+        if os.name == "nt":
+            parse_cmd = (
+                "$errs = $null; "
+                "$script = [Console]::In.ReadToEnd(); "
+                "[void][System.Management.Automation.Language.Parser]::ParseInput($script, [ref]$null, [ref]$errs); "
+                "if ($errs.Count -gt 0) { $errs | ForEach-Object { $_.Message }; exit 1 }"
+            )
+            proc = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", parse_cmd],
+                input=ps,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                creationflags=0x08000000,
+            )
+            self.assertEqual(proc.returncode, 0, f"PowerShell parse error: {proc.stdout}\n{proc.stderr}")
+
+    def test_watcher_build_rollout_receipt_passes_soak_verifier_and_rejects_drift(self) -> None:
+        from datetime import datetime, timezone
+        from types import SimpleNamespace
+
+        watcher = _load_watcher_module()
+        budget_mod = watcher._load_sibling_script("monitor_daemon_budget")
+        checker_mod = watcher._load_sibling_script("check_daemon_soak")
+
+        epoch = "tala_full_20261203"
+        win_root = self.tmp_path / "releases" / epoch
+        pkg_dir = win_root / "chimera_tp"
+        pkg_dir.mkdir(parents=True)
+        (pkg_dir / "__init__.py").write_text('__version__ = "18.0.0"\n', encoding="utf-8")
+        dll_bytes = b"MZ-FAKE-CHIMERA-CORE-DLL"
+        (pkg_dir / "_chimera_core.dll").write_bytes(dll_bytes)
+        linux_so_sha = hashlib.sha256(b"ELF-FAKE-CHIMERA-CORE-SO").hexdigest()
+
+        expected_files = {
+            "chimera_tp/__init__.py": hashlib.sha256((pkg_dir / "__init__.py").read_bytes()).hexdigest(),
+        }
+        now_iso = datetime.now(timezone.utc).isoformat()
+        live = {
+            "win-desktop": {
+                "pid": 17964,
+                "started_at": now_iso,
+                "version": "18.0.0",
+                "rss_bytes": 32 * 1024 ** 2,
+                "peak_bytes": 44 * 1024 ** 2,
+                "verified": 3,
+            },
+            "svhome": {
+                "pid": 2176099,
+                "started_at": now_iso,
+                "version": "18.0.0",
+                "rss_bytes": 54 * 1024 ** 2,
+                "peak_bytes": 58 * 1024 ** 2,
+                "verified": 1,
+            },
+        }
+        linux_probe = {
+            "node": "svhome",
+            "pid": 2176099,
+            "root": f"/home/svhome/.local/share/chimera/releases/{epoch}",
+            "files": dict(expected_files),
+            "mapped_native_sha256": linux_so_sha,
+        }
+        fake_parity = SimpleNamespace(
+            windows_runtime_root=lambda pid: win_root,
+            inventory=lambda root: dict(expected_files),
+            read_peer=lambda peer: dict(linux_probe),
+        )
+        fake_budget = SimpleNamespace(readings=lambda: (live, "phantom"))
+
+        tasks_dir = self.tmp_path / "tasks"
+        rollout_path = tasks_dir / f"workstation_rollout_{epoch}.json"
+        receipt = watcher.build_workstation_rollout_receipt(
+            epoch,
+            out_path=rollout_path,
+            rollback_epoch="axiom_zero_full_20261203",
+            parity_mod=fake_parity,
+            budget_mod=fake_budget,
+        )
+        self.assertEqual(receipt["schema"], "chimera.workstation-rollout/1")
+        self.assertEqual(receipt["release"], epoch)
+        self.assertEqual(receipt["verified_python_files"], 1)
+        self.assertEqual(receipt["native_sha256"]["win-desktop"], hashlib.sha256(dll_bytes).hexdigest())
+        self.assertEqual(receipt["native_sha256"]["svhome"], linux_so_sha)
+        self.assertTrue(rollout_path.is_file())
+
+        # Must pass monitor_daemon_budget.verify_release_sources directly!
+        with patch.object(budget_mod, "parity", fake_parity):
+            budget_mod.verify_release_sources(receipt, live)
+
+        # Must pass check_daemon_soak.check with a 1-sample live journal!
+        soak_path = tasks_dir / f"live_daemon_soak_{epoch}.json"
+        journal_path = soak_path.with_suffix(".jsonl")
+        sample_utc = datetime.now(timezone.utc).isoformat()
+        journal_path.write_text(
+            json.dumps({"utc": sample_utc, "nodes": live, "peer_transport": "phantom", "release_sources_verified": True}) + "\n",
+            encoding="utf-8",
+        )
+        soak_report = {
+            "schema": "chimera.live-daemon-soak/1",
+            "release": epoch,
+            "expected_pids": {"win-desktop": 17964, "svhome": 2176099},
+            "monitor_pid": os.getpid(),
+            "started_utc": sample_utc,
+            "updated_utc": sample_utc,
+            "required_seconds": 86400,
+            "interval_seconds": 120,
+            "exclusive_limit_bytes": 80 * 1024 ** 2,
+            "samples": 1,
+            "missed": 0,
+            "observed_seconds": 0,
+            "maximum_bytes": {"win-desktop": 44 * 1024 ** 2, "svhome": 58 * 1024 ** 2},
+            "state": "running",
+            "journal": journal_path.name,
+            "rollout_receipt": rollout_path.name,
+            "rollout_sha256": hashlib.sha256(rollout_path.read_bytes()).hexdigest(),
+            "source_check_interval_seconds": 3600,
+            "source_checks": 1,
+            "new_window_after_restart": False,
+        }
+        soak_path.write_text(json.dumps(soak_report, indent=2) + "\n", encoding="utf-8")
+        checked = checker_mod.check(soak_path, None)
+        self.assertEqual(checked["state"], "running")
+        self.assertEqual(checked["samples"], 1)
+        self.assertEqual(checked["source_checks"], 1)
+
+        # Drift rejection: 1 changed hash on svhome must abort receipt generation!
+        drifted_parity = SimpleNamespace(
+            windows_runtime_root=lambda pid: win_root,
+            inventory=lambda root: dict(expected_files),
+            read_peer=lambda peer: {**linux_probe, "files": {"chimera_tp/__init__.py": "0" * 64}},
+        )
+        with self.assertRaisesRegex(ValueError, "Node source parity mismatch"):
+            watcher.build_workstation_rollout_receipt(
+                epoch, parity_mod=drifted_parity, budget_mod=fake_budget,
+            )
+
+    def test_watcher_auto_soak_opt_in_rollback_guard_and_collision_safety(self) -> None:
+        from datetime import datetime, timezone
+        from types import SimpleNamespace
+
+        watcher = _load_watcher_module()
+        epoch = "tala_soak_test"
+        rel_root = self.tmp_path / "releases"
+        rel_dir = rel_root / epoch
+        pkg_dir = rel_dir / "chimera_tp"
+        pkg_dir.mkdir(parents=True)
+        (pkg_dir / "__init__.py").write_text('__version__ = "18.0.0"\n', encoding="utf-8")
+        (pkg_dir / "_chimera_core.dll").write_bytes(b"MZ-TEST")
+        (rel_root / "DESIRED_RELEASE.json").write_text(
+            json.dumps({"epoch": epoch, "rollback_epoch": "prev_epoch"}),
+            encoding="utf-8",
+        )
+
+        # 1) Default converge (auto_soak=False) must NEVER call launch_soak_monitor
+        state_ok: dict[str, Any] = {
+            "well_known": {
+                "ok": True,
+                "pid": os.getpid(),
+                "runtime_source_dir": str(rel_dir),
+                "zero_weight": {"daemon_ram_mb": 34.0},
+            },
+            "mcp_tools_count": 6,
+        }
+        with (
+            patch.object(watcher, "launch_soak_monitor") as mock_launch,
+            _MockDaemonServer(state_ok) as srv,
+        ):
+            res = watcher.converge(rel_root, anchor_url=srv.url)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["action"], "already_converged")
+        self.assertNotIn("soak", res)
+        mock_launch.assert_not_called()
+
+        # 2) auto_soak=True on healthy converge triggers launch_soak_monitor
+        with (
+            patch.object(watcher, "launch_soak_monitor", return_value={"ok": True, "action": "soak_started"}) as mock_launch,
+            _MockDaemonServer(state_ok) as srv,
+        ):
+            res2 = watcher.converge(rel_root, anchor_url=srv.url, auto_soak=True, soak_dir=self.tmp_path / "tasks")
+        self.assertTrue(res2["ok"])
+        self.assertEqual(res2["soak"]["action"], "soak_started")
+        mock_launch.assert_called_once()
+
+        # 3) auto_soak=True on unhealthy converge (failed gate) must NOT trigger launch_soak_monitor
+        state_bad: dict[str, Any] = {
+            "well_known": {
+                "ok": True,
+                "pid": os.getpid(),
+                "runtime_source_dir": str(rel_root / "old_epoch"),
+                "zero_weight": {"daemon_ram_mb": 95.0},
+            },
+            "mcp_tools_count": 6,
+        }
+        with (
+            patch.object(watcher, "_is_windows", return_value=True),
+            patch.object(watcher, "_apply_windows_schtask", return_value={"ok": True, "superseded_dropins": []}),
+            patch.object(watcher, "_probe_health", return_value=(False, {"rss_mib": 95.0})),
+            patch.object(watcher, "launch_soak_monitor") as mock_launch_bad,
+        ):
+            res_bad = watcher.converge(rel_root, anchor_url="http://127.0.0.1:9780", auto_soak=True)
+        self.assertFalse(res_bad["ok"])
+        self.assertNotIn("soak", res_bad)
+        mock_launch_bad.assert_not_called()
+
+        # 4) launch_soak_monitor idempotency + non-colliding suffix for stale/finished reports
+        tasks_dir = self.tmp_path / "soak_tasks"
+        tasks_dir.mkdir()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        expected_files = {"chimera_tp/__init__.py": hashlib.sha256((pkg_dir / "__init__.py").read_bytes()).hexdigest()}
+        live = {
+            "win-desktop": {"pid": 1111, "started_at": now_iso, "version": "18.0.0", "rss_bytes": 1000, "peak_bytes": 2000, "verified": 1},
+            "svhome": {"pid": 2222, "started_at": now_iso, "version": "18.0.0", "rss_bytes": 1000, "peak_bytes": 2000, "verified": 1},
+        }
+        fake_parity = SimpleNamespace(
+            windows_runtime_root=lambda pid: rel_dir,
+            inventory=lambda root: dict(expected_files),
+            read_peer=lambda peer: {"node": "svhome", "pid": 2222, "root": f"/home/svhome/releases/{epoch}", "files": dict(expected_files), "mapped_native_sha256": "a" * 64},
+        )
+        fake_budget = SimpleNamespace(readings=lambda: (live, "phantom"))
+
+        # Fresh running soak -> returns soak_already_running without spawning PowerShell
+        base_out = tasks_dir / f"live_daemon_soak_{epoch}.json"
+        base_out.write_text(
+            json.dumps({
+                "schema": "chimera.live-daemon-soak/1",
+                "release": epoch,
+                "state": "running",
+                "expected_pids": {"win-desktop": 1111, "svhome": 2222},
+                "updated_utc": now_iso,
+                "rollout_receipt": f"workstation_rollout_{epoch}.json",
+            }),
+            encoding="utf-8",
+        )
+        with patch.object(watcher, "_is_windows", return_value=True), patch.object(watcher.subprocess, "run") as mock_ps:
+            already = watcher.launch_soak_monitor(
+                epoch, tasks_dir=tasks_dir, parity_mod=fake_parity, budget_mod=fake_budget,
+            )
+        self.assertEqual(already["action"], "soak_already_running")
+        mock_ps.assert_not_called()
+
+        # Finished/failed existing soak -> uses UTC-suffixed filename so monitor_daemon_budget never hits FileExistsError
+        base_out.write_text(
+            json.dumps({
+                "schema": "chimera.live-daemon-soak/1",
+                "release": epoch,
+                "state": "failed",
+                "expected_pids": {"win-desktop": 1111, "svhome": 2222},
+                "updated_utc": now_iso,
+            }),
+            encoding="utf-8",
+        )
+        with (
+            patch.object(watcher, "_is_windows", return_value=True),
+            patch.object(watcher, "_read_git_metadata", return_value=None),
+            patch.object(watcher.subprocess, "run") as mock_ps,
+        ):
+            started = watcher.launch_soak_monitor(
+                epoch, tasks_dir=tasks_dir, parity_mod=fake_parity, budget_mod=fake_budget,
+            )
+        self.assertEqual(started["action"], "soak_started")
+        self.assertNotEqual(Path(started["out_path"]), base_out)
+        self.assertTrue(Path(started["rollout_path"]).is_file())
+        mock_ps.assert_called_once()
+        self.assertEqual(mock_ps.call_args.args[0][0], "powershell")
+
 
 if __name__ == "__main__":
     unittest.main()
