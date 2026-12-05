@@ -434,8 +434,16 @@ _JS_LEX_RE = re.compile(r"//[^\n]*|/\*|\"|'|`")
 _JS_STRUCT_RE = re.compile(r"\{|\}|;|\(|\)|\[|\]")
 
 
-def _build_newline_offsets(text: str) -> list[int]:
+def _build_newline_offsets_python(text: str) -> list[int]:
     return [m.start() for m in re.finditer("\n", text)]
+
+
+def _build_newline_offsets(text: str) -> list[int]:
+    try:
+        from .native_xray import newline_offsets_fast
+        return newline_offsets_fast(text)
+    except Exception:
+        return _build_newline_offsets_python(text)
 
 
 def _line_at(nl_offsets: list[int] | array, pos: int) -> int:
@@ -663,6 +671,15 @@ def _scan_interpolated_string(
 
 def _mask_csharp(content: str) -> str:
     """Replace C# comments, strings, char literals, and preprocessor lines with spaces (preserving newlines)."""
+    try:
+        from .native_xray import mask_csharp_fast
+        return mask_csharp_fast(content, _mask_csharp_python)
+    except Exception:
+        return _mask_csharp_python(content)
+
+
+def _mask_csharp_python(content: str) -> str:
+    """Pure-Python fallback for `_mask_csharp`."""
     n = len(content)
     out: list[str] = []
     pos = 0
@@ -1471,6 +1488,14 @@ def _outline_python_content(content: str) -> tuple[list[dict[str, Any]], int, st
 
 
 def _mask_js_ts(content: str) -> str:
+    try:
+        from .native_xray import mask_js_ts_fast
+        return mask_js_ts_fast(content, _mask_js_ts_python)
+    except Exception:
+        return _mask_js_ts_python(content)
+
+
+def _mask_js_ts_python(content: str) -> str:
     n = len(content)
     out: list[str] = []
     pos = 0

@@ -217,25 +217,42 @@ def _extract_raw_file_paths(text: str) -> list[str]:
 
 
 def _compact_high_surprise(text: str, *, max_chars: int = 1200) -> str:
-    """Extract high-surprise lines (errors/verdicts/head/tail) without discarding raw storage."""
+    """Extract high-surprise lines (errors/tracebacks/verdicts/head/tail) without discarding raw storage."""
     if len(text) <= max_chars:
         return text
+    try:
+        from ..omega_spine.hook_router import compact_signal_preserving_output
+
+        res = compact_signal_preserving_output(text, max_chars=max_chars)
+        if res.get("text"):
+            return str(res["text"])
+    except Exception:
+        pass
     lines = text.splitlines()
     picked: list[tuple[int, str]] = []
     seen_idx: set[int] = set()
-    for idx in range(min(4, len(lines))):
+    for idx in range(min(3, len(lines))):
         picked.append((idx + 1, lines[idx]))
         seen_idx.add(idx)
+    # Prioritize real errors/tracebacks over benign "ok"/"pass" lines so tracebacks are never truncated!
+    hard_err_re = re.compile(r"(?i)(traceback|assertionerror|syntaxerror|typeerror|valueerror|attributeerror|exception|failed|error:|fail:|cs\d{4}|error\[e\d+\]|edquot|winerror)")
     for idx, ln in enumerate(lines):
-        if idx not in seen_idx and _CRITICAL_LINE_RE.search(ln):
+        if idx not in seen_idx and hard_err_re.search(ln):
             picked.append((idx + 1, ln))
             seen_idx.add(idx)
-            if len(picked) >= 18:
+            if len(picked) >= 24:
                 break
-    for idx in range(max(0, len(lines) - 5), len(lines)):
+    for idx in range(max(0, len(lines) - 6), len(lines)):
         if idx not in seen_idx:
             picked.append((idx + 1, lines[idx]))
             seen_idx.add(idx)
+    if len(picked) < 18:
+        for idx, ln in enumerate(lines):
+            if idx not in seen_idx and _CRITICAL_LINE_RE.search(ln):
+                picked.append((idx + 1, ln))
+                seen_idx.add(idx)
+                if len(picked) >= 18:
+                    break
     picked.sort(key=lambda x: x[0])
     out_lines = [f"L{ln}: {txt[:200]}" for ln, txt in picked]
     joined = "\n".join(out_lines)

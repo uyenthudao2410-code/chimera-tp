@@ -100,7 +100,7 @@ def _build_hooks_json(hook_bin: Path) -> dict[str, Any]:
             ],
             "PreToolUse": [
                 {
-                    "matcher": "edit_file|write_file|run_command",
+                    "matcher": "edit_file|write_file|run_command|read_file|view_file",
                     "hooks": [
                         {
                             "type": "command",

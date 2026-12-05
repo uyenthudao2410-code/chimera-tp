@@ -40,6 +40,50 @@ from pathlib import Path
 from typing import Any, Callable
 
 
+_PURE_GEMINI_WEIGHT_DEFAULTS: dict[str, float] = {
+    "uncached": 1.0,
+    "cached": 0.1,
+    "output": 1.0,
+    "continuation_cliff_tokens": 65536.0,
+    "ultra_short_to_weekly_ratio": 4.0,
+    "ultra_prehold_settle_s": 135.0,
+}
+
+
+def load_pure_gemini_weights() -> dict[str, float]:
+    """Load pure-Gemini token billing weights (uncached, cached, output).
+
+    Default calibration matches Gemini billed-token telemetry:
+      billed = uncached * 1.0 + cached * 0.1 + output * 1.0
+    Overridable via `CHIMERA_GEMINI_WEIGHTS`, e.g.:
+      - "1.0,0.1,1.0" (positional: uncached,cached,output)
+      - "uncached=1.0,cached=0.05,output=5.0" (key=value pairs)
+    """
+    weights = dict(_PURE_GEMINI_WEIGHT_DEFAULTS)
+    raw = str(os.environ.get("CHIMERA_GEMINI_WEIGHTS") or "").strip()
+    if not raw:
+        return weights
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    try:
+        if parts and all("=" in p for p in parts):
+            for part in parts:
+                k, v = part.split("=", 1)
+                kk = k.strip().lower()
+                if kk in ("uncached", "cached", "output"):
+                    val = float(v.strip())
+                    if val >= 0.0:
+                        weights[kk] = val
+        elif len(parts) == 3:
+            u, c, o = (float(parts[0]), float(parts[1]), float(parts[2]))
+            if u >= 0.0 and c >= 0.0 and o >= 0.0:
+                weights["uncached"] = u
+                weights["cached"] = c
+                weights["output"] = o
+    except (ValueError, TypeError):
+        return dict(_PURE_GEMINI_WEIGHT_DEFAULTS)
+    return weights
+
+
 WINDOW_5H_SECONDS = 18_000.0
 RECENT_RATE_WINDOW_SECONDS = 900.0  # 15-minute burn-rate estimator
 ACTIVE_SESSION_WINDOW_SECONDS = 300.0  # 5-minute concurrent session window
@@ -757,14 +801,29 @@ class QuotaShieldEngine:
             "stream_64k_continuations": 0,
             "stream_64k_reingest_tokens_est": 0,
         }
-        self._pure_gemini_weights: dict[str, float] = {
-            "uncached": 1.0,
-            "cached": 0.05,
-            "output": 5.0,
-            "continuation_cliff_tokens": 65536.0,
-            "ultra_short_to_weekly_ratio": 4.0,
-            "ultra_prehold_settle_s": 135.0,
-        }
+        self._pure_gemini_weights: dict[str, float] = load_pure_gemini_weights()
+
+    def get_pure_gemini_weights(self) -> dict[str, float]:
+        """Return active pure-Gemini billing weights, honoring dynamic `CHIMERA_GEMINI_WEIGHTS`."""
+        if str(os.environ.get("CHIMERA_GEMINI_WEIGHTS") or "").strip():
+            return load_pure_gemini_weights()
+        return dict(self._pure_gemini_weights)
+
+    def estimate_billed_tokens(
+        self,
+        *,
+        uncached_tokens: float = 0.0,
+        cached_tokens: float = 0.0,
+        output_tokens: float = 0.0,
+    ) -> int:
+        """Compute estimated billed tokens under active pure-Gemini weights."""
+        w = self.get_pure_gemini_weights()
+        est = (
+            max(0.0, float(uncached_tokens or 0.0)) * float(w.get("uncached", 1.0))
+            + max(0.0, float(cached_tokens or 0.0)) * float(w.get("cached", 0.1))
+            + max(0.0, float(output_tokens or 0.0)) * float(w.get("output", 1.0))
+        )
+        return max(0, int(round(est)))
 
     def record_stream_continuation(
         self,
@@ -2645,7 +2704,7 @@ class QuotaShieldEngine:
                 "top_sessions": sessions_summary,
                 "session": session_detail,
                 "pure_gemini_economics": {
-                    **self._pure_gemini_weights,
+                    **self.get_pure_gemini_weights(),
                     "stream_64k_continuations": int(self._stats.get("stream_64k_continuations", 0)),
                     "stream_64k_reingest_tokens_est": int(self._stats.get("stream_64k_reingest_tokens_est", 0)),
                     "default_ultra_model": "gemini-4-neon-xhigh",

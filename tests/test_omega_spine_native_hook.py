@@ -324,7 +324,7 @@ def test_plugin_bundle_schemas() -> None:
 
     # Grouped events with matcher
     expected_matchers = {
-        "PreToolUse": "edit_file|write_file|run_command",
+        "PreToolUse": "edit_file|write_file|run_command|read_file|view_file",
         "PostToolUse": "edit_file|write_file|run_command|read_file|view_file",
     }
     for grp_ev, arg_ev in (("PreToolUse", "pre_tool_use"), ("PostToolUse", "post_tool_use")):

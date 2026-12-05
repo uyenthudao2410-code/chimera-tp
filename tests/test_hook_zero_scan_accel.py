@@ -144,6 +144,9 @@ class TestHookZeroScanAccel(unittest.TestCase):
             self.assertIsNone(_parse_readonly_search_cmd(unsafe_cmd, str(self.repo)))
 
     def test_03_post_read_big_file_injects_symbol_map_once_and_pins_coords_next_turn(self) -> None:
+        import os
+        from unittest import mock
+
         cid = "conv-ss-3"
         # Turn 1 start
         self.rt.hooks.handle_event(
@@ -158,60 +161,85 @@ class TestHookZeroScanAccel(unittest.TestCase):
         )
         self.assertTrue(set(pre1.keys()) <= ANTIGRAVITY_PROTOJSON_FIELDS["pre_invocation"])
 
-        # Agent reads big JS file (truncated at 800L)
-        post = self.rt.hooks.handle_event(
+        # Wave 3B default strict hygiene: BIG-FILE SYMBOL MAP delivers via PostToolUse tail, PreInvocation stays silent!
+        post_tail = self.rt.hooks.handle_event(
             "post_tool_use",
             {
                 "conversationId": cid,
                 "cwd": str(self.repo),
                 "toolCall": {"name": "read_file", "arguments": {"Path": str(self.big_a), "StartLine": 1, "EndLine": 800}},
             },
-            strict_wire=True,
+            strict_wire=False,
         )
-        self.assertEqual(post, {})
+        tail_msg = str(post_tail.get("additionalContext") or "")
+        self.assertIn("[CHIMERA BIG-FILE SYMBOL MAP", tail_msg)
+        self.assertIn("GeminiSideQueryDedupeCache@L", tail_msg)
+        self.assertIn("prismSideQueryDedupe@L", tail_msg)
 
-        # Immediately following PreInvocation receives ONE-SHOT Big-File Symbol Map
+        # Immediately following PreInvocation stays 100% silent (0 volatile prose!)
         pre2 = self.rt.hooks.handle_event(
             "pre_invocation",
             {"conversationId": cid, "cwd": str(self.repo), "lastUserInput": "Phan tich 4 loi quota"},
             strict_wire=True,
         )
-        steps2 = pre2.get("injectSteps") or []
-        self.assertEqual(len(steps2), 1)
-        msg2 = steps2[0]["systemMessage"]["systemMessage"]
-        self.assertIn("[CHIMERA BIG-FILE SYMBOL MAP", msg2)
-        self.assertIn("GeminiSideQueryDedupeCache@L", msg2)
-        self.assertIn("prismSideQueryDedupe@L", msg2)
+        self.assertEqual(pre2, {"injectSteps": []})
 
-        # Next PreInvocation in the SAME turn must inject 0 LLM tokens (zero KV-cache drift!)
-        pre3 = self.rt.hooks.handle_event(
-            "pre_invocation",
-            {"conversationId": cid, "cwd": str(self.repo), "lastUserInput": "Phan tich 4 loi quota"},
-            strict_wire=True,
-        )
-        for st in pre3.get("injectSteps") or []:
-            self.assertEqual(st.get("systemMessage", {}).get("systemMessage", ""), "")
-
-        # Turn 2: User sends approval ("Dong y trien khai") -> Pinned Coords injected ONCE!
+        # Turn 2: User sends approval -> PreInvocation stays silent and queues PINNED COORDS for next PostToolUse tail!
         pre_turn2 = self.rt.hooks.handle_event(
             "pre_invocation",
             {"conversationId": cid, "cwd": str(self.repo), "lastUserInput": "Dong y cho trien khai toan dien"},
             strict_wire=True,
         )
-        steps_t2 = pre_turn2.get("injectSteps") or []
-        self.assertEqual(len(steps_t2), 1)
-        msg_t2 = steps_t2[0]["systemMessage"]["systemMessage"]
-        self.assertIn("[CHIMERA PINNED COORDS", msg_t2)
-        self.assertIn("gemini-prism.js", msg_t2)
-
-        # Subsequent step in Turn 2 stays silent
-        pre_turn2_step2 = self.rt.hooks.handle_event(
-            "pre_invocation",
-            {"conversationId": cid, "cwd": str(self.repo), "lastUserInput": "Dong y cho trien khai toan dien"},
-            strict_wire=True,
+        self.assertEqual(pre_turn2, {"injectSteps": []})
+        post_turn2 = self.rt.hooks.handle_event(
+            "post_tool_use",
+            {
+                "conversationId": cid,
+                "cwd": str(self.repo),
+                "toolCall": {"name": "run_command", "arguments": {"CommandLine": "git status"}},
+                "output": "clean",
+            },
+            strict_wire=False,
         )
-        for st in pre_turn2_step2.get("injectSteps") or []:
-            self.assertEqual(st.get("systemMessage", {}).get("systemMessage", ""), "")
+        self.assertIn("[CHIMERA PINNED COORDS", str(post_turn2.get("additionalContext") or ""))
+        self.assertIn("gemini-prism.js", str(post_turn2.get("additionalContext") or ""))
+
+        # Kill-switch CHIMERA_STRICT_PREINVOCATION_HYGIENE=0 restores legacy PreInvocation injection cleanly!
+        cid_leg = "conv-ss-3-legacy"
+        with mock.patch.dict(os.environ, {"CHIMERA_STRICT_PREINVOCATION_HYGIENE": "0"}):
+            self.rt.hooks.handle_event("session_start", {"conversationId": cid_leg, "cwd": str(self.repo)}, strict_wire=True)
+            self.rt.hooks.handle_event(
+                "pre_invocation",
+                {"conversationId": cid_leg, "cwd": str(self.repo), "lastUserInput": "Phan tich 4 loi quota"},
+                strict_wire=True,
+            )
+            post_leg = self.rt.hooks.handle_event(
+                "post_tool_use",
+                {
+                    "conversationId": cid_leg,
+                    "cwd": str(self.repo),
+                    "toolCall": {"name": "read_file", "arguments": {"Path": str(self.big_a), "StartLine": 1, "EndLine": 800}},
+                },
+                strict_wire=True,
+            )
+            self.assertEqual(post_leg, {})
+            pre_leg2 = self.rt.hooks.handle_event(
+                "pre_invocation",
+                {"conversationId": cid_leg, "cwd": str(self.repo), "lastUserInput": "Phan tich 4 loi quota"},
+                strict_wire=True,
+            )
+            steps_l2 = pre_leg2.get("injectSteps") or []
+            self.assertEqual(len(steps_l2), 1)
+            msg_l2 = steps_l2[0]["systemMessage"]["systemMessage"]
+            self.assertIn("[CHIMERA BIG-FILE SYMBOL MAP", msg_l2)
+            pre_leg_t2 = self.rt.hooks.handle_event(
+                "pre_invocation",
+                {"conversationId": cid_leg, "cwd": str(self.repo), "lastUserInput": "Dong y cho trien khai toan dien"},
+                strict_wire=True,
+            )
+            steps_lt2 = pre_leg_t2.get("injectSteps") or []
+            self.assertEqual(len(steps_lt2), 1)
+            self.assertIn("[CHIMERA PINNED COORDS", steps_lt2[0]["systemMessage"]["systemMessage"])
 
     def test_04_installer_dedupes_plugin_mcp_and_writes_inline_signatures(self) -> None:
         fake_home = self.root / "fake_home"

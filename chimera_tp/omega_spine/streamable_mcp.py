@@ -480,7 +480,7 @@ def _call_outline_file(path: Path) -> dict[str, Any]:
         return _fallback_outline_file(path)
 
 
-def _fallback_surgical_bundle(repo: Path, symbol: str, max_bytes: int = 8192) -> dict[str, Any]:
+def _fallback_surgical_bundle(repo: Path, symbol: str, max_bytes: int = 7600) -> dict[str, Any]:
     t0 = time.perf_counter()
     sym_re = re.compile(rf"\b{re.escape(symbol)}\b")
     defs: list[dict[str, Any]] = []
@@ -530,7 +530,7 @@ def _fallback_surgical_bundle(repo: Path, symbol: str, max_bytes: int = 8192) ->
     return packet
 
 
-def _call_surgical_bundle(repo: Path, symbol: str, *, hops: int = 2, max_bytes: int = 8192) -> dict[str, Any]:
+def _call_surgical_bundle(repo: Path, symbol: str, *, hops: int = 2, max_bytes: int = 7600) -> dict[str, Any]:
     try:
         from .csharp_xray import surgical_bundle
         return surgical_bundle(repo, symbol, hops=hops, max_bytes=max_bytes)
@@ -1111,6 +1111,8 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                     "items": {"type": "object"},
                 },
                 "conversation_id": {"type": "string"},
+                "max_bytes": {"type": "integer", "description": "Optional anti-spill response byte ceiling (default 7600)."},
+                "max_response_bytes": {"type": "integer", "description": "Alias for max_bytes anti-spill ceiling."},
                 "bypass_cache": {"type": "boolean", "default": False},
                 "include_psychic_trailer": {"type": "boolean", "default": False},
             },
@@ -1129,7 +1131,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "repo": {"type": "string", "description": "Repository root path."},
                 "symbol": {"type": "string", "description": "Class, method, struct, or function name."},
                 "hops": {"type": "integer", "default": 2},
-                "max_bytes": {"type": "integer", "default": 8192},
+                "max_bytes": {"type": "integer", "default": 7600},
                 "conversation_id": {"type": "string"},
             },
             "required": ["symbol"],
@@ -1148,13 +1150,13 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "edits": {
                     "type": "array",
                     "description": (
-                        "Edits: [{path, content} | {path, old, new, replace_all?} | {path, delete: true} | "
-                        "Program-as-Patch: {path, regex_sub: {pattern, repl, count?, flags?}} | "
-                        "{path, line_ops: [{op: replace|insert_before|insert_after|delete, start_line, end_line?, text?}]} | "
-                        "{path, py_transform: 'def transform(src): ...'} (sandboxed pure AST/string transform)]."
+                        "Edits: [{path,content}|{path,old,new,replace_all?}|{path,start_line,end_line?,new,anchor_first_line?}|"
+                        "{path,delete:true}|{path,regex_sub|line_ops|py_transform}]."
                     ),
                     "items": {"type": "object"},
                 },
+                "resume_draft_id": {"type": "string", "description": "Resume staged draft ID with override_edits."},
+                "override_edits": {"type": "array", "items": {"type": "object"}, "description": "Override edits merged by path on resume."},
                 "agent_id": {"type": "string"},
                 "conversation_id": {"type": "string"},
                 "dry_run": {"type": "boolean", "default": False},
@@ -1171,7 +1173,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                     "description": "Cross-file AST contract gate mode: off | advisory (default) | strict (blocks write on error).",
                 },
             },
-            "required": ["edits"],
+            "required": [],
         },
     },
     {
@@ -1518,10 +1520,14 @@ def _repo_tree_preview(repo_root: Path, max_entries: int = 40) -> list[str]:
 
 def _sha256_file(path: Path) -> str:
     try:
-        with path.open("rb") as stream:
-            return hashlib.file_digest(stream, "sha256").hexdigest()
-    except OSError:
-        return ""
+        from .native_xray import sha256_file_fast
+        return sha256_file_fast(path)
+    except Exception:
+        try:
+            with path.open("rb") as stream:
+                return hashlib.file_digest(stream, "sha256").hexdigest()
+        except OSError:
+            return ""
 
 
 def _atomic_write_bytes(path: Path, data: bytes) -> None:
@@ -1530,6 +1536,11 @@ def _atomic_write_bytes(path: Path, data: bytes) -> None:
     try:
         tmp.write_bytes(data)
         os.replace(tmp, path)
+        try:
+            from .native_xray import bloom_invalidate
+            bloom_invalidate(path)
+        except Exception:
+            pass
     finally:
         if tmp.exists():
             try:
@@ -2007,37 +2018,475 @@ def _find_related_tests_for_files(repo: Path, rel_files: list[str], *, max_files
     return found[:cap]
 
 
-_ANTI_SPILL_DEFAULT_BYTES = 18_000
+_ANTI_SPILL_DEFAULT_BYTES = 7_600
+_ATOMIC_PATCH_DRAFT_MAX_COUNT = 16
+_ATOMIC_PATCH_DRAFT_MAX_BYTES = 2 * 1024 * 1024
+_ATOMIC_PATCH_DRAFT_TTL_S = 600.0
+_ATOMIC_PATCH_FAILURE_MAX_BYTES = 4_000
+_XRAY_OVERFLOW_LOCK = threading.Lock()
+_XRAY_OVERFLOW_STORE: collections.OrderedDict[str, str] = collections.OrderedDict()
+_XRAY_OVERFLOW_MAX_ENTRIES = 8
+_XRAY_OVERFLOW_MAX_ENTRY_BYTES = 262_144
+
+
+def default_xray_max_bytes() -> int:
+    """Default anti-spill ceiling for `chimera_xray_batch` and `chimera_surgical_bundle` (7,600 B)."""
+    raw = str(os.environ.get("CHIMERA_XRAY_MAX_BYTES") or "").strip()
+    if raw:
+        try:
+            return max(512, min(64_000, int(raw)))
+        except ValueError:
+            pass
+    return _ANTI_SPILL_DEFAULT_BYTES
+
+
+def is_atomic_patch_draft_enabled() -> bool:
+    """Kill-switch `CHIMERA_ATOMIC_PATCH_DRAFT=0` disables atomic-patch draft staging & resume."""
+    return str(os.environ.get("CHIMERA_ATOMIC_PATCH_DRAFT", "1")).strip().lower() not in (
+        "0", "false", "no", "off",
+    )
+
+
+def is_xray_antispill_enabled() -> bool:
+    """Kill-switches `CHIMERA_XRAY_ANTISPILL=0` or `CHIMERA_ANTI_SPILL=0` disable batch shaping."""
+    for env_key in ("CHIMERA_XRAY_ANTISPILL", "CHIMERA_ANTI_SPILL"):
+        if str(os.environ.get(env_key, "1")).strip().lower() in ("0", "false", "no", "off"):
+            return False
+    return True
+
+
+def _mcp_wire_utf8_len(obj: Any) -> int:
+    """Exact UTF-8 byte length produced by MCP `tools/call` (`json.dumps(obj, ensure_ascii=False)`)."""
+    return len(json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+
+
+def _json_utf8_len(obj: Any) -> int:
+    return _mcp_wire_utf8_len(obj)
+
+
+def _split_line_eol(line_with_end: str) -> tuple[str, str]:
+    if line_with_end.endswith("\r\n"):
+        return line_with_end[:-2], "\r\n"
+    if line_with_end.endswith("\n"):
+        return line_with_end[:-1], "\n"
+    if line_with_end.endswith("\r"):
+        return line_with_end[:-1], "\r"
+    return line_with_end, ""
+
+
+def _leading_ws(line: str) -> str:
+    idx = 0
+    n = len(line)
+    while idx < n and line[idx] in (" ", "\t"):
+        idx += 1
+    return line[:idx]
+
+
+def _reindent_line(line: str, old_indent: str, file_indent: str) -> str:
+    if not line or not line.strip(" \t"):
+        return ""
+    if old_indent == file_indent:
+        return line
+    if old_indent and line.startswith(old_indent):
+        return file_indent + line[len(old_indent):]
+    if not old_indent:
+        return file_indent + line
+    if file_indent and line.startswith(file_indent):
+        return line
+    cur_ind = _leading_ws(line)
+    if len(cur_ind) >= len(old_indent):
+        return file_indent + cur_ind[len(old_indent):] + line[len(cur_ind):]
+    return file_indent + line[len(cur_ind):]
+
+
+def _match_and_replace_snippet(
+    cur_txt: str,
+    old: str,
+    new: str,
+    *,
+    replace_all: bool,
+    rel: str,
+) -> tuple[str | None, str | None, str | None, list[int]]:
+    """Apply `old`->`new` with precedence: literal -> CRLF/LF exact -> trailing-ws -> leading+trailing-ws.
+
+    Normalized fallbacks strictly require a UNIQUE match (`len(matches) == 1`); ambiguous matches
+    fail with candidate 1-indexed line numbers without mutating any bytes.
+    Returns `(updated_text, match_mode, error_msg, candidate_lines)`.
+    """
+    # 1) Literal exact match (highest precedence)
+    if old in cur_txt:
+        updated = cur_txt.replace(old, new) if replace_all else cur_txt.replace(old, new, 1)
+        return updated, "literal", None, []
+
+    # 2) Existing CRLF / mixed-EOL exact match
+    old_lf = old.replace("\r\n", "\n")
+    new_lf = new.replace("\r\n", "\n")
+    old_crlf = old_lf.replace("\n", "\r\n")
+    if "\r\n" in cur_txt and old_crlf in cur_txt:
+        new_crlf = new_lf.replace("\n", "\r\n")
+        updated = cur_txt.replace(old_crlf, new_crlf) if replace_all else cur_txt.replace(old_crlf, new_crlf, 1)
+        return updated, "crlf_exact", None, []
+
+    cur_lf = cur_txt.replace("\r\n", "\n")
+    if old_lf in cur_lf:
+        lf_to_orig: list[int] = []
+        oi = 0
+        n_orig = len(cur_txt)
+        while oi < n_orig:
+            lf_to_orig.append(oi)
+            if cur_txt[oi] == "\r" and (oi + 1) < n_orig and cur_txt[oi + 1] == "\n":
+                oi += 2
+            else:
+                oi += 1
+        lf_to_orig.append(n_orig)
+        out_chunks: list[str] = []
+        prev_orig = 0
+        search_pos = 0
+        old_lf_len = len(old_lf)
+        while True:
+            idx_lf = cur_lf.find(old_lf, search_pos)
+            if idx_lf < 0:
+                break
+            s_orig = lf_to_orig[idx_lf]
+            e_orig = lf_to_orig[idx_lf + old_lf_len]
+            matched_slice = cur_txt[s_orig:e_orig]
+            use_crlf = "\r\n" in matched_slice or (
+                "\n" not in matched_slice and "\r\n" in cur_txt
+            )
+            repl = new_lf.replace("\n", "\r\n") if use_crlf else new_lf
+            out_chunks.append(cur_txt[prev_orig:s_orig])
+            out_chunks.append(repl)
+            prev_orig = e_orig
+            search_pos = idx_lf + max(1, old_lf_len)
+            if not replace_all:
+                break
+        out_chunks.append(cur_txt[prev_orig:])
+        return "".join(out_chunks), "mixed_eol_exact", None, []
+
+    # 3) Normalized line-wise unique fallback (Wave 6 Item 1)
+    if not old_lf:
+        return None, None, f"Target snippet is empty in {rel}", []
+
+    cur_lines = cur_txt.splitlines(keepends=True)
+    if not cur_lines:
+        return None, None, f"Target snippet not found in {rel}", []
+
+    old_lines = old_lf[:-1].split("\n") if old_lf.endswith("\n") else old_lf.split("\n")
+    new_has_tnl = new_lf.endswith("\n")
+    if new_lf == "":
+        new_lines: list[str] = []
+    else:
+        new_lines = new_lf[:-1].split("\n") if new_has_tnl else new_lf.split("\n")
+
+    m = len(old_lines)
+    if m == 0 or m > len(cur_lines):
+        return None, None, f"Target snippet not found in {rel}", []
+
+    cur_bodies = [_split_line_eol(ln)[0] for ln in cur_lines]
+
+    def _find_matches(mode: str) -> list[int]:
+        if mode == "rstrip":
+            norm_old = [ln.rstrip(" \t") for ln in old_lines]
+            norm_cur = [b.rstrip(" \t") for b in cur_bodies]
+        else:
+            norm_old = [ln.strip(" \t") for ln in old_lines]
+            if not any(norm_old):
+                return []
+            norm_cur = [b.strip(" \t") for b in cur_bodies]
+        hits: list[int] = []
+        limit = len(cur_lines) - m + 1
+        first = norm_old[0]
+        for i in range(limit):
+            if norm_cur[i] != first:
+                continue
+            ok = True
+            for j in range(1, m):
+                if norm_cur[i + j] != norm_old[j]:
+                    ok = False
+                    break
+            if ok:
+                hits.append(i + 1)  # 1-indexed
+        return hits
+
+    # 3A: Trailing spaces/tabs per line
+    cands = _find_matches("rstrip")
+    norm_kind = "trailing"
+    if len(cands) > 1:
+        return (
+            None,
+            None,
+            f"Ambiguous normalized match in {rel} at lines {cands[:10]} (strictly 1 match required)",
+            cands[:10],
+        )
+
+    # 3B: Leading + trailing spaces/tabs per line (only if 3A found 0 matches)
+    if not cands:
+        cands = _find_matches("strip")
+        norm_kind = "leading_trailing"
+        if len(cands) > 1:
+            return (
+                None,
+                None,
+                f"Ambiguous normalized match in {rel} at lines {cands[:10]} (strictly 1 match required)",
+                cands[:10],
+            )
+
+    if len(cands) != 1:
+        return None, None, f"Target snippet not found in {rel}", []
+
+    idx = cands[0] - 1
+    matched_raw = cur_lines[idx : idx + m]
+    slice_has_crlf = any(ln.endswith("\r\n") for ln in matched_raw)
+    slice_has_lf_only = any(ln.endswith("\n") and not ln.endswith("\r\n") for ln in matched_raw)
+    if slice_has_crlf:
+        eol = "\r\n"
+    elif slice_has_lf_only:
+        eol = "\n"
+    else:
+        eol = "\r\n" if "\r\n" in cur_txt else "\n"
+
+    tail_eol = _split_line_eol(matched_raw[-1])[1]
+    if new_lf == "":
+        repl_chunk = ""
+    else:
+        if norm_kind == "leading_trailing":
+            anchor_j = next((j for j, ln in enumerate(old_lines) if ln.strip(" \t")), 0)
+            old_ind = _leading_ws(old_lines[anchor_j])
+            file_ind = _leading_ws(cur_bodies[idx + anchor_j])
+            adj_lines = [_reindent_line(nl, old_ind, file_ind) for nl in new_lines]
+        else:
+            adj_lines = list(new_lines)
+        repl_chunk = eol.join(adj_lines) + (tail_eol if tail_eol else (eol if new_has_tnl else ""))
+
+    updated = "".join(cur_lines[:idx]) + repl_chunk + "".join(cur_lines[idx + m:])
+    return updated, "normalized_unique", None, [cands[0]]
+
+
+def _extract_numbered_context(
+    cur_txt: str | None,
+    *,
+    old: str = "",
+    anchor: str = "",
+    start_line: int | None = None,
+    error_line: int | None = None,
+    candidate_lines: list[int] | None = None,
+    window: int = 16,
+) -> list[str]:
+    """Return ~15-20 bounded numbered context lines near best anchor inside a repo-confined file."""
+    if not cur_txt:
+        return []
+    lines = cur_txt.splitlines()
+    total = len(lines)
+    if total == 0:
+        return []
+
+    center: int | None = None
+    if error_line is not None and error_line >= 1:
+        center = min(total, error_line)
+    elif candidate_lines:
+        center = max(1, min(total, int(candidate_lines[0])))
+    elif start_line is not None:
+        center = max(1, min(total, int(start_line)))
+    else:
+        probe_lines: list[str] = []
+        if anchor and anchor.strip():
+            probe_lines.append(anchor.strip())
+        if old:
+            for ln in old.replace("\r\n", "\n").splitlines():
+                s = ln.strip()
+                if s:
+                    probe_lines.append(s)
+        # Prefer distinctive identifier line (>= 6 chars)
+        best_probe = next((p for p in probe_lines if len(p) >= 6), probe_lines[0] if probe_lines else "")
+        if best_probe:
+            for i, ln in enumerate(lines, start=1):
+                if best_probe in ln:
+                    center = i
+                    break
+            if center is None:
+                toks = [t for t in re.findall(r"[A-Za-z_][A-Za-z0-9_]{2,}", best_probe)][:6]
+                if toks:
+                    best_score = 0
+                    for i, ln in enumerate(lines, start=1):
+                        sc = sum(1 for t in toks if t in ln)
+                        if sc > best_score:
+                            best_score = sc
+                            center = i
+    if center is None:
+        center = 1
+
+    half = max(1, window // 2)
+    s_ln = max(1, center - half)
+    e_ln = min(total, s_ln + window - 1)
+    if (e_ln - s_ln + 1) < window and s_ln > 1:
+        s_ln = max(1, e_ln - window + 1)
+    return [f"{lno:4d}: {lines[lno - 1][:140]}" for lno in range(s_ln, e_ln + 1)]
+
+
+def _enforce_surgical_bundle_cap(
+    out: dict[str, Any],
+    max_bytes: int,
+    *,
+    overflow_store_fn: Callable[[str], str] | None = None,
+) -> dict[str, Any]:
+    """Guarantee serialized MCP output of `chimera_surgical_bundle` stays <= `max_bytes`."""
+    cap = max(512, int(max_bytes or _ANTI_SPILL_DEFAULT_BYTES))
+    if _mcp_wire_utf8_len(out) <= cap:
+        return out
+
+    full_json = json.dumps(out, ensure_ascii=False)
+    raw_bytes = len(full_json.encode("utf-8"))
+    overflow_ref = ""
+    if overflow_store_fn is not None:
+        try:
+            overflow_ref = str(overflow_store_fn(full_json) or "")
+        except Exception:
+            overflow_ref = ""
+    if not overflow_ref:
+        overflow_ref = _store_xray_overflow_fallback(full_json)
+
+    shaped = dict(out)
+    shaped["wire_trimmed"] = True
+    shaped["wire_bytes_before"] = raw_bytes
+    shaped["wire_cap_bytes"] = cap
+    if overflow_ref:
+        shaped["overflow_raw_ref"] = overflow_ref
+
+    # Deep-copy list containers we may pop from so cached objects are never mutated in place
+    for lk in ("capsules", "tests", "related_types", "callees", "callers", "references", "snippets", "definitions"):
+        if isinstance(shaped.get(lk), list):
+            shaped[lk] = [dict(x) if isinstance(x, dict) else x for x in shaped[lk]]
+    if isinstance(shaped.get("target"), dict):
+        shaped["target"] = dict(shaped["target"])
+
+    # Pass 1: Drop secondary sections first
+    for trim_key in ("capsules", "tests", "related_types", "callees", "callers", "references", "snippets"):
+        val = shaped.get(trim_key)
+        if isinstance(val, list) and val:
+            while val and _mcp_wire_utf8_len(shaped) > cap:
+                val.pop()
+        elif isinstance(val, str) and len(val) > 160 and _mcp_wire_utf8_len(shaped) > cap:
+            shaped[trim_key] = val[:160] + "...[trimmed]"
+
+    # Pass 2: Trim extra definitions if multiple
+    defs = shaped.get("definitions")
+    if isinstance(defs, list):
+        while len(defs) > 1 and _mcp_wire_utf8_len(shaped) > cap:
+            defs.pop()
+
+    # Pass 3: Shrink largest remaining text fields iteratively until <= cap
+    for _ in range(32):
+        cur = _mcp_wire_utf8_len(shaped)
+        if cur <= cap:
+            break
+        excess = cur - cap + 48
+        shrank = False
+        # Check nested target / definitions snippets first
+        containers: list[tuple[dict[str, Any], str]] = []
+        for tk in ("packet", "bundle_text", "context", "source", "definition"):
+            if isinstance(shaped.get(tk), str) and len(shaped[tk]) > 96:
+                containers.append((shaped, tk))
+        if isinstance(shaped.get("target"), dict):
+            for tk in ("body", "snippet", "code", "source", "definition"):
+                if isinstance(shaped["target"].get(tk), str) and len(shaped["target"][tk]) > 96:
+                    containers.append((shaped["target"], tk))
+        if isinstance(shaped.get("definitions"), list):
+            for d_item in shaped["definitions"]:
+                if isinstance(d_item, dict):
+                    for tk in ("snippet", "body", "code", "source"):
+                        if isinstance(d_item.get(tk), str) and len(d_item[tk]) > 96:
+                            containers.append((d_item, tk))
+        if not containers:
+            break
+        containers.sort(key=lambda pair: len(str(pair[0].get(pair[1]) or "")), reverse=True)
+        holder, key = containers[0]
+        val = str(holder[key])
+        keep = max(48, len(val) - max(excess, len(val) // 3))
+        holder[key] = val[:keep] + f"...[ref={overflow_ref}]"
+        shrank = True
+        if not shrank:
+            break
+
+    return shaped
+
+
+def _store_xray_overflow_fallback(full_json: str) -> str:
+    """Bounded in-RAM fallback store when Mnemosyne raw store is unavailable (<= 2 MiB max)."""
+    raw_bytes = full_json.encode("utf-8", errors="replace")
+    if len(raw_bytes) > _XRAY_OVERFLOW_MAX_ENTRY_BYTES:
+        stored = raw_bytes[:_XRAY_OVERFLOW_MAX_ENTRY_BYTES].decode("utf-8", errors="ignore")
+    else:
+        stored = full_json
+    ref_id = "xray_" + hashlib.sha256(raw_bytes).hexdigest()[:12]
+    with _XRAY_OVERFLOW_LOCK:
+        _XRAY_OVERFLOW_STORE[ref_id] = stored
+        _XRAY_OVERFLOW_STORE.move_to_end(ref_id)
+        while len(_XRAY_OVERFLOW_STORE) > _XRAY_OVERFLOW_MAX_ENTRIES:
+            _XRAY_OVERFLOW_STORE.popitem(last=False)
+    return ref_id
+
+
+def get_xray_overflow_raw(ref_id: str) -> str | None:
+    """Retrieve a previously offloaded xray_batch overflow payload from the fallback store."""
+    with _XRAY_OVERFLOW_LOCK:
+        return _XRAY_OVERFLOW_STORE.get(str(ref_id or ""))
 
 
 def _shape_xray_batch_response(
     resp: dict[str, Any],
     *,
     max_inline_bytes: int = _ANTI_SPILL_DEFAULT_BYTES,
+    overflow_store_fn: Callable[[str], str] | None = None,
 ) -> dict[str, Any]:
-    """Anti-Spill Wire-Shaper: keep `chimera_xray_batch` strictly under IDE inline limit.
+    """Anti-Spill Wire-Shaper: keep `chimera_xray_batch` strictly <= `max_inline_bytes` (default 12 KB).
 
-    Prevents IDE spill-to-disk (`steps/N/output.txt`) that forces 1-2 extra full-history
-    replay turns just to read back MCP output. Zero mutation when already <= max_inline_bytes.
+    Prevents IDE spill-to-disk (`.system_generated/steps/N/output.txt`) that forces extra
+    full-history replay turns. Preserves core `file_slice` & `regex_search` hits FIRST while
+    compacting/paginating verbose `list_files` / `outline` / low-priority ops and storing the
+    complete pre-shaping payload losslessly in the local raw store with an actionable handle.
+    Zero mutation when already <= max_inline_bytes.
     """
-    cap = max(2048, int(max_inline_bytes or _ANTI_SPILL_DEFAULT_BYTES))
-    raw_bytes = len(json.dumps(resp, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    cap = max(512, int(max_inline_bytes or _ANTI_SPILL_DEFAULT_BYTES))
+    full_json = json.dumps(resp, ensure_ascii=False)
+    raw_bytes = len(full_json.encode("utf-8"))
     if raw_bytes <= cap:
         return resp
 
+    overflow_ref = ""
+    if overflow_store_fn is not None:
+        try:
+            overflow_ref = str(overflow_store_fn(full_json) or "")
+        except Exception:
+            overflow_ref = ""
+    if not overflow_ref:
+        overflow_ref = _store_xray_overflow_fallback(full_json)
+
     shaped = dict(resp)
     rows = [dict(r) if isinstance(r, dict) else r for r in (resp.get("results") or [])]
+    shaped["results"] = rows
+    shaped["wire_shaped"] = True
+    shaped["wire_bytes_before"] = raw_bytes
+    shaped["wire_cap_bytes"] = cap
+    shaped["wire_bytes_after"] = 0
+    if overflow_ref:
+        shaped["overflow_raw_ref"] = overflow_ref
+        shaped["overflow_hint"] = (
+            f"Full output ({raw_bytes}B) saved losslessly as ref={overflow_ref}; "
+            f"narrow file_slice(start_line,end_line) or pass max_bytes."
+        )
 
-    # Pass 1: Lossless compact encoding for verbose `outline` & `regex_search` rows
+    # Pass 1: Compact low-priority/verbose metadata & `outline` / `list_files` / `ui_map` FIRST
+    # so high-value `file_slice` and `regex_search` results survive untouched whenever possible!
+    shaped.pop("psychic_trailer", None)
     for row in rows:
         if not isinstance(row, dict):
             continue
         op = str(row.get("op") or "")
+        if row.get("rel_path"):
+            row.pop("path", None)
+        row.pop("speculative_hit", None)
+        row.pop("ms", None)
         if op == "outline" and isinstance(row.get("symbols"), list):
-            if row.get("rel_path"):
-                row.pop("path", None)
-            row.pop("speculative_hit", None)
-            row.pop("ms", None)
             compact_syms = []
             for s in row["symbols"][:80]:
                 if isinstance(s, dict):
@@ -2055,57 +2504,160 @@ def _shape_xray_batch_response(
             row.pop("symbols", None)
             if total_syms > 80:
                 row["symbols_truncated"] = total_syms - 80
-        elif op == "regex_search" and isinstance(row.get("hits"), list):
-            row["hits"] = [
-                {
-                    "file": h.get("file"),
-                    "line": h.get("line"),
-                    "text": str(h.get("text") or "")[:130],
-                }
-                for h in row["hits"][:40]
-                if isinstance(h, dict)
-            ]
+        elif op == "list_files" and isinstance(row.get("files"), list) and len(row["files"]) > 24:
+            total_f = len(row["files"])
+            row["files"] = row["files"][:24]
+            row["truncated"] = True
+            row["files_omitted"] = total_f - 24
+        elif op == "ui_map":
+            for lk, lim in (("functions", 20), ("css_blocks", 15), ("dom_landmarks", 15), ("banners", 10)):
+                if isinstance(row.get(lk), list) and len(row[lk]) > lim:
+                    row[f"{lk}_omitted"] = len(row[lk]) - lim
+                    row[lk] = row[lk][:lim]
 
-    shaped["results"] = rows
-    cur_bytes = len(json.dumps(shaped, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    cur_bytes = _json_utf8_len(shaped)
 
-    # Pass 2: Proportional trimming of heavy text payloads (`file_slice`, `slice_hits`, `list_files`)
+    # Pass 2: Progressively paginate low-priority ops (`list_files`, `outline`, `ui_map`, etc.)
+    # BEFORE trimming `file_slice` or `regex_search`!
+    if cur_bytes > cap:
+        for lf_lim, sym_lim in ((12, 28), (5, 14), (2, 6)):
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                op = str(row.get("op") or "")
+                if op == "list_files" and isinstance(row.get("files"), list) and len(row["files"]) > lf_lim:
+                    extra = len(row["files"]) - lf_lim
+                    row["files"] = row["files"][:lf_lim]
+                    row["truncated"] = True
+                    row["files_omitted"] = int(row.get("files_omitted") or 0) + extra
+                elif op == "outline" and isinstance(row.get("symbols_compact"), list) and len(row["symbols_compact"]) > sym_lim:
+                    extra = len(row["symbols_compact"]) - sym_lim
+                    row["symbols_compact"] = row["symbols_compact"][:sym_lim]
+                    row["symbols_truncated"] = int(row.get("symbols_truncated") or 0) + extra
+                elif op == "ui_map":
+                    for lk in ("functions", "css_blocks", "dom_landmarks", "banners"):
+                        if isinstance(row.get(lk), list) and len(row[lk]) > lf_lim:
+                            extra = len(row[lk]) - lf_lim
+                            row[lk] = row[lk][:lf_lim]
+                            row[f"{lk}_omitted"] = int(row.get(f"{lk}_omitted") or 0) + extra
+            cur_bytes = _json_utf8_len(shaped)
+            if cur_bytes <= cap:
+                break
+
+    # Pass 3: Compact `regex_search` hit previews while keeping top matches intact
+    if cur_bytes > cap:
+        for row in rows:
+            if not isinstance(row, dict) or str(row.get("op") or "") != "regex_search":
+                continue
+            if isinstance(row.get("hits"), list):
+                orig_n = len(row["hits"])
+                kept = [
+                    {
+                        "file": h.get("file"),
+                        "line": h.get("line"),
+                        "text": str(h.get("text") or "")[:120],
+                    }
+                    for h in row["hits"][:30]
+                    if isinstance(h, dict)
+                ]
+                row["hits"] = kept
+                if orig_n > len(kept):
+                    row["hits_omitted"] = int(row.get("hits_omitted") or 0) + (orig_n - len(kept))
+        cur_bytes = _json_utf8_len(shaped)
+
+    # Pass 4: Proportional trimming of `file_slice` & `slice_hits` ONLY when still > cap
     if cur_bytes > cap:
         text_holders: list[tuple[dict[str, Any], str]] = []
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            if isinstance(row.get("content"), str) and len(row["content"]) > 600:
+            if isinstance(row.get("content"), str) and len(row["content"]) > 360:
                 text_holders.append((row, "content"))
             if isinstance(row.get("slices"), list):
                 for sl in row["slices"]:
-                    if isinstance(sl, dict) and isinstance(sl.get("content"), str) and len(sl["content"]) > 400:
+                    if isinstance(sl, dict) and isinstance(sl.get("content"), str) and len(sl["content"]) > 300:
                         text_holders.append((sl, "content"))
-            if isinstance(row.get("files"), list) and len(row["files"]) > 40:
-                total_f = len(row["files"])
-                row["files"] = row["files"][:40]
-                row["truncated"] = True
-                row["files_omitted"] = total_f - 40
         if text_holders:
-            per_budget = max(320, (cap - 2400) // max(1, len(text_holders)))
+            non_text_overhead = max(900, cur_bytes - sum(len(str(h.get(k) or "").encode("utf-8")) for h, k in text_holders))
+            avail = max(400, cap - non_text_overhead - 192)
+            per_budget = max(160, avail // max(1, len(text_holders)))
+            suffix = f"\n... [trimmed; narrow file_slice or ref={overflow_ref}]"
             for holder, key in text_holders:
                 txt = str(holder.get(key) or "")
                 if len(txt) > per_budget:
-                    holder[key] = txt[: max(120, per_budget - 48)] + "\n... [wire-shaped to prevent output.txt spill]"
-        cur_bytes = len(json.dumps(shaped, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+                    keep_n = max(80, per_budget - len(suffix))
+                    holder[key] = txt[:keep_n] + suffix
+                    holder["truncated"] = True
+        cur_bytes = _json_utf8_len(shaped)
 
-    # Pass 3: Hard emergency cap on large symbol lists if still > cap
-    if cur_bytes > cap:
-        for row in rows:
-            if isinstance(row, dict) and isinstance(row.get("symbols_compact"), list) and len(row["symbols_compact"]) > 28:
-                extra = len(row["symbols_compact"]) - 28
-                row["symbols_compact"] = row["symbols_compact"][:28]
-                row["symbols_truncated"] = int(row.get("symbols_truncated") or 0) + extra
-        cur_bytes = len(json.dumps(shaped, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    # Pass 5: Guaranteed hard ceiling loop — strictly enforce serialized UTF-8 bytes <= cap
+    _core_ops = frozenset({"file_slice", "slice_hits", "regex_search"})
+    target_cap = max(256, cap - 16)
+    for _ in range(64):
+        cur_bytes = _json_utf8_len(shaped)
+        if cur_bytes <= target_cap:
+            break
+        # Find largest shrinkable row; always shed non-core ops BEFORE core file_slice/regex_search!
+        best_idx = -1
+        best_score = (-1, -1)
+        for i, row in enumerate(rows):
+            if not isinstance(row, dict) or row.get("omitted_for_wire_cap"):
+                continue
+            r_len = _json_utf8_len(row)
+            if r_len <= 110:
+                continue
+            prio = 0 if str(row.get("op") or "") in _core_ops else 1
+            score = (prio, r_len)
+            if score > best_score:
+                best_score = score
+                best_idx = i
+        if best_idx < 0:
+            if len(str(shaped.get("overflow_hint") or "")) > 48:
+                shaped["overflow_hint"] = f"ref={overflow_ref}"
+                continue
+            break
 
-    shaped["wire_shaped"] = True
-    shaped["wire_bytes_before"] = raw_bytes
-    shaped["wire_bytes_after"] = cur_bytes
+        row = rows[best_idx]
+        shrunk = False
+        for lk in ("files", "symbols_compact", "hits", "slices", "functions", "css_blocks", "dom_landmarks", "banners"):
+            lst = row.get(lk)
+            if isinstance(lst, list) and len(lst) > 1:
+                new_len = max(1, len(lst) // 2)
+                extra = len(lst) - new_len
+                row[lk] = lst[:new_len]
+                row["truncated"] = True
+                row[f"{lk}_omitted"] = int(row.get(f"{lk}_omitted") or 0) + extra
+                shrunk = True
+                break
+        if not shrunk and isinstance(row.get("content"), str) and len(row["content"]) > 120:
+            new_len = max(64, (len(row["content"]) * 2) // 3)
+            row["content"] = row["content"][:new_len] + f"...[ref={overflow_ref}]"
+            row["truncated"] = True
+            shrunk = True
+        if not shrunk and isinstance(row.get("slices"), list):
+            for sl in row["slices"]:
+                if isinstance(sl, dict) and isinstance(sl.get("content"), str) and len(sl["content"]) > 100:
+                    sl["content"] = sl["content"][: max(50, len(sl["content"]) // 2)] + "..."
+                    sl["truncated"] = True
+                    shrunk = True
+                    break
+        if not shrunk:
+            rows[best_idx] = {
+                "index": row.get("index", best_idx),
+                "op": row.get("op", ""),
+                "ok": bool(row.get("ok", True)),
+                "rel_path": row.get("rel_path") or row.get("path") or "",
+                "omitted_for_wire_cap": True,
+            }
+
+    # Finalize exact wire_bytes_after while preserving strict <= cap guarantee
+    final_bytes = _json_utf8_len(shaped)
+    shaped["wire_bytes_after"] = final_bytes
+    final_bytes = _json_utf8_len(shaped)
+    if final_bytes > cap and isinstance(shaped.get("overflow_hint"), str) and len(shaped["overflow_hint"]) > 24:
+        shaped["overflow_hint"] = f"ref={overflow_ref}"
+        final_bytes = _json_utf8_len(shaped)
+    shaped["wire_bytes_after"] = _json_utf8_len(shaped)
     return shaped
 
 
@@ -2397,12 +2949,206 @@ class StreamableMcpServer:
         self._lock = threading.Lock()
         self._mcp_sessions: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._verify_cache: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
+        self._patch_drafts: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
+        self._patch_drafts_bytes: int = 0
         self._stats = {
             "requests": 0,
             "tool_calls": 0,
             "tool_errors": 0,
             "verify_cache_hits": 0,
+            "drafts_created": 0,
+            "resumes": 0,
+            "normalized_matches": 0,
+            "line_range_edits": 0,
         }
+
+    def _capture_overflow_raw(self, repo: Path, cid: str, tool_name: str, full_json: str) -> str:
+        rt_ov = getattr(self, "_runtime_ref", None)
+        hooks_ov = getattr(rt_ov, "hooks", None) if rt_ov is not None else None
+        if hooks_ov is not None:
+            mn_ov = hooks_ov._get_mnemosyne() if hasattr(hooks_ov, "_get_mnemosyne") else None
+            if mn_ov is not None:
+                try:
+                    cap_res = mn_ov.raw.capture_tool_output(
+                        repo=str(repo).replace("\\", "/"),
+                        cid=cid,
+                        cmd=f"mcp:{tool_name}",
+                        output_text=full_json,
+                        exit_code=0,
+                    )
+                    ref = str((cap_res or {}).get("raw_ref_id") or "")
+                    if ref:
+                        return ref
+                except Exception:
+                    pass
+            if hasattr(hooks_ov, "_store_ephemeral_raw_output"):
+                try:
+                    return str(
+                        hooks_ov._store_ephemeral_raw_output(
+                            repo=str(repo).replace("\\", "/"),
+                            cid=cid,
+                            tool_name=tool_name,
+                            cmd=f"mcp:{tool_name}",
+                            output_text=full_json,
+                            exit_code=0,
+                        )
+                        or ""
+                    )
+                except Exception:
+                    pass
+        return ""
+
+    @staticmethod
+    def _norm_repo_scope(repo: Path) -> str:
+        s = str(repo.resolve()).replace("\\", "/").rstrip("/")
+        return s.lower() if os.name == "nt" else s
+
+    def _prune_patch_drafts_locked(self, now_mono: float | None = None) -> None:
+        now_m = time.monotonic() if now_mono is None else now_mono
+        expired = [
+            k for k, v in self._patch_drafts.items()
+            if (now_m - float(v.get("created_mono") or 0.0)) > _ATOMIC_PATCH_DRAFT_TTL_S
+        ]
+        for k in expired:
+            old_v = self._patch_drafts.pop(k, None)
+            if old_v is not None:
+                self._patch_drafts_bytes = max(0, self._patch_drafts_bytes - int(old_v.get("approx_bytes") or 0))
+
+    def _store_patch_draft(
+        self,
+        *,
+        repo: Path,
+        cid: str,
+        edits: list[dict[str, Any]],
+        orig_fingerprints: dict[str, dict[str, Any]],
+        staged_valid_files: list[str],
+        failed_paths: list[str],
+        draft_meta: dict[str, Any],
+    ) -> tuple[str | None, str | None]:
+        """Store a bounded in-RAM LRU draft (<=16 drafts, <=2 MiB total, 600 s TTL)."""
+        if not is_atomic_patch_draft_enabled():
+            return None, "disabled_by_env"
+        entry_payload = {
+            "repo": self._norm_repo_scope(repo),
+            "conversation_id": str(cid or ""),
+            "edits": json.loads(json.dumps(edits, ensure_ascii=False)),
+            "orig_fingerprints": dict(orig_fingerprints),
+            "staged_valid_files": list(staged_valid_files),
+            "failed_paths": list(failed_paths),
+            "meta": dict(draft_meta),
+        }
+        approx_bytes = len(json.dumps(entry_payload, ensure_ascii=False).encode("utf-8"))
+        if approx_bytes > _ATOMIC_PATCH_DRAFT_MAX_BYTES:
+            return None, "exceeds_2mib_cap"
+        draft_id = "draft_" + uuid.uuid4().hex[:12]
+        entry_payload["draft_id"] = draft_id
+        entry_payload["created_mono"] = time.monotonic()
+        entry_payload["approx_bytes"] = approx_bytes
+        with self._lock:
+            self._prune_patch_drafts_locked(entry_payload["created_mono"])
+            while (
+                len(self._patch_drafts) >= _ATOMIC_PATCH_DRAFT_MAX_COUNT
+                or (self._patch_drafts_bytes + approx_bytes) > _ATOMIC_PATCH_DRAFT_MAX_BYTES
+            ):
+                if not self._patch_drafts:
+                    break
+                _, ev = self._patch_drafts.popitem(last=False)
+                self._patch_drafts_bytes = max(0, self._patch_drafts_bytes - int(ev.get("approx_bytes") or 0))
+            self._patch_drafts[draft_id] = entry_payload
+            self._patch_drafts.move_to_end(draft_id)
+            self._patch_drafts_bytes += approx_bytes
+            self._stats["drafts_created"] += 1
+        return draft_id, None
+
+    def _get_patch_draft(self, draft_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            self._prune_patch_drafts_locked()
+            entry = self._patch_drafts.get(draft_id)
+            if entry is None:
+                return None
+            self._patch_drafts.move_to_end(draft_id)
+            return dict(entry)
+
+    def _consume_patch_draft(self, draft_id: str) -> bool:
+        with self._lock:
+            old_v = self._patch_drafts.pop(draft_id, None)
+            if old_v is not None:
+                self._patch_drafts_bytes = max(0, self._patch_drafts_bytes - int(old_v.get("approx_bytes") or 0))
+                return True
+            return False
+
+    @staticmethod
+    def _build_compact_patch_failure(
+        *,
+        stage: str,
+        error: str,
+        failed_edits: list[dict[str, Any]],
+        staged_valid_files: list[str],
+        draft_id: str | None,
+        draft_skipped: str | None,
+        syntax_errors: list[dict[str, Any]],
+        elapsed_ms: float,
+    ) -> dict[str, Any]:
+        """Build a compact <= 4,000 B failure response with numbered context & resume hint."""
+        resp: dict[str, Any] = {
+            "ok": False,
+            "stage": stage,
+            "error": error[:320],
+            "written": [],
+            "rolled_back": False,
+            "staged_valid_files": list(staged_valid_files),
+            "failed_edits": [dict(fe) for fe in failed_edits],
+            "elapsed_ms": elapsed_ms,
+        }
+        if draft_id:
+            resp["draft_id"] = draft_id
+            resp["draft_ttl_s"] = int(_ATOMIC_PATCH_DRAFT_TTL_S)
+            resp["resume_hint"] = (
+                f"Call chimera_atomic_patch(repo=..., resume_draft_id='{draft_id}', "
+                f"override_edits=[...]) with ONLY the fixed edit(s)."
+            )
+        elif draft_skipped:
+            resp["draft_skipped"] = draft_skipped
+        if syntax_errors:
+            resp["errors"] = list(syntax_errors[:8])
+
+        cap = _ATOMIC_PATCH_FAILURE_MAX_BYTES
+        if _mcp_wire_utf8_len(resp) <= cap:
+            return resp
+
+        # Progressive trim keeping draft_id, resume_hint, staged_valid_files & failed_edits metadata intact
+        for max_ctx in (14, 10, 6, 3, 0):
+            for fe in resp["failed_edits"]:
+                ctx = fe.get("context_lines")
+                if isinstance(ctx, list) and len(ctx) > max_ctx:
+                    if max_ctx == 0:
+                        fe.pop("context_lines", None)
+                    else:
+                        fe["context_lines"] = ctx[:max_ctx]
+            if _mcp_wire_utf8_len(resp) <= cap:
+                return resp
+
+        if "errors" in resp and len(resp["errors"]) > 2:
+            resp["errors"] = resp["errors"][:2]
+            if _mcp_wire_utf8_len(resp) <= cap:
+                return resp
+
+        if len(resp["staged_valid_files"]) > 20:
+            total_sv = len(resp["staged_valid_files"])
+            resp["staged_valid_files"] = resp["staged_valid_files"][:20]
+            resp["staged_valid_omitted"] = total_sv - 20
+            if _mcp_wire_utf8_len(resp) <= cap:
+                return resp
+
+        for fe in resp["failed_edits"]:
+            if isinstance(fe.get("error"), str) and len(fe["error"]) > 160:
+                fe["error"] = fe["error"][:157] + "..."
+        while len(resp["failed_edits"]) > 1 and _mcp_wire_utf8_len(resp) > cap:
+            resp["failed_edits"].pop()
+            resp["failed_edits_truncated"] = True
+        if _mcp_wire_utf8_len(resp) > cap and "errors" in resp:
+            resp["errors"] = resp["errors"][:1]
+        return resp
 
     @property
     def cortex(self) -> Any:
@@ -2794,19 +3540,28 @@ class StreamableMcpServer:
                     except Exception:
                         pass
         # Anti-Spill Wire-Shaper: prevent IDE spill-to-disk (steps/N/output.txt) forcing extra turns!
-        if not bool(args.get("raw_unshaped", False)) and os.environ.get("CHIMERA_ANTI_SPILL", "1") != "0":
-            explicit_cap = args.get("max_response_bytes")
+        if not bool(args.get("raw_unshaped", False)) and is_xray_antispill_enabled():
+            explicit_cap = args.get("max_bytes")
+            if explicit_cap is None:
+                explicit_cap = args.get("max_response_bytes")
             if explicit_cap is not None:
-                inline_cap = max(2048, min(64_000, int(explicit_cap)))
+                inline_cap = max(512, min(64_000, int(explicit_cap)))
             else:
-                inline_cap = _ANTI_SPILL_DEFAULT_BYTES
+                default_cap = default_xray_max_bytes()
+                inline_cap = default_cap
                 try:
                     qs_cap = int(self._get_quota_shield().recommended_spill_cap_bytes(str(args.get("conversation_id") or "") or None))
-                    if qs_cap < 6000:
-                        inline_cap = max(8192, qs_cap * 2)
+                    if qs_cap < default_cap:
+                        inline_cap = min(default_cap, max(4096, qs_cap))
                 except Exception:
                     pass
-            resp_batch = _shape_xray_batch_response(resp_batch, max_inline_bytes=inline_cap)
+
+            cid_ov = str(args.get("conversation_id") or "mcp")
+            resp_batch = _shape_xray_batch_response(
+                resp_batch,
+                max_inline_bytes=inline_cap,
+                overflow_store_fn=lambda fj: self._capture_overflow_raw(repo, cid_ov, "chimera_xray_batch", fj),
+            )
         return resp_batch
 
     def _run_xray_op(
@@ -2839,7 +3594,38 @@ class StreamableMcpServer:
                             return {"index": idx, "op": "outline", "rel_path": rel, "speculative_hit": True, **cached["outline"]}
                 except Exception:
                     pass
+            _t_ol = time.perf_counter_ns()
             res = _call_outline_file(target)
+            try:
+                from .hotspot_recorder import get_hotspot_recorder
+                from .native_xray import is_native_xray_disabled
+                get_hotspot_recorder().record(
+                    "xray.outline",
+                    time.perf_counter_ns() - _t_ol,
+                    sample={"rel_path": rel, "lang": res.get("lang", "")},
+                    pure=True,
+                    native_used=not is_native_xray_disabled(),
+                )
+            except Exception:
+                pass
+            if spec_cache is not None and isinstance(res, dict) and res.get("ok"):
+                try:
+                    cur_sha = _sha256_file(target)
+                    syms_w = list(res.get("symbols") or [])
+                    top_sym_w = str(syms_w[0].get("name") or target.stem) if syms_w and isinstance(syms_w[0], dict) else target.stem
+                    spec_cache.put(
+                        spec_cache.make_file_key(repo, rel),
+                        {
+                            "rel_path": rel,
+                            "file_sha256": cur_sha,
+                            "outline": res,
+                            "top_symbol": top_sym_w,
+                            "whisper": None,
+                            "warmed_at": round(time.time(), 3),
+                        },
+                    )
+                except Exception:
+                    pass
             return {"index": idx, "op": "outline", "rel_path": rel, "speculative_hit": False, **res}
 
         if op_name == "ui_map":
@@ -2931,51 +3717,32 @@ class StreamableMcpServer:
             pat_str = str(spec.get("pattern") or "")
             if not pat_str:
                 raise ValueError("regex_search requires `pattern`")
-            flags = re.IGNORECASE if bool(spec.get("ignore_case", False)) else 0
-            rx = re.compile(pat_str, flags)
+            ignore_case = bool(spec.get("ignore_case", False))
             base, _ = _confine_path(repo, str(spec.get("path") or "."))
             glob_pat = str(spec.get("glob") or "*")
             max_hits = max(1, min(200, int(spec.get("max_hits") or 50)))
-            hits: list[dict[str, Any]] = []
-            files_scanned = 0
-            if base.is_file():
-                scan_files = [base]
-            else:
-                scan_files = []
-                for root, dirs, files in os.walk(base):
-                    dirs[:] = [d for d in dirs if d not in _SKIP_DIRS]
-                    for fn in files:
-                        fp = Path(root) / fn
-                        if fp.suffix.lower() not in _TEXT_EXTS and glob_pat == "*":
-                            continue
-                        rel = fp.relative_to(repo).as_posix()
-                        if fnmatch.fnmatch(fn, glob_pat) or fnmatch.fnmatch(rel, glob_pat):
-                            scan_files.append(fp)
-            for fp in scan_files:
-                files_scanned += 1
-                rel: str | None = None
-                try:
-                    with fp.open("r", encoding="utf-8", errors="replace", newline=None) as fh:
-                        for lno, line in enumerate(fh, start=1):
-                            if rx.search(line):
-                                if rel is None:
-                                    rel = fp.relative_to(repo).as_posix()
-                                hits.append({"file": rel, "line": lno, "text": line.strip()[:220]})
-                                if len(hits) >= max_hits:
-                                    break
-                except OSError:
-                    continue
-                if len(hits) >= max_hits:
-                    break
-            return {
-                "index": idx,
-                "op": "regex_search",
-                "ok": True,
-                "pattern": pat_str,
-                "files_scanned": files_scanned,
-                "hit_count": len(hits),
-                "hits": hits,
-            }
+            _t_rx = time.perf_counter_ns()
+            from .native_xray import is_native_xray_disabled, regex_search_dir
+            out_rx = regex_search_dir(
+                repo,
+                base,
+                pat_str,
+                ignore_case=ignore_case,
+                glob_pat=glob_pat,
+                max_hits=max_hits,
+            )
+            try:
+                from .hotspot_recorder import get_hotspot_recorder
+                get_hotspot_recorder().record(
+                    "xray.regex_search",
+                    time.perf_counter_ns() - _t_rx,
+                    sample={"pattern": pat_str, "glob": glob_pat, "ignore_case": ignore_case, "max_hits": max_hits},
+                    pure=True,
+                    native_used=not is_native_xray_disabled(),
+                )
+            except Exception:
+                pass
+            return {"index": idx, "op": "regex_search", **out_rx}
 
         if op_name == "file_slice":
             target, rel = _confine_path(repo, str(spec.get("path") or ""))
@@ -3010,21 +3777,36 @@ class StreamableMcpServer:
             if not symbol:
                 raise ValueError("surgical_bundle op requires `symbol`")
             hops = max(1, min(4, int(spec.get("hops") or 2)))
-            max_bytes = max(512, min(65536, int(spec.get("max_bytes") or 8192)))
+            max_bytes = max(512, min(65536, int(spec.get("max_bytes") or default_xray_max_bytes())))
             bundle = _call_surgical_bundle(repo, symbol, hops=hops, max_bytes=max_bytes)
-            return {"index": idx, "op": "surgical_bundle", **bundle}
+            row_b = {"index": idx, "op": "surgical_bundle", **bundle}
+            return _enforce_surgical_bundle_cap(row_b, max_bytes)
 
         if op_name in ("file_hash", "sha256"):
             paths = spec.get("paths") or ([spec.get("path")] if spec.get("path") else [])
             if not isinstance(paths, list) or not paths:
                 raise ValueError("file_hash op requires `paths` or `path`")
+            _t_fh = time.perf_counter_ns()
+            confined = [_confine_path(repo, str(raw)) for raw in paths[:64]]
+            from .native_xray import is_native_xray_disabled, sha256_batch
+            batch_res = sha256_batch([t for t, _ in confined])
             hashes: dict[str, Any] = {}
-            for raw in paths[:64]:
-                target, rel = _confine_path(repo, str(raw))
-                if target.is_file():
-                    hashes[rel] = {"sha256": _sha256_file(target), "bytes": target.stat().st_size}
+            for (_, rel), (dig, sz) in zip(confined, batch_res):
+                if sz >= 0 and dig:
+                    hashes[rel] = {"sha256": dig, "bytes": sz}
                 else:
                     hashes[rel] = {"exists": False}
+            try:
+                from .hotspot_recorder import get_hotspot_recorder
+                get_hotspot_recorder().record(
+                    "xray.file_hash",
+                    time.perf_counter_ns() - _t_fh,
+                    sample={"count": len(confined)},
+                    pure=True,
+                    native_used=not is_native_xray_disabled(),
+                )
+            except Exception:
+                pass
             return {"index": idx, "op": "file_hash", "ok": True, "count": len(hashes), "hashes": hashes}
 
         if op_name in ("win_probe", "sys_probe"):
@@ -3216,7 +3998,16 @@ class StreamableMcpServer:
         if not symbol:
             raise ValueError("`symbol` is required")
         hops = max(1, min(4, int(args.get("hops") or 2)))
-        max_bytes = max(512, min(65536, int(args.get("max_bytes") or 8192)))
+        explicit_sb_cap = args.get("max_bytes")
+        max_bytes = (
+            max(512, min(65536, int(explicit_sb_cap)))
+            if explicit_sb_cap is not None
+            else default_xray_max_bytes()
+        )
+        cid_sb = str(args.get("conversation_id") or "mcp")
+        apply_sb_cap = not bool(args.get("raw_unshaped", False)) and (
+            explicit_sb_cap is not None or is_xray_antispill_enabled()
+        )
 
         # SINGULARITY Pha 2.1: Speculative Cache sub-1ms fast-path for EAGLE pre-warmed symbols
         rt = getattr(self, "_runtime_ref", None)
@@ -3234,6 +4025,12 @@ class StreamableMcpServer:
                     if hooks is not None and hasattr(hooks, "_lock") and hasattr(hooks, "_stats"):
                         with hooks._lock:
                             hooks._stats["speculative_hits"] = int(hooks._stats.get("speculative_hits", 0)) + 1
+                    if apply_sb_cap:
+                        out_spec = _enforce_surgical_bundle_cap(
+                            out_spec,
+                            max_bytes,
+                            overflow_store_fn=lambda fj: self._capture_overflow_raw(repo, cid_sb, "chimera_surgical_bundle", fj),
+                        )
                     return out_spec
             except Exception:
                 pass
@@ -3250,27 +4047,151 @@ class StreamableMcpServer:
         out["speculative_hit"] = False
         out["singleflight_hit"] = mode != "executed"
         out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        if apply_sb_cap:
+            out = _enforce_surgical_bundle_cap(
+                out,
+                max_bytes,
+                overflow_store_fn=lambda fj: self._capture_overflow_raw(repo, cid_sb, "chimera_surgical_bundle", fj),
+            )
         return out
 
     def _tool_atomic_patch(self, args: dict[str, Any]) -> dict[str, Any]:
         t0 = time.perf_counter()
         repo = self._resolve_repo_for_call(args)
-        edits = args.get("edits")
-        if not isinstance(edits, list) or not edits:
-            raise ValueError("`edits` must be a non-empty array")
-
         dry_run = bool(args.get("dry_run", False))
         agent_id = str(args.get("agent_id") or args.get("conversation_id") or "mcp-client")
         cid = str(args.get("conversation_id") or agent_id)
 
-        # Phase 1: In-RAM simulation (zero disk mutations yet)
+        resume_draft_id = str(args.get("resume_draft_id") or "").strip()
+        raw_edits = args.get("edits")
+        raw_overrides = args.get("override_edits")
+        resumed_draft: dict[str, Any] | None = None
+
+        if resume_draft_id:
+            if not is_atomic_patch_draft_enabled():
+                return {
+                    "ok": False,
+                    "stage": "draft_resume",
+                    "error": "Atomic patch draft resume disabled by CHIMERA_ATOMIC_PATCH_DRAFT=0",
+                    "written": [],
+                    "rolled_back": False,
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                }
+            resumed_draft = self._get_patch_draft(resume_draft_id)
+            if resumed_draft is None:
+                return {
+                    "ok": False,
+                    "stage": "draft_resume",
+                    "error": f"Draft not found or expired: {resume_draft_id}",
+                    "written": [],
+                    "rolled_back": False,
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                }
+            if self._norm_repo_scope(repo) != resumed_draft.get("repo"):
+                return {
+                    "ok": False,
+                    "stage": "draft_resume",
+                    "error": "Draft repo scope mismatch",
+                    "written": [],
+                    "rolled_back": False,
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                }
+            draft_cid = str(resumed_draft.get("conversation_id") or "")
+            if (
+                draft_cid
+                and cid
+                and draft_cid not in ("", "mcp-client")
+                and cid not in ("", "mcp-client")
+                and draft_cid != cid
+            ):
+                return {
+                    "ok": False,
+                    "stage": "draft_resume",
+                    "error": "Draft session scope mismatch",
+                    "written": [],
+                    "rolled_back": False,
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                }
+
+            overrides_in: list[Any]
+            if isinstance(raw_overrides, list):
+                overrides_in = raw_overrides
+            elif isinstance(raw_edits, list):
+                overrides_in = raw_edits
+            else:
+                overrides_in = []
+
+            override_rels: set[str] = set()
+            for o_idx, o_ed in enumerate(overrides_in):
+                if not isinstance(o_ed, dict):
+                    raise ValueError(f"Override edit #{o_idx} must be an object")
+                o_raw = str(o_ed.get("path") or "").strip()
+                if not o_raw:
+                    raise ValueError(f"Override edit #{o_idx} missing `path`")
+                _, o_rel = _confine_path(repo, o_raw)
+                override_rels.add(o_rel)
+
+            # Staleness verification on disk for every untouched file from the staged draft
+            stale_files: list[str] = []
+            orig_fps = resumed_draft.get("orig_fingerprints") or {}
+            for fp_rel, fp_rec in orig_fps.items():
+                if fp_rel in override_rels:
+                    continue
+                fp_target, _ = _confine_path(repo, fp_rel)
+                cur_exists = fp_target.is_file()
+                exp_exists = bool(fp_rec.get("exists"))
+                if cur_exists != exp_exists:
+                    stale_files.append(fp_rel)
+                    continue
+                if cur_exists:
+                    cur_sha = _sha256_file(fp_target)
+                    if cur_sha != str(fp_rec.get("sha256") or ""):
+                        stale_files.append(fp_rel)
+            if stale_files:
+                self._consume_patch_draft(resume_draft_id)
+                return {
+                    "ok": False,
+                    "stage": "draft_stale",
+                    "error": f"Draft {resume_draft_id} is stale: disk changed for {', '.join(sorted(stale_files))}",
+                    "stale_files": sorted(stale_files),
+                    "written": [],
+                    "rolled_back": False,
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                }
+
+            # Merge overrides by path while retaining all other original proposals
+            merged_edits: list[dict[str, Any]] = []
+            for d_ed in resumed_draft.get("edits") or []:
+                if not isinstance(d_ed, dict):
+                    continue
+                _, d_rel = _confine_path(repo, str(d_ed.get("path") or ""))
+                if d_rel not in override_rels:
+                    merged_edits.append(dict(d_ed))
+            merged_edits.extend(dict(o_ed) for o_ed in overrides_in)
+            edits = merged_edits
+            if not edits:
+                raise ValueError("Resumed draft contains no edits")
+        else:
+            if not isinstance(raw_edits, list) or not raw_edits:
+                raise ValueError("`edits` must be a non-empty array (or provide `resume_draft_id`)")
+            edits = raw_edits
+
+        # Phase 1: Full in-RAM validation & simulation across ALL edits (zero disk mutations yet)
         staged: dict[Path, bytes | None] = {}
         rel_map: dict[Path, str] = {}
         orig_map: dict[Path, bytes | None] = {}
+        orig_fingerprints: dict[str, dict[str, Any]] = {}
+        failed_targets: set[Path] = set()
+        failed_edits: list[dict[str, Any]] = []
+        edit_match_modes: list[str] = []
+        normalized_count = 0
+        line_range_count = 0
         prog_spec_chars = 0
         prog_materialized_chars = 0
         prog_edit_count = 0
 
+        # Pre-validate structure and confine EVERY path before reading/simulating
+        confined_edits: list[tuple[int, dict[str, Any], Path, str]] = []
         for idx, ed in enumerate(edits):
             if not isinstance(ed, dict):
                 raise ValueError(f"Edit #{idx} must be an object")
@@ -3279,125 +4200,322 @@ class StreamableMcpServer:
                 raise ValueError(f"Edit #{idx} missing `path`")
             target, rel = _confine_path(repo, raw_path)
             rel_map[target] = rel
-
             if target not in orig_map:
-                orig_map[target] = target.read_bytes() if target.is_file() else None
+                orig_b = target.read_bytes() if target.is_file() else None
+                orig_map[target] = orig_b
+                orig_fingerprints[rel] = {
+                    "exists": orig_b is not None,
+                    "sha256": hashlib.sha256(orig_b).hexdigest() if orig_b is not None else "",
+                }
+            confined_edits.append((idx, ed, target, rel))
+
+        def _is_line_range_shorthand(ed_obj: dict[str, Any]) -> bool:
+            return (
+                "start_line" in ed_obj
+                and not ed_obj.get("delete")
+                and not any(k in ed_obj for k in ("regex_sub", "line_ops", "py_transform", "content", "old"))
+            )
+
+        processed_indices: set[int] = set()
+        for pos, (idx, ed, target, rel) in enumerate(confined_edits):
+            if idx in processed_indices:
+                continue
+            if target in failed_targets:
+                continue
+
             cur_bytes = staged[target] if target in staged else orig_map[target]
+            cur_txt = cur_bytes.decode("utf-8", errors="replace") if cur_bytes is not None else None
 
             if ed.get("delete"):
                 staged[target] = None
-            elif any(k in ed for k in ("regex_sub", "line_ops", "py_transform")):
-                cur_txt = cur_bytes.decode("utf-8", errors="replace") if cur_bytes is not None else ""
-                updated, prog_err, spec_ch = _apply_program_patch(ed, cur_txt, rel, file_exists=cur_bytes is not None)
+                processed_indices.add(idx)
+                continue
+
+            if any(k in ed for k in ("regex_sub", "line_ops", "py_transform")):
+                updated, prog_err, spec_ch = _apply_program_patch(
+                    ed,
+                    cur_txt or "",
+                    rel,
+                    file_exists=cur_bytes is not None,
+                )
+                processed_indices.add(idx)
                 if prog_err is not None or updated is None:
-                    return {
-                        "ok": False,
+                    failed_targets.add(target)
+                    staged.pop(target, None)
+                    failed_edits.append({
+                        "index": idx,
+                        "path": rel,
                         "stage": "program_patch",
                         "error": prog_err or f"Program-as-Patch failed for {rel}",
-                        "written": [],
-                        "rolled_back": False,
-                    }
+                        "context_lines": _extract_numbered_context(cur_txt),
+                    })
+                    continue
                 staged[target] = updated.encode("utf-8")
                 prog_edit_count += 1
                 prog_spec_chars += spec_ch
                 prog_materialized_chars += len(updated)
-            elif "content" in ed and ed["content"] is not None:
+                continue
+
+            if "content" in ed and ed["content"] is not None:
                 staged[target] = str(ed["content"]).encode("utf-8")
-            elif "old" in ed and "new" in ed:
-                if cur_bytes is None:
-                    return {
-                        "ok": False,
+                processed_indices.add(idx)
+                continue
+
+            if _is_line_range_shorthand(ed):
+                # Group all remaining line-range shorthand edits for the SAME file so bounds/overlap
+                # checks evaluate against original line coordinates and apply bottom-up cleanly!
+                lr_group: list[tuple[int, dict[str, Any]]] = [(idx, ed)]
+                processed_indices.add(idx)
+                for later_idx, later_ed, later_t, _ in confined_edits[pos + 1:]:
+                    if later_t == target:
+                        if _is_line_range_shorthand(later_ed):
+                            lr_group.append((later_idx, later_ed))
+                            processed_indices.add(later_idx)
+                        else:
+                            break
+
+                if cur_bytes is None or cur_txt is None:
+                    failed_targets.add(target)
+                    staged.pop(target, None)
+                    failed_edits.append({
+                        "index": idx,
+                        "path": rel,
+                        "stage": "line_range",
+                        "error": f"Cannot apply line-range edit to missing file: {rel}",
+                    })
+                    continue
+
+                cur_lines = cur_txt.splitlines(keepends=True)
+                total_lines = len(cur_lines)
+                parsed_ranges: list[tuple[int, int, int, str]] = []
+                lr_failed = False
+
+                for g_idx, g_ed in lr_group:
+                    raw_s = g_ed.get("start_line")
+                    raw_e = g_ed.get("end_line") if g_ed.get("end_line") is not None else raw_s
+                    if (
+                        isinstance(raw_s, bool)
+                        or isinstance(raw_e, bool)
+                        or not isinstance(raw_s, int)
+                        or not isinstance(raw_e, int)
+                    ):
+                        try:
+                            if isinstance(raw_s, bool) or isinstance(raw_e, bool):
+                                raise ValueError("bool line number")
+                            s_ln = int(raw_s)
+                            e_ln = int(raw_e)
+                        except (TypeError, ValueError):
+                            lr_failed = True
+                            failed_edits.append({
+                                "index": g_idx,
+                                "path": rel,
+                                "stage": "line_range",
+                                "error": f"Invalid integer start_line/end_line in {rel}",
+                                "context_lines": _extract_numbered_context(cur_txt),
+                            })
+                            continue
+                    else:
+                        s_ln, e_ln = raw_s, raw_e
+
+                    if "new" not in g_ed or g_ed.get("new") is None:
+                        lr_failed = True
+                        failed_edits.append({
+                            "index": g_idx,
+                            "path": rel,
+                            "stage": "line_range",
+                            "error": f"Line-range edit #{g_idx} ({rel}) requires `new`",
+                            "context_lines": _extract_numbered_context(cur_txt, start_line=max(1, s_ln)),
+                        })
+                        continue
+
+                    if total_lines == 0 or s_ln < 1 or e_ln < s_ln or e_ln > total_lines:
+                        lr_failed = True
+                        failed_edits.append({
+                            "index": g_idx,
+                            "path": rel,
+                            "stage": "line_range",
+                            "error": f"Line range L{s_ln}..L{e_ln} out of bounds for {rel} ({total_lines} lines)",
+                            "context_lines": _extract_numbered_context(cur_txt, start_line=max(1, min(total_lines, s_ln))),
+                        })
+                        continue
+
+                    anchor_sub = g_ed.get("anchor_first_line")
+                    if anchor_sub is not None and str(anchor_sub) != "":
+                        first_body = _split_line_eol(cur_lines[s_ln - 1])[0]
+                        if str(anchor_sub) not in first_body:
+                            lr_failed = True
+                            failed_edits.append({
+                                "index": g_idx,
+                                "path": rel,
+                                "stage": "line_range",
+                                "error": f"anchor_first_line mismatch at {rel}:L{s_ln} (expected substring {str(anchor_sub)[:60]!r})",
+                                "context_lines": _extract_numbered_context(cur_txt, anchor=str(anchor_sub), start_line=s_ln),
+                            })
+                            continue
+
+                    parsed_ranges.append((g_idx, s_ln, e_ln, str(g_ed["new"])))
+
+                # Check pairwise overlap among all same-file ranges before applying
+                if not lr_failed and len(parsed_ranges) > 1:
+                    by_start = sorted(parsed_ranges, key=lambda r: (r[1], r[2]))
+                    for k in range(1, len(by_start)):
+                        prev_i, prev_s, prev_e, _ = by_start[k - 1]
+                        cur_i, cur_s, cur_e, _ = by_start[k]
+                        if cur_s <= prev_e:
+                            lr_failed = True
+                            failed_edits.append({
+                                "index": cur_i,
+                                "path": rel,
+                                "stage": "line_range",
+                                "error": f"Overlapping line ranges in {rel}: L{prev_s}-L{prev_e} overlaps L{cur_s}-L{cur_e}",
+                                "context_lines": _extract_numbered_context(cur_txt, start_line=cur_s),
+                            })
+                            break
+
+                if lr_failed:
+                    failed_targets.add(target)
+                    staged.pop(target, None)
+                    continue
+
+                # Apply non-overlapping same-file ranges strictly bottom-up preserving EOL & untouched lines
+                eol = "\r\n" if "\r\n" in cur_txt else "\n"
+                work_lines = list(cur_lines)
+                for _, s_ln, e_ln, new_str in sorted(parsed_ranges, key=lambda r: r[1], reverse=True):
+                    tail_eol = _split_line_eol(work_lines[e_ln - 1])[1]
+                    if new_str == "":
+                        work_lines[s_ln - 1 : e_ln] = []
+                    else:
+                        norm_new = new_str.replace("\r\n", "\n").replace("\n", eol)
+                        if tail_eol and not norm_new.endswith(("\r\n", "\n")):
+                            norm_new = norm_new + tail_eol
+                        work_lines[s_ln - 1 : e_ln] = [norm_new]
+                staged[target] = "".join(work_lines).encode("utf-8")
+                line_range_count += len(parsed_ranges)
+                edit_match_modes.append("line_range")
+                continue
+
+            if "old" in ed and "new" in ed:
+                processed_indices.add(idx)
+                if cur_bytes is None or cur_txt is None:
+                    failed_targets.add(target)
+                    staged.pop(target, None)
+                    failed_edits.append({
+                        "index": idx,
+                        "path": rel,
                         "stage": "simulate",
                         "error": f"Cannot replace in missing file: {rel}",
-                        "written": [],
-                        "rolled_back": False,
-                    }
-                cur_txt = cur_bytes.decode("utf-8", errors="replace")
+                    })
+                    continue
                 old = str(ed["old"])
                 new = str(ed["new"])
                 replace_all = bool(ed.get("replace_all"))
-                if old in cur_txt:
-                    updated = cur_txt.replace(old, new) if replace_all else cur_txt.replace(old, new, 1)
-                else:
-                    # Windows CRLF/mixed-EOL preservation: LLM JSON tool calls emit LF (`\n`),
-                    # while Windows repos (e.g. admin-ui.js) use CRLF (`\r\n`). Match cleanly without
-                    # corrupting untouched line endings anywhere else in the file.
-                    old_lf = old.replace("\r\n", "\n")
-                    new_lf = new.replace("\r\n", "\n")
-                    old_crlf = old_lf.replace("\n", "\r\n")
-                    if "\r\n" in cur_txt and old_crlf in cur_txt:
-                        new_crlf = new_lf.replace("\n", "\r\n")
-                        updated = cur_txt.replace(old_crlf, new_crlf) if replace_all else cur_txt.replace(old_crlf, new_crlf, 1)
-                    else:
-                        cur_lf = cur_txt.replace("\r\n", "\n")
-                        if old_lf not in cur_lf:
-                            return {
-                                "ok": False,
-                                "stage": "simulate",
-                                "error": f"Target snippet not found in {rel}",
-                                "written": [],
-                                "rolled_back": False,
-                            }
-                        # Map LF positions back to exact original offsets so mixed-EOL files stay lossless
-                        lf_to_orig: list[int] = []
-                        oi = 0
-                        n_orig = len(cur_txt)
-                        while oi < n_orig:
-                            lf_to_orig.append(oi)
-                            if cur_txt[oi] == "\r" and (oi + 1) < n_orig and cur_txt[oi + 1] == "\n":
-                                oi += 2
-                            else:
-                                oi += 1
-                        lf_to_orig.append(n_orig)
-                        out_chunks: list[str] = []
-                        prev_orig = 0
-                        search_pos = 0
-                        old_lf_len = len(old_lf)
-                        while True:
-                            idx_lf = cur_lf.find(old_lf, search_pos)
-                            if idx_lf < 0:
-                                break
-                            s_orig = lf_to_orig[idx_lf]
-                            e_orig = lf_to_orig[idx_lf + old_lf_len]
-                            matched_slice = cur_txt[s_orig:e_orig]
-                            use_crlf = "\r\n" in matched_slice or (
-                                "\n" not in matched_slice and "\r\n" in cur_txt
-                            )
-                            repl = new_lf.replace("\n", "\r\n") if use_crlf else new_lf
-                            out_chunks.append(cur_txt[prev_orig:s_orig])
-                            out_chunks.append(repl)
-                            prev_orig = e_orig
-                            search_pos = idx_lf + max(1, old_lf_len)
-                            if not replace_all:
-                                break
-                        out_chunks.append(cur_txt[prev_orig:])
-                        updated = "".join(out_chunks)
-                staged[target] = updated.encode("utf-8")
-            else:
-                raise ValueError(
-                    f"Edit #{idx} ({rel}) requires `content`, `old`+`new`, `delete: true`, or Program-as-Patch (`regex_sub`|`line_ops`|`py_transform`)"
+                updated, m_mode, m_err, cand_lines = _match_and_replace_snippet(
+                    cur_txt,
+                    old,
+                    new,
+                    replace_all=replace_all,
+                    rel=rel,
                 )
+                if m_err is not None or updated is None:
+                    failed_targets.add(target)
+                    staged.pop(target, None)
+                    fe_item: dict[str, Any] = {
+                        "index": idx,
+                        "path": rel,
+                        "stage": "simulate",
+                        "error": m_err or f"Target snippet not found in {rel}",
+                        "context_lines": _extract_numbered_context(
+                            cur_txt,
+                            old=old,
+                            candidate_lines=cand_lines or None,
+                        ),
+                    }
+                    if cand_lines:
+                        fe_item["candidate_lines"] = cand_lines
+                    failed_edits.append(fe_item)
+                    continue
+                staged[target] = updated.encode("utf-8")
+                if m_mode:
+                    edit_match_modes.append(m_mode)
+                if m_mode == "normalized_unique":
+                    normalized_count += 1
+                continue
 
-        # Phase 1b: In-RAM Syntax Gate BEFORE touching disk!
+            raise ValueError(
+                f"Edit #{idx} ({rel}) requires `content`, `old`+`new`, `start_line`+`new`, `delete: true`, or Program-as-Patch (`regex_sub`|`line_ops`|`py_transform`)"
+            )
+
+        # Phase 1b: In-RAM Syntax Gate on ALL successfully simulated files BEFORE touching disk!
         syntax_errors: list[dict[str, Any]] = []
-        for target, new_bytes in staged.items():
-            if new_bytes is None:
+        for target, new_bytes in list(staged.items()):
+            if new_bytes is None or target in failed_targets:
                 continue
             rel = rel_map[target]
-            gate = syntax_gate_content(new_bytes.decode("utf-8", errors="replace"), rel, iron_cage=self.iron_cage)
+            new_txt = new_bytes.decode("utf-8", errors="replace")
+            gate = syntax_gate_content(new_txt, rel, iron_cage=self.iron_cage)
             if not gate["ok"]:
-                syntax_errors.extend(gate["diagnostics"])
+                diags = list(gate.get("diagnostics") or [])
+                syntax_errors.extend(diags)
+                failed_targets.add(target)
+                staged.pop(target, None)
+                first_ln = None
+                first_msg = f"Syntax error in {rel}"
+                if diags and isinstance(diags[0], dict):
+                    first_ln = diags[0].get("line")
+                    first_msg = str(diags[0].get("message") or first_msg)
+                fe_idx = next((i for i, _, t, _ in confined_edits if t == target), 0)
+                failed_edits.append({
+                    "index": fe_idx,
+                    "path": rel,
+                    "stage": "syntax_gate",
+                    "error": f"Pre-write syntax gate rejected {rel}: {first_msg}",
+                    "context_lines": _extract_numbered_context(
+                        new_txt,
+                        error_line=int(first_ln) if isinstance(first_ln, int) else None,
+                    ),
+                })
 
-        if syntax_errors:
-            return {
-                "ok": False,
-                "stage": "syntax_gate",
-                "error": f"Pre-write syntax gate rejected patch ({len(syntax_errors)} error(s))",
-                "errors": syntax_errors,
-                "written": [],
-                "rolled_back": False,
-                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-            }
+        if failed_edits:
+            staged_valid_files = sorted(rel_map[t] for t in staged if t not in failed_targets)
+            failed_paths = sorted(rel_map[t] for t in failed_targets)
+            all_syntax = all(fe.get("stage") == "syntax_gate" for fe in failed_edits)
+            primary_stage = "syntax_gate" if all_syntax else str(failed_edits[0].get("stage") or "simulate")
+            if all_syntax:
+                top_err = f"Pre-write syntax gate rejected patch ({len(syntax_errors)} error(s))"
+            elif len(failed_edits) == 1:
+                top_err = str(failed_edits[0].get("error") or "Atomic patch simulation failed")
+            else:
+                top_err = (
+                    f"Atomic patch failed ({len(failed_edits)} edit(s) failed, "
+                    f"{len(staged_valid_files)} file(s) staged valid)"
+                )
+
+            draft_id: str | None = None
+            draft_skipped: str | None = None
+            if len(staged_valid_files) >= 1 or len(edits) >= 2:
+                draft_id, draft_skipped = self._store_patch_draft(
+                    repo=repo,
+                    cid=cid,
+                    edits=edits,
+                    orig_fingerprints=orig_fingerprints,
+                    staged_valid_files=staged_valid_files,
+                    failed_paths=failed_paths,
+                    draft_meta={
+                        "primary_stage": primary_stage,
+                        "failed_count": len(failed_edits),
+                    },
+                )
+
+            return self._build_compact_patch_failure(
+                stage=primary_stage,
+                error=top_err,
+                failed_edits=failed_edits,
+                staged_valid_files=staged_valid_files,
+                draft_id=draft_id,
+                draft_skipped=draft_skipped,
+                syntax_errors=syntax_errors,
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+            )
 
         if any(ed.get("numeric_contracts") is not None for ed in edits):
             from ..platform.frontier.concolic_prover import staged_contracts
@@ -3475,7 +4593,7 @@ class StreamableMcpServer:
                 pass
 
         if dry_run:
-            return {
+            dry_out: dict[str, Any] = {
                 "ok": True,
                 "dry_run": True,
                 "repo": str(repo).replace("\\", "/"),
@@ -3484,6 +4602,13 @@ class StreamableMcpServer:
                 "rolled_back": False,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
+            if resumed_draft is not None:
+                dry_out["resumed_from_draft"] = resume_draft_id
+            if normalized_count > 0:
+                dry_out["match_mode"] = "normalized_unique"
+            if line_range_count > 0:
+                dry_out["line_range_edits"] = line_range_count
+            return dry_out
 
         # Phase 2: Transactional disk write + automatic rollback on any failure
         written: list[Path] = []
@@ -3494,6 +4619,11 @@ class StreamableMcpServer:
                 if new_bytes is None:
                     if target.exists():
                         target.unlink()
+                        try:
+                            from .native_xray import bloom_invalidate
+                            bloom_invalidate(target)
+                        except Exception:
+                            pass
                     written.append(target)
                 else:
                     _atomic_write_bytes(target, new_bytes)
@@ -3518,6 +4648,16 @@ class StreamableMcpServer:
                 "rolled_back": True,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
+
+        if resumed_draft is not None:
+            self._consume_patch_draft(resume_draft_id)
+        with self._lock:
+            if resumed_draft is not None:
+                self._stats["resumes"] += 1
+            if normalized_count > 0:
+                self._stats["normalized_matches"] += normalized_count
+            if line_range_count > 0:
+                self._stats["line_range_edits"] += line_range_count
 
         touched_rels = sorted(rel_map.values())
         nrepo = str(repo).replace("\\", "/")
@@ -3577,6 +4717,15 @@ class StreamableMcpServer:
             "sha256": sha_out,
             "rolled_back": False,
         }
+        if resumed_draft is not None:
+            out_patch["resumed_from_draft"] = resume_draft_id
+        if normalized_count > 0:
+            out_patch["match_mode"] = "normalized_unique"
+            out_patch["normalized_matches"] = normalized_count
+        elif edit_match_modes:
+            out_patch["match_mode"] = edit_match_modes[0] if len(set(edit_match_modes)) == 1 else "mixed"
+        if line_range_count > 0:
+            out_patch["line_range_edits"] = line_range_count
         if pain_advisory is not None:
             out_patch["pain_reflex_advisory"] = pain_advisory
         if isinstance(contract_res, dict) and contract_res.get("diagnostics"):
@@ -3651,22 +4800,20 @@ class StreamableMcpServer:
             if cand_test.is_file():
                 hash_targets.add(cand_test.relative_to(repo).as_posix())
 
-        h = hashlib.blake2s(digest_size=16)
-        h.update(nrepo.lower().encode("utf-8", errors="replace"))
-        h.update(f"|head:{git_head.get('branch', '')}:{git_head.get('head_sha', '')}|cmd:{custom_cmd or ''}|".encode("utf-8", errors="replace"))
-        for rel in sorted(hash_targets):
-            fp = repo / rel
-            h.update(f"|{rel}:".encode("utf-8", errors="replace"))
-            if fp.is_file():
-                try:
-                    with fp.open("rb") as stream:
-                        while block := stream.read(64 * 1024):
-                            h.update(block)
-                except OSError:
-                    h.update(b"<err>")
+        from .native_xray import blake2s_batch, blake2s_bytes
+        sorted_targets = sorted(hash_targets)
+        batch_b2 = blake2s_batch([repo / rel for rel in sorted_targets], digest_size=16)
+        parts = [
+            nrepo.lower().encode("utf-8", errors="replace"),
+            f"|head:{git_head.get('branch', '')}:{git_head.get('head_sha', '')}|cmd:{custom_cmd or ''}|".encode("utf-8", errors="replace"),
+        ]
+        for rel, (fhex, fsz) in zip(sorted_targets, batch_b2):
+            parts.append(f"|{rel}:".encode("utf-8", errors="replace"))
+            if fsz >= 0 and fhex:
+                parts.append(f"{fsz}:{fhex}".encode("ascii"))
             else:
-                h.update(b"<deleted>")
-        digest = h.hexdigest()
+                parts.append(b"<deleted>")
+        digest = blake2s_bytes(b"".join(parts), digest_size=16).hex()
 
         if not force:
             with self._lock:
@@ -4408,7 +5555,20 @@ class StreamableMcpServer:
             "prometheus_zero_status",
             "darwin_evolve",
             "darwin_status",
+            "hotspot_report",
+            "native_xray_status",
         ):
+            if action in ("hotspot_report", "native_xray_status"):
+                from .hotspot_recorder import get_hotspot_recorder
+                from .native_xray import native_xray_status
+                nx = native_xray_status()
+                if action == "native_xray_status":
+                    return {"ok": True, **nx}
+                rep = get_hotspot_recorder().report(
+                    threshold_pct=float(args["threshold_pct"]) if args.get("threshold_pct") is not None else None
+                )
+                rep["native_xray"] = nx
+                return rep
             rt = getattr(self, "_runtime_ref", None)
             if action in ("darwin_evolve", "darwin_status"):
                 dw = getattr(rt, "darwin", None) if rt is not None else None
@@ -4424,6 +5584,8 @@ class StreamableMcpServer:
                     observed_metrics=args.get("observed_metrics") if isinstance(args.get("observed_metrics"), dict) else None,
                     tquota_admin_url=str(args.get("tquota_admin_url") or "").strip() or None,
                     push_policy=bool(args.get("push_policy", True)),
+                    aa_samples=args.get("aa_samples") if isinstance(args.get("aa_samples"), dict) else None,
+                    require_aa_gate=bool(args.get("require_aa_gate", False)),
                 )
             pz = getattr(rt, "prometheus_zero", None) if rt is not None else None
             if pz is None:
@@ -5337,6 +6499,9 @@ class StreamableMcpServer:
         phases: list[str] = []
         collapsed_ops = 0
         overall_ok = True
+        reads_ok = True
+        edits_ok = True
+        stop_on_read_error = bool(args.get("stop_on_read_error", False))
         reads_res: dict[str, Any] | None = None
         symbols_res: list[dict[str, Any]] = []
         patch_res: dict[str, Any] | None = None
@@ -5344,6 +6509,28 @@ class StreamableMcpServer:
         capsule_res: dict[str, Any] | None = None
         rolled_back = False
         rolled_back_files: list[str] = []
+
+        def _rollback_snapshots() -> None:
+            nonlocal rolled_back
+            if not pre_edit_snapshots:
+                return
+            for abs_p, (rel_p, orig_bytes) in pre_edit_snapshots.items():
+                try:
+                    if orig_bytes is None:
+                        if abs_p.exists():
+                            abs_p.unlink()
+                    else:
+                        _atomic_write_bytes(abs_p, orig_bytes)
+                    try:
+                        from .native_xray import bloom_invalidate
+                        bloom_invalidate(abs_p)
+                    except Exception:
+                        pass
+                    if rel_p not in rolled_back_files:
+                        rolled_back_files.append(rel_p)
+                except OSError:
+                    continue
+            rolled_back = True
 
         # Phase 1: Batched zero-spawn reads
         if reads:
@@ -5355,11 +6542,17 @@ class StreamableMcpServer:
                 "conversation_id": cid,
                 "bypass_cache": bool(args.get("bypass_cache", False)),
             })
-            if not reads_res.get("ok", True):
-                overall_ok = False
+            read_items = reads_res.get("results") if isinstance(reads_res, dict) else []
+            any_read_failed = (not reads_res.get("ok", True)) or any(
+                isinstance(item, dict) and item.get("ok") is False for item in (read_items or [])
+            )
+            if any_read_failed:
+                reads_ok = False
+                if stop_on_read_error or not reads_res.get("ok", True):
+                    overall_ok = False
 
         # Phase 2: Byte-budgeted surgical symbol bundles (up to 4)
-        if symbols:
+        if symbols and (reads_ok or not stop_on_read_error):
             phases.append("symbols")
             for sym in symbols[:4]:
                 sym_name = str(sym or "").strip()
@@ -5393,24 +6586,30 @@ class StreamableMcpServer:
 
         # Phase 3: Transactional atomic multi-file patch (with in-RAM syntax gate)
         written_files: list[str] = []
-        if edits:
+        if edits and (reads_ok or not stop_on_read_error):
             phases.append("edits")
             collapsed_ops += len(edits)
-            patch_res = self._tool_atomic_patch({
-                "repo": nrepo,
-                "edits": edits,
-                "agent_id": agent_id,
-                "conversation_id": cid,
-                "dry_run": dry_run,
-                "auto_verify": False,
-            })
+            try:
+                patch_res = self._tool_atomic_patch({
+                    "repo": nrepo,
+                    "edits": edits,
+                    "agent_id": agent_id,
+                    "conversation_id": cid,
+                    "dry_run": dry_run,
+                    "auto_verify": False,
+                })
+            except Exception as exc:
+                patch_res = {"ok": False, "error": f"atomic_patch_exception:{exc}"}
             if not patch_res.get("ok"):
+                edits_ok = False
                 overall_ok = False
+                if rollback_on_verify_fail and not dry_run:
+                    _rollback_snapshots()
             else:
                 written_files = list(patch_res.get("written") or [])
 
         # Phase 4: Impacted verification + optional atomic rollback on verify failure
-        if verify_spec and overall_ok and not dry_run:
+        if verify_spec and edits_ok and (reads_ok or not stop_on_read_error) and not dry_run:
             phases.append("verify")
             collapsed_ops += 1
             v_args: dict[str, Any] = {
@@ -5428,23 +6627,20 @@ class StreamableMcpServer:
                     v_args["timeout_s"] = float(verify_spec["timeout_s"])
                 if verify_spec.get("force") is not None:
                     v_args["force"] = bool(verify_spec["force"])
+            elif isinstance(verify_spec, str) and verify_spec.strip():
+                v_args["cmd"] = verify_spec.strip()
+                if written_files:
+                    v_args["changed_files"] = written_files
             else:
                 v_args["changed_files"] = written_files
-            verify_res = self._tool_commit_verify(v_args)
+            try:
+                verify_res = self._tool_commit_verify(v_args)
+            except Exception as exc:
+                verify_res = {"ok": False, "error": f"commit_verify_exception:{exc}", "exit_code": -1}
             if not verify_res.get("ok"):
                 overall_ok = False
                 if rollback_on_verify_fail and pre_edit_snapshots:
-                    for abs_p, (rel_p, orig_bytes) in pre_edit_snapshots.items():
-                        try:
-                            if orig_bytes is None:
-                                if abs_p.exists():
-                                    abs_p.unlink()
-                            else:
-                                _atomic_write_bytes(abs_p, orig_bytes)
-                            rolled_back_files.append(rel_p)
-                        except OSError:
-                            continue
-                    rolled_back = True
+                    _rollback_snapshots()
 
         # Phase 5: Optional Akashic symbol capsule persistence in the same turn
         if capsule_spec and overall_ok and not dry_run:
@@ -5501,7 +6697,8 @@ class StreamableMcpServer:
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
-        # Spill-Shield cap so macro-transaction output never bloats trajectory
+        # Signal-preserving Spill-Shield cap so macro-transaction output never bloats trajectory
+        # AND never drops errors/tracebacks/exit codes from verify output!
         try:
             encoded_len = len(json.dumps(out, ensure_ascii=False, default=str).encode("utf-8"))
             if encoded_len > max_result_bytes:
@@ -5510,9 +6707,17 @@ class StreamableMcpServer:
                         if isinstance(r, dict) and isinstance(r.get("content"), str) and len(r["content"]) > 600:
                             r["content"] = r["content"][:600] + "\n...[spill-shield trimmed]"
                 if isinstance(out.get("verify"), dict):
+                    from .hook_router import compact_signal_preserving_output
+                    v_rc = out["verify"].get("exit_code")
                     for fld in ("stdout", "stderr", "output"):
-                        if isinstance(out["verify"].get(fld), str) and len(out["verify"][fld]) > 800:
-                            out["verify"][fld] = out["verify"][fld][:800] + "\n...[spill-shield trimmed]"
+                        raw_v = out["verify"].get(fld)
+                        if isinstance(raw_v, str) and len(raw_v) > 800:
+                            comp_v = compact_signal_preserving_output(
+                                raw_v,
+                                exit_code=int(v_rc) if isinstance(v_rc, int) else None,
+                                max_chars=1200,
+                            )
+                            out["verify"][fld] = comp_v["text"]
                 out["spill_shield_trimmed"] = True
         except Exception:
             pass
@@ -5648,6 +6853,10 @@ class StreamableMcpServer:
 
     def status(self) -> dict[str, Any]:
         with self._lock:
+            self._prune_patch_drafts_locked()
+            active_drafts = len(self._patch_drafts)
+            draft_bytes = int(self._patch_drafts_bytes)
+            st_copy = dict(self._stats)
             return {
                 "ok": True,
                 "protocol_version": MCP_PROTOCOL_VERSION,
@@ -5655,7 +6864,18 @@ class StreamableMcpServer:
                 "tool_names": [t["name"] for t in EAGER_SUPER_TOOLS],
                 "active_mcp_sessions": len(self._mcp_sessions),
                 "verify_cache_entries": len(self._verify_cache),
-                "stats": dict(self._stats),
+                "anti_spill_default_bytes": default_xray_max_bytes(),
+                "active_drafts": active_drafts,
+                "atomic_patch_health": {
+                    "drafts_created": int(st_copy.get("drafts_created", 0)),
+                    "resumes": int(st_copy.get("resumes", 0)),
+                    "normalized_matches": int(st_copy.get("normalized_matches", 0)),
+                    "line_range_edits": int(st_copy.get("line_range_edits", 0)),
+                    "active_drafts": active_drafts,
+                    "draft_bytes": draft_bytes,
+                    "draft_enabled": is_atomic_patch_draft_enabled(),
+                },
+                "stats": st_copy,
             }
 
 

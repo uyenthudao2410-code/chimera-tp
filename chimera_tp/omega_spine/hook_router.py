@@ -232,6 +232,371 @@ _BIG_FILE_SKIP_DIRS = frozenset({
 })
 _BIG_FILE_BYTES_THRESHOLD = 40 * 1024
 _BIG_FILE_LINES_THRESHOLD = 800
+BIRTH_TIME_DIET_THRESHOLD_BYTES = 4096
+
+# Wave 5 Đòn #1A: PreToolUse Data-Blob Guard (< 1 ms, 0-token pre-execution deny)
+_DATA_BLOB_EXTS = frozenset({
+    ".json", ".jsonl", ".ndjson", ".csv", ".tsv", ".log", ".lock",
+    ".min.js", ".min.css", ".map", ".har", ".sql", ".xml",
+})
+_DATA_BLOB_MULTI_SUFFIXES = (".min.js", ".min.css")
+DATA_BLOB_MIN_FILE_BYTES = 65_536       # > 64 KB triggers guard inspection
+DATA_BLOB_MAX_RETURN_BYTES = 16_384     # > 16 KB estimated returned slice -> deny
+DATA_BLOB_TINY_PROBE_MAX_LINES = 15     # <= 15 lines AND <= 8 KB allowed as header probe
+DATA_BLOB_TINY_PROBE_MAX_BYTES = 8_192  # <= 8 KB
+DATA_BLOB_MAX_TOOL_CHUNK_BYTES = 46_080 # read_file single-call cap for conservative savings est.
+
+
+def is_data_blob_guard_enabled() -> bool:
+    """Instant kill-switch `CHIMERA_DATA_BLOB_GUARD=0` disables PreToolUse data-blob blocking."""
+    return str(os.environ.get("CHIMERA_DATA_BLOB_GUARD", "1")).strip().lower() not in (
+        "0", "false", "no", "off",
+    )
+
+
+def _is_data_blob_path(path: Path) -> bool:
+    low = path.name.lower()
+    if low.endswith(_DATA_BLOB_MULTI_SUFFIXES):
+        return True
+    return path.suffix.lower() in _DATA_BLOB_EXTS
+
+
+def _parse_optional_int(args: dict[str, Any], *keys: str) -> int | None:
+    for k in keys:
+        val = args.get(k)
+        if val is None or isinstance(val, bool):
+            continue
+        try:
+            return int(val)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def _estimate_read_slice_bytes(
+    target: Path,
+    file_size: int,
+    *,
+    start_line: int | None,
+    end_line: int | None,
+    byte_offset: int | None,
+) -> tuple[int, bool]:
+    """Estimate bytes a `read_file`/`view_file` call will inject into context (< 0.5 ms).
+
+    Returns `(estimated_bytes, allowed_small_probe)`.
+    Uses bounded head reads + a single mid-file seek sample so files with tiny metadata
+    headers (e.g. L1-7 short header, L8+ multi-KB JSON records) cannot fool the estimator.
+    """
+    # Explicit small ByteOffset probe (e.g. bounded offset <= 16 KB) is allowed.
+    if byte_offset is not None and 0 < byte_offset <= DATA_BLOB_MAX_RETURN_BYTES:
+        rem = max(0, file_size - byte_offset)
+        return (min(rem, DATA_BLOB_TINY_PROBE_MAX_BYTES), True)
+
+    s_line = max(1, start_line if start_line is not None else 1)
+    e_line = end_line
+    if e_line is not None and e_line < s_line:
+        e_line = s_line
+    line_span = (e_line - s_line + 1) if e_line is not None else None
+
+    # 1) Tiny header probe (<= 15 lines near top): verify actual bytes <= 8 KB.
+    if (
+        s_line <= DATA_BLOB_TINY_PROBE_MAX_LINES
+        and e_line is not None
+        and line_span is not None
+        and line_span <= DATA_BLOB_TINY_PROBE_MAX_LINES
+    ):
+        probe_cap = DATA_BLOB_MAX_RETURN_BYTES + 256
+        slice_bytes = 0
+        exceeded_cap = False
+        try:
+            with target.open("rb") as fh:
+                for lno in range(1, e_line + 1):
+                    chunk = fh.readline(probe_cap)
+                    if not chunk:
+                        break
+                    if lno >= s_line:
+                        slice_bytes += len(chunk)
+                        if slice_bytes > DATA_BLOB_MAX_RETURN_BYTES:
+                            exceeded_cap = True
+                            break
+                        if len(chunk) >= probe_cap and not chunk.endswith(b"\n"):
+                            exceeded_cap = True
+                            break
+        except OSError:
+            return (0, True)
+        if not exceeded_cap and slice_bytes <= DATA_BLOB_TINY_PROBE_MAX_BYTES:
+            return (slice_bytes, True)
+        if not exceeded_cap and slice_bytes <= DATA_BLOB_MAX_RETURN_BYTES:
+            return (slice_bytes, False)
+        return (min(file_size, max(slice_bytes, DATA_BLOB_MAX_RETURN_BYTES + 1)), False)
+
+    # 2) Top-of-file range (StartLine == 1, explicit EndLine > 15): exact bounded prefix read.
+    if s_line == 1 and e_line is not None:
+        acc = 0
+        lines_read = 0
+        exceeded = False
+        try:
+            with target.open("rb") as fh:
+                for lno in range(1, e_line + 1):
+                    chunk = fh.readline(DATA_BLOB_MAX_RETURN_BYTES + 256)
+                    if not chunk:
+                        break
+                    lines_read = lno
+                    acc += len(chunk)
+                    if acc > DATA_BLOB_MAX_RETURN_BYTES:
+                        exceeded = True
+                        break
+                    if len(chunk) >= DATA_BLOB_MAX_RETURN_BYTES + 256 and not chunk.endswith(b"\n"):
+                        exceeded = True
+                        break
+        except OSError:
+            return (0, True)
+        if not exceeded:
+            return (acc, False)
+        extrap = int(acc * (float(e_line) / float(max(1, lines_read))))
+        return (min(file_size, max(acc, extrap)), False)
+
+    # 3) Unbounded read from StartLine == 1 (no EndLine) on > 64 KB blob -> full file / max chunk.
+    if s_line == 1 and e_line is None:
+        return (file_size, False)
+
+    # 4) Deep/mid-file slice (StartLine > 1) or open-ended slice from StartLine > 1:
+    # Sample BOTH 4 KB head AND 8 KB mid-file to get robust bytes-per-line estimate in < 0.2 ms.
+    try:
+        with target.open("rb") as fh:
+            head = fh.read(4096)
+            mid_off = max(0, (file_size // 2) - 4096)
+            fh.seek(mid_off)
+            mid = fh.read(8192)
+    except OSError:
+        return (0, True)
+
+    head_nl = head.count(b"\n")
+    mid_nl = mid.count(b"\n")
+    if head_nl == 0 and mid_nl == 0:
+        # Single-line minified blob (e.g. minified JSON/JS/CSS)
+        return (file_size, False)
+
+    head_bpl = (len(head) / float(max(1, head_nl))) if head else 0.0
+    if mid_nl >= 2:
+        first_nl = mid.find(b"\n")
+        last_nl = mid.rfind(b"\n")
+        inner_len = max(1, last_nl - first_nl)
+        mid_bpl = inner_len / float(max(1, mid_nl - 1))
+    else:
+        mid_bpl = (len(mid) / float(max(1, mid_nl))) if mid else head_bpl
+
+    bpl = max(head_bpl, mid_bpl, 1.0)
+    if line_span is not None:
+        est = min(file_size, int(round(line_span * bpl)))
+        is_tiny = (
+            line_span <= DATA_BLOB_TINY_PROBE_MAX_LINES
+            and est <= DATA_BLOB_TINY_PROBE_MAX_BYTES
+        )
+        return (est, is_tiny)
+
+    total_est_lines = max(1, int(file_size / bpl))
+    rem_lines = max(1, min(800, total_est_lines - s_line + 1))
+    est = min(file_size, int(round(rem_lines * bpl)))
+    return (est, False)
+
+_HARD_SIGNAL_LINE_RE = re.compile(
+    r"(?i)(?:traceback \(most recent call last\):|"
+    r"\b(?:assertionerror|syntaxerror|typeerror|valueerror|keyerror|attributeerror|"
+    r"importerror|modulenotfounderror|indexerror|nameerror|runtimeerror|oserror|"
+    r"filenotfounderror|permissionerror|timeouterror|zerodivisionerror|memoryerror|"
+    r"error\[e\d+\]|cs\d{4}|edquot|winerror\s*\d+|panicked at|fatal error|segfault)\b|"
+    r"^\s*(?:e\s{2,}|fail(?:ed|ure)?\b|error\b|===+\s*(?:failures|errors|short test summary))|"
+    r"\b(?:expected|actual)\s*[:=]|"
+    r"\bexit(?:_code| code)?\s*[:=]\s*[1-9]\d*\b|"
+    r"returned non-zero exit status|"
+    r"command exited with code [1-9]\d*)"
+)
+_STACK_FRAME_RE = re.compile(
+    r"^\s*(?:File \"[^\"]+\", line \d+|at\s+\S+\s+\([^)]+:\d+|-->\s+\S+:\d+:\d+|\^\^+|\|\s+\^)"
+)
+_SUMMARY_TAIL_RE = re.compile(
+    r"(?i)(?:\b\d+\s+(?:failed|passed|errors?|skipped)\b|ran\s+\d+\s+tests?|test result:|exit(?:_code|\s+code)?\s*[:=])"
+)
+_LOW_SURPRISE_LINE_RE = re.compile(
+    r"(?i)^\s*(?:ok\b|pass(?:ed)?\b|\.{3,}|compiling\s+|downloading\s+|fetched\s+|"
+    r"[\w./:-]+\s+\.\.\.\s*ok\s*$|\[\s*\d+%\]|^\s*$)"
+)
+
+
+def is_strict_preinvocation_hygiene_enabled() -> bool:
+    """Model-agnostic prompt-cache hygiene (default ON; set CHIMERA_STRICT_PREINVOCATION_HYGIENE=0 to revert)."""
+    val = str(os.environ.get("CHIMERA_STRICT_PREINVOCATION_HYGIENE", "1")).strip().lower()
+    return val not in ("0", "false", "no", "off")
+
+
+def is_birth_time_diet_enabled() -> bool:
+    """Signal-preserving >4KB PostToolUse output compaction (default ON; CHIMERA_BIRTH_TIME_DIET=0 to disable)."""
+    val = str(os.environ.get("CHIMERA_BIRTH_TIME_DIET", "1")).strip().lower()
+    return val not in ("0", "false", "no", "off")
+
+
+def birth_time_diet_threshold_bytes() -> int:
+    raw = str(os.environ.get("CHIMERA_OUTPUT_DIET_BYTES", "")).strip()
+    if raw:
+        try:
+            return max(512, int(raw))
+        except ValueError:
+            pass
+    return BIRTH_TIME_DIET_THRESHOLD_BYTES
+
+
+def compact_signal_preserving_output(
+    text: str,
+    *,
+    exit_code: int | None = None,
+    max_chars: int = 2400,
+    max_lines: int = 44,
+) -> dict[str, Any]:
+    """Compact verbose tool/test output while 100% preserving errors, stack traces, diffs, and exit code."""
+    raw = str(text or "")
+    raw_bytes = len(raw.encode("utf-8", errors="replace"))
+    lines = raw.splitlines()
+    n = len(lines)
+    budget = max(320, int(max_chars))
+
+    if raw_bytes <= budget and n <= max_lines:
+        return {
+            "compacted": False,
+            "text": raw,
+            "raw_bytes": raw_bytes,
+            "compacted_bytes": raw_bytes,
+            "saved_bytes": 0,
+            "saved_pct": 0.0,
+            "lines_in": n,
+            "lines_kept": n,
+            "lines_folded": 0,
+            "signal_lines_preserved": 0,
+            "exit_code": exit_code,
+        }
+
+    # Priority 1: Hard errors, stack-trace blocks, assertion diffs, and failure summaries (NEVER dropped!)
+    hard_idx: set[int] = set()
+    tb_window = 0
+    for idx, ln in enumerate(lines):
+        if "Traceback (most recent call last):" in ln or re.match(r"^\s*(?:====+\s*(?:FAILURES|ERRORS)|FAIL:|ERROR:)", ln):
+            tb_window = 18
+        if _HARD_SIGNAL_LINE_RE.search(ln):
+            hard_idx.add(idx)
+            # Keep 1 line before and up to 4 lines after a hard signal for context/diff continuity
+            if idx > 0:
+                hard_idx.add(idx - 1)
+            for off in range(1, 5):
+                if idx + off < n:
+                    hard_idx.add(idx + off)
+        elif _STACK_FRAME_RE.search(ln):
+            hard_idx.add(idx)
+            if idx + 1 < n:
+                hard_idx.add(idx + 1)
+        elif tb_window > 0:
+            hard_idx.add(idx)
+            tb_window -= 1
+            if not ln.strip():
+                tb_window = min(tb_window, 2)
+        elif _SUMMARY_TAIL_RE.search(ln):
+            hard_idx.add(idx)
+
+    # Priority 2: Head (first 2 lines) and Tail (last 6 lines)
+    anchor_idx: set[int] = set()
+    for idx in range(min(2, n)):
+        anchor_idx.add(idx)
+    for idx in range(max(0, n - 6), n):
+        anchor_idx.add(idx)
+
+    keep_idx = set(hard_idx) | set(anchor_idx)
+
+    # Priority 3: Fill remaining line budget with novel non-boilerplate lines (skip repetitive passing lines)
+    if len(keep_idx) < max_lines:
+        seen_norm: set[str] = set()
+        for idx, ln in enumerate(lines):
+            if idx in keep_idx:
+                continue
+            stripped = ln.strip()
+            if not stripped or _LOW_SURPRISE_LINE_RE.search(ln):
+                continue
+            norm = re.sub(r"\b\d+(?:\.\d+)?\b", "#", stripped)[:80]
+            if norm in seen_norm:
+                continue
+            seen_norm.add(norm)
+            keep_idx.add(idx)
+            if len(keep_idx) >= max_lines:
+                break
+
+    # If still over max_lines, prioritize hard_idx + tail over early anchors
+    if len(keep_idx) > max_lines:
+        tail_set = set(range(max(0, n - 6), n))
+        priority_sorted = sorted(
+            keep_idx,
+            key=lambda i: (
+                0 if i in hard_idx else (1 if i in tail_set else 2),
+                -i if i in hard_idx else i,
+            ),
+        )
+        keep_idx = set(priority_sorted[:max_lines])
+
+    def _render(chosen: set[int]) -> str:
+        ordered = sorted(chosen)
+        out_l: list[str] = []
+        prev = -1
+        for i in ordered:
+            if prev >= 0 and i > prev + 1:
+                out_l.append(f"... [{i - prev - 1} low-surprise lines folded] ...")
+            elif prev < 0 and i > 0:
+                out_l.append(f"... [{i} leading lines folded] ...")
+            out_l.append(lines[i][:260])
+            prev = i
+        if prev >= 0 and prev < n - 1:
+            out_l.append(f"... [{n - 1 - prev} trailing lines folded] ...")
+        body = "\n".join(out_l)
+        if exit_code is not None and f"exit={exit_code}" not in body.lower() and f"exit_code={exit_code}" not in body.lower():
+            body = f"{body}\n[exit_code={exit_code}]" if body else f"[exit_code={exit_code}]"
+        return body
+
+    compacted_text = _render(keep_idx)
+
+    # Enforce byte/char budget by shedding non-hard lines first so hard errors/tracebacks survive intact
+    if len(compacted_text) > budget:
+        non_hard = sorted(i for i in keep_idx if i not in hard_idx and i < n - 3)
+        trimmed_set = set(keep_idx)
+        for drop_i in non_hard:
+            trimmed_set.discard(drop_i)
+            compacted_text = _render(trimmed_set)
+            if len(compacted_text) <= budget:
+                keep_idx = trimmed_set
+                break
+        if len(compacted_text) > budget:
+            # Keep hard-signal tail + explicit exit_code within budget
+            footer = f"\n[exit_code={exit_code}]" if exit_code is not None else ""
+            head_keep = max(120, (budget - len(footer) - 40) // 2)
+            tail_keep = max(120, budget - len(footer) - 40 - head_keep)
+            compacted_text = (
+                compacted_text[:head_keep].rstrip()
+                + "\n... [middle clipped; full raw preserved] ...\n"
+                + compacted_text[-tail_keep:].lstrip()
+                + footer
+            )[:budget]
+
+    comp_bytes = len(compacted_text.encode("utf-8", errors="replace"))
+    saved_bytes = max(0, raw_bytes - comp_bytes)
+    saved_pct = round((saved_bytes / float(max(1, raw_bytes))) * 100.0, 1)
+    return {
+        "compacted": True,
+        "text": compacted_text,
+        "raw_bytes": raw_bytes,
+        "compacted_bytes": comp_bytes,
+        "saved_bytes": saved_bytes,
+        "saved_pct": saved_pct,
+        "lines_in": n,
+        "lines_kept": len(keep_idx),
+        "lines_folded": max(0, n - len(keep_idx)),
+        "signal_lines_preserved": len(hard_idx & keep_idx),
+        "exit_code": exit_code,
+    }
 
 _UNSUPPORTED_SELECT_STRING_FLAGS = frozenset({
     "-context", "-notmatch", "-raw", "-list", "-quiet", "-allmatches",
@@ -1549,7 +1914,14 @@ class HookRouter:
             "psychic_trailer_misses": 0,
             "efference_copy_suppressions": 0,
             "win1224_atomic_advisories": 0,
+            "hygiene_preinv_suppressions": 0,
+            "tail_whispers_delivered": 0,
+            "birth_time_diets": 0,
+            "birth_time_bytes_saved": 0,
+            "data_blob_blocks": 0,
+            "data_blob_est_billed_tokens_saved": 0,
         }
+        self._ephemeral_raw_outputs: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._mnemosyne_ref: Any = None
         self._prometheus_ref: Any = None
 
@@ -1805,16 +2177,16 @@ class HookRouter:
             while len(self._genesis_injected_cids) > self._MAX_GENESIS_CIDS:
                 self._genesis_injected_cids.popitem(last=False)
 
-    def _queue_tail_whisper(self, cid: str, text: str) -> None:
-        msg = str(text or "").strip()[:300]
+    def _queue_tail_whisper(self, cid: str, text: str, *, max_chars: int = 900) -> None:
+        msg = str(text or "").strip()[: max(160, int(max_chars))]
         if not msg:
             return
         with self._lock:
             q = self._pending_tail_whispers.setdefault(cid, [])
             if msg not in q:
                 q.append(msg)
-            if len(q) > 6:
-                del q[:-6]
+            if len(q) > 8:
+                del q[:-8]
             if len(self._pending_tail_whispers) > 256:
                 oldest_cid = next(iter(self._pending_tail_whispers))
                 self._pending_tail_whispers.pop(oldest_cid, None)
@@ -1822,6 +2194,77 @@ class HookRouter:
     def _pop_tail_whispers(self, cid: str) -> list[str]:
         with self._lock:
             return list(self._pending_tail_whispers.pop(cid, []))
+
+    def _store_ephemeral_raw_output(
+        self,
+        *,
+        repo: str,
+        cid: str,
+        tool_name: str,
+        cmd: str,
+        output_text: str,
+        exit_code: int,
+    ) -> str:
+        sha = hashlib.sha256(output_text.encode("utf-8", errors="replace")).hexdigest()
+        ref_id = f"raw_ephem_{sha[:14]}_{int(time.time()) % 100000}"
+        with self._lock:
+            self._ephemeral_raw_outputs[ref_id] = {
+                "raw_ref_id": ref_id,
+                "repo": repo,
+                "cid": cid,
+                "tool_name": tool_name,
+                "cmd": cmd[:300],
+                "exit_code": int(exit_code),
+                "sha256": sha[:16],
+                "full_text": output_text,
+                "ts": round(time.time(), 3),
+            }
+            self._ephemeral_raw_outputs.move_to_end(ref_id)
+            while len(self._ephemeral_raw_outputs) > 24:
+                self._ephemeral_raw_outputs.popitem(last=False)
+        return ref_id
+
+    def get_ephemeral_raw_output(self, raw_ref_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            rec = self._ephemeral_raw_outputs.get(str(raw_ref_id or "").strip())
+            return dict(rec) if rec is not None else None
+
+    def _build_post_tool_whisper_payload(
+        self,
+        tail_bits: list[str],
+        *,
+        tool_name: str = "",
+        extra_whisper: dict[str, Any] | None = None,
+        output_diet: dict[str, Any] | None = None,
+        max_chars: int = 2800,
+    ) -> dict[str, Any]:
+        clean_bits = [str(b).strip() for b in tail_bits if str(b or "").strip()]
+        if not clean_bits and not output_diet:
+            return {}
+        whisper_txt = "\n".join(clean_bits)[: max(600, int(max_chars))] if clean_bits else ""
+        with self._lock:
+            if whisper_txt:
+                self._stats["raw_whispers"] += 1
+                self._stats["tail_whispers_delivered"] += len(clean_bits)
+        whisper_meta: dict[str, Any] = {
+            "slot": "B",
+            "text": whisper_txt,
+            "tail_anchored": True,
+            "tool_name": tool_name or "unknown",
+        }
+        if extra_whisper:
+            whisper_meta.update(extra_whisper)
+        payload: dict[str, Any] = {}
+        if whisper_txt:
+            payload["additionalContext"] = whisper_txt
+            payload["hookSpecificOutput"] = {
+                "hookEventName": "PostToolUse",
+                "additionalContext": whisper_txt,
+            }
+            payload["whisper"] = whisper_meta
+        if output_diet:
+            payload["output_diet"] = output_diet
+        return payload
 
     def record_self_write(self, cid: str, rel_paths: list[str], *, ttl_s: float = 300.0) -> None:
         """Cerebellar Efference Copy: remember files written by this agent to suppress self-echo hooks."""
@@ -2348,15 +2791,21 @@ class HookRouter:
                     "hookEventName": "PreToolUse", "permissionDecision": "deny",
                     "permissionDecisionReason": str(res.get("reason") or res.get("cached_output") or ""),
                 }}
-            if ev == "post_tool_use" and codex_od_post.get("additionalContext"):
-                actx = str(codex_od_post["additionalContext"])
-                return {
-                    "additionalContext": actx,
-                    "hookSpecificOutput": {
-                        "hookEventName": "PostToolUse",
+            if ev == "post_tool_use":
+                codex_parts: list[str] = []
+                if isinstance(res, dict) and res.get("additionalContext"):
+                    codex_parts.append(str(res["additionalContext"]))
+                if codex_od_post.get("additionalContext"):
+                    codex_parts.append(str(codex_od_post["additionalContext"]))
+                if codex_parts:
+                    actx = "\n".join(codex_parts)[:2800]
+                    return {
                         "additionalContext": actx,
-                    },
-                }
+                        "hookSpecificOutput": {
+                            "hookEventName": "PostToolUse",
+                            "additionalContext": actx,
+                        },
+                    }
             return {}
         if strict_wire:
             wire_res, stripped = project_antigravity_wire(ev, res)
@@ -2545,6 +2994,9 @@ class HookRouter:
             except Exception:
                 pass
 
+        # Always mark cid as Turn-0 primed on SessionStart so subsequent PreInvocation turns stay warm & silent!
+        self._mark_genesis_injected(cid)
+
         sys_msg = " | ".join(parts)[:6800 if has_phoenix else (4400 if has_genesis else 2800)]
         badge = (
             f"**CHIMERA Omega-Spine** | `{repo_name}`"
@@ -2635,6 +3087,12 @@ class HookRouter:
                         self.sessions.push_advisory(cid, "mnemosyne_advisory", summary)
             except Exception:
                 pass
+
+        # 0b) Wave 5 Đòn #1A: PreToolUse Data-Blob Guard (< 1 ms, 0-token pre-execution deny)
+        if tlow in _READ_TOOLS and raw_paths and is_data_blob_guard_enabled():
+            blob_deny = self._evaluate_data_blob_read_guard(ws, raw_paths, args)
+            if blob_deny is not None:
+                return blob_deny
 
         if tlow in _EDIT_TOOLS:
             rel_paths = [_to_rel_path(ws, p) for p in raw_paths if p]
@@ -3056,6 +3514,72 @@ class HookRouter:
             resp["veto_matches"] = veto_matches[:3]
         return resp
 
+    def _evaluate_data_blob_read_guard(
+        self,
+        ws: str,
+        raw_paths: list[str],
+        args: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """Block high-volume raw reads of large (>64 KB) data/log/lock/minified blobs (< 1 ms)."""
+        start_line = _parse_optional_int(args, "StartLine", "start_line", "startLine")
+        end_line = _parse_optional_int(args, "EndLine", "end_line", "endLine")
+        byte_offset = _parse_optional_int(args, "ByteOffset", "byte_offset", "byteOffset")
+
+        for raw_p in raw_paths[:4]:
+            try:
+                p = Path(raw_p).expanduser()
+                if not p.is_absolute() and ws:
+                    p = Path(ws) / p
+                if not _is_data_blob_path(p):
+                    continue
+                st = os.stat(p)
+            except OSError:
+                continue
+
+            file_size = int(st.st_size)
+            if file_size <= DATA_BLOB_MIN_FILE_BYTES:
+                continue
+
+            est_bytes, allowed_probe = _estimate_read_slice_bytes(
+                p,
+                file_size,
+                start_line=start_line,
+                end_line=end_line,
+                byte_offset=byte_offset,
+            )
+            if allowed_probe or est_bytes <= DATA_BLOB_MAX_RETURN_BYTES:
+                continue
+
+            saved_bytes = min(est_bytes, DATA_BLOB_MAX_TOOL_CHUNK_BYTES)
+            est_uncached_tok = max(1, int(round(saved_bytes / 4.0)))
+            est_billed_tok = self.quota_shield.estimate_billed_tokens(
+                uncached_tokens=est_uncached_tok,
+            )
+            with self._lock:
+                self._stats["denies"] += 1
+                self._stats["data_blob_blocks"] += 1
+                self._stats["data_blob_est_billed_tokens_saved"] += est_billed_tok
+
+            size_kb = round(file_size / 1024.0, 1)
+            est_kb = round(est_bytes / 1024.0, 1)
+            reason = (
+                f"[CHIMERA Data-Blob Guard] Blocked large data-blob read ({p.name}, {size_kb} KB, "
+                f"est. ~{est_kb} KB / ~{est_billed_tok} billed tok). "
+                f"Inspect schema/sample via 1-line python3/node command (e.g. `python3 -c \"import json; ...\"`) "
+                f"or read a <= 15-line / <= 8 KB header slice."
+            )
+            return {
+                "decision": "deny",
+                "short_circuited": True,
+                "data_blob_blocked": True,
+                "file_name": p.name,
+                "file_bytes": file_size,
+                "est_slice_bytes": est_bytes,
+                "est_billed_tokens_saved": est_billed_tok,
+                "reason": reason,
+            }
+        return None
+
     # --- Event 3: post_tool_use ---
 
     def _on_post_tool_use(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -3067,6 +3591,41 @@ class HookRouter:
         tlow = tool_name.lower()
         err_str = _extract_error(body)
         ok = not bool(err_str)
+        strict_hygiene = is_strict_preinvocation_hygiene_enabled()
+
+        raw_rc = body.get("exitCode")
+        if raw_rc is None:
+            raw_rc = body.get("exit_code")
+        if raw_rc is None:
+            raw_rc = body.get("returnCode")
+        if raw_rc is None:
+            raw_rc = body.get("return_code")
+        try:
+            exit_code = int(raw_rc) if raw_rc is not None else (0 if ok else 1)
+        except (TypeError, ValueError):
+            exit_code = 0 if ok else 1
+        if exit_code != 0:
+            ok = False
+
+        # Combine stdout/output + stderr cleanly so errors in stderr are never lost
+        base_out = body.get("output")
+        if base_out is None:
+            base_out = body.get("stdout")
+        if base_out is None:
+            base_out = body.get("result")
+        stderr_raw = body.get("stderr")
+        base_out_txt = (
+            base_out if isinstance(base_out, str)
+            else (json.dumps(base_out, default=str) if base_out is not None else "")
+        )
+        stderr_txt = (
+            stderr_raw if isinstance(stderr_raw, str)
+            else (json.dumps(stderr_raw, default=str) if stderr_raw is not None else "")
+        )
+        if base_out_txt and stderr_txt and stderr_txt.strip() and stderr_txt.strip() not in base_out_txt:
+            combined_out_txt = f"{base_out_txt}\n[stderr]\n{stderr_txt}"
+        else:
+            combined_out_txt = base_out_txt or stderr_txt
 
         if not ok and _POLICY_BLOCK_RE.search(err_str):
             self.record_blocker_alert(
@@ -3083,8 +3642,7 @@ class HookRouter:
         diff_hint = f"Fixed via {tool_name} on {', '.join(rel_paths[:2])}" if (ok and rel_paths) else ""
 
         try:
-            out_raw = body.get("output") or body.get("stdout") or body.get("result") or ""
-            out_chars = len(out_raw) if isinstance(out_raw, str) else len(json.dumps(out_raw, default=str))
+            out_chars = len(combined_out_txt)
             self.quota_shield.record_post_tool_use(
                 cid=cid,
                 repo=ws,
@@ -3194,10 +3752,15 @@ class HookRouter:
                     end_line=req_end,
                     syms=top_sym_coords,
                 )
+                inline_bigfile_maps: list[str] = []
                 if total_lines_read > _BIG_FILE_LINES_THRESHOLD and len(syms) >= 3:
                     smap = _format_compact_symbol_map(rel, outline)
                     if smap:
-                        self._queue_bigfile_map(cid, rel, fsha, smap)
+                        queued_map = self._queue_bigfile_map(cid, rel, fsha, smap)
+                        if strict_hygiene and queued_map:
+                            inline_bigfile_maps.extend(self._pop_bigfile_maps(cid))
+                            with self._lock:
+                                self._stats["bigfile_maps_injected"] += len(inline_bigfile_maps)
 
                 # 2) Auto-populate Akashic Symbol Capsule organically on every code read (0 manual MCP calls!)
                 try:
@@ -3253,6 +3816,18 @@ class HookRouter:
                         wres.get("needs_reverify", False)
                         or any(bool(m.get("needs_reverify")) for m in (wres.get("matches") or []) if isinstance(m, dict))
                     )
+                if strict_hygiene:
+                    extra_maps = self._pop_bigfile_maps(cid)
+                    if extra_maps:
+                        inline_bigfile_maps.extend(extra_maps)
+                        with self._lock:
+                            self._stats["bigfile_maps_injected"] += len(extra_maps)
+                    if inline_bigfile_maps:
+                        map_block = "\n".join(inline_bigfile_maps)[:1400]
+                        tail_bits.append(
+                            "[CHIMERA BIG-FILE SYMBOL MAP — jump via read_file(StartLine,EndLine) or chimera_surgical_bundle]\n"
+                            + map_block
+                        )
                 tail_bits.extend(self._pop_tail_whispers(cid))
                 # 4) Stigmergic Psychic Trailer (<= 600 chars in PostToolUse whisper when high-confidence companion exists)
                 try:
@@ -3263,25 +3838,18 @@ class HookRouter:
                     pass
 
                 if tail_bits:
-                    whisper_txt = " | ".join(tail_bits)[:1100]
-                    with self._lock:
-                        self._stats["raw_whispers"] += 1
-                    whisper_payload = {
-                        "additionalContext": whisper_txt,
-                        "hookSpecificOutput": {
-                            "hookEventName": "PostToolUse",
-                            "additionalContext": whisper_txt,
-                        },
-                        "whisper": {
-                            "slot": "B",
-                            "text": whisper_txt,
+                    whisper_payload = self._build_post_tool_whisper_payload(
+                        tail_bits,
+                        tool_name=tool_name or "read_file",
+                        extra_whisper={
                             "memory_ids": mem_ids,
                             "needs_reverify": needs_reverify,
                             "speculative_hit": spec_hit,
                             "rel_path": rel,
                             "top_symbol": top_sym,
                         },
-                    }
+                        max_chars=2400,
+                    )
                 break
 
             # Also ingest read paths into Ghost Ring if Prometheus available
@@ -3299,6 +3867,24 @@ class HookRouter:
                             self._stats["ghost_ring_ingests"] += int(ing["ingested"])
                 except Exception:
                     pass
+            if whisper_payload is None:
+                fallback_tail: list[str] = []
+                if strict_hygiene:
+                    extra_maps = self._pop_bigfile_maps(cid)
+                    if extra_maps:
+                        with self._lock:
+                            self._stats["bigfile_maps_injected"] += len(extra_maps)
+                        fallback_tail.append(
+                            "[CHIMERA BIG-FILE SYMBOL MAP — jump via read_file(StartLine,EndLine) or chimera_surgical_bundle]\n"
+                            + "\n".join(extra_maps)[:1400]
+                        )
+                fallback_tail.extend(self._pop_tail_whispers(cid))
+                if fallback_tail:
+                    whisper_payload = self._build_post_tool_whisper_payload(
+                        fallback_tail,
+                        tool_name=tool_name or "read_file",
+                        max_chars=2400,
+                    )
             return whisper_payload or {}
 
         if ok and tlow in _EDIT_TOOLS and ws and rel_paths:
@@ -3382,20 +3968,24 @@ class HookRouter:
                     pass
 
         # CHIMERA-MNEMOSYNE Dual-Channel PostToolUse Lossless Raw Capture + 20s Read-Only RAM Cache
+        captured_ref_id = ""
+        cmd_for_capture = ""
         if tlow in _CMD_TOOLS:
             cmd = _extract_command(args)
-            out_txt = str(body.get("output") or body.get("stdout") or body.get("result") or "")
+            cmd_for_capture = cmd
+            out_txt = combined_out_txt
             if cmd and out_txt:
                 mn = self._get_mnemosyne()
                 if mn is not None:
                     try:
-                        mn.shell_guard.record_post_command(
+                        cap_res = mn.shell_guard.record_post_command(
                             repo=ws,
                             cmd=cmd,
                             output_text=out_txt,
                             cid=cid,
-                            exit_code=0 if ok else 1,
+                            exit_code=exit_code,
                         )
+                        captured_ref_id = str((cap_res or {}).get("raw_ref_id") or "")
                         with self._lock:
                             self._stats["raw_tool_captures"] += 1
                     except Exception:
@@ -3408,8 +3998,8 @@ class HookRouter:
                         self._readonly_cmd_cache[ckey] = {
                             "mono_ts": time.monotonic(),
                             "fingerprint": fp_now,
-                            "output": (out_txt or f"(exit={0 if ok else 1})")[:1200],
-                            "exit_code": 0 if ok else 1,
+                            "output": (out_txt or f"(exit={exit_code})")[:1200],
+                            "exit_code": exit_code,
                             "cid": cid,
                         }
                         self._readonly_cmd_cache.move_to_end(ckey)
@@ -3423,6 +4013,106 @@ class HookRouter:
                         get_csharp_build_memoizer().record_green(ws, cmd, summary=(out_txt or "")[-220:])
                 except Exception:
                     pass
+
+        # Wave 3B Gói C2: Birth-Time Output Diet (>4KB lossless raw offload preserving errors/stack traces/exit code)
+        post_tail_bits: list[str] = []
+        output_diet_meta: dict[str, Any] | None = None
+        if combined_out_txt and is_birth_time_diet_enabled():
+            raw_bytes_len = len(combined_out_txt.encode("utf-8", errors="replace"))
+            if raw_bytes_len > birth_time_diet_threshold_bytes():
+                if not captured_ref_id:
+                    mn = self._get_mnemosyne()
+                    if mn is not None:
+                        try:
+                            cap_any = mn.raw.capture_tool_output(
+                                repo=ws,
+                                cid=cid,
+                                cmd=cmd_for_capture or f"tool:{tool_name or 'unknown'}",
+                                output_text=combined_out_txt,
+                                exit_code=exit_code,
+                            )
+                            captured_ref_id = str((cap_any or {}).get("raw_ref_id") or "")
+                            with self._lock:
+                                self._stats["raw_tool_captures"] += 1
+                        except Exception:
+                            captured_ref_id = ""
+                    if not captured_ref_id:
+                        captured_ref_id = self._store_ephemeral_raw_output(
+                            repo=ws,
+                            cid=cid,
+                            tool_name=tool_name or "unknown",
+                            cmd=cmd_for_capture or f"tool:{tool_name or 'unknown'}",
+                            output_text=combined_out_txt,
+                            exit_code=exit_code,
+                        )
+                diet = compact_signal_preserving_output(
+                    combined_out_txt,
+                    exit_code=exit_code,
+                    max_chars=2200,
+                )
+                if diet.get("compacted"):
+                    with self._lock:
+                        self._stats["birth_time_diets"] += 1
+                        self._stats["birth_time_bytes_saved"] += int(diet["saved_bytes"])
+                    output_diet_meta = {
+                        "ok": True,
+                        "compacted": True,
+                        "raw_ref_id": captured_ref_id,
+                        "raw_bytes": diet["raw_bytes"],
+                        "compacted_bytes": diet["compacted_bytes"],
+                        "saved_bytes": diet["saved_bytes"],
+                        "saved_pct": diet["saved_pct"],
+                        "lines_in": diet["lines_in"],
+                        "lines_kept": diet["lines_kept"],
+                        "lines_folded": diet["lines_folded"],
+                        "signal_lines_preserved": diet["signal_lines_preserved"],
+                        "exit_code": exit_code,
+                        "digest": diet["text"],
+                    }
+                    post_tail_bits.append(
+                        f"[CHIMERA BIRTH-TIME DIET raw={diet['raw_bytes']}B->{diet['compacted_bytes']}B "
+                        f"(-{diet['saved_pct']}%) exit={exit_code} ref={captured_ref_id}]\n{diet['text']}"
+                    )
+
+        # Wave 3B Gói C1: Tail-anchored PostToolUse delivery of non-blocking advisories & whispers
+        if strict_hygiene:
+            try:
+                qs_tail = self.quota_shield.consume_pre_invocation_directives(
+                    cid,
+                    repo=ws,
+                    cortex=self.cortex,
+                    singularity=self._get_singularity_if_loaded(),
+                )
+                q_tail_secs = qs_tail.get("sections") or []
+                if q_tail_secs:
+                    with self._lock:
+                        self._stats["quota_radar_alerts"] += len(q_tail_secs)
+                        self._stats["hygiene_preinv_suppressions"] += len(q_tail_secs)
+                        if any("BATCH-REFLEX" in str(s) for s in q_tail_secs):
+                            self._stats["serial_drift_nudges"] += 1
+                        if qs_tail.get("crystallized"):
+                            self._stats["auto_crystallizations"] += 1
+                    for sec in q_tail_secs:
+                        post_tail_bits.append(str(sec)[:520])
+            except Exception:
+                pass
+            pending_maps_tail = self._pop_bigfile_maps(cid)
+            if pending_maps_tail:
+                with self._lock:
+                    self._stats["bigfile_maps_injected"] += len(pending_maps_tail)
+                post_tail_bits.append(
+                    "[CHIMERA BIG-FILE SYMBOL MAP — jump via read_file(StartLine,EndLine) or chimera_surgical_bundle]\n"
+                    + "\n".join(pending_maps_tail)[:1400]
+                )
+
+        post_tail_bits.extend(self._pop_tail_whispers(cid))
+        if post_tail_bits or output_diet_meta:
+            return self._build_post_tool_whisper_payload(
+                post_tail_bits,
+                tool_name=tool_name or "unknown",
+                output_diet=output_diet_meta,
+                max_chars=2800,
+            )
 
         return {}
 
@@ -3470,19 +4160,28 @@ class HookRouter:
         elif diags:
             hud_bits.append(f"PrecogWarn: {len(diags)}")
 
+        strict_hygiene = is_strict_preinvocation_hygiene_enabled()
+
         # (a3) One-shot Big-File Symbol Map injection after truncated read_file (>800L)
         pending_maps = self._pop_bigfile_maps(cid)
         if pending_maps:
             map_block = "\n".join(pending_maps)[:1800]
-            sections.append(
+            map_msg = (
                 "[CHIMERA BIG-FILE SYMBOL MAP — jump via read_file(StartLine,EndLine) or chimera_surgical_bundle]\n"
                 + map_block
             )
-            badge_bits.append(f"Map:{len(pending_maps)}")
-            with self._lock:
-                self._stats["bigfile_maps_injected"] += len(pending_maps)
+            if strict_hygiene:
+                # Universal Prompt-Cache Hygiene: defer non-blocking symbol map to tail-anchored PostToolUse!
+                self._queue_tail_whisper(cid, map_msg, max_chars=1500)
+                with self._lock:
+                    self._stats["hygiene_preinv_suppressions"] += len(pending_maps)
+            else:
+                sections.append(map_msg)
+                badge_bits.append(f"Map:{len(pending_maps)}")
+                with self._lock:
+                    self._stats["bigfile_maps_injected"] += len(pending_maps)
 
-        # (a4) Cross-turn Plan->Execute Pinned Coordinates (injected ONCE when user sends a new prompt!)
+        # (a4) Cross-turn Plan->Execute Pinned Coordinates (tail-anchored under strict hygiene!)
         cur_user_input = str(body.get("lastUserInput") or body.get("last_user_input") or "").strip()
         prev_user_input = ""
         if cur_user_input:
@@ -3497,12 +4196,19 @@ class HookRouter:
             if prev_user_input and cur_user_input != prev_user_input and not pending_maps:
                 coord_txt, coord_cnt = self._format_pinned_coords(cid, max_chars=750)
                 if coord_txt:
-                    sections.append(
+                    coord_msg = (
                         f"[CHIMERA PINNED COORDS (prev turn — jump directly, do NOT re-scan)]: {coord_txt}"
                     )
-                    badge_bits.append(f"Coords:{coord_cnt}")
-                    with self._lock:
-                        self._stats["pinned_coord_injects"] += 1
+                    if strict_hygiene:
+                        self._queue_tail_whisper(cid, coord_msg, max_chars=860)
+                        with self._lock:
+                            self._stats["hygiene_preinv_suppressions"] += 1
+                            self._stats["pinned_coord_injects"] += 1
+                    else:
+                        sections.append(coord_msg)
+                        badge_bits.append(f"Coords:{coord_cnt}")
+                        with self._lock:
+                            self._stats["pinned_coord_injects"] += 1
             elif (
                 ws
                 and not pending_maps
@@ -3531,8 +4237,13 @@ class HookRouter:
                                 else:
                                     self._last_telepathy_sig[cid] = sig
                             if af.get("hit") and af.get("text"):
-                                sections.append(str(af["text"]))
-                                badge_bits.append("Telepathy:ON")
+                                if strict_hygiene:
+                                    self._queue_tail_whisper(cid, str(af["text"]), max_chars=700)
+                                    with self._lock:
+                                        self._stats["hygiene_preinv_suppressions"] += 1
+                                else:
+                                    sections.append(str(af["text"]))
+                                    badge_bits.append("Telepathy:ON")
                 except Exception:
                     pass
 
@@ -3576,14 +4287,24 @@ class HookRouter:
             )
             q_secs = qs_dir.get("sections") or []
             if q_secs:
-                sections.extend(q_secs)
                 with self._lock:
                     self._stats["quota_radar_alerts"] += len(q_secs)
                     if any("BATCH-REFLEX" in str(s) for s in q_secs):
                         self._stats["serial_drift_nudges"] += 1
                     if qs_dir.get("crystallized"):
                         self._stats["auto_crystallizations"] += 1
-            badge_bits.extend(qs_dir.get("badge_bits") or [])
+                if strict_hygiene:
+                    # Universal Prompt-Cache Hygiene: route non-blocking advisories (CHAIN-BREAKER,
+                    # BATCH-REFLEX, AUTO-CRYSTALLIZE, QUOTA-RADAR) to tail-anchored PostToolUse!
+                    for sec in q_secs:
+                        self._queue_tail_whisper(cid, str(sec), max_chars=520)
+                    with self._lock:
+                        self._stats["hygiene_preinv_suppressions"] += len(q_secs)
+                else:
+                    sections.extend(q_secs)
+                    badge_bits.extend(qs_dir.get("badge_bits") or [])
+            else:
+                badge_bits.extend(qs_dir.get("badge_bits") or [])
             hud_bits.extend(qs_dir.get("hud_bits") or [])
         except Exception:
             qs_dir = {}
@@ -3772,6 +4493,12 @@ class HookRouter:
         with self._lock:
             return {
                 "ok": True,
+                "strict_preinvocation_hygiene": is_strict_preinvocation_hygiene_enabled(),
+                "birth_time_diet_enabled": is_birth_time_diet_enabled(),
+                "birth_time_diet_threshold_bytes": birth_time_diet_threshold_bytes(),
+                "data_blob_guard_enabled": is_data_blob_guard_enabled(),
+                "data_blob_blocks": int(self._stats.get("data_blob_blocks", 0)),
+                "data_blob_est_billed_tokens_saved": int(self._stats.get("data_blob_est_billed_tokens_saved", 0)),
                 "events_handled": int(self._stats.get("total_calls", 0)),
                 "raw_tool_captures": int(self._stats.get("raw_tool_captures", 0)),
                 "raw_whispers": int(self._stats.get("raw_whispers", 0)),

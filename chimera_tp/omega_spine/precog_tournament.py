@@ -34,6 +34,13 @@ from pathlib import Path
 from typing import Any
 
 from .iron_cage import IronCage, get_iron_cage
+from .aa_holdout_gate import (
+    Verdict,
+    benchmark_paired_aa,
+    derive_edge_case_inputs,
+    split_holdout_corpus,
+    verify_differential_replay,
+)
 
 _CS_DIAG_RE = re.compile(
     r"^\s*(?P<file>[^\r\n(]+?)\((?P<line>\d+)(?:,(?P<col>\d+))?\):\s*"
@@ -880,6 +887,8 @@ class ShadowTournament:
         *,
         timeout_s: float = 30.0,
         isolation: str = "auto",
+        holdout_spec: dict[str, Any] | None = None,
+        aa_gate_spec: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Execute 2-3+ competing candidates in isolated sandboxes and rank by oracle metrics."""
         repo_path = Path(repo).resolve()
@@ -894,6 +903,19 @@ class ShadowTournament:
         tid = f"trn_{uuid.uuid4().hex[:10]}"
         results: list[dict[str, Any]] = []
         cand_specs: dict[str, dict[str, Any]] = {}
+        holdout_meta: dict[str, Any] | None = None
+        if isinstance(holdout_spec, dict) and holdout_spec.get("recorded_calls") is not None:
+            _hsplit = split_holdout_corpus(
+                holdout_spec["recorded_calls"],
+                every_n=int(holdout_spec.get("every_n") or 5),
+            )
+            holdout_meta = {
+                "enabled": True,
+                "every_n": _hsplit.every_n,
+                "visible_count": len(_hsplit.visible),
+                "holdout_count": len(_hsplit.holdout),
+                "holdout_sha256": _hsplit.holdout_sha256,
+            }
 
         for idx, raw_cand in enumerate(candidates):
             cand = dict(raw_cand) if isinstance(raw_cand, dict) else {}
@@ -923,11 +945,71 @@ class ShadowTournament:
                 touched = _apply_candidate_edits(sandbox_dir, cand)
                 run_res = self.iron_cage.spawn_caged(cmd, cwd=sandbox_dir, timeout_s=timeout_s)
                 metric = _parse_oracle_metric(run_res.get("stdout", ""), int(run_res.get("exit_code", -1)))
+                cand_pass = bool(metric["pass"])
+                holdout_report: dict[str, Any] | None = None
+                aa_report: dict[str, Any] | None = None
+                disqual_reason: str | None = None
+
+                # 20% Blind Holdout + Derived Edge-Case Verification (hidden from candidate prompt!)
+                if cand_pass and isinstance(holdout_spec, dict):
+                    if callable(holdout_spec.get("original_fn")) and callable(holdout_spec.get("candidate_factory")):
+                        cand_fn = holdout_spec["candidate_factory"](sandbox_dir)
+                        edge_list = holdout_spec.get("edge_cases")
+                        if edge_list is None and holdout_spec.get("edge_domain"):
+                            edge_list = derive_edge_case_inputs(str(holdout_spec["edge_domain"]))
+                        hres = verify_differential_replay(
+                            holdout_spec["original_fn"],
+                            cand_fn,
+                            holdout_spec.get("recorded_calls") or [],
+                            every_n=int(holdout_spec.get("every_n") or 5),
+                            edge_cases=edge_list,
+                            float_atol=float(holdout_spec.get("float_atol") or 0.0),
+                            float_rtol=float(holdout_spec.get("float_rtol") or 0.0),
+                        )
+                        holdout_report = hres.to_dict()
+                        if not hres.ok:
+                            cand_pass = False
+                            disqual_reason = "blind_holdout_or_edge_mismatch"
+                    elif holdout_spec.get("holdout_cmd"):
+                        h_run = self.iron_cage.spawn_caged(holdout_spec["holdout_cmd"], cwd=sandbox_dir, timeout_s=timeout_s)
+                        h_metric = _parse_oracle_metric(h_run.get("stdout", ""), int(h_run.get("exit_code", -1)))
+                        holdout_report = {
+                            "ok": bool(h_metric["pass"]),
+                            "exit_code": int(h_run.get("exit_code", -1)),
+                            "raw_metric": h_metric["raw_metric"],
+                        }
+                        if not holdout_report["ok"]:
+                            cand_pass = False
+                            disqual_reason = "blind_holdout_cmd_failed"
+
+                # Optional Paired A/A Quartile Noise-Band Gate
+                if cand_pass and isinstance(aa_gate_spec, dict):
+                    if callable(aa_gate_spec.get("original_fn")) and callable(aa_gate_spec.get("candidate_factory")):
+                        cand_fn_aa = aa_gate_spec["candidate_factory"](sandbox_dir)
+                        aa_res = benchmark_paired_aa(
+                            aa_gate_spec["original_fn"],
+                            cand_fn_aa,
+                            aa_gate_spec.get("inputs") or [],
+                            rounds=int(aa_gate_spec.get("rounds") or 15),
+                            warmup=int(aa_gate_spec.get("warmup") or 2),
+                            inner_iters=int(aa_gate_spec.get("inner_iters") or 1),
+                        )
+                        aa_report = aa_res.to_dict()
+                        if bool(aa_gate_spec.get("require_faster", True)) and aa_res.verdict != Verdict.FASTER:
+                            cand_pass = False
+                            disqual_reason = f"aa_gate_{aa_res.verdict.value}"
+
                 results.append({
                     "name": cname,
-                    "pass": bool(metric["pass"]),
+                    "pass": cand_pass,
+                    "oracle_pass": bool(metric["pass"]),
                     "score": float(metric["score"]),
                     "raw_metric": metric["raw_metric"],
+                    "holdout_verified": (holdout_report is None) or bool(holdout_report.get("ok")),
+                    "holdout_report": holdout_report,
+                    "aa_cleared": (aa_report is None) or bool(aa_report.get("cleared_noise_band")),
+                    "aa_report": aa_report,
+                    "disqualified_reason": disqual_reason,
                     "exit_code": int(run_res.get("exit_code", -1)),
                     "timed_out": bool(run_res.get("timed_out", False)),
                     "elapsed_ms": float(run_res.get("elapsed_ms", 0.0)),
@@ -972,6 +1054,7 @@ class ShadowTournament:
             "candidates_count": len(ranked),
             "rankings": ranked,
             "winner": winner,
+            "holdout_gate": holdout_meta,
             "promoted": False,
             "promoted_at": None,
             "promoted_files": [],

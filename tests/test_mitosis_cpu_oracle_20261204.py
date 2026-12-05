@@ -91,8 +91,9 @@ def test_quota_shield_records_64k_continuation_and_exposes_economics() -> None:
 
     st = qs.status()
     econ = st["pure_gemini_economics"]
-    assert econ["output"] == 5.0
-    assert econ["cached"] == 0.05
+    assert econ["uncached"] == 1.0
+    assert econ["output"] == 1.0
+    assert econ["cached"] == 0.1
     assert econ["ultra_short_to_weekly_ratio"] == 4.0
     assert econ["stream_64k_continuations"] == 1
     assert econ["default_ultra_model"] == "gemini-4-neon-xhigh"

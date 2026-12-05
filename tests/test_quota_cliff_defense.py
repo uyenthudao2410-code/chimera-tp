@@ -198,19 +198,26 @@ class TestQuotaCliffDefense(unittest.TestCase):
                 self.assertTrue(set(res_wire.keys()).issubset(ANTIGRAVITY_PROTOJSON_FIELDS["pre_tool_use"]))
                 self.assertEqual(res_wire["decision"], "allow")
 
-                # pre_invocation now injects concise one-shot CHAIN-BREAKER steering tip
+                # Wave 3B strict hygiene: pre_invocation stays silent (0 volatile prose!) and routes
+                # CHAIN-BREAKER steering tip to tail-anchored PostToolUse!
                 pre_inv = rt.hooks.handle_event(
                     "pre_invocation",
                     {"conversationId": "cid-chain", "workspace": str(repo)},
                     strict_wire=True,
                 )
                 self.assertTrue(set(pre_inv.keys()).issubset(ANTIGRAVITY_PROTOJSON_FIELDS["pre_invocation"]))
-                sys_msgs = [
-                    st["systemMessage"]["systemMessage"]
-                    for st in (pre_inv.get("injectSteps") or [])
-                    if isinstance(st, dict) and isinstance(st.get("systemMessage"), dict)
-                ]
-                joined = "\n".join(sys_msgs)
+                self.assertEqual(pre_inv.get("injectSteps"), [])
+                post_tail = rt.hooks.handle_event(
+                    "post_tool_use",
+                    {
+                        "conversationId": "cid-chain",
+                        "workspace": str(repo),
+                        "toolCall": {"name": "run_command", "arguments": {"CommandLine": "git status"}},
+                        "output": "clean",
+                    },
+                    strict_wire=False,
+                )
+                joined = str(post_tail.get("additionalContext") or "")
                 self.assertIn("CHIMERA CHAIN-BREAKER", joined)
                 self.assertIn("chimera_xray_batch", joined)
             finally:
@@ -247,17 +254,25 @@ class TestQuotaCliffDefense(unittest.TestCase):
                     },
                 )
 
-                # pre_invocation automatically crystallizes and persists compact <= 2.2 KB capsule!
+                # Wave 3B strict hygiene: pre_invocation automatically crystallizes & persists compact <= 2.2 KB
+                # capsule silently (0 PreInvocation prose!), delivering the advisory via PostToolUse tail!
                 pre_inv = rt.hooks.handle_event(
                     "pre_invocation",
                     {"conversationId": "cid-traj", "workspace": str(repo)},
                     strict_wire=True,
                 )
-                joined = "\n".join(
-                    st["systemMessage"]["systemMessage"]
-                    for st in (pre_inv.get("injectSteps") or [])
-                    if isinstance(st, dict) and isinstance(st.get("systemMessage"), dict)
+                self.assertEqual(pre_inv.get("injectSteps"), [])
+                post_cryst = rt.hooks.handle_event(
+                    "post_tool_use",
+                    {
+                        "conversationId": "cid-traj",
+                        "workspace": str(repo),
+                        "toolCall": {"name": "run_command", "arguments": {"CommandLine": "git status"}},
+                        "output": "ok",
+                    },
+                    strict_wire=False,
                 )
+                joined = str(post_cryst.get("additionalContext") or "")
                 self.assertIn("CHIMERA AUTO-CRYSTALLIZE", joined)
                 self.assertIn("/compact", joined)
 
@@ -675,17 +690,25 @@ class TestQuotaCliffDefense(unittest.TestCase):
                     "session_start",
                     {"conversationId": "agy-human-tab", "workspace": str(repo)},
                 )
-                # Mark genesis injected so second turn tests pure Zero-Drift
+                # Wave 3B strict hygiene: PreInvocation stays completely silent (0 volatile prose!) and
+                # unseen Blackboard handoffs deliver ONCE on PostToolUse tail, then stay silent!
                 inv1 = d_win.omega_spine.hooks.handle_event(
                     "pre_invocation",
                     {"conversationId": "agy-human-tab", "workspace": str(repo)},
                     strict_wire=True,
                 )
-                txt1 = "\n".join(
-                    s["systemMessage"]["systemMessage"]
-                    for s in (inv1.get("injectSteps") or [])
-                    if isinstance(s, dict) and isinstance(s.get("systemMessage"), dict)
+                self.assertEqual(inv1.get("injectSteps"), [])
+                post_bb = d_win.omega_spine.hooks.handle_event(
+                    "post_tool_use",
+                    {
+                        "conversationId": "agy-human-tab",
+                        "workspace": str(repo),
+                        "toolCall": {"name": "run_command", "arguments": {"CommandLine": "git status"}},
+                        "output": "clean",
+                    },
+                    strict_wire=False,
                 )
+                txt1 = str(post_bb.get("additionalContext") or "")
                 self.assertIn("CHIMERA STIGMERGIC BLACKBOARD", txt1)
                 self.assertIn("codex@win-desktop", txt1)
                 self.assertIn("svhome-worker@svhome", txt1)

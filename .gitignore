@@ -43,4 +43,5 @@ tasks/windows_reader_*/
 .ruff_cache/
 tasks/*.xml
 *.prev
+verify_fast_chimera_report.json
 

@@ -11,9 +11,12 @@
 
 #![allow(clippy::missing_safety_doc)]
 
+#[cfg(windows)]
 use std::ffi::c_void;
 use std::ptr;
+#[cfg(windows)]
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+#[cfg(windows)]
 use std::time::{Duration, Instant};
 
 #[cfg(target_arch = "x86_64")]
@@ -916,9 +919,12 @@ const PAGE_READWRITE: u32 = 0x04;
 #[cfg(windows)]
 const FILE_MAP_ALL_ACCESS: u32 = 0x000F_001F;
 
+#[cfg(windows)]
 const WORMHOLE_MAGIC: [u8; 8] = *b"CHWORM01";
+#[cfg(windows)]
 const WORMHOLE_HEADER_SIZE: usize = 4096;
 
+#[cfg(windows)]
 #[repr(C)]
 struct WormholeHeader {
     magic: [u8; 8],
@@ -931,6 +937,7 @@ struct WormholeHeader {
     _pad2: [u8; 56],
 }
 
+#[cfg(windows)]
 struct WormholeHandle {
     map_handle: *mut c_void,
     view_ptr: *mut u8,
@@ -3092,3 +3099,8 @@ pub unsafe extern "C" fn chimera_vsa_encode_10k(
     }
     0
 }
+
+// === CHIMERA NATIVE X-RAY & POSIX WORMHOLE MODULES ===
+pub mod xray_core;
+#[cfg(unix)]
+pub mod wormhole_unix;

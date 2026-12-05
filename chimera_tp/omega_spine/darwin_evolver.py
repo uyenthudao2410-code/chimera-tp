@@ -17,7 +17,14 @@ import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Sequence
+
+from .aa_holdout_gate import (
+    AABenchmarkResult,
+    Verdict,
+    benchmark_paired_aa,
+    evaluate_paired_aa,
+)
 
 IMMUTABLE_GENOME_LOCKS = {
     "gemini_md_immutable": True,
@@ -120,6 +127,9 @@ class ChimeraDarwinEvolver:
             "blacklisted_mutations": [],
             "promotions": 0,
             "rollbacks": 0,
+            "aa_noise_rejections": 0,
+            "aa_slower_rollbacks": 0,
+            "last_aa_gate": None,
             "cycles": 0,
             "last_short_pct": None,
             "history": [],
@@ -261,12 +271,35 @@ class ChimeraDarwinEvolver:
                 best_arm = (arm_id, gene, val)
         return best_arm
 
+    def evaluate_canary_aa(
+        self,
+        original_fn: Callable[..., Any],
+        candidate_fn: Callable[..., Any],
+        inputs: Sequence[Any],
+        *,
+        rounds: int = 15,
+        warmup: int = 2,
+        inner_iters: int = 1,
+    ) -> dict[str, Any]:
+        """Run paired A/A quartile noise-band benchmark on a canary callable."""
+        res = benchmark_paired_aa(
+            original_fn,
+            candidate_fn,
+            inputs,
+            rounds=rounds,
+            warmup=warmup,
+            inner_iters=inner_iters,
+        )
+        return res.to_dict()
+
     def evolve_cycle(
         self,
         *,
         observed_metrics: dict[str, Any] | None = None,
         tquota_admin_url: str | None = None,
         push_policy: bool = True,
+        aa_samples: dict[str, Any] | None = None,
+        require_aa_gate: bool = False,
     ) -> dict[str, Any]:
         """Run 1 closed-loop Darwin cycle:
         1) Evaluate live/supplied metrics (`QE` + QualityGate)
@@ -295,6 +328,7 @@ class ChimeraDarwinEvolver:
             verdict = "baseline_initialized"
             rollback_ms = 0.0
             pushed_res: dict[str, Any] = {"pushed": False}
+            aa_gate_info: dict[str, Any] = {"applied": False, "verdict": None, "cleared_noise_band": None}
             canary = self._state.get("active_canary")
 
             if canary is None:
@@ -311,21 +345,63 @@ class ChimeraDarwinEvolver:
                 )
                 improved = eval_now["qe"] >= champ_qe * 0.98
 
-                # Update UCB1 arm statistics
-                reward = max(0.0, eval_now["qe"] / max(0.1, champ_qe or 1.0)) if quality_ok else 0.0
+                # Paired A/A quartile noise-band gate (fast-anything discipline)
+                raw_aa = aa_samples if isinstance(aa_samples, dict) else (
+                    live.get("aa_samples") if isinstance(live.get("aa_samples"), dict)
+                    else (live.get("paired_samples") if isinstance(live.get("paired_samples"), dict) else None)
+                )
+                aa_res: AABenchmarkResult | None = None
+                if raw_aa is not None and all(k in raw_aa for k in ("orig", "orig_aa", "cand")):
+                    aa_res = evaluate_paired_aa(
+                        raw_aa["orig"],
+                        raw_aa["orig_aa"],
+                        raw_aa["cand"],
+                        min_band=float(raw_aa.get("min_band") or 0.0),
+                        higher_is_better=bool(raw_aa.get("higher_is_better", False)),
+                    )
+                    aa_gate_info = {"applied": True, **aa_res.to_dict()}
+                    self._state["last_aa_gate"] = dict(aa_gate_info)
+                elif require_aa_gate:
+                    aa_gate_info = {"applied": True, "verdict": Verdict.NOISE.value, "cleared_noise_band": False, "reason": "missing_paired_aa_samples"}
+                    self._state["last_aa_gate"] = dict(aa_gate_info)
+
+                aa_is_slower = aa_res is not None and aa_res.verdict == Verdict.SLOWER
+                aa_is_noise = (aa_res is not None and aa_res.verdict == Verdict.NOISE) or (
+                    require_aa_gate and (aa_res is None or not aa_res.cleared_noise_band) and not aa_is_slower
+                )
+
+                # Update UCB1 arm statistics (noise gets neutral discounted reward; slower/regression gets 0)
+                if not quality_ok or aa_is_slower:
+                    reward = 0.0
+                elif aa_is_noise:
+                    reward = round(0.5 * max(0.0, eval_now["qe"] / max(0.1, champ_qe or 1.0)), 4)
+                else:
+                    reward = max(0.0, eval_now["qe"] / max(0.1, champ_qe or 1.0))
                 arm_rec = self._state.setdefault("arms", {}).setdefault(arm_id, {"pulls": 0, "mean_reward": 0.0})
                 n = int(arm_rec["pulls"]) + 1
                 arm_rec["pulls"] = n
                 arm_rec["mean_reward"] = round(((arm_rec["mean_reward"] * (n - 1)) + reward) / n, 4)
 
-                if quality_ok and improved:
+                if quality_ok and improved and not aa_is_slower and not aa_is_noise:
                     self._state["champion_genome"] = clamp_genome(canary.get("genome"))
                     self._state["champion_qe"] = eval_now["qe"]
                     self._state["champion_error_rate"] = eval_now["error_rate"]
                     self._state["generation"] = int(self._state.get("generation", 0)) + 1
                     self._state["promotions"] = int(self._state.get("promotions", 0)) + 1
                     verdict = "PROMOTED_NEW_CHAMPION"
+                elif quality_ok and aa_is_noise:
+                    self._state["aa_noise_rejections"] = int(self._state.get("aa_noise_rejections", 0)) + 1
+                    if push_policy:
+                        pushed_res = self._push_policy_to_tquota(
+                            admin_url,
+                            self._state["champion_genome"],
+                            action="hold_champion",
+                            reason=f"aa_noise_band_not_cleared:{arm_id}",
+                        )
+                    verdict = "NOISE_REJECTED_HOLD"
                 else:
+                    if aa_is_slower:
+                        self._state["aa_slower_rollbacks"] = int(self._state.get("aa_slower_rollbacks", 0)) + 1
                     t_rb = time.perf_counter()
                     self._state["rollbacks"] = int(self._state.get("rollbacks", 0)) + 1
                     bl = self._state.setdefault("blacklisted_mutations", [])
@@ -400,6 +476,7 @@ class ChimeraDarwinEvolver:
                 "cycle": self._state["cycles"],
                 "generation": self._state["generation"],
                 "verdict": verdict,
+                "aa_gate": aa_gate_info,
                 "evaluation": eval_now,
                 "champion_genome": dict(self._state["champion_genome"]),
                 "active_canary": next_canary,
@@ -420,6 +497,9 @@ class ChimeraDarwinEvolver:
                 "generation": int(self._state.get("generation", 0)),
                 "promotions": int(self._state.get("promotions", 0)),
                 "rollbacks": int(self._state.get("rollbacks", 0)),
+                "aa_noise_rejections": int(self._state.get("aa_noise_rejections", 0)),
+                "aa_slower_rollbacks": int(self._state.get("aa_slower_rollbacks", 0)),
+                "last_aa_gate": self._state.get("last_aa_gate"),
                 "champion_qe": float(self._state.get("champion_qe", 0.0)),
                 "champion_genome": dict(self._state.get("champion_genome") or default_genome()),
                 "active_canary": self._state.get("active_canary"),
