@@ -361,22 +361,22 @@ class _CachedOutline(NamedTuple):
 # Law 7 (< 80 MiB RSS) tight resident caps prevent concurrent multi-repo bursts from spiking RAM.
 _OUTLINE_CACHE_LOCK = threading.Lock()
 _OUTLINE_CACHE: OrderedDict[tuple[str, int, int], _CachedOutline] = OrderedDict()
-_OUTLINE_CACHE_MAX = 192
-_OUTLINE_TEXT_BUDGET = 4 * 1024 * 1024
+_OUTLINE_CACHE_MAX = 96
+_OUTLINE_TEXT_BUDGET = 1536 * 1024
 _outline_text_bytes = 0
 
 # Bounded LRU repo snapshot cache for large repos (>= 150 files) to make warm queries < 25 ms
 _REPO_CACHE_LOCK = threading.Lock()
 _REPO_CACHE: OrderedDict[str, dict[str, Any]] = OrderedDict()
 _REPO_LOADING: dict[str, Future[dict[str, Any]]] = {}
-_REPO_CACHE_MAX = 2
+_REPO_CACHE_MAX = 1
 _REPO_CACHE_TTL_S = 12.0
 _REPO_CACHE_MIN_FILES = 150
 
 # Bounded LRU surgical bundle cache validated by file mtime_ns/size of all referenced files
 _BUNDLE_CACHE_LOCK = threading.Lock()
 _BUNDLE_CACHE: OrderedDict[tuple[str, str, int, int], tuple[float, list[tuple[Path, int, int]], dict[str, Any]]] = OrderedDict()
-_BUNDLE_CACHE_MAX = 48
+_BUNDLE_CACHE_MAX = 24
 
 
 def trim_xray_caches(*, force: bool = False) -> dict[str, int]:
@@ -1405,11 +1405,103 @@ def _outline_csharp_content(content: str) -> tuple[list[dict[str, Any]], int, st
     return symbols, total_lines, masked, nl_offsets
 
 
+_PY_LARGE_FILE_LOW_RAM_BYTES = 32_768
+_PY_MULTILINE_STR_OR_COMMENT_RE = re.compile(
+    r"""'(?!'')(?:\\.|[^'\\\n])*'|"(?!"")(?:\\.|[^"\\\n])*"|\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''|#[^\n]*"""
+)
+_PY_DECL_LINE_RE = re.compile(r"^([ \t]*)(?:(@.+)|(async\s+def|def|class)\s+([A-Za-z_]\w*)\b)")
+_PY_PROP_DEC_RE = re.compile(r"^@\s*(?:property\b|\w+\.(?:setter|getter|deleter)\b)")
+
+
+def _outline_python_low_ram(content: str, lines: list[str]) -> list[dict[str, Any]]:
+    """Zero-AST O(N) Python symbol outline avoiding CPython ast.parse's ~33 MiB peak spike on large files."""
+    def _strip_multiline(m: re.Match[str]) -> str:
+        s = m.group(0)
+        if s.startswith("#"):
+            return ""
+        nl_cnt = s.count("\n")
+        return ("\n" * nl_cnt) if nl_cnt else s
+
+    scrubbed = _PY_MULTILINE_STR_OR_COMMENT_RE.sub(_strip_multiline, content)
+    scrub_lines = scrubbed.splitlines()
+    symbols: list[dict[str, Any]] = []
+    # Stack items: [indent_spaces, name, is_class, sym_index]
+    stack: list[list[Any]] = []
+    pending_decs: list[tuple[int, str]] = []
+    last_code_line = 0
+
+    def _close_to(ind: int, end_ln: int) -> None:
+        while stack and stack[-1][0] >= ind:
+            _, _, _, s_idx = stack.pop()
+            if end_ln >= symbols[s_idx]["start_line"]:
+                symbols[s_idx]["end_line"] = end_ln
+
+    def _extract_sig(start_1: int) -> str:
+        st0 = start_1 - 1
+        en0 = min(len(lines), st0 + 8)
+        buf: list[str] = []
+        for ln in lines[st0:en0]:
+            buf.append(ln.strip())
+            if ln.rstrip().endswith(":"):
+                break
+        return _collapse_ws(" ".join(buf))
+
+    for idx, sline in enumerate(scrub_lines, start=1):
+        stripped = sline.strip()
+        if not stripped:
+            continue
+        indent = len(sline[: len(sline) - len(sline.lstrip(" \t"))].expandtabs(4))
+        _close_to(indent, last_code_line)
+        m = _PY_DECL_LINE_RE.match(sline)
+        if m:
+            if m.group(2) is not None:
+                pending_decs.append((indent, m.group(2).strip()))
+                last_code_line = idx
+                continue
+            kw_raw = m.group(3) or ""
+            sym_name = m.group(4) or ""
+            is_class_decl = kw_raw == "class"
+            decs_here = [d for d_ind, d in pending_decs if d_ind == indent]
+            pending_decs.clear()
+            containers = [str(item[1]) for item in stack]
+            in_class = bool(stack and stack[-1][2])
+            if is_class_decl:
+                kind = "class"
+            elif in_class:
+                if sym_name == "__init__":
+                    kind = "constructor"
+                elif any(_PY_PROP_DEC_RE.search(d) for d in decs_here):
+                    kind = "property"
+                else:
+                    kind = "method"
+            else:
+                kind = "function"
+            s_idx = len(symbols)
+            symbols.append({
+                "name": sym_name,
+                "kind": kind,
+                "container": ".".join(containers),
+                "start_line": idx,
+                "end_line": idx,
+                "signature": _extract_sig(idx),
+            })
+            stack.append([indent, sym_name, is_class_decl, s_idx])
+        else:
+            if pending_decs:
+                pending_decs.clear()
+        last_code_line = idx
+
+    _close_to(0, last_code_line)
+    return symbols
+
+
 def _outline_python_content(content: str) -> tuple[list[dict[str, Any]], int, str, list[int]]:
     lines = content.splitlines()
     total_lines = len(lines)
     nl_offsets = _build_newline_offsets(content)
     masked = re.sub(r"#[^\n]*", lambda m: " " * len(m.group(0)), content)
+    if len(content) > _PY_LARGE_FILE_LOW_RAM_BYTES:
+        return _outline_python_low_ram(content, lines), total_lines, masked, nl_offsets
     symbols: list[dict[str, Any]] = []
 
     try:
@@ -1968,8 +2060,8 @@ def _get_repo_snapshot(repo_path: Path) -> dict[str, Any]:
 class _SnapshotSources(Mapping[Path, bytes]):
     """Immutable source bytes, with a bounded in-memory cache and private backing for large inputs."""
 
-    _INLINE_FILE = 256 * 1024
-    _INLINE_BUDGET = 2 * 1024 * 1024
+    _INLINE_FILE = 128 * 1024
+    _INLINE_BUDGET = 1 * 1024 * 1024
 
     def __init__(self, files: list[Path]):
         from .source_blocks import BlockSource, SourceBlocks

@@ -1,0 +1,281 @@
+{
+  "schema": "chimera.evolution.audit.v1",
+  "observed_at": "2026-12-05T12:28:25.389323+00:00",
+  "dry_run": true,
+  "live_observation": true,
+  "ok": true,
+  "nodes": {
+    "win_desktop": {
+      "ok": true,
+      "status": 200,
+      "node_name": "win-desktop",
+      "version": "18.0.0",
+      "release_epoch_label": "wave7a_dedup_jsonguard_2049_20261205",
+      "pid": 24380,
+      "metabolism": {
+        "counts": {
+          "verified": 4,
+          "busy_zero_hit": 1,
+          "stale_or_unverified_with_samples": 3,
+          "dormant_candidates": 12,
+          "disabled": 0
+        },
+        "verified_evidence_count": 5,
+        "verified_busy_zero_hit_count": 1,
+        "rss_mib": 26.223,
+        "peak_rss_mib": 166.59,
+        "rss_budget_mib": 80.0,
+        "peak_over_budget": true,
+        "zero_samples_prove_dormancy": false,
+        "deployment_asserted": false
+      },
+      "egress_summary": {
+        "status": 200,
+        "counters": {
+          "requests_total": 22,
+          "connect_tunnels": 22,
+          "cache_hits": 0,
+          "etag_revalidated": 0,
+          "coalesced_hits": 0,
+          "cache_entries": 0,
+          "cache_bytes": 0,
+          "peer_egress_rescues": 0
+        },
+        "l7_cooperative": {
+          "requests": 0,
+          "hits": 0,
+          "etag_304": 0,
+          "coalesced": 0,
+          "cooldown_short_circuits": 0,
+          "dlp_blocked": 0,
+          "blocked_targets": 0,
+          "errors": 0,
+          "cache_bytes": 0,
+          "cache_entries": 0
+        }
+      },
+      "genesis_beacon": {
+        "protocol": 29,
+        "loaded": true,
+        "status_queried": false,
+        "peer_count": null,
+        "peer_routes": null,
+        "proposals": null,
+        "reason": "omitted_to_avoid_genesis_status_write_side_effects"
+      }
+    },
+    "svhome_phantom": {
+      "ok": true,
+      "status": 200,
+      "node_name": "svhome",
+      "version": "18.0.0",
+      "release_epoch_label": "wave7a_dedup_jsonguard_2049_20261205",
+      "pid": 3169572,
+      "metabolism": {
+        "counts": {
+          "verified": 3,
+          "busy_zero_hit": 1,
+          "stale_or_unverified_with_samples": 3,
+          "dormant_candidates": 13,
+          "disabled": 0
+        },
+        "verified_evidence_count": 4,
+        "verified_busy_zero_hit_count": 1,
+        "rss_mib": 57.988,
+        "peak_rss_mib": 58.855,
+        "rss_budget_mib": 80.0,
+        "peak_over_budget": false,
+        "zero_samples_prove_dormancy": false,
+        "deployment_asserted": false
+      },
+      "egress_summary": {
+        "status": 200,
+        "counters": {
+          "requests_total": 1,
+          "connect_tunnels": 1,
+          "cache_hits": 0,
+          "etag_revalidated": 0,
+          "coalesced_hits": 0,
+          "cache_entries": 0,
+          "cache_bytes": 0,
+          "peer_egress_rescues": 0
+        },
+        "l7_cooperative": {
+          "requests": 0,
+          "hits": 0,
+          "etag_304": 0,
+          "coalesced": 0,
+          "cooldown_short_circuits": 0,
+          "dlp_blocked": 0,
+          "blocked_targets": 0,
+          "errors": 0,
+          "cache_bytes": 0,
+          "cache_entries": 0
+        }
+      },
+      "genesis_beacon": {
+        "protocol": 29,
+        "loaded": true,
+        "status_queried": false,
+        "peer_count": null,
+        "peer_routes": null,
+        "proposals": null,
+        "reason": "omitted_to_avoid_genesis_status_write_side_effects"
+      }
+    }
+  },
+  "rem": {
+    "ok": true,
+    "state": "shadow",
+    "auto_activated": false,
+    "metabolism": {
+      "verified": [],
+      "busy_zero_hit": [],
+      "stale_or_unverified_with_samples": [],
+      "dormant_candidates": [],
+      "counts": {
+        "verified": 0,
+        "busy_zero_hit": 0,
+        "stale_or_unverified_with_samples": 0,
+        "dormant_candidates": 0,
+        "disabled": 0
+      },
+      "verified_evidence_count": 0,
+      "verified_busy_zero_hit_count": 0,
+      "rss_mib": null,
+      "peak_rss_mib": null,
+      "rss_budget_mib": 80.0,
+      "peak_over_budget": null,
+      "zero_samples_prove_dormancy": false,
+      "deployment_asserted": false
+    },
+    "trajectories": {
+      "files_read": 1,
+      "unavailable_files": 0,
+      "truncated_files": 0,
+      "invalid_rows": 0,
+      "overlong_rows": 0,
+      "records": 485,
+      "reported_verified": 485,
+      "out_of_scope_rows": 0,
+      "files_limited": false,
+      "repo_count": 13,
+      "repo_counts": {
+        "ca266c2fc715b785": 269,
+        "a8c1c9aad4a05f9f": 106,
+        "b2177476e38e910e": 38,
+        "671693d52a062aa8": 26,
+        "5daca41d51c0a7b3": 21,
+        "0ea49f48c9cb3a52": 15,
+        "4ef5daff54c36137": 3,
+        "46ca0db3d72d7896": 2,
+        "353e57fc201173d3": 1,
+        "36209f8d17a04725": 1,
+        "5c5bbe0f8996a4dd": 1,
+        "cb0ab927d458162b": 1,
+        "cf61e7a31b1a3c28": 1
+      },
+      "action_type_counts": {
+        "other": 484,
+        "superposition_patch": 1
+      },
+      "recurring_patterns": [],
+      "training_manifest": {
+        "state": "shadow",
+        "cu_budget_limit": 5.0,
+        "cu_used": 0.0,
+        "cloud_dispatched": false,
+        "auto_activated": false
+      }
+    },
+    "proposals": [],
+    "akashic": {
+      "db_exists": true,
+      "ok": true,
+      "dry_run": true,
+      "scope": "store",
+      "integrity": "ok",
+      "capsules_total": 1255,
+      "capsules_normalized": 1197,
+      "capsules_merged": 17,
+      "antibodies_total": 184,
+      "antibodies_normalized": 184,
+      "antibodies_low_signal": 106,
+      "antibodies_quarantined": 84
+    }
+  },
+  "sqlite": {
+    "db_count": 19,
+    "db_bytes": 81534976,
+    "wal_bytes": 453232,
+    "journal_families": {
+      "wal": 14,
+      "rollback": 5
+    },
+    "fat_wals": 0,
+    "top_dbs": [
+      {
+        "db_bytes": 64622592,
+        "wal_bytes": 453232,
+        "journal_family": "wal"
+      },
+      {
+        "db_bytes": 13266944,
+        "wal_bytes": 0,
+        "journal_family": "wal"
+      },
+      {
+        "db_bytes": 2015232,
+        "wal_bytes": 0,
+        "journal_family": "wal"
+      },
+      {
+        "db_bytes": 872448,
+        "wal_bytes": 0,
+        "journal_family": "wal"
+      },
+      {
+        "db_bytes": 131072,
+        "wal_bytes": 0,
+        "journal_family": "wal"
+      },
+      {
+        "db_bytes": 86016,
+        "wal_bytes": 0,
+        "journal_family": "rollback"
+      },
+      {
+        "db_bytes": 49152,
+        "wal_bytes": 0,
+        "journal_family": "wal"
+      },
+      {
+        "db_bytes": 49152,
+        "wal_bytes": 0,
+        "journal_family": "wal"
+      },
+      {
+        "db_bytes": 49152,
+        "wal_bytes": 0,
+        "journal_family": "wal"
+      },
+      {
+        "db_bytes": 49152,
+        "wal_bytes": 0,
+        "journal_family": "wal"
+      }
+    ],
+    "potential_staging_roots": 0,
+    "staging_bytes": 0,
+    "db_scan": {
+      "entries_scanned": 30000,
+      "paths_skipped": 0,
+      "truncated": true
+    },
+    "staging_scan": {
+      "entries_scanned": 0,
+      "paths_skipped": 0,
+      "truncated": false
+    }
+  }
+}

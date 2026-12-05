@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import socket
+import ssl
 from urllib.parse import urlsplit
 
 from . import Rejected, canonical
@@ -156,14 +157,20 @@ def exchange(url, *, body=None, timeout=2):
         with socket.create_connection((parts.hostname, port), timeout=timeout) as raw:
             conn = raw
             if parts.scheme == "https":
-                import ssl
                 conn = ssl.create_default_context().wrap_socket(raw, server_hostname=parts.hostname)
             with conn:
                 conn.sendall(head.encode("ascii"))
                 if payload:
                     conn.sendall(payload)
-                return json.loads(receive(conn).data)
+                decoded = json.loads(receive(conn).data)
+                if not isinstance(decoded, dict):
+                    raise ValueError("expected a peer response object")
+                return decoded
     except Rejected:
         raise
-    except (OSError, ValueError) as exc:
+    except ssl.SSLError as exc:
+        raise Rejected("peer_tls_error", 502) from exc
+    except OSError as exc:
         raise Rejected("peer_unavailable", 503) from exc
+    except (ValueError, RecursionError) as exc:
+        raise Rejected("peer_invalid_response", 502) from exc

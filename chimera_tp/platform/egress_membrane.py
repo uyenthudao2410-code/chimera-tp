@@ -487,6 +487,62 @@ _DLP_SECRET_RE = re.compile(
 )
 
 
+_L7_ITEM_BYTES = 512 * 1024
+_L7_CACHE_BYTES = 4 * 1024 * 1024
+_L7_CACHE_ENTRIES = 128
+_L7_MAX_COOLDOWNS = 128
+_L7_SENSITIVE = frozenset({"authorization", "proxy-authorization", "cookie", "x-api-key", "x-auth-token",
+                           "x-chimera-peer-auth", "x-chimera-token", "range"})
+_L7_HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+_L7_HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+def _cooperative_host(value):
+    if not isinstance(value, str) or len(value) > 254 or not value.isascii():
+        return None
+    host = value.lower().removesuffix(".")
+    if "%" not in host:
+        try:
+            return str(ipaddress.ip_address(host))
+        except ValueError:
+            pass
+    if all(_L7_HOST_LABEL.fullmatch(label) for label in host.split(".")):
+        return host
+    return None
+
+
+def _public_unicast(value):
+    try:
+        ip = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        elif ip.sixtofour or ip.teredo or int(ip) >> 125 != 1:
+            # Don't admit transition or translation addresses where the logical
+            # upstream might be distinct from the public IPv6 address.
+            return False
+    return (ip.is_global and not (ip.is_multicast or ip.is_private or ip.is_loopback
+                                  or ip.is_link_local or ip.is_reserved or ip.is_unspecified))
+
+
+def _l7_directives(headers):
+    return {item.partition("=")[0].strip(): item.partition("=")[2].strip(' \"')
+            for name, value in headers if name == "cache-control" for item in value.lower().split(",")}
+
+
+def _l7_retry_after(value):
+    try:
+        delay = float(value)
+    except (ValueError, TypeError):
+        try:
+            delay = parsedate_to_datetime(value).timestamp() - time.time()
+        except (ValueError, TypeError, AttributeError, OverflowError, OSError):
+            delay = 30.0
+    return min(600.0, max(5.0, delay)) if math.isfinite(delay) else 30.0
+
+
 _HOP_BY_HOP = {
     "connection",
     "keep-alive",
@@ -576,6 +632,15 @@ class EgressMembraneProxy:
 
         self._sf_lock = threading.Lock()
         self._inflight: dict[str, dict[str, Any]] = {}
+
+        self._l7_lock = threading.Lock()
+        self._l7_capacity = threading.BoundedSemaphore(4)
+        self._l7_cache = collections.OrderedDict()
+        self._l7_bytes = 0
+        self._l7_inflight = {}
+        self._l7_cooldowns = collections.OrderedDict()
+        self._l7_stats = dict.fromkeys(("requests", "hits", "etag_304", "coalesced", "cooldown_short_circuits",
+                                       "dlp_blocked", "blocked_targets", "errors"), 0)
 
         self._stats_lock = threading.Lock()
         self._stats: dict[str, Any] = {
@@ -937,6 +1002,7 @@ class EgressMembraneProxy:
         sticky_mode: str = "soft",
         hemisphere_mode: str = "failover",
         require_public_ip: bool = False,
+        public_unicast_only: bool = False,
     ) -> tuple[socket.socket, str, str, float]:
         sock, ip, route, ms, _pin = self._hedged_connect_ex(
             host,
@@ -948,6 +1014,7 @@ class EgressMembraneProxy:
             sticky_mode=sticky_mode,
             hemisphere_mode=hemisphere_mode,
             require_public_ip=require_public_ip,
+            public_unicast_only=public_unicast_only,
         )
         return sock, ip, route, ms
 
@@ -963,6 +1030,7 @@ class EgressMembraneProxy:
         sticky_mode: str = "soft",
         hemisphere_mode: str = "failover",
         require_public_ip: bool = False,
+        public_unicast_only: bool = False,
     ) -> tuple[socket.socket, str, str, float, str]:
         """Connect using Sticky Pin + Standby Pool -> Multi-PoP UCB1 Hedged Race -> Dual-Hemisphere Peer Failover.
 
@@ -981,11 +1049,16 @@ class EgressMembraneProxy:
             with self._stats_lock:
                 self._stats["sovereign_direct_pins"] += 1
 
+        if public_unicast_only:
+            require_public_ip = True
+            allow_standby = allow_peer_failover = False
+            skey, hmode = "", "failover"
         raw_ips = self._dns.resolve(h, p)
         if p == self.addr[1] and any(self._is_listener(ip, p) for ip in [h, *raw_ips]):
             raise PermissionError("egress_listener_is_not_an_upstream")
         if require_public_ip:
-            raw_ips = [ip for ip in raw_ips if self._is_global_ip(ip)]
+            predicate = _public_unicast if public_unicast_only else self._is_global_ip
+            raw_ips = [ip for ip in raw_ips if predicate(ip)]
             if not raw_ips:
                 raise PermissionError(f"peer_hop_private_target_blocked:{h}")
 
@@ -1366,6 +1439,284 @@ class EgressMembraneProxy:
             return json.loads(p.read_text(encoding="utf-8"))
         except Exception:
             return None
+
+    @staticmethod
+    def _l7_target(url):
+        if (not isinstance(url, str) or not 1 <= len(url) <= 4096 or not url.isascii()
+                or any(ord(c) <= 32 or ord(c) == 127 for c in url) or "\\" in url or "#" in url):
+            raise ValueError("invalid_cooperative_url")
+        parts = urllib.parse.urlsplit(url)
+        host = _cooperative_host(parts.hostname)
+        if (parts.scheme not in ("http", "https") or not host or parts.username is not None
+                or parts.password is not None or parts.port == 0 or parts.path.startswith("//")):
+            raise ValueError("invalid_cooperative_url")
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+        return parts, host, port
+
+    @staticmethod
+    def _l7_headers(headers):
+        if headers is None:
+            return {}, True
+        if not isinstance(headers, dict) or len(headers) > 32:
+            raise ValueError("invalid_cooperative_headers")
+        clean = {}
+        share = True
+        size = 0
+        for name, value in headers.items():
+            if not isinstance(name, str) or not isinstance(value, str) or not _L7_HEADER_NAME.fullmatch(name):
+                raise ValueError("invalid_cooperative_headers")
+            size += len(name) + len(value)
+            key = name.lower()
+            if size > 8192 or key in clean or any(not 32 <= ord(c) <= 126 for c in value):
+                raise ValueError("invalid_cooperative_headers")
+            if key in _L7_SENSITIVE or key.startswith("if-"):
+                share = False
+            if (key in _HOP_BY_HOP or key in {"host", "content-length", "expect", "forwarded", "via"}
+                    or key.startswith(("x-chimera-", "x-forwarded-"))):
+                continue
+            # Unclassified application headers may also carry user credentials.
+            if key not in {"accept", "accept-encoding", "accept-language", "cache-control", "user-agent"}:
+                share = False
+            clean[key] = value
+        if {"no-store", "no-cache"}.intersection(_l7_directives(clean.items())):
+            share = False
+        return clean, share
+
+    def _l7_dial(self, method, parts, host, port, headers, timeout, allow_loopback):
+        if allow_loopback and host in ("127.0.0.1", "::1"):
+            raw = socket.create_connection((host, port), timeout=timeout)
+        else:
+            raw, _, _, _ = self._hedged_connect(host, port, timeout_s=timeout, allow_standby=False,
+                                                allow_peer_failover=False, public_unicast_only=True)
+        conn = http.client.HTTPConnection(host, port, timeout=timeout)
+        try:
+            connected_ip = raw.getpeername()[0]
+            if not _public_unicast(connected_ip) and not (allow_loopback and connected_ip == host
+                                                           and host in ("127.0.0.1", "::1")):
+                raise PermissionError("nonpublic_target")
+            raw.settimeout(timeout)
+            conn.sock = raw
+            if parts.scheme == "https":
+                conn.sock = ssl.create_default_context().wrap_socket(raw, server_hostname=host)
+            target = (parts.path or "/") + ("?" + parts.query if parts.query else "")
+            conn.request(method, target, headers={"connection": "close", **headers})
+            with conn.getresponse() as response:
+                items = response.getheaders()
+                if len(items) > 64 or sum(len(k) + len(v) for k, v in items) > 12 * 1024:
+                    raise ValueError("cooperative_response_headers_too_large")
+                expected = response.length
+                if method != "HEAD" and expected is not None and expected > _L7_ITEM_BYTES:
+                    # A 429 must still open its circuit even when its body exceeds our budget.
+                    if response.status == 429:
+                        return response.status, items, b""
+                    raise ValueError("cooperative_response_too_large")
+                body = response.read(_L7_ITEM_BYTES + 1) if method != "HEAD" else b""
+                if len(body) > _L7_ITEM_BYTES:
+                    if response.status == 429:
+                        return response.status, items, b""
+                    raise ValueError("cooperative_response_too_large")
+                if method != "HEAD" and expected is not None and expected != len(body):
+                    raise ValueError("cooperative_response_incomplete")
+                return response.status, items, body
+        finally:
+            conn.close()
+            raw.close()
+
+    def _l7_prune_cooldowns(self, now):
+        for host, until in tuple(self._l7_cooldowns.items()):
+            if until <= now:
+                del self._l7_cooldowns[host]
+
+    def _l7_set_cooldown(self, host, now, ttl):
+        until = now + ttl
+        if self._l7_cooldowns.get(host, 0) >= until:
+            return False
+        if host not in self._l7_cooldowns and len(self._l7_cooldowns) >= _L7_MAX_COOLDOWNS:
+            # Don't evict a still-active circuit to admit a new one.
+            return False
+        self._l7_cooldowns[host] = until
+        return True
+
+    def export_cooldowns(self):
+        with self._l7_lock:
+            now = time.monotonic()
+            self._l7_prune_cooldowns(now)
+            return {host: until - now for host, until in self._l7_cooldowns.items()}
+
+    def import_cooldowns(self, mapping, *, max_hosts=128):
+        if not isinstance(mapping, dict) or len(mapping) > _L7_MAX_COOLDOWNS:
+            raise ValueError("invalid_cooldown_mapping")
+        bound = min(_L7_MAX_COOLDOWNS, max(0, int(max_hosts)))
+        imported = 0
+        with self._l7_lock:
+            now = time.monotonic()
+            self._l7_prune_cooldowns(now)
+            for i, (name, value) in enumerate(mapping.items()):
+                if i >= bound:
+                    break
+                host = _cooperative_host(name)
+                if (not host or _is_local_host(host) or (_is_ip_literal(host) and not _public_unicast(host))
+                        or type(value) not in (int, float) or not -10**12 <= value <= 10**12):
+                    continue
+                imported += self._l7_set_cooldown(host, now, min(600.0, max(5.0, value)))
+        return imported
+
+    def _l7_count(self, key):
+        with self._l7_lock:
+            self._l7_stats[key] += 1
+
+    @staticmethod
+    def _l7_error(status, error, headers=()):
+        return {"ok": False, "status": status, "error": error, "headers": headers, "body": b""}
+
+    def _l7_ttl(self, headers):
+        names = {name for name, _ in headers}
+        directives = _l7_directives(headers)
+        if (names.intersection({"set-cookie", "set-cookie2", "www-authenticate"})
+                or directives.keys() & {"no-store", "private"}
+                or any(name == "vary" and "*" in value for name, value in headers)):
+            return None
+        if "no-cache" in directives:
+            return 0.0
+        default = min(60.0, max(0.0, self.default_ttl_s))
+        age = next((value for name, value in headers if name == "age"), "0")
+        try:
+            return max(0.0, min(60.0, float(directives.get("s-maxage", directives.get("max-age", default))))
+                       - max(0.0, float(age)))
+        except (ValueError, OverflowError):
+            return 0.0
+
+    def _l7_fetch_once(self, method, parts, host, port, headers, timeout, prior, transport, loopback):
+        if not self._l7_capacity.acquire(blocking=False):
+            return self._l7_error(503, "cooperative_busy"), None
+        try:
+            outgoing = dict(headers)
+            if prior and prior["etag"]:
+                outgoing["if-none-match"] = prior["etag"]
+            if transport is not None:
+                status, items, body = transport(method, parts.geturl(), outgoing, timeout)
+            else:
+                status, items, body = self._l7_dial(method, parts, host, port, outgoing, timeout, loopback)
+            response_headers = tuple((k.lower(), v) for k, v in items if k.lower() not in _HOP_BY_HOP)
+            if status == 429:
+                delay = _l7_retry_after(next((v for k, v in response_headers if k == "retry-after"), None))
+                with self._l7_lock:
+                    now = time.monotonic()
+                    self._l7_prune_cooldowns(now)
+                    self._l7_set_cooldown(host, now, delay)
+            if len(body) > _L7_ITEM_BYTES:
+                return self._l7_error(502, "cooperative_response_too_large"), None
+            ttl = self._l7_ttl(response_headers)
+            if status == 304 and prior and prior["etag"] and ttl is not None:
+                # Overlay changed metadata, but never return the body's stale content length from a 304.
+                updates = tuple(pair for pair in response_headers if pair[0] != "content-length")
+                replaced = {name for name, _ in updates}
+                response_headers = tuple(p for p in prior["result"]["headers"] if p[0] not in replaced) + updates
+                body, status = prior["result"]["body"], 200
+                ttl = self._l7_ttl(response_headers)
+                self._l7_count("etag_304")
+            result = {"ok": 200 <= status < 400, "status": status, "headers": response_headers, "body": body}
+            cache_info = (next((v for k, v in response_headers if k == "etag"), ""), ttl) if status == 200 and ttl is not None else None
+            return result, cache_info
+        except PermissionError:
+            self._l7_count("blocked_targets")
+            return self._l7_error(403, "nonpublic_target"), None
+        except (OSError, http.client.HTTPException, ValueError):
+            self._l7_count("errors")
+            return self._l7_error(502, "cooperative_upstream_failed"), None
+        finally:
+            self._l7_capacity.release()
+
+    def cooperative_fetch(self, url, *, method="GET", headers=None, timeout_s=10.0, allowlist=None,
+                          require_allowlist=False, app="cooperative", _transport=None, _allow_loopback_for_test=False):
+        """Bounded explicit HTTP exchange; redirects are returned, never followed.
+
+        Hosting adapters must require an operator allowlist and must not expose
+        either test injection parameter. Raw URL and response data are not telemetry.
+        """
+        self._l7_count("requests")
+        try:
+            parts, host, port = self._l7_target(url)
+            clean, share = self._l7_headers(headers)
+            if method not in ("GET", "HEAD") or type(timeout_s) not in (int, float) or not 0.1 <= timeout_s <= 15:
+                raise ValueError("invalid_cooperative_request")
+            if isinstance(allowlist, str):
+                allowlist = allowlist.split(",")
+            allowed = {_cooperative_host(value.strip()) for value in (allowlist or ()) if isinstance(value, str)}
+        except (ValueError, TypeError):
+            return self._l7_error(400, "invalid_cooperative_request")
+        if (require_allowlist or allowlist is not None) and host not in allowed:
+            self._l7_count("blocked_targets")
+            return self._l7_error(403, "host_not_allowlisted")
+        if (_is_local_host(host) or (_is_ip_literal(host) and not _public_unicast(host))) and not (
+                _allow_loopback_for_test and host in ("127.0.0.1", "::1")):
+            self._l7_count("blocked_targets")
+            return self._l7_error(403, "nonpublic_target")
+        if (self.dlp_enabled and host not in self.dlp_allow_hosts
+                and (_DLP_SECRET_RE.search(url) or _DLP_SECRET_RE.search(urllib.parse.unquote(url)))):
+            self._l7_count("dlp_blocked")
+            return self._l7_error(403, "chimera_dlp_secret_leak_blocked")
+        with self._stats_lock:
+            existing_until = self._domain_429_cooldown_until.get(host, 0)
+        # Isolate test-injected and real upstream cache/flight identities.
+        route = (id(_transport), bool(_allow_loopback_for_test)) if _transport or _allow_loopback_for_test else None
+        key = hashlib.sha256(json.dumps([method, url, sorted(clean.items()), route]).encode()).digest() if share else None
+        with self._l7_lock:
+            now = time.monotonic()
+            until = max(existing_until, self._l7_cooldowns.get(host, 0))
+            if until > now:
+                self._l7_stats["cooldown_short_circuits"] += 1
+                return self._l7_error(429, "cooperative_cooldown", (("retry-after", str(math.ceil(until - now))),))
+            prior = self._l7_cache.get(key)
+            if prior and now < prior["fresh_until"]:
+                self._l7_stats["hits"] += 1
+                self._l7_cache.move_to_end(key)
+                return dict(prior["result"])
+            flight = self._l7_inflight.get(key)
+            leader = key is not None and flight is None
+            if leader:
+                if len(self._l7_inflight) >= 32:
+                    return self._l7_error(503, "cooperative_busy")
+                flight = {"ready": threading.Event(), "public": None}
+                self._l7_inflight[key] = flight
+        if flight is not None and not leader:
+            if not flight["ready"].wait(timeout_s):
+                return self._l7_error(504, "cooperative_flight_timeout")
+            if flight["public"] is not None:
+                self._l7_count("coalesced")
+                return dict(flight["public"])
+            # A private/cache-prohibited response is not shared, even for identical requests.
+            with self._l7_lock:
+                until = self._l7_cooldowns.get(host, 0) - time.monotonic()
+                if until > 0:
+                    self._l7_stats["cooldown_short_circuits"] += 1
+                    return self._l7_error(429, "cooperative_cooldown", (("retry-after", str(math.ceil(until))),))
+            prior = None
+        try:
+            result, cache_info = self._l7_fetch_once(method, parts, host, port, clean, timeout_s, prior,
+                                                     _transport, _allow_loopback_for_test)
+            if leader:
+                with self._l7_lock:
+                    # Don't leave stale data eligible after a definitive private/error response.
+                    removed = self._l7_cache.pop(key, None)
+                    if removed:
+                        self._l7_bytes -= removed["weight"]
+                    if cache_info is not None:
+                        etag, ttl = cache_info
+                        weight = len(result["body"]) + sum(len(k) + len(v) + 8 for k, v in result["headers"]) + 256
+                        if weight <= _L7_ITEM_BYTES and (ttl > 0 or etag):
+                            self._l7_cache[key] = {"result": dict(result), "etag": etag, "weight": weight,
+                                                   "fresh_until": time.monotonic() + ttl}
+                            self._l7_bytes += weight
+                            while len(self._l7_cache) > _L7_CACHE_ENTRIES or self._l7_bytes > _L7_CACHE_BYTES:
+                                self._l7_bytes -= self._l7_cache.popitem(last=False)[1]["weight"]
+                        flight["public"] = dict(result)
+            return result
+        finally:
+            if leader:
+                with self._l7_lock:
+                    self._l7_inflight.pop(key, None)
+                    flight["ready"].set()
 
     def _upstream_fetch(
         self,
@@ -2056,6 +2407,9 @@ class EgressMembraneProxy:
         st["hit_rate_pct"] = round((hits / total) * 100.0, 2) if st["requests_total"] else 0.0
         st["avg_hit_ms"] = round(st["hit_ms_sum"] / max(1, int(st["cache_hits"]) + int(st["coalesced_hits"])), 3)
         st["avg_miss_ms"] = round(st["miss_ms_sum"] / max(1, int(st["miss_count"])), 2)
+        with self._l7_lock:
+            st["l7_cooperative"] = {**self._l7_stats, "cache_entries": len(self._l7_cache),
+                                    "cache_bytes": self._l7_bytes}
         return st
 
     def _record_domain_ucb1(self, domain: str, status: int, ms: float) -> None:

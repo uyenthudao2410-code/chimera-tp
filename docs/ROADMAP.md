@@ -74,3 +74,14 @@
 
 ## Next Horizons — Application Layer (`v13.1+`)
 - **Active-Active Tqouta Mesh (`:12500` Win ↔ `:12550` Hub)** & **Semantic Patch Memory / Prompt-Cache Pinning / ROI Ledger** on top of the verified `chimera-tp v12.0.0` substrate (keeping strict separation of layers).
+
+## v18 Evolution — Parts XXXII–XXXVIII (2026-12-05)
+
+| Status | Scope |
+| --- | --- |
+| **Live** | Both node beacons reported `wave6_echo_patch_antispill_20261205` at baseline. This identifies the running release, not byte parity, fresh boot RSS, or soak acceptance. |
+| **Lab-Workspace** | Windows repository-key canonicalization, Akashic noise detox and verified fixture maintenance; bounded Synapse inventory and L0 header compatibility. No live database migration, WAL checkpoint, or staging cleanup. |
+| **Lab-Workspace** | Ring-1 signed Genesis PHANTOM routing and opt-in Cooperative L7 Egress with a local operator allowlist. No production request offload. |
+| **Shadow** | Triad placement advice, bounded friction proposals, and REM Dreamer evidence/trajectory audit. No automatic dispatch, promotion, or cloud training. |
+| **Lab-Workspace** | Read-only SQLite and causal delta probes; same six MCP tools; confined paths and operator-only HTTP wiring. Release staging, convergence, and cross-host 24-hour soak are separate gates. |
+| **Roadmap** | Rust replacement, physical DB consolidation, and distributed CRDT/rollback. Require measured benefit, a rollback drill, and the deployment gates before activation. |

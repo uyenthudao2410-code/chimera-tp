@@ -107,6 +107,8 @@ class Evolution:
         self.history = deque(maxlen=256)
         self.reads = deque(maxlen=96)
         self.signals = Counter()
+        self._friction_counts = OrderedDict()
+        self._friction_proposals = OrderedDict()
         self.errors = deque(maxlen=32)
         self.collector_salt = os.urandom(32)
         self.peer_signals = {}
@@ -153,9 +155,38 @@ class Evolution:
                 self.errors.append((now, digest(error.encode("utf-8"))))
             self.history.append((now, key, signature, misses))
             self.signals.update(kinds)
+            counts = self._friction_counts.setdefault(key, {"repetition": 0, "latency": 0})
+            for kind in kinds:
+                if kind in counts:
+                    counts[kind] = min(2**31 - 1, counts[kind] + 1)
+            self._friction_counts.move_to_end(key)
+            if len(self._friction_counts) > 256:
+                self._friction_counts.popitem(last=False)
             if self.pending and "resource" in kinds:
                 self._finish(False, "live_resource_pressure")
             return kinds
+
+    def synthesize_friction_proposals(self, *, max_proposals=5, rep_threshold=25, latency_threshold=10):
+        integer(max_proposals, 1, 32, "max_proposals")
+        integer(rep_threshold, 25, 10**6, "rep_threshold")
+        integer(latency_threshold, 10, 10**6, "latency_threshold")
+        rules = (("repetition", "cache_hot_key", rep_threshold),
+                 ("latency", "latency_investigation", latency_threshold))
+        with self.lock:
+            eligible = [(counts[signal], key, kind, threshold)
+                        for key, counts in self._friction_counts.items()
+                        for signal, kind, threshold in rules if counts[signal] >= threshold]
+            selected = []
+            for count, key, kind, threshold in sorted(eligible, key=lambda e: (-e[0], e[1], e[2]))[:max_proposals]:
+                pid = digest(f"{kind}:{key}".encode("ascii"))
+                proposal = {"id": pid, "kind": kind, "anonymized_key": key, "count": count,
+                            "threshold": threshold, "state": "shadow", "auto_activated": False}
+                self._friction_proposals[pid] = proposal
+                self._friction_proposals.move_to_end(pid)
+                selected.append(dict(proposal))
+            while len(self._friction_proposals) > 32:
+                self._friction_proposals.popitem(last=False)
+            return selected
 
     def summary_for(self, challenge):
         with self.lock:
@@ -315,4 +346,6 @@ class Evolution:
             self.tick()
             return {"signals": {k: self.signals[k] for k in CATEGORIES},
                     "cache_entries": self.cache.entries, "canary": self.pending,
-                    "proposals": [dict(r) for r in self.proposals]}
+                    "proposals": [dict(r) for r in self.proposals],
+                    "friction_proposal_count": len(self._friction_proposals),
+                    "friction_proposals": [dict(p) for p in self._friction_proposals.values()]}

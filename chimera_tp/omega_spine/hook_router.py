@@ -18,9 +18,11 @@ from __future__ import annotations
 
 import collections
 import hashlib
+import io
 import json
 import os
 import re
+import stat
 import threading
 import time
 import urllib.parse
@@ -31,8 +33,12 @@ from .iron_cage import IronCage, compute_workspace_fingerprint, get_iron_cage
 from .precog_tournament import PrecogVerifier, ShadowTournament, syntax_gate_content
 from .quota_shield import QuotaShieldEngine, detect_reverse_oauth_violation
 from .streamable_mcp import (
+    READ_DEDUP_INLINE_MAX_BYTES,
+    READ_DEDUP_INLINE_MAX_LINES,
+    READ_DEDUP_MIN_BYTES,
     OmegaHiveStore,
     OmegaSessionRegistry,
+    SessionReadDedupCache,
     StreamableMcpServer,
     _call_outline_file,
     _call_surgical_bundle,
@@ -40,6 +46,8 @@ from .streamable_mcp import (
     _fast_git_summary,
     _is_chimera_release_dir,
     _sha256_file as _sha256_file_safe,
+    canonical_file_key,
+    is_read_dedup_guard_enabled,
     resolve_akashic_cortex,
 )
 
@@ -245,6 +253,318 @@ DATA_BLOB_MAX_RETURN_BYTES = 16_384     # > 16 KB estimated returned slice -> de
 DATA_BLOB_TINY_PROBE_MAX_LINES = 15     # <= 15 lines AND <= 8 KB allowed as header probe
 DATA_BLOB_TINY_PROBE_MAX_BYTES = 8_192  # <= 8 KB
 DATA_BLOB_MAX_TOOL_CHUNK_BYTES = 46_080 # read_file single-call cap for conservative savings est.
+
+# Wave 7A: JSON Digest Guard (6,144 < size <= 65,536 B, deterministic <= 1,200 UTF-8 B digest)
+JSON_DIGEST_MIN_BYTES = 6_144
+JSON_DIGEST_MAX_BYTES = 65_536
+JSON_DIGEST_PROBE_MAX_LINES = 30
+JSON_DIGEST_PROBE_MAX_BYTES = 4_096
+JSON_DIGEST_OUTPUT_MAX_BYTES = 1_200
+JSON_DIGEST_MAX_DEPTH = 4
+JSON_DIGEST_RETRY_WINDOW_S = 30.0
+_JSON_DIGEST_SENSITIVE_PATH_RE = re.compile(
+    r"(?i)(?:^|[/_.-])(?:secret|secrets|token|tokens|cred|creds|credential|credentials|"
+    r"password|passwd|apikey|api_key|auth|oauth|private|cookie|cookies|session|sessions|"
+    r"account|accounts|keychain|vault|env)(?:[/_.-]|$)"
+)
+_JSON_DIGEST_SECRET_KEY_RE = re.compile(
+    r"(?i)(?:^|[_-])(?:token|secret|password|passwd|api[_-]?key|auth|authorization|bearer|"
+    r"cookie|private[_-]?key|credential|refresh[_-]?token|access[_-]?token|client[_-]?secret|"
+    r"dsn|connection[_-]?string|session[_-]?id|jwt|oauth|passphrase)(?:$|[_-])"
+)
+_READ_DEDUP_NATIVE_TOOLS = frozenset({"read_file", "view_file"})
+_READ_DEDUP_UNSAFE_OUT_RE = re.compile(
+    r"(?i)(?:truncated|output\.txt|\.system_generated|byteoffset|bytes omitted|lines omitted|"
+    r"tool call denied|permission denied|traceback \(most recent|syntaxerror|filenotfounderror|oserror|"
+    r"spilled to disk|exceeded limit|cannot read|failed to read)"
+)
+_READ_DEDUP_LINE_SUMMARY_RE = re.compile(r"(?i)^\s*(\d+)\s+lines?\s*,\s*(\d+)\s+bytes?\s*$")
+
+
+def is_json_digest_guard_enabled() -> bool:
+    """Disabled by either `CHIMERA_JSON_DIGEST_GUARD=0` or parent `CHIMERA_DATA_BLOB_GUARD=0`."""
+    if not is_data_blob_guard_enabled():
+        return False
+    return str(os.environ.get("CHIMERA_JSON_DIGEST_GUARD", "1")).strip().lower() not in (
+        "0", "false", "no", "off",
+    )
+
+
+def _extract_explicit_conversation_id(payload: dict[str, Any]) -> str:
+    """Return explicit non-default session identity only; NEVER manufactures an ID."""
+    for k in ("conversationId", "conversation_id", "sessionId", "session_id"):
+        v = payload.get(k)
+        if v is not None:
+            s = str(v).strip()
+            if s and s not in ("default", "mcp", "mcp-client"):
+                return s
+    return ""
+
+
+_POST_READ_SNAPSHOT_BYTES = 512 * 1024
+
+
+def _file_observation(st: os.stat_result) -> tuple[int, int, int, int]:
+    return st.st_dev, st.st_ino, st.st_mtime_ns, st.st_size
+
+
+class _PostReadPaths:
+    """Request-local path and file observations; never populated from hook metadata."""
+
+    def __init__(self, ws: str) -> None:
+        self._resolved: dict[Path, Path] = {}
+        self._stats: dict[Path, os.stat_result] = {}
+        self.snapshots: dict[Path, bytes | None] = {}
+        self.root: Path | None = None
+        if ws:
+            try:
+                self.root = self.resolve(Path(ws).expanduser())
+            except (OSError, RuntimeError, ValueError):
+                pass
+
+    def resolve(self, path: Path) -> Path:
+        if path not in self._resolved:
+            self._resolved[path] = path.resolve()
+        return self._resolved[path]
+
+    def stat(self, path: Path) -> os.stat_result:
+        if path not in self._stats:
+            self._stats[path] = path.stat()
+        return self._stats[path]
+
+    def snapshot(self, path: Path, st: os.stat_result) -> bytes | None:
+        if st.st_size > _POST_READ_SNAPSHOT_BYTES:
+            return None
+        if path not in self.snapshots:
+            raw = None
+            try:
+                with path.open("rb") as fh:
+                    data = fh.read(st.st_size + 1)
+                    if len(data) == st.st_size and _file_observation(os.fstat(fh.fileno())) == _file_observation(st):
+                        raw = data
+            except OSError:
+                pass
+            self.snapshots[path] = raw
+        return self.snapshots[path]
+
+
+def _confine_workspace_regular_file(
+    ws: str,
+    raw_path: str,
+    *,
+    reject_dotfiles: bool = False,
+    _post_read: _PostReadPaths | None = None,
+) -> tuple[Path, str] | None:
+    """Verify `raw_path` is a non-symlink regular file strictly inside authorized workspace `ws`."""
+    if not ws or not raw_path:
+        return None
+    try:
+        ws_p = _post_read.root if _post_read is not None else Path(ws).expanduser().resolve()
+        if ws_p is None or not (
+            stat.S_ISDIR(_post_read.stat(ws_p).st_mode) if _post_read is not None else ws_p.is_dir()
+        ):
+            return None
+        cand = Path(raw_path).expanduser()
+        if not cand.is_absolute():
+            cand = ws_p / cand
+        if cand.is_symlink():
+            return None
+        resolved = _post_read.resolve(cand) if _post_read is not None else cand.resolve()
+        rel = resolved.relative_to(ws_p).as_posix()
+        if not rel or rel == "." or ".." in rel.split("/"):
+            return None
+        # Reject intermediate symlinks inside workspace path chain
+        cur = ws_p
+        for part in rel.split("/"):
+            if reject_dotfiles and part.startswith("."):
+                return None
+            cur = cur / part
+            if cur.is_symlink():
+                return None
+        if not (
+            stat.S_ISREG(_post_read.stat(resolved).st_mode) if _post_read is not None else resolved.is_file()
+        ):
+            return None
+        return resolved, rel
+    except Exception:
+        return None
+
+
+def _measure_file_range_on_disk(
+    path: Path,
+    start_line: int | None,
+    end_line: int | None,
+    *,
+    snapshot: bytes | None = None,
+    expected: os.stat_result | None = None,
+) -> tuple[int, int, int, int] | None:
+    """Return `(req_s, req_e, total_lines, slice_bytes)` from a verified read or disk."""
+    try:
+        s_req = max(1, start_line if start_line is not None else 1)
+        e_req = end_line
+        if e_req is not None and e_req < s_req:
+            return None
+        total_lines = 0
+        slice_bytes = 0
+        with (io.BytesIO(snapshot) if snapshot is not None else path.open("rb")) as fh:
+            for lno, raw_ln in enumerate(fh, start=1):
+                total_lines = lno
+                if lno >= s_req and (e_req is None or lno <= e_req):
+                    slice_bytes += len(raw_ln)
+            if expected is not None and snapshot is None:
+                if _file_observation(os.fstat(fh.fileno())) != _file_observation(expected):
+                    return None
+        if total_lines == 0 or s_req > total_lines:
+            return None
+        clamped_e = total_lines if e_req is None else min(total_lines, e_req)
+        if clamped_e < s_req:
+            return None
+        return (s_req, clamped_e, total_lines, slice_bytes)
+    except OSError:
+        return None
+
+
+def _is_post_tool_read_proved_inline(
+    body: dict[str, Any],
+    combined_out_txt: str,
+    *,
+    req_s: int,
+    req_e: int,
+    total_lines: int,
+    slice_bytes: int,
+    byte_offset: int | None,
+) -> bool:
+    """Return True ONLY when PostToolUse(read_file/view_file) proves an untruncated inline read."""
+    if byte_offset is not None and byte_offset != 0:
+        return False
+    for flag_k in ("truncated", "spilled", "isError", "is_error", "omitted", "partial"):
+        if body.get(flag_k):
+            return False
+    if req_s < 1 or req_e < req_s or req_e > total_lines:
+        return False
+    span = req_e - req_s + 1
+    if span > READ_DEDUP_INLINE_MAX_LINES or slice_bytes > READ_DEDUP_INLINE_MAX_BYTES:
+        return False
+
+    inspect_texts: list[str] = []
+    if combined_out_txt:
+        inspect_texts.append(combined_out_txt)
+    for rk in ("toolResponse", "tool_response", "response"):
+        rv = body.get(rk)
+        if isinstance(rv, str) and rv:
+            inspect_texts.append(rv)
+        elif isinstance(rv, dict):
+            if any(rv.get(fk) for fk in ("truncated", "spilled", "isError", "is_error", "omitted", "error")):
+                return False
+            inspect_texts.append(json.dumps(rv, default=str)[:2048])
+
+    for txt in inspect_texts:
+        if _READ_DEDUP_UNSAFE_OUT_RE.search(txt):
+            return False
+        m_sum = _READ_DEDUP_LINE_SUMMARY_RE.match(txt.strip())
+        if m_sum:
+            rep_lines = int(m_sum.group(1))
+            rep_bytes = int(m_sum.group(2))
+            if rep_lines < span or rep_bytes > READ_DEDUP_INLINE_MAX_BYTES:
+                return False
+    return True
+
+
+class _JsonDigestSecretAbort(Exception):
+    pass
+
+
+def _scan_json_for_secret_keys(obj: Any, depth: int = 0) -> None:
+    """Abort digest if ANY key anywhere in the JSON document looks secret/credential-bearing."""
+    if depth > 16:
+        return
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(k, str) and _JSON_DIGEST_SECRET_KEY_RE.search(k):
+                raise _JsonDigestSecretAbort(k)
+            _scan_json_for_secret_keys(v, depth + 1)
+    elif isinstance(obj, list):
+        for item in obj[:256]:
+            _scan_json_for_secret_keys(item, depth + 1)
+
+
+def _summarize_json_node(
+    obj: Any,
+    *,
+    depth: int,
+    max_depth: int,
+    max_keys: int,
+    max_str: int,
+) -> Any:
+    if obj is None or isinstance(obj, (bool, int, float)):
+        return obj
+    if isinstance(obj, str):
+        return obj if len(obj) <= max_str else (obj[: max(8, max_str - 3)] + "...")
+    if isinstance(obj, list):
+        n = len(obj)
+        if n == 0:
+            return []
+        if depth >= max_depth:
+            return f"[array len={n}]"
+        raw_ser = json.dumps(obj[:5], ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if n > 4 or len(raw_ser) > 160:
+            elem_types = sorted({type(x).__name__ for x in obj[:8]})
+            return f"[array len={n} types={','.join(elem_types)}]"
+        return [
+            _summarize_json_node(x, depth=depth + 1, max_depth=max_depth, max_keys=max_keys, max_str=max_str)
+            for x in obj
+        ]
+    if isinstance(obj, dict):
+        if depth >= max_depth:
+            return f"{{object keys={len(obj)}}}"
+        out: dict[str, Any] = {}
+        items = list(obj.items())
+        for k, v in items[:max_keys]:
+            ks = str(k)[:48]
+            out[ks] = _summarize_json_node(
+                v,
+                depth=depth + 1,
+                max_depth=max_depth,
+                max_keys=max_keys,
+                max_str=max_str,
+            )
+        if len(items) > max_keys:
+            out["_omitted_keys"] = len(items) - max_keys
+        return out
+    return str(obj)[:max_str]
+
+
+def _build_deterministic_json_digest(raw_text: str) -> str | None:
+    """Build deterministic <= 1,200 UTF-8 B JSON digest; return None (fail open) if invalid/secret/oversized."""
+    try:
+        parsed = json.loads(raw_text)
+    except Exception:
+        return None
+    try:
+        _scan_json_for_secret_keys(parsed)
+    except _JsonDigestSecretAbort:
+        return None
+    if not isinstance(parsed, (dict, list)):
+        return None
+
+    for max_depth, max_keys, max_str in (
+        (JSON_DIGEST_MAX_DEPTH, 16, 72),
+        (3, 12, 56),
+        (2, 10, 40),
+        (2, 6, 28),
+        (1, 8, 24),
+    ):
+        summarized = _summarize_json_node(
+            parsed,
+            depth=0,
+            max_depth=max_depth,
+            max_keys=max_keys,
+            max_str=max_str,
+        )
+        digest = json.dumps(summarized, ensure_ascii=False, separators=(",", ":"))
+        if len(digest.encode("utf-8")) <= JSON_DIGEST_OUTPUT_MAX_BYTES:
+            return digest
+    return None
 
 
 def is_data_blob_guard_enabled() -> bool:
@@ -1265,19 +1585,21 @@ def _extract_target_paths(args: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(paths))
 
 
-def _to_rel_path(workspace: str, file_path: str) -> str:
+def _to_rel_path(workspace: str, file_path: str, *, _post_read: _PostReadPaths | None = None) -> str:
     if not file_path:
         return ""
-    if not workspace:
-        return file_path.replace("\\", "/").lstrip("./")
-    try:
-        ws_p = Path(workspace).resolve()
-        fp = Path(file_path)
-        if not fp.is_absolute():
-            fp = ws_p / fp
-        return fp.resolve().relative_to(ws_p).as_posix()
-    except Exception:
-        return file_path.replace("\\", "/").lstrip("./")
+    if workspace:
+        try:
+            ws_p = _post_read.root if _post_read is not None else Path(workspace).resolve()
+            if ws_p is not None:
+                fp = Path(file_path)
+                if not fp.is_absolute():
+                    fp = ws_p / fp
+                resolved = _post_read.resolve(fp) if _post_read is not None else fp.resolve()
+                return resolved.relative_to(ws_p).as_posix()
+        except Exception:
+            pass
+    return file_path.replace("\\", "/").lstrip("./")
 
 
 def _extract_command(args: dict[str, Any]) -> str:
@@ -1730,10 +2052,16 @@ class SpeculativeCache:
 
     @staticmethod
     def make_file_key(repo: str | Path, rel_path: str) -> str:
+        return SpeculativeCache._file_key_for_normalized_repo(_norm_repo_str(repo), rel_path)
+
+    @staticmethod
+    def _file_key_for_normalized_repo(repo: str, rel_path: str) -> str:
+        repo = repo.rstrip("/")
         rel = str(rel_path or "").strip().replace("\\", "/").lstrip("./")
         if os.name == "nt":
+            repo = repo.lower()
             rel = rel.lower()
-        return f"file::{_norm_repo_key(repo)}::{rel}"
+        return f"file::{repo}::{rel}"
 
     @staticmethod
     def make_symbol_key(repo: str | Path, symbol: str) -> str:
@@ -1824,6 +2152,7 @@ class HookRouter:
         guard_provider: Callable[[], Any] | None = None,
         speculative_cache: SpeculativeCache | None = None,
         quota_shield: QuotaShieldEngine | None = None,
+        read_dedup: SessionReadDedupCache | None = None,
         singularity_provider: Callable[[], Any] | None = None,
         phoenix: Any = None,
     ) -> None:
@@ -1834,6 +2163,8 @@ class HookRouter:
         self.sessions = sessions or OmegaSessionRegistry()
         self.speculative_cache = speculative_cache or SpeculativeCache(max_entries=64, ttl_s=45.0)
         self.quota_shield = quota_shield or QuotaShieldEngine()
+        self.read_dedup = read_dedup if read_dedup is not None else SessionReadDedupCache()
+        self._json_digest_retry_escapes: collections.OrderedDict[tuple[Any, ...], float] = collections.OrderedDict()
         self._singularity_provider = singularity_provider
         self._phoenix_ref: Any = phoenix
         self._exo_mnemosyne_ref: Any = mnemosyne
@@ -1920,6 +2251,11 @@ class HookRouter:
             "birth_time_bytes_saved": 0,
             "data_blob_blocks": 0,
             "data_blob_est_billed_tokens_saved": 0,
+            "read_dedup_blocks": 0,
+            "read_dedup_est_billed_saved": 0,
+            "json_digest_blocks": 0,
+            "json_digest_est_billed_saved": 0,
+            "json_digest_parse_ms_last": 0.0,
         }
         self._ephemeral_raw_outputs: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._mnemosyne_ref: Any = None
@@ -1937,17 +2273,26 @@ class HookRouter:
         except Exception:
             return None
 
-    def _get_stigmergy(self) -> Any | None:
-        """Lazy-load CHIMERA-STIGMERGY epigenome (0 B boot RSS until Psychic Trailer / co-edit activates)."""
+    def _get_stigmergy(self, *, create_if_missing: bool = True) -> Any | None:
+        """Lazy-load the co-edit store; a cold trailer lookup need not initialize an empty one."""
         if self._stigmergy_ref is not None:
             return self._stigmergy_ref
         if os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") == "0":
             return None
         try:
+            ops_dir = self._stigmergy_ops_dir
+            if not create_if_missing:
+                if self._ephemeral_mode:
+                    return None
+                if ops_dir is None:
+                    ops_dir = Path(os.environ.get("CHIMERA_HOME") or (Path.home() / ".chimera")) / "bios"
+                if not (ops_dir / "stigmergy.sqlite3").is_file():
+                    return None
+
             from ..platform.bios.stigmergy import StigmergicEpigenome
 
             self._stigmergy_ref = StigmergicEpigenome(
-                ops_dir=self._stigmergy_ops_dir,
+                ops_dir=ops_dir,
                 ephemeral=self._ephemeral_mode,
             )
             return self._stigmergy_ref
@@ -2020,7 +2365,7 @@ class HookRouter:
         """Predict top co-edited companion files via CHIMERA-STIGMERGY and bundle a <=1.2 KB outline trailer."""
         if not repo or not rel_path or os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") == "0":
             return None
-        st = self._get_stigmergy()
+        st = self._get_stigmergy(create_if_missing=False)
         if st is None:
             return None
         try:
@@ -3088,11 +3433,26 @@ class HookRouter:
             except Exception:
                 pass
 
-        # 0b) Wave 5 Đòn #1A: PreToolUse Data-Blob Guard (< 1 ms, 0-token pre-execution deny)
+        # 0b) Wave 5 Đòn #1A: PreToolUse Data-Blob Guard (> 64 KB data/log/lock/minified blobs)
         if tlow in _READ_TOOLS and raw_paths and is_data_blob_guard_enabled():
             blob_deny = self._evaluate_data_blob_read_guard(ws, raw_paths, args)
             if blob_deny is not None:
                 return blob_deny
+
+        # 0c) Wave 7A: Bidirectional Session Read-Dedup Guard (exact session + unchanged >=1,500 B subsumed range)
+        if tlow in _READ_DEDUP_NATIVE_TOOLS and raw_paths and is_read_dedup_guard_enabled():
+            explicit_cid = _extract_explicit_conversation_id(body)
+            if explicit_cid:
+                dedup_deny = self._evaluate_read_dedup_guard(explicit_cid, ws, raw_paths, args)
+                if dedup_deny is not None:
+                    return dedup_deny
+
+        # 0d) Wave 7A: Medium JSON Digest Guard (6,144 < size <= 65,536 B, <= 1,200 UTF-8 B safe digest)
+        if tlow in _READ_DEDUP_NATIVE_TOOLS and raw_paths and is_json_digest_guard_enabled():
+            explicit_cid = _extract_explicit_conversation_id(body)
+            digest_deny = self._evaluate_json_digest_read_guard(explicit_cid or ws, ws, raw_paths, args)
+            if digest_deny is not None:
+                return digest_deny
 
         if tlow in _EDIT_TOOLS:
             rel_paths = [_to_rel_path(ws, p) for p in raw_paths if p]
@@ -3580,6 +3940,199 @@ class HookRouter:
             }
         return None
 
+    def _evaluate_read_dedup_guard(
+        self,
+        explicit_cid: str,
+        ws: str,
+        raw_paths: list[str],
+        args: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """Deny unchanged redundant read_file/view_file (>= 1,500 B) already in session context; 30s retry escape."""
+        byte_offset = _parse_optional_int(args, "ByteOffset", "byte_offset", "byteOffset")
+        if byte_offset is not None and byte_offset != 0:
+            return None
+        start_line = _parse_optional_int(args, "StartLine", "start_line", "startLine")
+        end_line = _parse_optional_int(args, "EndLine", "end_line", "endLine")
+
+        for raw_p in raw_paths[:2]:
+            confined = _confine_workspace_regular_file(ws, raw_p, reject_dotfiles=False)
+            if confined is None:
+                continue
+            abs_p, rel = confined
+            try:
+                st = os.stat(abs_p)
+            except OSError:
+                continue
+            measured = _measure_file_range_on_disk(abs_p, start_line, end_line)
+            if measured is None:
+                continue
+            req_s, req_e, _, slice_bytes = measured
+            if slice_bytes < READ_DEDUP_MIN_BYTES:
+                continue
+
+            ckey = canonical_file_key(abs_p)
+            subsumed = self.read_dedup.find_subsuming_range(
+                explicit_cid,
+                ckey,
+                st.st_mtime_ns,
+                st.st_size,
+                req_s,
+                req_e,
+            )
+            if subsumed is None:
+                continue
+
+            if self.read_dedup.check_and_consume_retry_escape(
+                explicit_cid,
+                ckey,
+                req_s,
+                req_e,
+                st.st_mtime_ns,
+                st.st_size,
+            ):
+                return None
+
+            self.read_dedup.arm_retry_escape(
+                explicit_cid,
+                ckey,
+                req_s,
+                req_e,
+                st.st_mtime_ns,
+                st.st_size,
+            )
+            saved_bytes = min(slice_bytes, DATA_BLOB_MAX_TOOL_CHUNK_BYTES)
+            est_billed_tok = self.quota_shield.estimate_billed_tokens(
+                uncached_tokens=max(1, int(round(saved_bytes / 4.0))),
+            )
+            self.read_dedup.record_block(est_billed_tok)
+            with self._lock:
+                self._stats["denies"] += 1
+                self._stats["read_dedup_blocks"] += 1
+                self._stats["read_dedup_est_billed_saved"] += est_billed_tok
+
+            reason = (
+                f"[CHIMERA Read-Dedup] {rel} L{req_s}-{req_e} (~{est_billed_tok} est. tok) is unchanged "
+                f"and already in session context (L{subsumed[0]}-{subsumed[1]}). "
+                f"Reuse prior context or retry the exact read within 30s to force re-read."
+            )
+            return {
+                "decision": "deny",
+                "short_circuited": True,
+                "read_dedup_blocked": True,
+                "path": rel,
+                "covered_range": [subsumed[0], subsumed[1]],
+                "est_billed_saved": est_billed_tok,
+                "reason": reason,
+            }
+        return None
+
+    def _evaluate_json_digest_read_guard(
+        self,
+        scope_key: str,
+        ws: str,
+        raw_paths: list[str],
+        args: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """Return compact <= 1,200 B deterministic JSON digest for 6-64 KB authorized workspace JSON files."""
+        start_line = _parse_optional_int(args, "StartLine", "start_line", "startLine")
+        end_line = _parse_optional_int(args, "EndLine", "end_line", "endLine")
+        byte_offset = _parse_optional_int(args, "ByteOffset", "byte_offset", "byteOffset")
+
+        for raw_p in raw_paths[:2]:
+            # Strict same-read workspace confinement: reject outside-ws, symlinks, dotfiles, sensitive names
+            confined = _confine_workspace_regular_file(ws, raw_p, reject_dotfiles=True)
+            if confined is None:
+                continue
+            abs_p, rel = confined
+            if abs_p.suffix.lower() != ".json":
+                continue
+            if _JSON_DIGEST_SENSITIVE_PATH_RE.search(rel):
+                continue
+            try:
+                st = os.stat(abs_p)
+            except OSError:
+                continue
+            file_size = int(st.st_size)
+            if file_size <= JSON_DIGEST_MIN_BYTES or file_size > JSON_DIGEST_MAX_BYTES:
+                continue
+
+            # Fail open on explicit non-zero byte continuation; preserve explicit small probe (<= 30L AND <= 4,096 B)
+            if byte_offset is not None and byte_offset > 0:
+                continue
+            if start_line is not None or end_line is not None:
+                measured = _measure_file_range_on_disk(abs_p, start_line, end_line)
+                if measured is None:
+                    continue
+                m_s, m_e, _, m_bytes = measured
+                if (m_e - m_s + 1) <= JSON_DIGEST_PROBE_MAX_LINES and m_bytes <= JSON_DIGEST_PROBE_MAX_BYTES:
+                    continue
+
+            # Exact retry escape within 30s allows raw JSON read
+            retry_key = (
+                str(scope_key or ""),
+                canonical_file_key(abs_p),
+                start_line,
+                end_line,
+                byte_offset,
+                st.st_mtime_ns,
+                file_size,
+            )
+            now_m = time.monotonic()
+            with self._lock:
+                expired = [
+                    k for k, ts in self._json_digest_retry_escapes.items()
+                    if (now_m - ts) > JSON_DIGEST_RETRY_WINDOW_S
+                ]
+                for k in expired:
+                    self._json_digest_retry_escapes.pop(k, None)
+                prev_ts = self._json_digest_retry_escapes.pop(retry_key, None)
+                if prev_ts is not None and (now_m - prev_ts) <= JSON_DIGEST_RETRY_WINDOW_S:
+                    return None
+
+            t_parse = time.perf_counter()
+            try:
+                raw_text = abs_p.read_text(encoding="utf-8")
+            except Exception:
+                continue
+            digest = _build_deterministic_json_digest(raw_text)
+            parse_ms = round((time.perf_counter() - t_parse) * 1000.0, 3)
+            if not digest:
+                # Fail open on invalid JSON, secret fields, or oversized digest
+                continue
+
+            digest_bytes = len(digest.encode("utf-8"))
+            saved_bytes = max(0, file_size - digest_bytes)
+            est_billed_tok = self.quota_shield.estimate_billed_tokens(
+                uncached_tokens=max(1, int(round(saved_bytes / 4.0))),
+            )
+            with self._lock:
+                self._json_digest_retry_escapes[retry_key] = now_m
+                self._json_digest_retry_escapes.move_to_end(retry_key)
+                while len(self._json_digest_retry_escapes) > 64:
+                    self._json_digest_retry_escapes.popitem(last=False)
+                self._stats["denies"] += 1
+                self._stats["json_digest_blocks"] += 1
+                self._stats["json_digest_est_billed_saved"] += est_billed_tok
+                self._stats["json_digest_parse_ms_last"] = parse_ms
+
+            size_kb = round(file_size / 1024.0, 1)
+            reason = (
+                f"[CHIMERA JSON Digest] {rel} ({size_kb} KB -> {digest_bytes} B digest, "
+                f"~{est_billed_tok} est. tok saved; retry exact read within 30s for raw):\n{digest}"
+            )
+            return {
+                "decision": "deny",
+                "short_circuited": True,
+                "json_digest_blocked": True,
+                "path": rel,
+                "file_bytes": file_size,
+                "digest_bytes": digest_bytes,
+                "parse_ms": parse_ms,
+                "est_billed_saved": est_billed_tok,
+                "reason": reason,
+            }
+        return None
+
     # --- Event 3: post_tool_use ---
 
     def _on_post_tool_use(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -3638,7 +4191,8 @@ class HookRouter:
         raw_paths = _extract_target_paths(args)
         if not ws and raw_paths:
             ws = _infer_workspace_from_paths(raw_paths)
-        rel_paths = [_to_rel_path(ws, p) for p in raw_paths if p]
+        post_read = _PostReadPaths(ws) if ok and tlow in _READ_TOOLS and raw_paths else None
+        rel_paths = [_to_rel_path(ws, p, _post_read=post_read) for p in raw_paths if p]
         diff_hint = f"Fixed via {tool_name} on {', '.join(rel_paths[:2])}" if (ok and rel_paths) else ""
 
         try:
@@ -3671,33 +4225,74 @@ class HookRouter:
         exo_mn = self._get_exo_mnemosyne()
 
         # Transparent Native-Tool Hijacking: PostToolUse(read_file / view_file)
+        # Wave 7A Read-Dedup: record proved inline complete line ranges for exact session & workspace file
+        if post_read is not None and tlow in _READ_DEDUP_NATIVE_TOOLS and is_read_dedup_guard_enabled():
+            explicit_cid = _extract_explicit_conversation_id(body)
+            if explicit_cid and ws:
+                rd_start = _parse_optional_int(args, "StartLine", "start_line", "startLine")
+                rd_end = _parse_optional_int(args, "EndLine", "end_line", "endLine")
+                rd_boff = _parse_optional_int(args, "ByteOffset", "byte_offset", "byteOffset")
+                for raw_p in raw_paths[:2]:
+                    confined_rd = _confine_workspace_regular_file(ws, raw_p, _post_read=post_read)
+                    if confined_rd is None:
+                        continue
+                    abs_rd, _ = confined_rd
+                    st_rd = post_read.stat(abs_rd)
+                    snapshot = post_read.snapshot(abs_rd, st_rd)
+                    if st_rd.st_size <= _POST_READ_SNAPSHOT_BYTES and snapshot is None:
+                        continue
+                    measured_rd = _measure_file_range_on_disk(
+                        abs_rd, rd_start, rd_end, snapshot=snapshot, expected=st_rd,
+                    )
+                    if measured_rd is None:
+                        continue
+                    m_s, m_e, m_tot, m_bytes = measured_rd
+                    if _is_post_tool_read_proved_inline(
+                        body,
+                        combined_out_txt,
+                        req_s=m_s,
+                        req_e=m_e,
+                        total_lines=m_tot,
+                        slice_bytes=m_bytes,
+                        byte_offset=rd_boff,
+                    ):
+                        self.read_dedup.record_range(
+                            explicit_cid,
+                            canonical_file_key(abs_rd, resolved_path=abs_rd),
+                            st_rd.st_mtime_ns,
+                            st_rd.st_size,
+                            m_s,
+                            m_e,
+                        )
+
         # Auto-Bundle (speculative_cache < 2ms hit) + Auto-Capsule + Slot B Append-Only Causal Whisper!
-        if ok and tlow in _READ_TOOLS and raw_paths:
-            nrepo = _norm_repo_str(ws) if ws else ""
+        if post_read is not None:
+            nrepo = str(post_read.root or ws).replace("\\", "/")
             whisper_payload: dict[str, Any] | None = None
             for raw_p, rel in zip(raw_paths[:2], rel_paths[:2]):
                 abs_p = Path(raw_p).expanduser()
                 if not abs_p.is_absolute() and ws:
-                    abs_p = Path(ws) / abs_p
+                    abs_p = (post_read.root or Path(ws)) / abs_p
                 try:
-                    abs_p = abs_p.resolve()
-                except OSError:
-                    continue
-                if not abs_p.is_file() or abs_p.suffix.lower() not in _CODE_EXTS:
-                    continue
-                try:
-                    if abs_p.stat().st_size > 512 * 1024:
+                    abs_p = post_read.resolve(abs_p)
+                    if abs_p.suffix.lower() not in _CODE_EXTS:
                         continue
-                except OSError:
+                    st = post_read.stat(abs_p)
+                    if not stat.S_ISREG(st.st_mode) or st.st_size > _POST_READ_SNAPSHOT_BYTES:
+                        continue
+                except (OSError, RuntimeError, ValueError):
                     continue
 
                 if not nrepo:
-                    nrepo = _norm_repo_str(abs_p.parent)
+                    nrepo = abs_p.parent.as_posix()
+                snapshot = post_read.snapshot(abs_p, st)
+                if snapshot is None:
+                    continue
                 self.sessions.record_touched_file(cid, rel)
-                fsha = _sha256_file_safe(abs_p)
+                fsha = hashlib.sha256(snapshot).hexdigest()
 
                 # 1) Check speculative_cache first (< 2 ms hit!) or compute lightweight outline (< 80 ms)
-                spec_key = self.speculative_cache.make_file_key(nrepo, rel)
+                spec_key = self.speculative_cache._file_key_for_normalized_repo(nrepo, rel)
                 cached = self.speculative_cache.get(spec_key)
                 spec_hit = bool(
                     cached is not None
@@ -3855,18 +4450,28 @@ class HookRouter:
             # Also ingest read paths into Ghost Ring if Prometheus available
             prom = self._get_prometheus()
             if prom is not None:
-                try:
-                    abs_targets = [
-                        str((Path(ws) / p).resolve()) if (ws and not Path(p).is_absolute()) else str(Path(p).resolve())
-                        for p in raw_paths[:6]
-                        if p
-                    ]
-                    ing = prom.ghost.ingest_paths(abs_targets, source=f"hook:{tlow}")
-                    if ing.get("ingested"):
-                        with self._lock:
-                            self._stats["ghost_ring_ingests"] += int(ing["ingested"])
-                except Exception:
-                    pass
+                ingested = 0
+                for raw_p in raw_paths[:6]:
+                    if not raw_p:
+                        continue
+                    try:
+                        target = Path(raw_p).expanduser()
+                        if ws and not target.is_absolute():
+                            target = (post_read.root or Path(ws)) / target
+                        target = post_read.resolve(target)
+                        ghost = prom.ghost
+                        if hasattr(ghost, "_put_resolved_file"):
+                            result = ghost._put_resolved_file(
+                                target, post_read.stat(target), passive=True, observed=post_read.snapshots.get(target),
+                            )
+                        else:
+                            result = ghost.put_file(target, passive=True)
+                        ingested += int(bool(result.get("ok")))
+                    except Exception:
+                        pass
+                if ingested:
+                    with self._lock:
+                        self._stats["ghost_ring_ingests"] += ingested
             if whisper_payload is None:
                 fallback_tail: list[str] = []
                 if strict_hygiene:
@@ -3888,6 +4493,14 @@ class HookRouter:
             return whisper_payload or {}
 
         if ok and tlow in _EDIT_TOOLS and ws and rel_paths:
+            for raw_ep in raw_paths:
+                try:
+                    ep_p = Path(raw_ep).expanduser()
+                    if not ep_p.is_absolute():
+                        ep_p = Path(ws) / ep_p
+                    self.read_dedup.invalidate_path(canonical_file_key(ep_p))
+                except Exception:
+                    pass
             nrepo = _norm_repo_str(ws)
             self._purge_readonly_cmd_cache_for_repo(ws)
             self.hive.record_mutation(
@@ -4490,6 +5103,7 @@ class HookRouter:
         }
 
     def status(self) -> dict[str, Any]:
+        rd_st = self.read_dedup.status()
         with self._lock:
             return {
                 "ok": True,
@@ -4499,6 +5113,15 @@ class HookRouter:
                 "data_blob_guard_enabled": is_data_blob_guard_enabled(),
                 "data_blob_blocks": int(self._stats.get("data_blob_blocks", 0)),
                 "data_blob_est_billed_tokens_saved": int(self._stats.get("data_blob_est_billed_tokens_saved", 0)),
+                "read_dedup_guard_enabled": is_read_dedup_guard_enabled(),
+                "read_dedup_blocks": int(rd_st.get("read_dedup_blocks", 0)),
+                "read_dedup_xray_stubs": int(rd_st.get("read_dedup_xray_stubs", 0)),
+                "read_dedup_est_billed_saved": int(rd_st.get("read_dedup_est_billed_saved", 0)),
+                "json_digest_guard_enabled": is_json_digest_guard_enabled(),
+                "json_digest_blocks": int(self._stats.get("json_digest_blocks", 0)),
+                "json_digest_est_billed_saved": int(self._stats.get("json_digest_est_billed_saved", 0)),
+                "json_digest_parse_ms_last": float(self._stats.get("json_digest_parse_ms_last", 0.0)),
+                "counters_are_estimates": True,
                 "events_handled": int(self._stats.get("total_calls", 0)),
                 "raw_tool_captures": int(self._stats.get("raw_tool_captures", 0)),
                 "raw_whispers": int(self._stats.get("raw_whispers", 0)),
@@ -4510,6 +5133,7 @@ class HookRouter:
                 },
                 "genesis_cids_tracked": len(self._genesis_injected_cids),
                 "readonly_cmd_cache_entries": len(self._readonly_cmd_cache),
+                "read_dedup": rd_st,
                 "speculative_cache": self.speculative_cache.status(),
                 "quota_radar": self.quota_shield.status(),
                 "recent_commands": list(self._recent_commands[-8:]),
@@ -4544,6 +5168,7 @@ class OmegaSpineRuntime:
         self.tournament = ShadowTournament(iron_cage=self.iron_cage)
         self.hive = OmegaHiveStore()
         self.sessions = OmegaSessionRegistry()
+        self.read_dedup = SessionReadDedupCache()
         self.speculative_cache = SpeculativeCache(max_entries=64, ttl_s=45.0)
         self.quota_shield = QuotaShieldEngine(ephemeral_bios=bool(ephemeral))
         db_path = (Path(ops_dir) / "omega_akashic.sqlite") if (ephemeral and ops_dir is not None) else None
@@ -4564,6 +5189,7 @@ class OmegaSpineRuntime:
             cortex=self.cortex,
             hive=self.hive,
             sessions=self.sessions,
+            read_dedup=self.read_dedup,
             on_activity=on_activity,
         )
         self.hooks = HookRouter(
@@ -4576,6 +5202,7 @@ class OmegaSpineRuntime:
             guard_provider=lambda: self.guard,
             speculative_cache=self.speculative_cache,
             quota_shield=self.quota_shield,
+            read_dedup=self.read_dedup,
             singularity_provider=lambda: self._singularity_zero,
         )
         if ephemeral:
@@ -4752,10 +5379,25 @@ class OmegaSpineRuntime:
         }
 
     def status(self) -> dict[str, Any]:
+        hooks_st = self.hooks.status()
+        rd_st = self.read_dedup.status()
         return {
             "ok": True,
             "mcp": self.mcp.status(),
-            "hooks": self.hooks.status(),
+            "hooks": hooks_st,
+            "wave7a_guards": {
+                "read_dedup_blocks": int(rd_st.get("read_dedup_blocks", 0)),
+                "read_dedup_xray_stubs": int(rd_st.get("read_dedup_xray_stubs", 0)),
+                "read_dedup_est_billed_saved": int(rd_st.get("read_dedup_est_billed_saved", 0)),
+                "json_digest_blocks": int(hooks_st.get("json_digest_blocks", 0)),
+                "json_digest_est_billed_saved": int(hooks_st.get("json_digest_est_billed_saved", 0)),
+                "counters_are_estimates": True,
+            },
+            "read_dedup_blocks": int(rd_st.get("read_dedup_blocks", 0)),
+            "read_dedup_xray_stubs": int(rd_st.get("read_dedup_xray_stubs", 0)),
+            "read_dedup_est_billed_saved": int(rd_st.get("read_dedup_est_billed_saved", 0)),
+            "json_digest_blocks": int(hooks_st.get("json_digest_blocks", 0)),
+            "json_digest_est_billed_saved": int(hooks_st.get("json_digest_est_billed_saved", 0)),
             "iron_cage": self.iron_cage.status(),
             "precog": self.precog.status(),
             "tournament": self.tournament.status(),

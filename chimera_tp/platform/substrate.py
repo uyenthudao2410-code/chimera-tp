@@ -8,6 +8,7 @@ import ctypes
 import gc
 import hashlib
 import http.client
+import ipaddress
 import json
 import os
 import platform
@@ -61,6 +62,9 @@ from .hyper_desk import HyperDeskEngine
 from .vault_sql import VaultSqlFabric
 from .vgpu_gateway import VgpuParetoGateway
 from .zygote_canary import CanaryTwinJudge, ZygoteWorkerPool
+
+
+_OPERATOR_ONLY_PATHS = frozenset({"/v1/evolution/audit", "/v1/egress/cooldowns", "/v1/egress/fetch"})
 
 
 def _is_trusted_operator_host(raw_host: str, client_ip: str | None = None) -> bool:
@@ -319,8 +323,122 @@ class PlatformSubstrate:
                 host = self.daemon.http_addr[0]
                 discovery_port = None if host in ("127.0.0.1", "::1", "localhost") else lambda: self.daemon.http_addr[1]
                 self._genesis = Genesis(root, self.mycelium, lambda: self.hyperion,
-                                        discovery_port=discovery_port)
+                                        discovery_port=discovery_port,
+                                        phantom_route_resolver=self._resolve_genesis_phantom_route)
             return self._genesis
+
+    def _resolve_genesis_phantom_route(self, pin: dict[str, Any]) -> str | None:
+        """Use only the active forward for the configured peer; the signed pin stays authoritative."""
+        if not isinstance(pin, dict) or pin.get("ring") != 1:
+            return None
+        try:
+            pinned = urllib.parse.urlsplit(str(pin.get("url") or "").strip())
+            if pinned.scheme != "http" or not pinned.hostname or pinned.username is not None:
+                return None
+            cfg = self.daemon.config
+            peer_port = int(getattr(cfg, "peer_dashboard_port", 0) or 0)
+            if peer_port <= 0 or (80 if pinned.port is None else pinned.port) != peer_port:
+                return None
+            configured_hosts = {
+                str(host).strip().lower().strip("[]")
+                for host in (getattr(cfg, "peer_ipv4", ""), getattr(cfg, "peer_ipv6", ""))
+                if str(host or "").strip()
+            }
+            peer_name = getattr(cfg, "peer_name", "")
+            if configured_hosts and peer_name and self._mycelium is not None:
+                for peer in self._mycelium.list_peers():
+                    if peer.get("name") == peer_name:
+                        configured_hosts.update(str(peer[k]).strip().lower().strip("[]")
+                                                for k in ("lan_ip", "tailscale_ip") if peer.get(k))
+            if pinned.hostname not in configured_hosts:
+                return None
+
+            ph_cli = getattr(self.daemon, "_phantom_client", None)
+            ph_srv = getattr(self.daemon, "_phantom_srv", None)
+            if ph_cli is None and ph_srv is None:
+                return None
+            own_port = int(self.daemon.http_addr[1]) if getattr(self.daemon, "http_addr", None) else 0
+            direct = str(self.daemon.peer_http_base() or "").strip().rstrip("/")
+            active = str(self.daemon.active_edge_peer_base() or "").strip().rstrip("/")
+            if not active or active == direct:
+                return None
+            port = urllib.parse.urlsplit(active).port
+            if not port or port == own_port or active not in (f"http://127.0.0.1:{port}", f"http://[::1]:{port}"):
+                return None
+            if ph_cli is not None:
+                st = ph_cli.status()
+                listeners = st.get("listeners") or {}
+                if (st.get("connected") is True and st.get("mode") == "PHANTOM_5MS_DIRECT"
+                        and int(listeners.get(peer_port) or listeners.get(str(peer_port)) or 0) == port):
+                    return active
+            if ph_srv is not None:
+                st = ph_srv.stats()
+                listeners = st.get("reverse_listeners") or {}
+                if (any(s.get("punched") for s in (st.get("sessions") or []))
+                        and int(listeners.get(peer_port) or listeners.get(str(peer_port)) or 0) == port):
+                    return active
+        except (AttributeError, IndexError, OSError, RuntimeError, TypeError, ValueError):
+            pass
+        return None
+
+    def _admit_operator_route(self, headers: Any, client_ip: str | None) -> tuple[int, dict[str, Any]] | None:
+        def loopback_ip(value: str) -> bool:
+            try:
+                addr = ipaddress.ip_address(value)
+            except ValueError:
+                return False
+            mapped = getattr(addr, "ipv4_mapped", None)
+            return addr.is_loopback or (mapped is not None and mapped.is_loopback)
+
+        def denied(code: str) -> tuple[int, dict[str, Any]]:
+            return 403, {"ok": False, "error": code}
+
+        if not isinstance(client_ip, str) or not loopback_ip(client_ip):
+            return denied("local_operator_required")
+        hdr_ci: dict[str, str] = {}
+        for key, value in (headers.items() if headers is not None else ()):
+            name = str(key).lower()
+            if name in hdr_ci and name in ("host", "origin"):
+                return denied("untrusted_host" if name == "host" else "cross_origin_denied")
+            hdr_ci[name] = str(value)
+        if {"x-forwarded-host", "x-forwarded-for", "forwarded", "x-chimera-vhost-hop"} & hdr_ci.keys():
+            return denied("forwarded_request_denied")
+
+        raw_host = hdr_ci.get("host", "").strip()
+        if (not raw_host or not raw_host.isascii() or raw_host.endswith(":")
+                or any(ord(c) <= 32 or ord(c) == 127 or c in "/\\?#," for c in raw_host)):
+            return denied("untrusted_host")
+        try:
+            target = urllib.parse.urlsplit("//" + raw_host)
+            host_name = (target.hostname or "").lower().rstrip(".")
+            if not host_name or target.username is not None or target.port == 0:
+                return denied("untrusted_host")
+        except ValueError:
+            return denied("untrusted_host")
+        if host_name == "chimera.local" or host_name.endswith(".chimera.local"):
+            return denied("virtual_host_denied")
+        if host_name != "localhost" and not loopback_ip(host_name) and not _is_trusted_operator_host(raw_host):
+            return denied("untrusted_host")
+
+        if "origin" in hdr_ci:
+            try:
+                origin = urllib.parse.urlsplit(hdr_ci["origin"])
+                if (origin.scheme not in ("http", "https") or origin.netloc.lower() != target.netloc.lower()
+                        or origin.path or origin.query or origin.fragment):
+                    return denied("cross_origin_denied")
+            except ValueError:
+                return denied("cross_origin_denied")
+        return None
+
+    def _cooperative_egress_allowlist(self) -> list[str]:
+        raw = (os.environ.get("CHIMERA_COOPERATIVE_EGRESS_ALLOWLIST")
+               or getattr(self.daemon.config, "cooperative_allowlist", None))
+        if isinstance(raw, str):
+            raw = raw.split(",")
+        try:
+            return [host.strip() for host in (raw or ()) if isinstance(host, str) and host.strip()]
+        except TypeError:
+            return []
 
     def _genesis_request(self, method, path, body):
         from .genesis import Rejected
@@ -1466,6 +1584,25 @@ class PlatformSubstrate:
                 "sticky_pins": self.egress.sticky_pin_stats(),
             }
 
+        if path in ("/v1/evolution/audit", "/v1/egress/cooldowns"):
+            denied = self._admit_operator_route(headers, client_ip)
+            if denied is not None:
+                return denied
+            if path == "/v1/egress/cooldowns":
+                return 200, {"ok": True, "cooldowns": self.egress.export_cooldowns()}
+
+            from ..omega_spine.akashic_cortex import _default_db_path
+            from .rem_dreamer import run_rem_cycle
+
+            db_path = (Path(self.daemon.ops_dir) / "omega_akashic.sqlite"
+                       if self.ephemeral and not os.environ.get("CHIMERA_AKASHIC_DB") else _default_db_path())
+            traj_paths = () if self.ephemeral else (
+                chimera_home_dir() / "cerebellum" / "verified_trajectories.jsonl",
+            )
+            return 200, run_rem_cycle(beacon=self.capabilities(), egress_stats=self.egress.stats(),
+                                      trajectory_paths=traj_paths,
+                                      akashic_db_path=db_path if db_path.is_file() else None)
+
         if path == "/v1/openai/conduit/stats":
             return 200, {"ok": True, "conduit": self.openai_conduit_stats()}
 
@@ -2206,11 +2343,16 @@ class PlatformSubstrate:
         parsed: urllib.parse.ParseResult,
         raw_body: bytes,
         headers: Any,
-        client_ip: str = "127.0.0.1",
+        client_ip: str | None = None,
     ) -> tuple[int, dict[str, Any]] | None:
         path = parsed.path
         if not path.startswith("/v1/"):
             return None
+        is_cooperative = path in ("/v1/egress/cooldowns", "/v1/egress/fetch")
+        if is_cooperative:
+            denied = self._admit_operator_route(headers, client_ip)
+            if denied is not None:
+                return denied
         try:
             body = json.loads(raw_body.decode("utf-8") or "{}")
             if not isinstance(body, dict):
@@ -2218,6 +2360,47 @@ class PlatformSubstrate:
         except Exception:
             return 400, {"error": "invalid_json"}
 
+        if is_cooperative:
+            allowed = self._cooperative_egress_allowlist()
+            if not allowed:
+                return 403, {"ok": False, "error": "cooperative_allowlist_not_configured"}
+            if path == "/v1/egress/cooldowns":
+                from .egress_membrane import _cooperative_host
+
+                mapping = body.get("cooldowns")
+                if not isinstance(mapping, dict) or len(mapping) > 128:
+                    return 400, {"ok": False, "error": "invalid_cooldown_mapping"}
+                allowed_hosts = {_cooperative_host(host) for host in allowed} - {None}
+                filtered = {host: ttl for host, ttl in mapping.items() if _cooperative_host(host) in allowed_hosts}
+                imported = self.egress.import_cooldowns(filtered, max_hosts=128)
+                return 200, {"ok": True, "imported": imported, "rejected": len(mapping) - imported,
+                             "cooldowns": self.egress.export_cooldowns()}
+
+            url = body.get("url")
+            method = str(body.get("method") or "GET").upper()
+            req_headers = body.get("headers")
+            timeout_s = body.get("timeout_s", 10.0)
+            if (not isinstance(url, str) or not 0 < len(url) <= 4096
+                    or type(timeout_s) not in (int, float)
+                    or (req_headers is not None and (not isinstance(req_headers, dict)
+                        or any(not isinstance(k, str) or not isinstance(v, str) for k, v in req_headers.items())))):
+                return 400, {"ok": False, "error": "invalid_cooperative_request"}
+            result = self.egress.cooperative_fetch(url, method=method, headers=req_headers, timeout_s=timeout_s,
+                                                   allowlist=allowed, require_allowlist=True,
+                                                   app=str(body.get("app") or "operator")[:64])
+            data = result["body"]
+            max_body = 64 * 1024
+            status = result["status"]
+            payload = {"ok": result["ok"], "status": status,
+                       "headers": [list(pair) for pair in result.get("headers", ())[:64]],
+                       "body_b64": base64.b64encode(data[:max_body]).decode("ascii"),
+                       "body_truncated": len(data) > max_body}
+            if "error" in result:
+                payload["error"] = result["error"]
+            return (status if not result["ok"] and status in (400, 403, 429, 502, 503, 504) else 200), payload
+
+        # Preserve the pre-existing in-process default for legacy routes only.
+        client_ip = "127.0.0.1" if client_ip is None else client_ip
         if path.startswith("/v1/genesis/") or path == "/v1/intent/submit":
             return self._genesis_request("POST", path, body)
 
@@ -4447,6 +4630,10 @@ class PlatformSubstrate:
         hostname = host_hdr.split(":", 1)[0]
         if not hostname.endswith(".chimera.local"):
             return None
+        from urllib.parse import urlsplit
+
+        if urlsplit(raw_path).path in _OPERATOR_ONLY_PATHS:
+            return 403, "application/json", b'{"ok":false,"error":"virtual_host_denied"}'
         app_sub = hostname[: -len(".chimera.local")].strip(".")
         if not app_sub:
             return None

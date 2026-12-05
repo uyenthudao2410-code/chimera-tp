@@ -1287,14 +1287,20 @@ class GalileoExperimentEngine:
 # Wave 2C — CHIMERA-GHOST-POOL (Shared Read-Ring + Cooperative Socket-Activation)
 # ---------------------------------------------------------------------------
 
+_GHOST_FILE_CAP = 2 * 1024 * 1024
+_GHOST_ENGINE_DEFAULT_BYTES = 4 * 1024 * 1024
+
+
 class GhostReadRing:
-    """<=16 MiB mtime-validated passive Shared Read-Ring fed by Hooks + agent_probe + Tquota."""
+    """Byte-budgeted, mtime-validated read ring fed by Hooks + agent_probe + Tquota."""
 
     def __init__(self, db_path: Path | None = None, *, max_bytes: int = 16 * 1024 * 1024) -> None:
         self.max_bytes = max(256 * 1024, int(max_bytes))
         self.db_path = db_path
         self._lock = threading.RLock()
-        self._mem: collections.OrderedDict[str, tuple[int, int, str, bytes, bool]] = collections.OrderedDict()
+        # Last field: disk encoding metadata for a cached disk observation;
+        # None for explicit content or a shared WAL row with unknown provenance.
+        self._mem: collections.OrderedDict[str, tuple[int, int, str, bytes, tuple[int, bool] | None]] = collections.OrderedDict()
         self._mem_bytes = 0
         self._stats = {"hits": 0, "misses": 0, "puts": 0, "evictions": 0, "bytes_saved": 0, "passive_ingests": 0}
         self._conn: sqlite3.Connection | None = _open_wal_sqlite(db_path) if db_path else None
@@ -1322,12 +1328,45 @@ class GhostReadRing:
 
     def put_file(self, path: str | Path, *, content: bytes | None = None, passive: bool = False) -> dict[str, Any]:
         p = Path(path).resolve()
-        if not p.is_file():
+        try:
+            st = p.stat()
+        except (FileNotFoundError, NotADirectoryError):
             return {"ok": False, "error": "not_a_file"}
-        st = p.stat()
-        if st.st_size > 2 * 1024 * 1024:
+        return self._put_resolved_file(p, st, content=content, passive=passive)
+
+    def _put_resolved_file(
+        self, p: Path, st: os.stat_result, *, content: bytes | None = None,
+        passive: bool = False, observed: bytes | None = None,
+    ) -> dict[str, Any]:
+        """Internal entry point: p/st and optional observed bytes come from this event."""
+        if not stat.S_ISREG(st.st_mode):
+            return {"ok": False, "error": "not_a_file"}
+        if st.st_size > _GHOST_FILE_CAP:
             return {"ok": False, "error": "file_too_large_for_ring"}
-        raw = content if content is not None else p.read_bytes()
+        key = str(p)
+        if passive and content is None:
+            with self._lock:
+                old = self._mem.get(key)
+                if old is not None and old[:2] == (st.st_mtime_ns, st.st_size) and old[4] is not None:
+                    self._mem.move_to_end(key)
+                    return {
+                        "ok": True, "path": key, "sha256": old[2][:16], "raw_size": st.st_size,
+                        "stored_size": old[4][0], "compressed": old[4][1],
+                    }
+        if content is not None:
+            raw = content
+        elif observed is not None:
+            raw = observed
+        else:
+            with p.open("rb") as stream:
+                raw = stream.read(_GHOST_FILE_CAP + 1)
+                now = os.fstat(stream.fileno())
+            if (now.st_mtime_ns, now.st_size, now.st_ino, now.st_dev) != (
+                st.st_mtime_ns, st.st_size, st.st_ino, st.st_dev,
+            ):
+                return {"ok": False, "error": "file_changed_during_read"}
+        if content is None and len(raw) != st.st_size:
+            return {"ok": False, "error": "file_changed_during_read"}
         sha = _sha256_bytes(raw)
         compressed = False
         disk_stored = raw
@@ -1336,13 +1375,13 @@ class GhostReadRing:
             if len(z) < len(raw):
                 disk_stored = z
                 compressed = True
-        key = str(p)
+        encoding = (len(disk_stored), compressed) if content is None else None
         with self._lock:
             old = self._mem.pop(key, None)
             if old is not None:
                 self._mem_bytes -= len(old[3])
             # Keep RAM tier uncompressed for zero-CPU <0.1ms hits; compress only on shared SQLite WAL
-            self._mem[key] = (st.st_mtime_ns, st.st_size, sha, raw, False)
+            self._mem[key] = (st.st_mtime_ns, st.st_size, sha, raw, encoding)
             self._mem_bytes += len(raw)
             self._stats["puts"] += 1
             if passive:
@@ -1382,8 +1421,7 @@ class GhostReadRing:
                 self._mem.move_to_end(key)
                 self._stats["hits"] += 1
                 self._stats["bytes_saved"] += st.st_size
-                raw = zlib.decompress(entry[3]) if entry[4] else entry[3]
-                return raw, {"hit": True, "tier": "ram", "sha256": entry[2][:16], "raw_size": st.st_size}
+                return entry[3], {"hit": True, "tier": "ram", "sha256": entry[2][:16], "raw_size": st.st_size}
             if self._conn is not None:
                 row = self._conn.execute(
                     "SELECT mtime_ns, raw_size, sha256, compressed, payload FROM ghost_pages WHERE abs_path = ?",
@@ -1393,7 +1431,10 @@ class GhostReadRing:
                     stored = bytes(row["payload"])
                     comp = bool(row["compressed"])
                     raw = zlib.decompress(stored) if comp else stored
-                    self._mem[key] = (st.st_mtime_ns, st.st_size, str(row["sha256"]), raw, False)
+                    old = self._mem.pop(key, None)
+                    if old is not None:
+                        self._mem_bytes -= len(old[3])
+                    self._mem[key] = (st.st_mtime_ns, st.st_size, str(row["sha256"]), raw, None)
                     self._mem_bytes += len(raw)
                     self._evict_if_needed()
                     self._stats["hits"] += 1
@@ -1929,7 +1970,13 @@ class ChimeraPrometheusCore:
         self.axioms = EmpiricalAxiomLedger(self.data_dir / "axioms.sqlite")
         self.epoch = SovereignEpochArbiter(self.data_dir / "epoch.sqlite")
         self.galileo = GalileoExperimentEngine(self.data_dir / "galileo.sqlite", axiom_ledger=self.axioms)
-        self.ghost = GhostReadRing(None if ephemeral else (self.data_dir / "ghost_ring.sqlite"))
+        try:
+            ghost_budget = int(os.environ.get("CHIMERA_GHOST_RING_MAX_BYTES", _GHOST_ENGINE_DEFAULT_BYTES))
+        except ValueError:
+            ghost_budget = _GHOST_ENGINE_DEFAULT_BYTES
+        self.ghost = GhostReadRing(
+            None if ephemeral else (self.data_dir / "ghost_ring.sqlite"), max_bytes=ghost_budget,
+        )
         self.oracle = SvhomeOracleEngine(
             axioms=self.axioms,
             epoch=self.epoch,

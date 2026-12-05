@@ -743,6 +743,45 @@ class OmegaSessionRegistry:
                     return str(ent["workspace"])
             return self._last_workspace or None
 
+    def resolve_unambiguous_session_for_repo(
+        self,
+        repo: str | Path,
+        *,
+        ttl_s: float = 1800.0,
+    ) -> str | None:
+        """Return active session ID for `repo` ONLY if binding is strictly unambiguous (count == 1).
+
+        Never used for authorization; returns None when 0 or >= 2 sessions share the repo.
+        """
+        try:
+            target = str(Path(repo).expanduser().resolve()).replace("\\", "/").rstrip("/")
+        except OSError:
+            target = str(repo or "").strip().replace("\\", "/").rstrip("/")
+        if not target:
+            return None
+        if os.name == "nt":
+            target = target.lower()
+        now = time.time()
+        matches: list[str] = []
+        with self._lock:
+            for cid, ent in self._sessions.items():
+                if cid in ("", "default", "mcp", "mcp-client"):
+                    continue
+                if (now - float(ent.get("updated_at") or 0.0)) > ttl_s:
+                    continue
+                raw_ws = str(ent.get("workspace") or "").strip()
+                if not raw_ws:
+                    continue
+                try:
+                    ws_norm = str(Path(raw_ws).expanduser().resolve()).replace("\\", "/").rstrip("/")
+                except OSError:
+                    ws_norm = raw_ws.replace("\\", "/").rstrip("/")
+                if os.name == "nt":
+                    ws_norm = ws_norm.lower()
+                if ws_norm == target:
+                    matches.append(cid)
+        return matches[0] if len(matches) == 1 else None
+
     def record_touched_file(self, conversation_id: str, rel_path: str) -> None:
         cid = str(conversation_id or "default")
         rel = str(rel_path or "").replace("\\", "/").lstrip("./")
@@ -1313,6 +1352,8 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                         "apex_pain_antibody",
                         "apex_broker_route",
                         "tala_dispatch",
+                        "akashic_detox_dryrun",
+                        "rem_audit",
                     ],
                 },
                 "tala_action": {"type": "string"},
@@ -2023,10 +2064,368 @@ _ATOMIC_PATCH_DRAFT_MAX_COUNT = 16
 _ATOMIC_PATCH_DRAFT_MAX_BYTES = 2 * 1024 * 1024
 _ATOMIC_PATCH_DRAFT_TTL_S = 600.0
 _ATOMIC_PATCH_FAILURE_MAX_BYTES = 4_000
+READ_DEDUP_MAX_SESSIONS = 32
+READ_DEDUP_MAX_FILES = 128
+READ_DEDUP_TTL_S = 1800.0
+READ_DEDUP_MIN_BYTES = 1500
+READ_DEDUP_RETRY_WINDOW_S = 30.0
+READ_DEDUP_INLINE_MAX_BYTES = 40_000
+READ_DEDUP_INLINE_MAX_LINES = 800
 _XRAY_OVERFLOW_LOCK = threading.Lock()
 _XRAY_OVERFLOW_STORE: collections.OrderedDict[str, str] = collections.OrderedDict()
 _XRAY_OVERFLOW_MAX_ENTRIES = 8
 _XRAY_OVERFLOW_MAX_ENTRY_BYTES = 262_144
+
+
+def is_read_dedup_guard_enabled() -> bool:
+    """Kill-switch `CHIMERA_READ_DEDUP_GUARD=0` disables bidirectional session read-dedup."""
+    return str(os.environ.get("CHIMERA_READ_DEDUP_GUARD", "1")).strip().lower() not in (
+        "0", "false", "no", "off",
+    )
+
+
+def canonical_file_key(path: Path, *, resolved_path: Path | None = None) -> str:
+    """Format a canonical cache key; resolved_path is only for internal verified paths."""
+    try:
+        p = resolved_path if resolved_path is not None else path.resolve()
+    except OSError:
+        p = path
+    s = str(p).replace("\\", "/")
+    return s.lower() if os.name == "nt" else s
+
+
+class SessionReadDedupCache:
+    """Bounded in-RAM LRU tracking proved inline complete line ranges per session & file.
+
+    Bounds: <= 32 sessions, <= 128 tracked files total, 1,800 s TTL.
+    Keyed by exact session identity + canonical path + (mtime_ns, size) fingerprint.
+    """
+
+    def __init__(
+        self,
+        *,
+        max_sessions: int = READ_DEDUP_MAX_SESSIONS,
+        max_files: int = READ_DEDUP_MAX_FILES,
+        ttl_s: float = READ_DEDUP_TTL_S,
+        retry_window_s: float = READ_DEDUP_RETRY_WINDOW_S,
+    ) -> None:
+        self._lock = threading.Lock()
+        self._max_sessions = max(1, int(max_sessions))
+        self._max_files = max(1, int(max_files))
+        self._ttl_s = max(10.0, float(ttl_s))
+        self._retry_window_s = max(1.0, float(retry_window_s))
+        self._sessions: collections.OrderedDict[str, collections.OrderedDict[str, dict[str, Any]]] = collections.OrderedDict()
+        self._retry_escapes: collections.OrderedDict[tuple[str, str, int, int, int, int], float] = collections.OrderedDict()
+        self._stats = {
+            "read_dedup_blocks": 0,
+            "read_dedup_xray_stubs": 0,
+            "read_dedup_est_billed_saved": 0,
+        }
+
+    @staticmethod
+    def _is_valid_cid(cid: str | None) -> bool:
+        s = str(cid or "").strip()
+        return bool(s) and s not in ("default", "mcp", "mcp-client")
+
+    def _total_files_locked(self) -> int:
+        return sum(len(fmap) for fmap in self._sessions.values())
+
+    def _prune_locked(self, now_m: float | None = None) -> None:
+        now = time.monotonic() if now_m is None else now_m
+        dead_sids: list[str] = []
+        for sid, fmap in self._sessions.items():
+            dead_paths = [
+                p for p, rec in fmap.items()
+                if (now - float(rec.get("updated_mono") or 0.0)) > self._ttl_s
+            ]
+            for p in dead_paths:
+                fmap.pop(p, None)
+            if not fmap:
+                dead_sids.append(sid)
+        for sid in dead_sids:
+            self._sessions.pop(sid, None)
+        dead_esc = [
+            k for k, ts in self._retry_escapes.items()
+            if (now - ts) > self._retry_window_s
+        ]
+        for k in dead_esc:
+            self._retry_escapes.pop(k, None)
+
+    @staticmethod
+    def _merge_ranges(ranges: list[tuple[int, int]], new_s: int, new_e: int) -> list[tuple[int, int]]:
+        items = sorted(ranges + [(new_s, new_e)], key=lambda r: (r[0], r[1]))
+        merged: list[tuple[int, int]] = []
+        for s, e in items:
+            if not merged or s > merged[-1][1] + 1:
+                merged.append((s, e))
+            else:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        return merged[-16:]
+
+    def record_range(
+        self,
+        cid: str,
+        canon_path: str,
+        mtime_ns: int,
+        size: int,
+        start_line: int,
+        end_line: int,
+    ) -> bool:
+        if not is_read_dedup_guard_enabled() or not self._is_valid_cid(cid) or not canon_path:
+            return False
+        s_ln = int(start_line)
+        e_ln = int(end_line)
+        if s_ln < 1 or e_ln < s_ln:
+            return False
+        now = time.monotonic()
+        with self._lock:
+            self._prune_locked(now)
+            fmap = self._sessions.get(cid)
+            if fmap is None:
+                while len(self._sessions) >= self._max_sessions:
+                    self._sessions.popitem(last=False)
+                fmap = collections.OrderedDict()
+                self._sessions[cid] = fmap
+            else:
+                self._sessions.move_to_end(cid)
+
+            rec = fmap.get(canon_path)
+            if rec is not None and rec.get("mtime_ns") == mtime_ns and rec.get("size") == size:
+                rec["ranges"] = self._merge_ranges(list(rec.get("ranges") or []), s_ln, e_ln)
+                rec["updated_mono"] = now
+                fmap.move_to_end(canon_path)
+            else:
+                fmap[canon_path] = {
+                    "mtime_ns": int(mtime_ns),
+                    "size": int(size),
+                    "ranges": [(s_ln, e_ln)],
+                    "updated_mono": now,
+                }
+                fmap.move_to_end(canon_path)
+
+            while self._total_files_locked() > self._max_files:
+                # Evict oldest file from least-recently-used session first
+                evicted = False
+                for old_sid in list(self._sessions.keys()):
+                    old_fmap = self._sessions[old_sid]
+                    if old_fmap:
+                        old_fmap.popitem(last=False)
+                        if not old_fmap:
+                            self._sessions.pop(old_sid, None)
+                        evicted = True
+                        break
+                if not evicted:
+                    break
+        return True
+
+    def find_subsuming_range(
+        self,
+        cid: str,
+        canon_path: str,
+        mtime_ns: int,
+        size: int,
+        req_start: int,
+        req_end: int,
+    ) -> tuple[int, int] | None:
+        if not is_read_dedup_guard_enabled() or not self._is_valid_cid(cid) or not canon_path:
+            return None
+        s_ln = int(req_start)
+        e_ln = int(req_end)
+        if s_ln < 1 or e_ln < s_ln:
+            return None
+        now = time.monotonic()
+        with self._lock:
+            self._prune_locked(now)
+            fmap = self._sessions.get(cid)
+            if not fmap:
+                return None
+            rec = fmap.get(canon_path)
+            if rec is None:
+                return None
+            if rec.get("mtime_ns") != int(mtime_ns) or rec.get("size") != int(size):
+                fmap.pop(canon_path, None)
+                if not fmap:
+                    self._sessions.pop(cid, None)
+                return None
+            for cov_s, cov_e in rec.get("ranges") or []:
+                if cov_s <= s_ln and e_ln <= cov_e:
+                    fmap.move_to_end(canon_path)
+                    self._sessions.move_to_end(cid)
+                    return (int(cov_s), int(cov_e))
+            return None
+
+    def check_and_consume_retry_escape(
+        self,
+        cid: str,
+        canon_path: str,
+        req_start: int,
+        req_end: int,
+        mtime_ns: int,
+        size: int,
+    ) -> bool:
+        key = (str(cid), str(canon_path), int(req_start), int(req_end), int(mtime_ns), int(size))
+        now = time.monotonic()
+        with self._lock:
+            self._prune_locked(now)
+            ts = self._retry_escapes.pop(key, None)
+            return ts is not None and (now - ts) <= self._retry_window_s
+
+    def arm_retry_escape(
+        self,
+        cid: str,
+        canon_path: str,
+        req_start: int,
+        req_end: int,
+        mtime_ns: int,
+        size: int,
+    ) -> None:
+        key = (str(cid), str(canon_path), int(req_start), int(req_end), int(mtime_ns), int(size))
+        now = time.monotonic()
+        with self._lock:
+            self._prune_locked(now)
+            self._retry_escapes[key] = now
+            self._retry_escapes.move_to_end(key)
+            while len(self._retry_escapes) > 64:
+                self._retry_escapes.popitem(last=False)
+
+    def invalidate_path(self, canon_path: str) -> int:
+        if not canon_path:
+            return 0
+        removed = 0
+        with self._lock:
+            dead_sids: list[str] = []
+            for sid, fmap in self._sessions.items():
+                if fmap.pop(canon_path, None) is not None:
+                    removed += 1
+                if not fmap:
+                    dead_sids.append(sid)
+            for sid in dead_sids:
+                self._sessions.pop(sid, None)
+            dead_esc = [k for k in self._retry_escapes if k[1] == canon_path]
+            for k in dead_esc:
+                self._retry_escapes.pop(k, None)
+        return removed
+
+    def record_block(self, est_billed_saved: int) -> None:
+        with self._lock:
+            self._stats["read_dedup_blocks"] += 1
+            self._stats["read_dedup_est_billed_saved"] += max(0, int(est_billed_saved))
+
+    def record_xray_stub(self, est_billed_saved: int) -> None:
+        with self._lock:
+            self._stats["read_dedup_xray_stubs"] += 1
+            self._stats["read_dedup_est_billed_saved"] += max(0, int(est_billed_saved))
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            self._prune_locked()
+            return {
+                "ok": True,
+                "enabled": is_read_dedup_guard_enabled(),
+                "active_sessions": len(self._sessions),
+                "tracked_files": self._total_files_locked(),
+                "max_sessions": self._max_sessions,
+                "max_files": self._max_files,
+                "ttl_s": self._ttl_s,
+                "read_dedup_blocks": int(self._stats["read_dedup_blocks"]),
+                "read_dedup_xray_stubs": int(self._stats["read_dedup_xray_stubs"]),
+                "read_dedup_est_billed_saved": int(self._stats["read_dedup_est_billed_saved"]),
+                "counters_are_estimates": True,
+            }
+
+
+def _enforce_atomic_patch_verify_cap(
+    out_patch: dict[str, Any],
+    max_bytes: int,
+    *,
+    overflow_store_fn: Callable[[str], str] | None = None,
+) -> dict[str, Any]:
+    """Guarantee serialized MCP output of `chimera_atomic_patch(auto_verify=True)` stays <= `max_bytes`."""
+    cap = max(1024, int(max_bytes or _ANTI_SPILL_DEFAULT_BYTES))
+    ver_in = out_patch.get("verification") if isinstance(out_patch.get("verification"), dict) else None
+    full_stdout = ver_in.pop("_full_raw_stdout", None) if isinstance(ver_in, dict) else None
+    full_stderr = ver_in.pop("_full_raw_stderr", None) if isinstance(ver_in, dict) else None
+    has_truncated_raw = bool(full_stdout is not None or full_stderr is not None)
+
+    if not has_truncated_raw and _mcp_wire_utf8_len(out_patch) <= cap:
+        return out_patch
+
+    raw_snapshot = dict(out_patch)
+    if isinstance(ver_in, dict):
+        raw_ver = dict(ver_in)
+        if full_stdout is not None:
+            raw_ver["stdout"] = full_stdout
+        if full_stderr is not None:
+            raw_ver["stderr"] = full_stderr
+        raw_snapshot["verification"] = raw_ver
+    full_json = json.dumps(raw_snapshot, ensure_ascii=False)
+    raw_bytes = len(full_json.encode("utf-8"))
+    overflow_ref = ""
+    if overflow_store_fn is not None:
+        try:
+            overflow_ref = str(overflow_store_fn(full_json) or "")
+        except Exception:
+            overflow_ref = ""
+    if not overflow_ref:
+        overflow_ref = _store_xray_overflow_fallback(full_json)
+
+    shaped = dict(out_patch)
+    ver = dict(ver_in) if isinstance(ver_in, dict) else {}
+    shaped["verification"] = ver
+    shaped["wire_shaped"] = True
+    shaped["wire_bytes_before"] = raw_bytes
+    shaped["wire_cap_bytes"] = cap
+    if overflow_ref:
+        shaped["overflow_raw_ref"] = overflow_ref
+    if has_truncated_raw:
+        ver["truncated"] = True
+
+    # Trim verbose verification stdout/stderr keeping tail errors/exit_code & traceback slices first
+    for k in ("stdout", "stderr", "output"):
+        if isinstance(ver.get(k), str) and len(ver[k]) > 1200 and _mcp_wire_utf8_len(shaped) > cap:
+            txt = ver[k]
+            head = txt[:320].rstrip()
+            tail = txt[-720:].lstrip()
+            ver[k] = f"{head}\n... [trimmed; full raw ref={overflow_ref}] ...\n{tail}"
+            ver["truncated"] = True
+
+    # Progressive shrinking until serialized wire length <= cap
+    for _ in range(48):
+        cur = _mcp_wire_utf8_len(shaped)
+        if cur <= cap:
+            break
+        excess = cur - cap + 48
+        trimmed_any = False
+        for k in ("stdout", "stderr", "output", "local_root_cause", "codex_root_cause"):
+            val = ver.get(k)
+            if isinstance(val, str) and len(val) > 120:
+                keep = max(64, len(val) - max(excess, len(val) // 2))
+                ver[k] = f"...[ref={overflow_ref}]...\n" + val[-keep:]
+                ver["truncated"] = True
+                trimmed_any = True
+                break
+        if trimmed_any:
+            continue
+        if isinstance(shaped.get("traceback_slices"), list) and len(shaped["traceback_slices"]) > 1:
+            shaped["traceback_slices"] = shaped["traceback_slices"][:1]
+            continue
+        if isinstance(ver.get("traceback_slices"), list) and len(ver["traceback_slices"]) > 1:
+            ver["traceback_slices"] = ver["traceback_slices"][:1]
+            continue
+        if isinstance(ver.get("cpu_oracle_slices"), list) and ver["cpu_oracle_slices"]:
+            ver.pop("cpu_oracle_slices", None)
+            continue
+        if isinstance(shaped.get("contract_diagnostics"), list) and len(shaped["contract_diagnostics"]) > 2:
+            shaped["contract_diagnostics"] = shaped["contract_diagnostics"][:2]
+            continue
+        if isinstance(shaped.get("sha256"), dict) and len(shaped["sha256"]) > 4:
+            shaped["sha256_count"] = len(shaped["sha256"])
+            shaped.pop("sha256", None)
+            continue
+        break
+
+    shaped["wire_bytes_after"] = _mcp_wire_utf8_len(shaped)
+    return shaped
 
 
 def default_xray_max_bytes() -> int:
@@ -2937,6 +3336,7 @@ class StreamableMcpServer:
         cortex: Any = None,
         hive: OmegaHiveStore | None = None,
         sessions: OmegaSessionRegistry | None = None,
+        read_dedup: SessionReadDedupCache | None = None,
         on_activity: Callable[[str, bool, int], None] | None = None,
     ) -> None:
         self.iron_cage = iron_cage or get_iron_cage()
@@ -2946,6 +3346,7 @@ class StreamableMcpServer:
         self._on_activity = on_activity
         self.hive = hive or OmegaHiveStore()
         self.sessions = sessions or OmegaSessionRegistry()
+        self.read_dedup = read_dedup if read_dedup is not None else SessionReadDedupCache()
         self._lock = threading.Lock()
         self._mcp_sessions: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._verify_cache: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
@@ -3455,6 +3856,19 @@ class StreamableMcpServer:
             raise ValueError("`ops` exceeds maximum batch size of 40")
 
         bypass = bool(args.get("bypass_cache", False))
+        # Resolve verified session binding for Wave 7A bidirectional Read-Dedup
+        explicit_cid = str(args.get("conversation_id") or "").strip()
+        if explicit_cid and explicit_cid not in ("default", "mcp", "mcp-client"):
+            dedup_cid: str | None = explicit_cid
+        else:
+            dedup_cid = self.sessions.resolve_unambiguous_session_for_repo(repo)
+        has_file_slice = any(
+            isinstance(op, dict) and str(op.get("op") or "").strip().lower() == "file_slice"
+            for op in ops
+        )
+        if has_file_slice and dedup_cid:
+            bypass = True
+
         # Collect explicitly referenced files so workspace fingerprint invalidates immediately on edits
         ref_files = [
             str(op.get("path"))
@@ -3463,7 +3877,8 @@ class StreamableMcpServer:
         ]
         fp = compute_workspace_fingerprint(repo, extra_files=ref_files)
         canon = json.dumps(ops, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-        sf_key = self.iron_cage.singleflight.make_key(repo, f"xray_batch:{canon}", fp)
+        sf_suffix = f":cid={dedup_cid}" if (has_file_slice and dedup_cid) else ""
+        sf_key = self.iron_cage.singleflight.make_key(repo, f"xray_batch:{canon}{sf_suffix}", fp)
 
         def _exec_batch() -> list[dict[str, Any]]:
             out: list[dict[str, Any]] = []
@@ -3483,6 +3898,7 @@ class StreamableMcpServer:
                         idx,
                         prior_results=out,
                         id_index=id_index,
+                        dedup_cid=dedup_cid,
                     )
                     if op_id:
                         row["id"] = op_id
@@ -3562,6 +3978,43 @@ class StreamableMcpServer:
                 max_inline_bytes=inline_cap,
                 overflow_store_fn=lambda fj: self._capture_overflow_raw(repo, cid_ov, "chimera_xray_batch", fj),
             )
+
+        # Wave 7A Read-Dedup: record proved inline complete `file_slice` ranges ONLY AFTER final shaping!
+        if dedup_cid and is_read_dedup_guard_enabled():
+            for row in resp_batch.get("results") or []:
+                if not isinstance(row, dict):
+                    continue
+                if (
+                    row.get("op") != "file_slice"
+                    or row.get("ok") is not True
+                    or row.get("truncated")
+                    or row.get("omitted_for_wire_cap")
+                    or row.get("dedup_cached_in_context")
+                ):
+                    continue
+                content_s = row.get("content")
+                if not isinstance(content_s, str):
+                    continue
+                if "[trimmed;" in content_s or "[wire-shaped" in content_s or "...[ref=" in content_s:
+                    continue
+                try:
+                    r_start = int(row.get("start_line") or 0)
+                    r_end = int(row.get("end_line") or 0)
+                    rel_p = str(row.get("path") or row.get("rel_path") or "").strip()
+                    if r_start >= 1 and r_end >= r_start and rel_p:
+                        t_p, _ = _confine_path(repo, rel_p)
+                        if t_p.is_file():
+                            st_f = os.stat(t_p)
+                            self.read_dedup.record_range(
+                                dedup_cid,
+                                canonical_file_key(t_p),
+                                st_f.st_mtime_ns,
+                                st_f.st_size,
+                                r_start,
+                                r_end,
+                            )
+                except Exception:
+                    continue
         return resp_batch
 
     def _run_xray_op(
@@ -3573,6 +4026,7 @@ class StreamableMcpServer:
         *,
         prior_results: list[dict[str, Any]] | None = None,
         id_index: dict[str, int] | None = None,
+        dedup_cid: str | None = None,
     ) -> dict[str, Any]:
         if op_name == "outline":
             target, rel = _confine_path(repo, str(spec.get("path") or ""))
@@ -3752,12 +4206,56 @@ class StreamableMcpServer:
             end = max(start, int(spec.get("end_line") or (start + 119)))
             sliced: list[str] = []
             total_lines = 0
+            slice_bytes = 0
             with target.open("r", encoding="utf-8", errors="replace", newline=None) as fh:
                 for lno, raw_line in enumerate(fh, start=1):
                     total_lines = lno
                     if start <= lno <= end:
-                        sliced.append(raw_line.rstrip("\r\n"))
+                        clean_ln = raw_line.rstrip("\r\n")
+                        sliced.append(clean_ln)
+                        slice_bytes += len(raw_line.encode("utf-8", errors="replace"))
             end_clamped = min(total_lines, end)
+            # Wave 7A Read-Dedup: return compact stub if unchanged & subsumed in same session (>= 1,500 B), unless force=true
+            if (
+                dedup_cid
+                and is_read_dedup_guard_enabled()
+                and not bool(spec.get("force", False))
+                and end_clamped >= start
+                and slice_bytes >= READ_DEDUP_MIN_BYTES
+            ):
+                try:
+                    st_f = os.stat(target)
+                    subsumed = self.read_dedup.find_subsuming_range(
+                        dedup_cid,
+                        canonical_file_key(target),
+                        st_f.st_mtime_ns,
+                        st_f.st_size,
+                        start,
+                        end_clamped,
+                    )
+                    if subsumed is not None:
+                        est_tok = self._get_quota_shield().estimate_billed_tokens(
+                            uncached_tokens=max(1, int(round(slice_bytes / 4.0))),
+                        )
+                        self.read_dedup.record_xray_stub(est_tok)
+                        return {
+                            "index": idx,
+                            "op": "file_slice",
+                            "ok": True,
+                            "path": rel,
+                            "start_line": start,
+                            "end_line": end_clamped,
+                            "total_lines": total_lines,
+                            "dedup_cached_in_context": True,
+                            "covered_range": [subsumed[0], subsumed[1]],
+                            "est_billed_saved": est_tok,
+                            "note": (
+                                f"Unchanged {rel} L{start}-{end_clamped} already in session context "
+                                f"(L{subsumed[0]}-{subsumed[1]}); pass force=true to re-fetch."
+                            ),
+                        }
+                except OSError:
+                    pass
             return {
                 "index": idx,
                 "op": "file_slice",
@@ -3988,6 +4486,31 @@ class StreamableMcpServer:
             from ..platform.agent_probe import get_default_agent_bus
             _, res = get_default_agent_bus().probe._exec_one(idx, spec, repo)
             return {"index": idx, **res}
+
+        if op_name in ("sqlite_ro", "sqlite", "sql"):
+            raw_db = str(spec.get("db") or spec.get("path") or "").strip()
+            if not raw_db:
+                raise ValueError("sqlite_ro requires `db` or `path`")
+            _, clean_rel = _confine_path(repo, raw_db)
+            from ..platform.agent_probe import get_default_agent_bus
+
+            clean_spec = {k: v for k, v in spec.items() if k != "path"}
+            clean_spec["db"] = clean_rel
+            res = get_default_agent_bus().probe._op_sqlite_ro(clean_spec, repo, confine_to_base=True)
+            if res.get("ok"):
+                res["db"] = clean_rel
+            return {"index": idx, "op": op_name, **res}
+
+        if op_name in ("tala_delta_slice", "delta_slice"):
+            raw_p = str(spec.get("path") or "").strip()
+            if not raw_p:
+                raise ValueError("tala_delta_slice requires `path`")
+            _, clean_rel = _confine_path(repo, raw_p)
+            from ..platform.agent_probe import get_default_agent_bus
+
+            clean_spec = {**spec, "path": clean_rel}
+            res = get_default_agent_bus().probe._op_delta_slice(clean_spec, repo, confine_to_base=True)
+            return {"index": idx, "op": op_name, **res}
 
         raise ValueError(f"Unsupported xray op: {op_name}")
 
@@ -4697,6 +5220,11 @@ class StreamableMcpServer:
                     hooks_patch.record_stigmergic_coedit(nrepo, touched_rels, cid=cid)
                 except Exception:
                     pass
+        for target_inv in staged.keys():
+            try:
+                self.read_dedup.invalidate_path(canonical_file_key(target_inv))
+            except Exception:
+                pass
         for rel in touched_rels:
             self.sessions.record_touched_file(cid, rel)
             if spec_cache_patch is not None:
@@ -4741,12 +5269,14 @@ class StreamableMcpServer:
                 "google_tokens_saved_est": max(0, (prog_materialized_chars - prog_spec_chars) // 4),
             }
         if bool(args.get("auto_verify", False)):
+            use_antispill = not bool(args.get("raw_unshaped", False)) and is_xray_antispill_enabled()
             verify_args: dict[str, Any] = {
                 "repo": nrepo,
                 "changed_files": touched_rels,
                 "conversation_id": cid,
                 "timeout_s": args.get("verify_timeout_s") or 60.0,
                 "force": bool(args.get("verify_force", False)),
+                "_preserve_full_verify_output": use_antispill,
             }
             if args.get("verify_cmd"):
                 verify_args["cmd"] = str(args["verify_cmd"])
@@ -4758,6 +5288,14 @@ class StreamableMcpServer:
             if not verify_res.get("ok") and verify_res.get("traceback_slices"):
                 out_patch["traceback_slices"] = verify_res["traceback_slices"]
             out_patch["ok"] = bool(verify_res.get("ok"))
+            out_patch["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+            if use_antispill:
+                out_patch = _enforce_atomic_patch_verify_cap(
+                    out_patch,
+                    max_bytes=default_xray_max_bytes(),
+                    overflow_store_fn=lambda fj: self._capture_overflow_raw(repo, cid, "chimera_atomic_patch", fj),
+                )
+            return out_patch
         elif os.environ.get("CHIMERA_CHRONO_PRECOG", "1") == "1" and not getattr(getattr(self, "_runtime_ref", None), "_ephemeral", False):
             # Leap I: Speculatively run impacted verify in background while LLM thinks!
             out_patch["chrono_precog"] = self._get_chrono().schedule_speculative_verify(
@@ -5164,6 +5702,11 @@ class StreamableMcpServer:
         else:
             with self._lock:
                 self._verify_cache.pop(digest, None)
+        if bool(args.get("_preserve_full_verify_output", False)) and exec_cmd is not None:
+            if len(raw_out) > 4000:
+                out["_full_raw_stdout"] = raw_out[:262_144]
+            if len(raw_err) > 2000:
+                out["_full_raw_stderr"] = raw_err[:131_072]
         return out
 
     def _tool_hive_cortex(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -6450,6 +6993,24 @@ class StreamableMcpServer:
             tala_params = dict(args.get("tala_params") or {})
             return ChimeraFrontierEngine(repo_root=repo).dispatch(tala_act, **tala_params)
 
+        if action == "akashic_detox_dryrun":
+            repo = self._resolve_repo_for_call(args)
+            from .akashic_cortex import _default_db_path, migrate_canonical_repos_and_detox
+
+            db_path = Path(self._cortex.db_path) if self._cortex is not None else _default_db_path()
+            if not db_path.is_file():
+                return {"ok": True, "dry_run": True, "db_exists": False, "scope": "repo"}
+            return {"db_exists": True, **migrate_canonical_repos_and_detox(db_path, dry_run=True, repo=str(repo))}
+
+        if action == "rem_audit":
+            repo = self._resolve_repo_for_call(args)
+            from .akashic_cortex import _default_db_path
+            from ..platform.rem_dreamer import run_rem_cycle
+
+            db_path = Path(self._cortex.db_path) if self._cortex is not None else _default_db_path()
+            return run_rem_cycle(beacon=None, egress_stats=None, trajectory_paths=(),
+                                 akashic_db_path=db_path if db_path.is_file() else None, repo=str(repo))
+
         raise ValueError(f"Unsupported hive_cortex action: {action}")
 
     @staticmethod
@@ -6857,6 +7418,7 @@ class StreamableMcpServer:
             active_drafts = len(self._patch_drafts)
             draft_bytes = int(self._patch_drafts_bytes)
             st_copy = dict(self._stats)
+            rd_st = self.read_dedup.status()
             return {
                 "ok": True,
                 "protocol_version": MCP_PROTOCOL_VERSION,
@@ -6866,6 +7428,10 @@ class StreamableMcpServer:
                 "verify_cache_entries": len(self._verify_cache),
                 "anti_spill_default_bytes": default_xray_max_bytes(),
                 "active_drafts": active_drafts,
+                "read_dedup": rd_st,
+                "read_dedup_blocks": rd_st["read_dedup_blocks"],
+                "read_dedup_xray_stubs": rd_st["read_dedup_xray_stubs"],
+                "read_dedup_est_billed_saved": rd_st["read_dedup_est_billed_saved"],
                 "atomic_patch_health": {
                     "drafts_created": int(st_copy.get("drafts_created", 0)),
                     "resumes": int(st_copy.get("resumes", 0)),

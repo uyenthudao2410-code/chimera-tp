@@ -18,8 +18,10 @@ from .workers import WorkerGroup
 
 
 class Genesis:
-    def __init__(self, root, mesh, mirage, *, start_worker=True, discovery_port=None, probe=None):
+    def __init__(self, root, mesh, mirage, *, start_worker=True, discovery_port=None, probe=None,
+                 phantom_route_resolver=None):
         self.mesh = mesh
+        self.phantom_route_resolver = phantom_route_resolver
         # First enrollment can probe hardware while SQLite durably creates the identity.
         fresh = not (root / "authority.sqlite3").exists()
         self.probe = probe or (CapabilityProbe(root) if fresh else None)
@@ -111,7 +113,9 @@ class Genesis:
         evolution = self.evolution.snapshot()
         evolution["mesh_signals"] = self.evolution.mesh_signals(
             n["id"] for n in rows if not n["local"] and n["online"] and n["ring"] == 1)
+        routes = self.transport.route_snapshot() if self.transport else {}
         return {"ok": True, "protocol": "chimera.genesis.v29", "identity": self.auth.id, "mode": self.mode,
+                 "peer_routes": {n["id"]: routes[n["id"]] for n in rows if n["id"] in routes},
                 "nodes": [{k: v for k, v in n.items() if k != "grant"} for n in rows],
                 "topology": self.members.elect(rows), "evolution": evolution,
                 "last_replay": self.last_outcome, "candidates": self.discovery.candidates() if self.discovery else [],
@@ -302,6 +306,10 @@ class Genesis:
         return {"output": self.cells.put(project, raw), "fuel_used": fuel}
 
     def dispatch(self, method, path, body):
+        if path == "/v1/genesis/triad-plan" and method in ("GET", "POST"):
+            from .triad_planner import plan_triad_offload
+
+            return plan_triad_offload(self.rows(), body if method == "POST" else None)
         if method == "GET":
             if path == "/v1/genesis/capability":
                 return {"tensor": self.probe.sample(), "node": self.mesh.node_name, "identity_ready": True}
@@ -336,6 +344,10 @@ class Genesis:
             if path == "/v1/genesis/observe":
                 fields(body, ("key",), ("ms", "error", "bytes_out", "misses", "cpu_pct", "ram_pct", "temp_c"))
                 return {"signals": self.evolution.observe(**body)}
+            if path == "/v1/genesis/friction-proposals":
+                fields(body, (), ("max_proposals", "rep_threshold", "latency_threshold"))
+                return {"ok": True, "auto_activated": False,
+                        "proposals": self.evolution.synthesize_friction_proposals(**body)}
             if path == "/v1/genesis/replay":
                 return self.trial(manual=True)
             if path in ("/v1/genesis/approve", "/v1/genesis/cancel"):

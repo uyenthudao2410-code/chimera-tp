@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from urllib.parse import urlsplit
 
 from . import Rejected, fields, number
 from .capability import LEASE_SECONDS
@@ -41,8 +42,54 @@ class PeerLink:
         self.pool = WorkerGroup(8, "genesis-peer")
         self.active = {}
         self.last_attempt = {}
+        self.last_route_kind = {}
+        self._routes_lock = threading.Lock()
         self.thread = threading.Thread(target=self._loop, name="genesis-leases", daemon=True)
         self.thread.start()
+
+    def _resolve_phantom_origin(self, pin):
+        resolver = self.s.phantom_route_resolver
+        if pin["ring"] != 1 or not pin["url"].startswith("http://") or not callable(resolver):
+            return None
+        try:
+            origin = resolver(dict(pin))
+            if not isinstance(origin, str):
+                return None
+            parsed = urlsplit(origin)
+            port = parsed.port
+            if port and origin in (f"http://127.0.0.1:{port}", f"http://[::1]:{port}"):
+                return origin
+        except (RuntimeError, ValueError, OSError):
+            pass
+        return None
+
+    def _exchange_peer(self, pin, wire, timeout):
+        endpoint = "/v1/genesis/peer"
+        phantom = self._resolve_phantom_origin(pin)
+        if phantom:
+            try:
+                return exchange(phantom + endpoint, body=wire, timeout=timeout), "phantom"
+            except Rejected as exc:
+                if str(exc) != "peer_unavailable":
+                    raise
+        origin = pin["url"]
+        if self.s.discovery and not origin.startswith("https://"):
+            origin = self.s.discovery.route(pin)
+        if origin == phantom:
+            raise Rejected("peer_unavailable", 503)
+        route = "direct" if origin == pin["url"] else "discovery"
+        return exchange(origin + endpoint, body=wire, timeout=timeout), route
+
+    def _note_route(self, key, route):
+        with self._routes_lock:
+            self.last_route_kind.pop(key, None)
+            self.last_route_kind[key] = route
+            if len(self.last_route_kind) > 512:
+                del self.last_route_kind[next(iter(self.last_route_kind))]
+
+    def route_snapshot(self):
+        with self._routes_lock:
+            return dict(self.last_route_kind)
 
     def call(self, key, action, payload, timeout=2):
         if self.s.mode != "federated":
@@ -51,16 +98,17 @@ class PeerLink:
         if pin["ring"] == 3:
             raise Rejected("spore_source_only", 403)
         wire, nonce = self.s.auth.seal(key, action, payload)
-        origin = self.s.discovery.route(pin) if self.s.discovery else pin["url"]
         try:
-            response = exchange(origin + "/v1/genesis/peer", body=wire, timeout=timeout)
+            response, route = self._exchange_peer(pin, wire, timeout)
         except Rejected as exc:
-            if str(exc) != "peer_unavailable" or pin["ring"] != 1 or action == "relay":
+            if (str(exc) != "peer_unavailable" or pin["ring"] != 1 or action == "relay"
+                    or pin["url"].startswith("https://")):
                 raise
-            response = self._via_hub(key, wire, timeout)
+            response, route = self._via_hub(key, wire, timeout), "hub"
         _, msg = self.s.auth.unseal(response, expected_peer=key, reply_to=nonce)
         if msg["action"] != action or self.s.mode != "federated":
             raise Rejected("peer_response_context", 403)
+        self._note_route(key, route)
         result = msg["body"]
         if "error" in result:
             status = result.get("status", 502)
@@ -74,9 +122,10 @@ class PeerLink:
                 try:
                     result = self.call(key, "relay", {"destination": destination, "wire": wire,
                                                       "timeout": timeout}, timeout + 0.5)
-                    return result["wire"]
-                except Rejected:
-                    continue
+                    return fields(result, ("wire",))["wire"]
+                except Rejected as exc:
+                    if str(exc) != "peer_unavailable":
+                        raise
         raise Rejected("peer_unavailable", 503)
 
     def forward(self, caller, payload):
@@ -88,8 +137,9 @@ class PeerLink:
         if (caller["ring"] != 1 or target["ring"] != 1 or target["key"] == caller["key"] or
                 wire["sender"] != caller["key"] or self.s.auth.id not in (hubs["primary"], hubs["standby"])):
             raise Rejected("personal_hub_required", 403)
-        origin = self.s.discovery.route(target) if self.s.discovery else target["url"]
-        return {"wire": exchange(origin + "/v1/genesis/peer", body=wire, timeout=timeout)}
+        response, route = self._exchange_peer(target, wire, timeout)
+        self._note_route(target["key"], route)
+        return {"wire": response}
 
     def heartbeat(self, pin):
         start = time.monotonic()

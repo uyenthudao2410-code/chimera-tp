@@ -9,7 +9,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{self, Read, Seek};
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -1257,19 +1257,17 @@ fn trigram_hashes(a: u8, b: u8, c: u8) -> (usize, usize) {
     (((h1 >> 19) & 8191) as usize, ((h2 >> 19) & 8191) as usize)
 }
 
-fn build_trigram_bloom(bytes: &[u8]) -> [u64; 128] {
-    let mut bits = [0u64; 128];
-    if bytes.len() < 3 {
-        return bits;
-    }
-    let mut i = 0usize;
-    let limit = bytes.len() - 2;
-    while i < limit {
-        let (b1, b2) = trigram_hashes(bytes[i], bytes[i + 1], bytes[i + 2]);
+fn add_trigram_bloom(bits: &mut [u64; 128], bytes: &[u8]) {
+    for tri in bytes.windows(3) {
+        let (b1, b2) = trigram_hashes(tri[0], tri[1], tri[2]);
         bits[b1 >> 6] |= 1u64 << (b1 & 63);
         bits[b2 >> 6] |= 1u64 << (b2 & 63);
-        i += 1;
     }
+}
+
+fn build_trigram_bloom(bytes: &[u8]) -> [u64; 128] {
+    let mut bits = [0u64; 128];
+    add_trigram_bloom(&mut bits, bytes);
     bits
 }
 
@@ -1573,18 +1571,22 @@ fn is_ascii_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-fn contains_word_literal(hay: &[u8], needle: &[u8], ignore_case: bool) -> (bool, bool) {
+fn contains_word_literal(
+    hay: &[u8], needle: &[u8], ignore_case: bool, mut pos: usize, end: usize,
+) -> (bool, bool) {
     if needle.is_empty() || needle.len() > hay.len() {
         return (false, false);
     }
     let nlen = needle.len();
-    let mut pos = 0usize;
     let mut saw_ambiguous_unicode = false;
-    while pos + nlen <= hay.len() {
+    while pos < end && pos + nlen <= hay.len() {
         let Some(rel) = contains_bytes(&hay[pos..], needle, ignore_case) else {
             break;
         };
         let mstart = pos + rel;
+        if mstart >= end {
+            break;
+        }
         let mend = mstart + nlen;
         let left_ok = if mstart == 0 {
             true
@@ -1656,10 +1658,16 @@ fn iter_universal_lines(bytes: &[u8], mut cb: impl FnMut(usize, &[u8]) -> bool) 
     }
 }
 
+const HIT_TEXT_CHARS: usize = 220;
+
+fn hit_whitespace(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '\x1c'..='\x1f')
+}
+
 fn format_hit_text(raw_line: &[u8]) -> String {
-    let s = String::from_utf8_lossy(raw_line);
-    let trimmed = s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\x1c'..='\x1f'));
-    trimmed.chars().take(220).collect()
+    String::from_utf8_lossy(raw_line)
+        .trim_matches(hit_whitespace)
+        .chars().take(HIT_TEXT_CHARS).collect()
 }
 
 fn json_escape_into(s: &str, out: &mut String) {
@@ -1713,6 +1721,234 @@ fn file_meta_stamp(meta: &fs::Metadata) -> (i64, i64, u64) {
     (dur.as_secs() as i64, dur.subsec_nanos() as i64, meta.len())
 }
 
+const SCAN_INLINE_BYTES: u64 = 512 * 1024;
+const SCAN_BLOCK_BYTES: usize = 64 * 1024;
+const UTF8_CONTEXT: usize = 4;
+
+struct ScanQuery<'a> {
+    needles: &'a [&'a [u8]],
+    longest: usize,
+    mode: u32,
+    ignore_case: bool,
+}
+
+impl ScanQuery<'_> {
+    // Only starts in start..end belong to this window; hay also holds context.
+    fn match_window(&self, hay: &[u8], start: usize, end: usize) -> (bool, bool) {
+        match self.mode {
+            MODE_EXACT_LITERAL => (
+                self.needles.iter().any(|nd| {
+                    contains_bytes(&hay[start..], nd, self.ignore_case)
+                        .is_some_and(|pos| pos < end - start)
+                }),
+                false,
+            ),
+            MODE_WORD_LITERAL => {
+                let mut ambiguous = false;
+                for nd in self.needles {
+                    let (hit, amb) = contains_word_literal(hay, nd, self.ignore_case, start, end);
+                    if hit {
+                        return (true, false);
+                    }
+                    ambiguous |= amb;
+                }
+                (false, ambiguous)
+            }
+            MODE_ANCHORED_START => (
+                start == 0 && self.needles.iter().any(|nd| starts_with_bytes(hay, nd, self.ignore_case)),
+                false,
+            ),
+            _ => (false, false),
+        }
+    }
+}
+
+#[derive(Default)]
+struct HitPreview {
+    text: String,
+    chars: usize,
+    trim_to: usize,
+}
+
+impl HitPreview {
+    // Input ends at a lossy-UTF-8 boundary (or the true end of the line).
+    fn push(&mut self, bytes: &[u8]) {
+        if self.chars == HIT_TEXT_CHARS && self.trim_to == self.text.len() {
+            return;
+        }
+        for chunk in bytes.utf8_chunks() {
+            let chars = chunk.valid().chars().chain(
+                (!chunk.invalid().is_empty()).then_some(char::REPLACEMENT_CHARACTER),
+            );
+            for c in chars {
+                if self.chars == HIT_TEXT_CHARS && self.trim_to == self.text.len() {
+                    return;
+                }
+                let blank = hit_whitespace(c);
+                if self.chars == 0 && blank {
+                    continue;
+                }
+                if self.chars < HIT_TEXT_CHARS {
+                    self.text.push(c);
+                    self.chars += 1;
+                }
+                if !blank {
+                    self.trim_to = self.text.len();
+                }
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct StreamLine {
+    window: Vec<u8>,
+    next_start: usize,
+    matched: bool,
+    ambiguous: bool,
+    preview: HitPreview,
+}
+
+impl StreamLine {
+    fn check_to(&mut self, end: usize, query: &ScanQuery<'_>) {
+        if !self.matched {
+            let (hit, amb) = query.match_window(&self.window, self.next_start, end);
+            self.matched = hit;
+            self.ambiguous |= amb;
+        }
+    }
+
+    fn append(&mut self, mut part: &[u8], query: &ScanQuery<'_>) {
+        // One block and query-sized overlap, regardless of line/file length.
+        let limit = SCAN_BLOCK_BYTES + query.longest + 2 * UTF8_CONTEXT + 3;
+        while !part.is_empty() {
+            if self.window.len() == limit {
+                let end = limit - query.longest - UTF8_CONTEXT;
+                self.check_to(end, query);
+                let cut = end - UTF8_CONTEXT;
+                // Don't split a lossy UTF-8 unit in the preview. A lead byte
+                // which could consume window[cut] is no more than 3 bytes back.
+                let cut = (cut - 3..=cut).rev()
+                    .find(|&i| (self.window[i] & 0xc0) != 0x80)
+                    .unwrap_or(cut);
+                self.preview.push(&self.window[..cut]);
+                self.window.copy_within(cut.., 0);
+                self.window.truncate(limit - cut);
+                self.next_start = end - cut;
+            }
+            let count = part.len().min(limit - self.window.len());
+            self.window.extend_from_slice(&part[..count]);
+            part = &part[count..];
+        }
+    }
+
+    fn finish(&mut self, query: &ScanQuery<'_>) -> (Option<String>, bool) {
+        self.check_to(self.window.len(), query);
+        let hit = if !self.matched {
+            None
+        } else if self.next_start == 0 {
+            Some(format_hit_text(&self.window))
+        } else {
+            self.preview.push(&self.window);
+            self.preview.text.truncate(self.preview.trim_to);
+            Some(std::mem::take(&mut self.preview.text))
+        };
+        let fallback = !self.matched && self.ambiguous;
+        self.window.clear();
+        self.next_start = 0;
+        self.matched = false;
+        self.ambiguous = false;
+        self.preview = HitPreview::default();
+        (hit, fallback)
+    }
+}
+
+fn scan_file_stream(
+    file: &mut File,
+    query: &ScanQuery<'_>,
+    use_bloom: bool,
+    check_ascii: bool,
+    max_file_hits: usize,
+    outcome: &mut FileScanOutcome,
+) -> io::Result<(u64, [u64; 128])> {
+    let mut block = vec![0; SCAN_BLOCK_BYTES + 2];
+    let mut carry = 0;
+    let mut bloom = [0u64; 128];
+    let mut size = 0u64;
+    let mut line = StreamLine::default();
+    let mut raw_overlap = Vec::new();
+    let mut lineno = 0;
+    let mut after_cr = false;
+    loop {
+        let n = match file.read(&mut block[2..]) {
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            other => other?,
+        };
+        if n == 0 {
+            break;
+        }
+        size += n as u64;
+        let mut bytes = &block[2..2 + n];
+        if check_ascii && !is_pure_ascii(bytes) {
+            outcome.needs_py_fallback = true;
+            outcome.is_candidate = true;
+        }
+        if !outcome.needs_py_fallback && outcome.hits.len() < max_file_hits {
+            if query.mode == MODE_PREFILTER_CANDIDATES {
+                if !outcome.is_candidate {
+                    // Prefilter searches raw file bytes, including line endings.
+                    raw_overlap.extend_from_slice(bytes);
+                    outcome.is_candidate = query.needles.iter().any(|nd| {
+                        contains_bytes(&raw_overlap, nd, query.ignore_case).is_some()
+                    });
+                    let keep = raw_overlap.len().min(query.longest - 1);
+                    let start = raw_overlap.len() - keep;
+                    raw_overlap.copy_within(start.., 0);
+                    raw_overlap.truncate(keep);
+                }
+            } else {
+                if after_cr && bytes.starts_with(b"\n") {
+                    bytes = &bytes[1..];
+                }
+                after_cr = false;
+                while !bytes.is_empty() {
+                    let end = bytes.iter().position(|&b| b == b'\r' || b == b'\n');
+                    line.append(&bytes[..end.unwrap_or(bytes.len())], query);
+                    let Some(end) = end else { break };
+                    lineno += 1;
+                    let (hit, fallback) = line.finish(query);
+                    if let Some(text) = hit {
+                        outcome.hits.push((lineno, text));
+                    }
+                    outcome.needs_py_fallback = fallback;
+                    if fallback || outcome.hits.len() >= max_file_hits {
+                        break;
+                    }
+                    let cr = bytes[end] == b'\r';
+                    bytes = &bytes[end + 1..];
+                    after_cr = cr && bytes.is_empty();
+                    if cr && bytes.starts_with(b"\n") {
+                        bytes = &bytes[1..];
+                    }
+                }
+            }
+        }
+        if use_bloom {
+            add_trigram_bloom(&mut bloom, &block[2 - carry..2 + n]);
+            carry = (carry + n).min(2);
+            block.copy_within(2 + n - carry..2 + n, 2 - carry);
+        }
+    }
+    if !line.window.is_empty() && !outcome.needs_py_fallback && outcome.hits.len() < max_file_hits {
+        let (hit, fallback) = line.finish(query);
+        if let Some(text) = hit {
+            outcome.hits.push((lineno + 1, text));
+        }
+        outcome.needs_py_fallback = fallback;
+    }
+    Ok((size, bloom))
+}
+
 fn scan_one_file(
     fp: &Path,
     rel: &str,
@@ -1755,20 +1991,53 @@ fn scan_one_file(
         }
     }
 
-    let bytes = match fs::read(fp) {
-        Ok(b) => b,
-        Err(_) => return outcome,
+    let Ok(mut file) = File::open(fp) else { return outcome };
+    let mut bytes = Vec::new();
+    if fsize <= SCAN_INLINE_BYTES {
+        bytes.reserve_exact(fsize as usize + 1);
+        // The file may have grown since metadata(); keep even this fast path bounded.
+        if (&mut file).take(SCAN_INLINE_BYTES + 1).read_to_end(&mut bytes).is_err() {
+            return outcome;
+        }
+    }
+    let query = ScanQuery {
+        needles,
+        longest: needles.iter().map(|nd| nd.len()).max().unwrap_or(1),
+        mode,
+        ignore_case,
     };
+    let check_ascii = ignore_case && has_unicode_case_sensitive_char;
+    if fsize > SCAN_INLINE_BYTES || bytes.len() as u64 > SCAN_INLINE_BYTES {
+        if !bytes.is_empty() && file.rewind().is_err() {
+            return outcome;
+        }
+        drop(bytes);
+        let Ok((size, bloom)) = scan_file_stream(
+            &mut file, &query, use_bloom, check_ascii, max_file_hits, &mut outcome,
+        ) else {
+            outcome.hits.clear();
+            outcome.needs_py_fallback = false;
+            outcome.is_candidate = false;
+            return outcome;
+        };
+        if use_bloom && size == fsize
+            && file.metadata().ok().as_ref().map(file_meta_stamp) == Some((mtime_sec, mtime_nsec, fsize))
+        {
+            if let Ok(mut g) = bloom_cache().write() {
+                g.insert(cache_key.into_owned(), mtime_sec, mtime_nsec, fsize, bloom);
+            }
+        }
+        return outcome;
+    }
 
-    if use_bloom {
+    if use_bloom && bytes.len() as u64 == fsize {
         let bloom = build_trigram_bloom(&bytes);
         if let Ok(mut g) = bloom_cache().write() {
             g.insert(cache_key.into_owned(), mtime_sec, mtime_nsec, fsize, bloom);
         }
     }
 
-    let file_has_non_ascii = !is_pure_ascii(&bytes);
-    if ignore_case && has_unicode_case_sensitive_char && file_has_non_ascii {
+    if check_ascii && !is_pure_ascii(&bytes) {
         outcome.needs_py_fallback = true;
         outcome.is_candidate = true;
         return outcome;
@@ -1787,34 +2056,11 @@ fn scan_one_file(
     }
 
     iter_universal_lines(&bytes, |lno, line_bytes| {
-        let matched = match mode {
-            MODE_EXACT_LITERAL => needles
-                .iter()
-                .any(|nd| contains_bytes(line_bytes, nd, ignore_case).is_some()),
-            MODE_WORD_LITERAL => {
-                let mut m = false;
-                let mut amb = false;
-                for nd in needles {
-                    let (hit, a) = contains_word_literal(line_bytes, nd, ignore_case);
-                    if hit {
-                        m = true;
-                        break;
-                    }
-                    if a {
-                        amb = true;
-                    }
-                }
-                if !m && amb {
-                    outcome.needs_py_fallback = true;
-                    return false;
-                }
-                m
-            }
-            MODE_ANCHORED_START => needles
-                .iter()
-                .any(|nd| starts_with_bytes(line_bytes, nd, ignore_case)),
-            _ => false,
-        };
+        let (matched, fallback) = query.match_window(line_bytes, 0, line_bytes.len());
+        if fallback {
+            outcome.needs_py_fallback = true;
+            return false;
+        }
         if matched {
             outcome.hits.push((lno, format_hit_text(line_bytes)));
             if outcome.hits.len() >= max_file_hits {

@@ -37,6 +37,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from array import array
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -200,6 +201,64 @@ def _safe_resolve(path_str: str, base_dir: Path | None = None) -> Path:
     if not p.is_absolute() and base_dir is not None:
         p = base_dir / p
     return p.resolve()
+
+
+_SQL_BYTES = 32 * 1024
+_SQL_LEXEME = re.compile(r"'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|`(?:``|[^`])*`|\[[^\]]*\]|--[^\n]*|/\*.*?\*/|;", re.S)
+_SQL_READ_PRAGMAS = frozenset({"table_info", "table_xinfo", "index_list", "index_info", "index_xinfo",
+                               "foreign_key_list", "database_list", "journal_mode", "page_count", "page_size",
+                               "freelist_count", "quick_check", "integrity_check", "compile_options", "user_version",
+                               "schema_version"})
+_SQL_READ_FUNCTIONS = frozenset({"abs", "avg", "char", "coalesce", "concat", "concat_ws", "count", "date", "datetime",
+                                 "format", "glob", "group_concat", "hex", "ifnull", "iif", "instr", "julianday", "length",
+                                 "like", "lower", "ltrim", "max", "min", "nullif", "octet_length", "printf", "quote",
+                                 "replace", "round", "rtrim", "sign", "soundex", "sqlite_version", "strftime", "substr",
+                                 "substring", "sum", "time", "total", "trim", "typeof", "unicode", "unixepoch", "upper",
+                                 "json", "json_array", "json_array_length", "json_extract", "json_group_array",
+                                 "json_group_object", "json_object", "json_quote", "json_type", "json_valid", "->", "->>"})
+_DELTA_INPUT_BYTES = 512 * 1024
+_DELTA_OUTPUT_BYTES = 64 * 1024
+
+
+def _readonly_sql_authorizer(action, arg1, arg2, db_name, _source):
+    if action in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ) and db_name in (None, "main"):
+        return sqlite3.SQLITE_OK
+    if action == sqlite3.SQLITE_FUNCTION and (arg2 or "").lower() in _SQL_READ_FUNCTIONS:
+        return sqlite3.SQLITE_OK
+    if action == sqlite3.SQLITE_PRAGMA and db_name in (None, "main"):
+        pragma = (arg1 or "").lower()
+        if pragma in _SQL_READ_PRAGMAS and (arg2 is None or
+                (pragma in ("quick_check", "integrity_check") and re.fullmatch(r"[1-9][0-9]{0,2}", arg2))):
+            return sqlite3.SQLITE_OK
+    return sqlite3.SQLITE_DENY
+
+
+def _sqlite_json_cell(value):
+    if isinstance(value, bytes):
+        return {"hex": value.hex()}
+    if isinstance(value, float) and not -float("inf") < value < float("inf"):
+        return None
+    return value
+
+
+def apply_delta_hunks(base_text: str, hunks: list[dict[str, Any]]) -> str:
+    """Apply non-overlapping, zero-based line hunks in memory with exact endings."""
+    base_lines = base_text.splitlines(keepends=True)
+    chunks: list[str] = []
+    base_pos = target_pos = 0
+    for hunk in hunks:
+        a, b = hunk["base_start"], hunk["base_end"]
+        c, d = hunk["target_start"], hunk["target_end"]
+        lines = hunk["lines"]
+        op = "insert" if a == b else "delete" if c == d else "replace"
+        if (not base_pos <= a <= b <= len(base_lines) or c != target_pos + a - base_pos
+                or d != c + len(lines) or (a == b and c == d) or hunk["op"] != op):
+            raise ValueError("invalid_delta_hunk")
+        chunks.extend(base_lines[base_pos:a])
+        chunks.extend(lines)
+        base_pos, target_pos = b, d
+    chunks.extend(base_lines[base_pos:])
+    return "".join(chunks)
 
 
 def _extract_jpath(obj: Any, jpath: str) -> Any:
@@ -761,29 +820,142 @@ class OmniProbeBatchEngine:
         except Exception as exc:
             return {"ok": False, "url": url, "error": str(exc)}
 
-    def _op_sqlite_ro(self, spec: dict[str, Any], base_dir: Path | None) -> dict[str, Any]:
+    def _op_sqlite_ro(self, spec: dict[str, Any], base_dir: Path | None, *,
+                      confine_to_base: bool = False) -> dict[str, Any]:
         db_raw = str(spec.get("db") or spec.get("path") or "").strip()
-        sql = str(spec.get("sql") or "SELECT name, type FROM sqlite_master WHERE type IN ('table','view')").strip()
         if not db_raw:
             return {"ok": False, "error": "db_path_required"}
-        low = sql.lstrip().lower()
-        if not (low.startswith("select ") or low.startswith("pragma ") or low.startswith("with ") or low.startswith("explain ")):
+        sql = spec.get("sql", "SELECT name, type FROM sqlite_master WHERE type IN ('table','view')")
+        if not isinstance(sql, str) or len(sql) > 16 * 1024 or "\0" in sql:
             return {"ok": False, "error": "readonly_sql_only"}
-        p = _safe_resolve(db_raw, base_dir)
+        sql = sql.strip().removesuffix(";").rstrip()
+        if (not re.match(r"(?:select|pragma|with|explain)\s", sql, re.I)
+                or any(m[0] == ";" for m in _SQL_LEXEME.finditer(sql))
+                or not sqlite3.complete_statement(sql + "\n;")):
+            return {"ok": False, "error": "readonly_sql_only"}
+        base = base_dir.resolve() if base_dir is not None else None
+        p = _safe_resolve(db_raw, base)
+        if confine_to_base and (base is None or not p.is_relative_to(base)):
+            return {"ok": False, "error": "path_outside_repo"}
         if not p.is_file():
-            return {"ok": False, "error": "db_not_found", "path": str(p)}
-        limit = max(1, min(100, int(spec.get("limit") or 30)))
-        uri = f"file:{urllib.parse.quote(p.as_posix())}?mode=ro"
-        con = sqlite3.connect(uri, uri=True, timeout=3.0)
-        con.row_factory = sqlite3.Row
+            return {"ok": False, "error": "db_not_found"}
         try:
-            cur = con.execute(sql)
-            rows = [dict(r) for r in cur.fetchmany(limit)]
-            return {"ok": True, "db": str(p), "count": len(rows), "rows": rows}
-        except Exception as exc:
-            return {"ok": False, "db": str(p), "error": str(exc)}
-        finally:
-            con.close()
+            limit = max(1, min(100, int(spec.get("limit") or 30)))
+        except (ValueError, TypeError, OverflowError):
+            return {"ok": False, "error": "invalid_row_limit"}
+        result: dict[str, Any] = {"ok": True, "db": str(p), "count": 0, "rows": [], "truncated": False}
+        # Reserve space for the row count, list separators, and the caller's wire envelope.
+        budget = _SQL_BYTES - len(json.dumps(result)) - 256
+        if budget <= 0:
+            return {"ok": False, "error": "db_path_too_large"}
+        try:
+            with closing(sqlite3.connect(p.as_uri() + "?mode=ro", uri=True, timeout=0.5)) as con:
+                con.execute("PRAGMA query_only=ON")
+                con.execute("PRAGMA trusted_schema=OFF")
+                con.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 64 * 1024)
+                con.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 128)
+                con.set_authorizer(_readonly_sql_authorizer)
+                deadline = time.monotonic() + 1.0
+                con.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
+                cur = con.execute(sql)
+                names = [col[0] for col in (cur.description or ())]
+                for raw in cur:
+                    if len(result["rows"]) >= limit:
+                        result["truncated"] = True
+                        break
+                    row = {k: _sqlite_json_cell(v) for k, v in zip(names, raw)}
+                    cost = len(json.dumps(row)) + 2
+                    if cost > budget:
+                        result["truncated"] = True
+                        break
+                    budget -= cost
+                    result["rows"].append(row)
+        except sqlite3.DataError as exc:
+            if getattr(exc, "sqlite_errorcode", None) != sqlite3.SQLITE_TOOBIG:
+                return {"ok": False, "error": "sqlite_read_failed"}
+            result["truncated"] = True
+        except sqlite3.Error as exc:
+            code = getattr(exc, "sqlite_errorcode", None)
+            if code in (sqlite3.SQLITE_AUTH, sqlite3.SQLITE_READONLY) or "not authorized" in str(exc).lower():
+                return {"ok": False, "error": "readonly_sql_only"}
+            return {"ok": False, "error": "sqlite_read_failed"}
+        result["count"] = len(result["rows"])
+        return result
+
+    def _op_delta_slice(self, spec: dict[str, Any], base_dir: Path | None, *,
+                        confine_to_base: bool = True) -> dict[str, Any]:
+        raw_path = spec.get("path")
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            return {"ok": False, "error": "path_required"}
+        base = base_dir.resolve() if base_dir is not None else None
+        target = _safe_resolve(raw_path, base)
+        if confine_to_base and (base is None or not target.is_relative_to(base)):
+            return {"ok": False, "error": "path_outside_repo"}
+        try:
+            if not target.is_file():
+                return {"ok": False, "error": "file_not_found"}
+            with target.open("rb") as stream:
+                raw = stream.read(_DELTA_INPUT_BYTES + 1)
+        except OSError:
+            return {"ok": False, "error": "file_read_failed"}
+        if len(raw) > _DELTA_INPUT_BYTES:
+            return {"ok": False, "error": "target_too_large"}
+        base_text = spec.get("base_text")
+        supplied = spec.get("base_sha256")
+        if supplied is not None and (not isinstance(supplied, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", supplied)):
+            return {"ok": False, "error": "invalid_base_sha256"}
+        supplied = supplied.lower() if supplied is not None else None
+        try:
+            if b"\0" in raw:
+                return {"ok": False, "error": "binary_or_non_utf8_unsupported"}
+            target_text = raw.decode("utf-8")
+            if base_text is not None:
+                if not isinstance(base_text, str):
+                    return {"ok": False, "error": "invalid_base_text"}
+                if len(base_text) > _DELTA_INPUT_BYTES:
+                    return {"ok": False, "error": "base_too_large"}
+                if "\0" in base_text:
+                    return {"ok": False, "error": "binary_or_non_utf8_unsupported"}
+                base_raw = base_text.encode("utf-8")
+                if len(base_raw) > _DELTA_INPUT_BYTES:
+                    return {"ok": False, "error": "base_too_large"}
+                base_sha = hashlib.sha256(base_raw).hexdigest()
+                if supplied is not None and base_sha != supplied:
+                    return {"ok": False, "error": "base_sha256_mismatch"}
+            else:
+                base_raw, base_sha = b"", supplied
+        except UnicodeError:
+            return {"ok": False, "error": "binary_or_non_utf8_unsupported"}
+        target_sha = hashlib.sha256(raw).hexdigest()
+        meta = {"target_sha256": target_sha, "target_bytes": len(raw)}
+        if base_sha == target_sha:
+            return {"ok": True, "unchanged": True, "base_sha256": target_sha, "base_bytes": len(raw),
+                    "prefix_edits_observed": 0, "hunks": [], **meta}
+        if base_text is None:
+            return {"ok": False, "error": "base_text_required", **meta}
+
+        from difflib import SequenceMatcher
+
+        a, b = base_text.splitlines(keepends=True), target_text.splitlines(keepends=True)
+        start, end_a, end_b = 0, len(a), len(b)
+        while start < min(end_a, end_b) and a[start] == b[start]:
+            start += 1
+        while start < min(end_a, end_b) and a[end_a - 1] == b[end_b - 1]:
+            end_a, end_b = end_a - 1, end_b - 1
+        # Without autojunk, repeated lines can make the matcher quadratic.
+        if (end_a - start) * (end_b - start) > 4_000_000:
+            return {"ok": False, "error": "delta_complexity_limit", **meta}
+        hunks = [{"op": op, "base_start": start + i, "base_end": start + j, "target_start": start + k,
+                  "target_end": start + l, "lines": b[start + k:start + l]}
+                 for op, i, j, k, l in SequenceMatcher(a=a[start:end_a], b=b[start:end_b], autojunk=False).get_opcodes()
+                 if op != "equal"]
+        result = {"ok": True, "unchanged": False, "base_sha256": base_sha, "base_bytes": len(base_raw),
+                  "prefix_edits_observed": 0, "hunks": hunks, **meta}
+        if len(json.dumps(result)) > _DELTA_OUTPUT_BYTES:
+            return {"ok": False, "error": "delta_output_too_large", **meta}
+        if hashlib.sha256(apply_delta_hunks(base_text, hunks).encode("utf-8")).hexdigest() != target_sha:
+            return {"ok": False, "error": "delta_verification_failed", **meta}
+        return result
 
     def _op_git_status(self, spec: dict[str, Any], base_dir: Path | None) -> dict[str, Any]:
         repo = _safe_resolve(str(spec.get("path") or "."), base_dir)
@@ -994,6 +1166,8 @@ class OmniProbeBatchEngine:
                 res = self._op_http_get(spec, cache)
             elif op in ("sqlite_ro", "sqlite", "sql"):
                 res = self._op_sqlite_ro(spec, base_dir)
+            elif op in ("tala_delta_slice", "delta_slice"):
+                res = self._op_delta_slice(spec, base_dir)
             elif op in ("git_status", "git"):
                 res = self._op_git_status(spec, base_dir)
             elif op in ("outline", "symbols"):

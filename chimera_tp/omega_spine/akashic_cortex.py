@@ -9,6 +9,7 @@ Backed by lightweight SQLite WAL (`~/.chimera/omega_akashic.sqlite` default or c
 from __future__ import annotations
 
 from collections import deque
+from contextlib import closing
 import fnmatch
 import json
 import os
@@ -28,9 +29,16 @@ _CS_ERROR_RE = re.compile(r"\b(CS\d{4}|MSB\d{4}|NU\d{4})\b")
 _PY_ERROR_RE = re.compile(
     r"\b(SyntaxError|IndentationError|ImportError|ModuleNotFoundError|TypeError|ValueError|"
     r"AttributeError|KeyError|NameError|FileNotFoundError|PermissionError|RuntimeError|"
-    r"AssertionError|OSError|ZeroDivisionError)\b"
+    r"AssertionError|OSError|ZeroDivisionError|IndexError|TimeoutError|ConnectionError|"
+    r"UnicodeDecodeError|IsADirectoryError|NotADirectoryError)\b"
 )
 _WORD_RE = re.compile(r"[A-Za-z0-9_.-]{3,}")
+_WIN_REPO_RE = re.compile(r"^(?:[A-Za-z]:(?:/|$)|//[^/]+/[^/]+(?:/|$))")
+_PYTEST_PROGRESS_RE = re.compile(r"^(?:[.FEsxX]+\s*)?(?:\[\s*\d{1,3}%\s*\])?$")
+_DIAGNOSTIC_RE = re.compile(
+    r"\b(?:error|exception|failure|failed|denied|missing|invalid|timeout|timed out|"
+    r"unavailable|not found|cannot|could not|refused|mismatch|no such)\b", re.I
+)
 _STOPWORDS: frozenset[str] = frozenset(
     {
         "the",
@@ -69,8 +77,31 @@ _STOPWORDS: frozenset[str] = frozenset(
 
 
 def _norm_repo(repo: str) -> str:
-    s = str(repo or "").strip().replace("\\", "/").rstrip("/")
-    return s
+    raw = str(repo or "").strip()
+    slashed = raw.replace("\\", "/")
+    if _WIN_REPO_RE.match(slashed):
+        # Bare drive keys were emitted for absolute drive roots by the old normalizer.
+        key = slashed.rstrip("/").lower()
+        return key + "/" if len(key) == 2 else key
+    # Keys, not filesystem aliases: don't resolve links, worktrees or dot segments.
+    return raw.rstrip("/") or raw[:1]
+
+
+def _default_db_path() -> Path:
+    env_path = os.environ.get("CHIMERA_AKASHIC_DB", "").strip()
+    return Path(env_path) if env_path else Path.home() / ".chimera" / "omega_akashic.sqlite"
+
+
+def _has_signal(signature: str) -> bool:
+    sig = signature.strip()
+    if not sig or _PYTEST_PROGRESS_RE.fullmatch(sig):
+        return False
+    if sig.startswith("PS51:") or _CS_ERROR_RE.search(sig) or _PY_ERROR_RE.search(sig):
+        return True
+    if sig[0] in "\"'`^=_" or len(sig) < 12 or not _DIAGNOSTIC_RE.search(sig):
+        return False
+    tokens = {t for t in _WORD_RE.findall(sig.lower()) if t not in _STOPWORDS and any(c.isalpha() for c in t)}
+    return len(tokens) >= 2
 
 
 def _norm_rel_path(rel_path: str) -> str:
@@ -130,7 +161,7 @@ def _command_family(cmd: str) -> str:
 def _normalize_error_signature(error: str, cmd: str = "") -> str:
     err = str(error or "").strip()
     if not err:
-        return "unknown_error"
+        return ""
 
     low = err.lower()
     # PowerShell 5.1 '&&' separator trap
@@ -156,12 +187,15 @@ def _normalize_error_signature(error: str, cmd: str = "") -> str:
         first_line = re.sub(r"\s+", " ", first_line)[:96]
         return f"{exc}: {first_line}" if first_line else exc
 
-    # General: pick first non-empty error line, strip volatile hex/line numbers
+    # Skip pytest progress, caret lines and other log noise before retaining a diagnostic.
     lines = [ln.strip() for ln in err.splitlines() if ln.strip()]
-    sig = lines[-1] if (len(lines) > 1 and "traceback" in lines[0].lower()) else (lines[0] if lines else err)
-    sig = re.sub(r"0x[0-9a-fA-F]+", "0xADDR", sig)
-    sig = re.sub(r"\s+", " ", sig).strip()
-    return sig[:140]
+    if lines and "traceback" in lines[0].lower():
+        lines.reverse()
+    for line in lines:
+        cleaned = re.sub(r"\s+", " ", re.sub(r"0x[0-9a-fA-F]+", "0xADDR", line))[:140]
+        if _has_signal(cleaned):
+            return cleaned
+    return ""
 
 
 def _synthesize_fix_hint(
@@ -229,16 +263,13 @@ class AkashicCortex:
     """SQLite WAL-backed symbol capsule store with SHA-256 invalidation and Self-Evolving Immune Antibodies."""
 
     def __init__(self, db_path: Path | str | None = None) -> None:
-        if db_path is None:
-            env_path = os.environ.get("CHIMERA_AKASHIC_DB", "").strip()
-            self.db_path = Path(env_path) if env_path else (Path.home() / ".chimera" / "omega_akashic.sqlite")
-        else:
-            self.db_path = Path(db_path)
+        self.db_path = Path(db_path) if db_path is not None else _default_db_path()
 
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(str(self.db_path), timeout=5.0, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        self._conn.create_function("akashic_repo_key", 1, _norm_repo, deterministic=True)
         self._init_schema()
 
         # Per-(conversation_id, repo) step counter & recent failures ring buffer
@@ -436,8 +467,12 @@ class AkashicCortex:
         placeholders = ",".join("?" for _ in paths)
 
         fresh: list[dict[str, Any]] = []
+        seen: set[tuple[str, str]] = set()
         stale_ids: list[int] = []
         refresh_ids: list[int] = []
+        # Historical Windows rows may contain an old drive/UNC spelling. Keep the
+        # common indexed path for POSIX, whose case is significant.
+        repo_expr = "akashic_repo_key(repo)" if _WIN_REPO_RE.match(n_repo) else "repo"
 
         with self._lock:
             rows = self._conn.execute(
@@ -445,10 +480,10 @@ class AkashicCortex:
                 SELECT id, repo, rel_path, symbol, file_sha256, summary, invariants_json,
                        line_range, author, stale, byte_size, updated_at
                 FROM symbol_capsules
-                WHERE repo = ? AND rel_path IN ({placeholders})
-                ORDER BY updated_at DESC
+                WHERE rel_path IN ({placeholders}) AND {repo_expr} = ?
+                ORDER BY updated_at DESC, id DESC
                 """,
-                [n_repo, *paths],
+                [*paths, n_repo],
             ).fetchall()
 
             for row in rows:
@@ -456,14 +491,16 @@ class AkashicCortex:
                 if expected_sha and row["file_sha256"] == expected_sha:
                     if int(row["stale"]) != 0:
                         refresh_ids.append(int(row["id"]))
-                    if len(fresh) < max(1, int(limit)):
+                    symbol_key = (row["rel_path"], row["symbol"])
+                    if symbol_key not in seen and len(fresh) < max(1, int(limit)):
+                        seen.add(symbol_key)
                         try:
                             invs = json.loads(row["invariants_json"])
                         except Exception:
                             invs = []
                         fresh.append(
                             {
-                                "repo": row["repo"],
+                                "repo": n_repo,
                                 "rel_path": row["rel_path"],
                                 "symbol": row["symbol"],
                                 "file_sha256": row["file_sha256"],
@@ -521,6 +558,8 @@ class AkashicCortex:
 
             if not ok:
                 err_sig = _normalize_error_signature(error, cmd_str)
+                if not _has_signal(err_sig):
+                    return None
                 q.append(
                     {
                         "step": step,
@@ -613,13 +652,14 @@ class AkashicCortex:
             "expires_at": expires_at,
         }
 
-    def match_antibodies(self, text_or_path: str, limit: int = 5) -> list[dict[str, Any]]:
-        """Match active (non-expired) immune antibodies against text or path and bump hit_count."""
+    def match_antibodies(self, text_or_path: str, limit: int = 5, *, repo: str | None = None) -> list[dict[str, Any]]:
+        """Match informative active antibodies; prefer the supplied repo after a real match."""
         query = str(text_or_path or "").strip()
         if not query:
             return []
 
-        q_norm = query.replace("\\", "/").lower()
+        q_norm = " ".join(query.replace("\\", "/").lower().split())
+        n_repo = _norm_repo(repo) if repo is not None else ""
         q_basename = Path(q_norm).name if "/" in q_norm or "." in q_norm else q_norm
         q_tokens = {tok for tok in _WORD_RE.findall(q_norm) if tok not in _STOPWORDS}
         q_codes = {m.group(1).lower() for m in _CS_ERROR_RE.finditer(query)}
@@ -642,7 +682,10 @@ class AkashicCortex:
             for row in rows:
                 score = 0.0
                 fp = str(row["file_pattern"] or "").replace("\\", "/").lower()
-                esig = str(row["error_sig"] or "").lower()
+                sig = str(row["error_sig"] or "")
+                if not _has_signal(sig):
+                    continue
+                esig = " ".join(sig.replace("\\", "/").lower().split())
                 fhint = str(row["fix_hint"] or "").lower()
                 tfam = str(row["tool_family"] or "").lower()
 
@@ -651,13 +694,14 @@ class AkashicCortex:
                     if fp.startswith("cmd:"):
                         cmd_tok = fp[4:]
                         root_cmd = cmd_tok.split(":")[0]
-                        if cmd_tok.replace(":", " ") in q_norm:
+                        cmd_phrase = cmd_tok.replace(":", " ")
+                        if cmd_phrase and re.search(rf"(?<![\w.-]){re.escape(cmd_phrase)}(?![\w.-])", q_norm):
                             score += 2.6
                         elif root_cmd and re.search(rf"\b{re.escape(root_cmd)}\b", q_norm):
                             score += 1.8
                     elif fp.startswith("tool:"):
                         tool_tok = fp[5:]
-                        if tool_tok and tool_tok in q_norm:
+                        if tool_tok and re.search(rf"(?<![\w.-]){re.escape(tool_tok)}(?![\w.-])", q_norm):
                             score += 1.6
                     else:
                         fp_base = Path(fp).name
@@ -669,16 +713,14 @@ class AkashicCortex:
                             score += 2.4
 
                 # 2. Error code / signature match
-                if q_codes and any(c in esig for c in q_codes):
+                if q_codes.intersection(m.group(1).lower() for m in _CS_ERROR_RE.finditer(sig)):
                     score += 3.5
-                if q_py_codes and any(c in esig for c in q_py_codes):
+                if q_py_codes.intersection(m.group(1).lower() for m in _PY_ERROR_RE.finditer(sig)):
                     score += 3.0
-                if "&&" in query and "&&" in esig:
+                if "&&" in query and esig.startswith("ps51:") and "&&" in esig:
                     score += 3.2
-                if len(esig) >= 5 and esig in q_norm:
+                if len(esig) >= 12 and re.search(rf"(?<![\w.-]){re.escape(esig)}(?![\w.-])", q_norm):
                     score += 3.0
-                elif len(q_norm) >= 5 and q_norm in esig:
-                    score += 2.2
 
                 # 3. Keyword overlap against error_sig + fix_hint + tool_family
                 ab_tokens = {
@@ -687,10 +729,12 @@ class AkashicCortex:
                     if tok not in _STOPWORDS and len(tok) >= 4
                 }
                 overlap = q_tokens & ab_tokens
-                if overlap:
+                if len(overlap) >= 2:
                     score += min(2.4, 0.85 * len(overlap))
 
                 if score >= 1.5:
+                    if n_repo and _norm_repo(row["repo"]) == n_repo:
+                        score += 0.45
                     scored.append((score, dict(row)))
 
             scored.sort(
@@ -712,6 +756,11 @@ class AkashicCortex:
                     r["updated_at"] = now
 
         return chosen
+
+    def migrate_canonical_repos_and_detox(self, *, dry_run: bool = True) -> dict[str, Any]:
+        """Audit this store, or apply a migration on an explicitly backed-up offline store."""
+        with self._lock:
+            return migrate_canonical_repos_and_detox(self.db_path, dry_run=dry_run)
 
     def status(self) -> dict[str, Any]:
         """Return live telemetry: capsule count, stale count, active antibodies count, total hits."""
@@ -744,6 +793,87 @@ class AkashicCortex:
             "active_antibodies_count": active_ab,
             "total_antibody_hits": total_hits,
         }
+
+
+def _require_unique_key(conn: sqlite3.Connection, table: str, columns: tuple[str, ...]) -> None:
+    indexes = conn.execute('SELECT name FROM pragma_index_list(?) WHERE "unique" = 1 AND partial = 0', (table,))
+    for (name,) in indexes:
+        actual = tuple(row[0] for row in conn.execute("SELECT name FROM pragma_index_info(?) ORDER BY seqno", (name,)))
+        if actual == columns:
+            return
+    raise sqlite3.DatabaseError(f"unexpected Akashic schema: missing {table} uniqueness")
+
+
+def migrate_canonical_repos_and_detox(
+    db_path: Path | str | None = None, *, dry_run: bool = True, repo: str | None = None
+) -> dict[str, Any]:
+    """Count a detox on an existing read-only snapshot, or transactionally apply offline.
+
+    The writer must be stopped/upgraded and a verified backup must exist before apply.
+    No path, raw signature, prompt or capsule content is included in the receipt.
+    """
+    path = _default_db_path() if db_path is None else Path(db_path)
+    scope = _norm_repo(repo) if repo is not None else None
+    if scope == "" or (scope is not None and not dry_run):
+        raise ValueError("repository scope is reserved for nonempty read-only audits")
+    mode = "ro" if dry_run else "rw"
+    uri = f"{path.resolve().as_uri()}?mode={mode}"
+    counts = dict.fromkeys(("capsules_total", "capsules_normalized", "capsules_merged", "antibodies_total",
+                           "antibodies_normalized", "antibodies_low_signal", "antibodies_quarantined"), 0)
+    with closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as conn, conn:
+        if dry_run:
+            conn.execute("PRAGMA query_only=ON")
+        conn.execute("BEGIN" if dry_run else "BEGIN IMMEDIATE")
+        _require_unique_key(conn, "symbol_capsules", ("repo", "rel_path", "symbol"))
+        _require_unique_key(conn, "immune_antibodies", ("error_sig", "file_pattern"))
+        if conn.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+            raise sqlite3.DatabaseError("Akashic quick_check failed before detox")
+
+        winners: set[tuple[str, str, str]] = set()
+        deletes: list[tuple[int]] = []
+        updates: list[tuple[str, int]] = []
+        for row_id, raw, path_key, symbol in conn.execute(
+            "SELECT id, repo, rel_path, symbol FROM symbol_capsules "
+            "ORDER BY (stale != 0), updated_at DESC, id DESC"
+        ):
+            canonical = _norm_repo(raw)
+            if scope is not None and canonical != scope:
+                continue
+            counts["capsules_total"] += 1
+            key = (canonical, path_key, symbol)
+            if key in winners:
+                deletes.append((row_id,))
+            else:
+                winners.add(key)
+                if raw != canonical:
+                    updates.append((canonical, row_id))
+        counts["capsules_merged"] = len(deletes)
+        counts["capsules_normalized"] = len(updates)
+
+        ab_updates: list[tuple[str, float, int]] = []
+        now = time.time()
+        for row_id, raw, sig, expiry in conn.execute("SELECT id, repo, error_sig, expires_at FROM immune_antibodies"):
+            canonical = _norm_repo(raw)
+            if scope is not None and canonical != scope:
+                continue
+            counts["antibodies_total"] += 1
+            noise = not _has_signal(sig)
+            quarantine = noise and expiry > now
+            counts["antibodies_normalized"] += int(raw != canonical)
+            counts["antibodies_low_signal"] += int(noise)
+            counts["antibodies_quarantined"] += int(quarantine)
+            if quarantine or raw != canonical:
+                ab_updates.append((canonical, 0.0 if quarantine else expiry, row_id))
+
+        if not dry_run:
+            # Remove losing keys before renaming winners, so UNIQUE holds at each statement.
+            conn.executemany("DELETE FROM symbol_capsules WHERE id = ?", deletes)
+            conn.executemany("UPDATE symbol_capsules SET repo = ? WHERE id = ?", updates)
+            conn.executemany("UPDATE immune_antibodies SET repo = ?, expires_at = ? WHERE id = ?", ab_updates)
+            if conn.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+                raise sqlite3.DatabaseError("Akashic quick_check failed after detox")
+    return {"ok": True, "dry_run": dry_run, "scope": "repo" if scope is not None else "store",
+            "integrity": "ok", **counts}
 
 
 _CORTEX_LOCK = threading.Lock()

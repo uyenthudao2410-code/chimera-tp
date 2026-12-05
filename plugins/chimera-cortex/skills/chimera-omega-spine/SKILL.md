@@ -22,6 +22,7 @@ Use Chimera's 6 Eager Streamable HTTP Super-Tools (`http://127.0.0.1:9780/mcp`) 
    - Supports `{path, start_line, end_line?, new, anchor_first_line?}` line ranges and whitespace-tolerant unique matching; on partial multi-edit failure, pass `resume_draft_id` + `override_edits` instead of re-sending valid files.
 4. **Verify Under Iron Cage (`chimera_commit_verify`)**
    - Run `chimera_commit_verify` with `repo` and `changed_files` to execute BLAKE2s-cached impacted `dotnet test`, `pytest`, or `node --test` without starving UI cores.
+   - Batch edits+checks with `auto_verify=true`/`verify_cmd` and group adjacent read-only checks into one turn.
 5. **Persist Knowledge (`chimera_hive_cortex`)**
    - Store compact verified symbol invariants (`action="put_capsule"`) so future sessions and peer Swarm workers skip re-reading unchanged files, or run `action="tournament_run"` to benchmark competing patches deterministically.
 
