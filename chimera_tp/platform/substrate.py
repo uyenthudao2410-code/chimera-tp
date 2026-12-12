@@ -92,6 +92,7 @@ class PlatformSubstrate:
         self.ephemeral = bool(getattr(daemon, "_ephemeral_mode", False))
         self.boot_token = generate_boot_token()
         self.started_at = datetime.now().astimezone().isoformat(timespec="seconds")
+        self._boot_mono = time.monotonic()
 
         reg_path = (
             Path(daemon.ops_dir) / "apps.json"
@@ -246,6 +247,8 @@ class PlatformSubstrate:
             auto_discover_defaults=(not self.ephemeral),
         )
         self._trim_tick: int = 0
+        self._last_win_trim_tick = 0
+        self._private_base_mb = 0.0
         self._pulse_beat: int = 0
         self._unify_check_ts: float = 0.0
         self._unify_active_cache: bool = False
@@ -704,21 +707,62 @@ class PlatformSubstrate:
             "cartridges": dict(self._cartridge_enabled),
         }
 
-    def _trim_memory_if_needed(self, ram_mb: float) -> None:
-        """Keep Linux jemalloc/glibc RSS strictly under Law 7 (< 80 MiB) with auto-purge + safety molt."""
+    def _trim_memory_if_needed(self, ram_mb: float, *, private_mb: float = 0.0) -> None:
+        """Sample once per black-box tick. Keep Windows commit separate from RSS."""
         self._trim_tick += 1
-        if ram_mb < 60.0 and (self._trim_tick % 30) != 0:
-            self._high_rss_streak = 0
-            return
+        windows = os.name == "nt"
+        if windows:
+            # EmptyWorkingSet can make RSS tiny without lowering private commit.
+            # Reclaim caches on the first crossing and each additional 8 MiB
+            # of growth. A flat allocation is not fresh pressure every 3 s.
+            base = getattr(self, "_private_base_mb", 0.0)
+            if 0 < private_mb < 68.0:
+                base = 0.0
+            elif private_mb > 0:
+                base = min(base, private_mb)
+            self._private_base_mb = base
+            growth = private_mb >= 68.0 and private_mb - base >= 8.0
+            if ram_mb < 74.0:
+                self._high_rss_streak = 0
+            if ram_mb < 60.0 and not growth:
+                return
+            interval = 3 if ram_mb >= 74.0 or growth else 15
+            if self._trim_tick - getattr(self, "_last_win_trim_tick", 0) < interval:
+                return
+            self._last_win_trim_tick = self._trim_tick
+            aggressive = growth or ram_mb >= 68.0
+        else:
+            # Retain the Linux allocator cadence and emergency restart guard.
+            effective_mb = max(ram_mb, private_mb)
+            if effective_mb < 74.0:
+                self._high_rss_streak = 0
+            interval = 30 if effective_mb < 60.0 else (15 if effective_mb < 74.0 else 3)
+            if self._trim_tick % interval:
+                return
+            aggressive = effective_mb >= 68.0
+        if windows and aggressive:
+            # The dashboard used to run a second, independent purge loop.
+            # Trim only hooks already loaded by a real request.
+            spine = getattr(getattr(self, "daemon", None), "_omega_spine", None)
+            if spine is not None:
+                try:
+                    spine.hooks.trim_ephemeral_caches()
+                except Exception:
+                    pass
         try:
             from .zygote_worker import purge_process_memory
 
-            res = purge_process_memory(aggressive=(ram_mb >= 68.0))
+            if windows:
+                res = purge_process_memory(aggressive=aggressive, maintenance=True)
+                if private_mb > 0:
+                    self._private_base_mb = float(res.get("private_after_mib") or private_mb)
+            else:
+                res = purge_process_memory(aggressive=aggressive)
             after_mb = float(res.get("after_mib") or ram_mb)
         except Exception:
             after_mb = ram_mb
             try:
-                gc.collect()
+                gc.collect(1 if windows else 2)
             except Exception:
                 pass
 
@@ -735,18 +779,40 @@ class PlatformSubstrate:
             except Exception:
                 pass
 
-        # Autonomous Self-Healing Molt: ONLY if RSS stays >= 76 MiB for 5 consecutive post-purge ticks
-        # under systemd (Restart=always cleanly recycles process to ~30 MiB with minimal interruption).
-        if not self.ephemeral and after_mb >= 76.0 and os.name == "posix" and os.environ.get("INVOCATION_ID"):
+        # Autonomous Self-Healing Molt (emergency leak fuse ONLY):
+        # Never crash-loop on normal loaded-module working sets (~90-115 MiB on Linux Python 3.14),
+        # never restart within the first 30 min of uptime, and never kill active MCP/HTTP turns.
+        try:
+            _molt_rss_mib = float(os.environ.get("CHIMERA_MOLT_RSS_MIB", "124.0") or "124.0")
+        except ValueError:
+            _molt_rss_mib = 124.0
+        try:
+            _molt_min_uptime_s = float(os.environ.get("CHIMERA_MOLT_MIN_UPTIME_S", "1800.0") or "1800.0")
+        except ValueError:
+            _molt_min_uptime_s = 1800.0
+        if not self.ephemeral and after_mb >= _molt_rss_mib and os.name == "posix" and os.environ.get("INVOCATION_ID"):
             streak = int(getattr(self, "_high_rss_streak", 0)) + 1
             self._high_rss_streak = streak
-            if streak >= 5:
+            uptime_s = time.monotonic() - float(getattr(self, "_boot_mono", 0.0) or 0.0)
+            _busy = False
+            try:
+                _httpd = getattr(self.daemon, "_httpd", None)
+                if _httpd is not None and hasattr(_httpd, "shield_stats"):
+                    _st = _httpd.shield_stats() or {}
+                    if int(_st.get("inflight") or 0) > 1:
+                        _busy = True
+                _mcp = getattr(self, "_omega_mcp", None)
+                if _mcp is not None and len(getattr(_mcp, "_sessions", {}) or {}) > 0:
+                    _busy = True
+            except Exception:
+                pass
+            if streak >= 10 and uptime_s >= _molt_min_uptime_s and not _busy:
                 self._high_rss_streak = 0
                 try:
                     self.daemon.store.log_event(
                         "WARN",
                         "IMMORTAL_MOLT",
-                        f"Auto-molt triggered: RSS persisted at {after_mb:.1f} MiB after 5 aggressive purges",
+                        f"Auto-molt triggered: RSS persisted at {after_mb:.1f} MiB (>={_molt_rss_mib:.0f} MiB) after 10 aggressive purges (uptime={int(uptime_s)}s)",
                     )
                 except Exception:
                     pass
@@ -762,7 +828,8 @@ class PlatformSubstrate:
     def _sample_frame(self) -> dict[str, Any]:
         zw = get_zero_weight_status()
         ram_mb = float(zw.get("daemon_ram_mb", 0.0))
-        self._trim_memory_if_needed(ram_mb)
+        priv_mb = float(zw.get("daemon_private_mb", 0.0))
+        self._trim_memory_if_needed(ram_mb, private_mb=priv_mb)
         if not self.ephemeral:
             try:
                 coroner_cb = None
@@ -1193,6 +1260,23 @@ class PlatformSubstrate:
         if not self.ephemeral:
             write_agents_infra_doc(caps)
         return written
+
+    def tray_summary(self) -> dict[str, Any]:
+        """Read local app counts or a recent pulse without initiating remote probes."""
+        with self._pulse_cache_lock:
+            cached = self._pulse_cache_val
+            if cached is not None and time.monotonic() - self._pulse_cache_ts < 15.0:
+                return {
+                    "apps_total": cached.get("apps_total", 0),
+                    "apps_online": list(cached.get("apps_online") or []),
+                    "host_cpu_pct": cached.get("host_cpu_pct"),
+                    "gpu_temp_c": cached.get("gpu_temp_c"),
+                }
+        apps = self.registry.list_apps()
+        return {
+            "apps_total": len(apps),
+            "apps_online": sum(1 for app in apps if app.get("online")),
+        }
 
     def pulse_summary(self) -> dict[str, Any]:
         now_m = time.monotonic()

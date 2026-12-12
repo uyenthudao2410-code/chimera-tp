@@ -92,6 +92,49 @@ def _add_daemon_parser(sub) -> None:
     parser.add_argument("--ops-dir", default="", help="Override ops directory")
     parser.add_argument("--bind", default="", help="Override dashboard HOST:PORT")
     parser.add_argument("--no-seed", action="store_true", help="Skip startup baseline run when telemetry DB is empty")
+    parser.add_argument("--no-tray", action="store_true", help="Disable embedded Windows Win32 system tray icon")
+    parser.add_argument("--notify-ready", action="store_true", help="Show Windows balloon notification when tray starts")
+
+
+def _add_tray_parser(sub) -> None:
+    parser = sub.add_parser("tray", help="Run ultra-lightweight pure Win32 ctypes System Tray controller for CHIMERA-TP")
+    parser.add_argument("--url", default="http://127.0.0.1:9780", help="Target CHIMERA daemon HTTP anchor URL")
+    parser.add_argument("--ops-dir", default="", help="Override ops directory")
+    parser.add_argument("--notify-ready", action="store_true", help="Show Windows balloon notification on startup")
+    parser.add_argument("--poll-ms", type=int, default=4000, help="Status refresh interval in milliseconds")
+    parser.add_argument("--preview-png", default="", help="Render a PNG preview of the dark flyout + status icons and exit")
+
+
+def _run_tray(args: argparse.Namespace) -> int:
+    from .autopilot import default_ops_dir
+    from .platform.win_tray import ChimeraTrayController, render_preview_png
+
+    if args.preview_png:
+        res = render_preview_png(args.preview_png)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("ok") else 1
+
+    if os.name != "nt":
+        print("chimera-tp tray requires Windows (Win32 Shell_NotifyIconW).", file=sys.stderr)
+        return 1
+
+    ops_dir = Path(args.ops_dir) if args.ops_dir else default_ops_dir()
+    tray = ChimeraTrayController(
+        daemon=None,
+        anchor_url=str(args.url or "http://127.0.0.1:9780"),
+        ops_dir=ops_dir,
+        notify_ready=bool(args.notify_ready),
+        poll_interval_ms=int(args.poll_ms),
+    )
+
+    def _request_stop(_signum: int, _frame: object) -> None:
+        tray.stop()
+
+    signal.signal(signal.SIGINT, _request_stop)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _request_stop)
+    tray.start(blocking=True)
+    return 0
 
 
 def _run_daemon(args: argparse.Namespace) -> int:
@@ -109,7 +152,7 @@ def _run_daemon(args: argparse.Namespace) -> int:
         cfg.dashboard_bind = args.bind
     stop_requested = False
 
-    def request_stop(_signum: int, _frame: object) -> None:
+    def request_stop(_signum: int = 0, _frame: object = None) -> None:
         nonlocal stop_requested
         stop_requested = True
 
@@ -117,12 +160,36 @@ def _run_daemon(args: argparse.Namespace) -> int:
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, request_stop)
     daemon = ChimeraDaemon(config=cfg, ops_dir=ops_dir, auto_seed_on_empty=not args.no_seed).start()
+    tray = None
+    tray_disabled = bool(getattr(args, "no_tray", False)) or (
+        os.environ.get("CHIMERA_NO_TRAY", "").strip().lower() in ("1", "true", "yes")
+    )
+    if os.name == "nt" and not tray_disabled:
+        try:
+            from .platform.win_tray import ChimeraTrayController
+
+            tray = ChimeraTrayController(
+                daemon=daemon,
+                ops_dir=ops_dir,
+                on_stop_daemon=request_stop,
+                bind=str(args.bind or ""),
+                no_seed=bool(args.no_seed),
+                notify_ready=bool(getattr(args, "notify_ready", False)),
+            )
+            tray.start(blocking=False)
+        except Exception:
+            tray = None
     try:
         print(f"CHIMERA-HYPER v{__version__} Daemon listening at http://{daemon.http_addr[0]}:{daemon.http_addr[1]}",
               flush=True)
         while not stop_requested:
             time.sleep(0.5)
     finally:
+        if tray is not None:
+            try:
+                tray.stop()
+            except Exception:
+                pass
         daemon.close()
     return 0
 
@@ -139,6 +206,9 @@ def main(argv: list[str] | None = None) -> int:
         # The service runs for days. Keep unrelated CLI parsers and build workers out of its interpreter.
         _add_daemon_parser(sub)
         return _run_daemon(parser.parse_args(arguments))
+    if arguments and arguments[0] == "tray":
+        _add_tray_parser(sub)
+        return _run_tray(parser.parse_args(arguments))
     from .active_pipe import ActivePipeEngine, ComputePlan, remote_active_query
     from .autopilot import OpsConfig, TelemetryStore, default_ops_dir, run_daily_autopilot
     from .code_search import CodeSearchIndex
@@ -237,6 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     p_init.add_argument("--profile", default="auto-darwin", choices=("auto-darwin", "max-speed", "lossy-armor", "exotic-v05"))
 
     _add_daemon_parser(sub)
+    _add_tray_parser(sub)
 
     p_auto = sub.add_parser("autopilot", help="Run one daily health + Before-vs-After + Darwinian UCB1 cycle")
     p_auto.add_argument("--ops-dir", default="", help="Override ops directory")
@@ -891,6 +962,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "daemon":
         return _run_daemon(args)
+
+    if args.command == "tray":
+        return _run_tray(args)
 
     if args.command == "autopilot":
         ops_dir = Path(args.ops_dir) if args.ops_dir else default_ops_dir()

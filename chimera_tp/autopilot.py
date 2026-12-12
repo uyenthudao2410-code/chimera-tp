@@ -145,7 +145,7 @@ if os.name == "nt":
 
 def get_zero_weight_status(budget_mb: float = 80.0) -> dict[str, Any]:
     """Read current process RSS & host free RAM using pure OS APIs (zero heavy deps)."""
-    rss_bytes = peak_bytes = 0
+    rss_bytes = peak_bytes = private_bytes = 0
     free_gb = 0.0
     total_gb = 0.0
 
@@ -164,6 +164,7 @@ def get_zero_weight_status(budget_mb: float = 80.0) -> dict[str, Any]:
             if get_pmi(hproc, ctypes.byref(pmc), pmc.cb):
                 rss_bytes = pmc.WorkingSetSize
                 peak_bytes = pmc.PeakWorkingSetSize
+                private_bytes = pmc.PrivateUsage or pmc.PagefileUsage
             ms = _MEMSTAT()
             ms.dwLength = ctypes.sizeof(ms)
             k32.GlobalMemoryStatusEx.argtypes = [ctypes.c_void_p]
@@ -180,6 +181,10 @@ def get_zero_weight_status(budget_mb: float = 80.0) -> dict[str, Any]:
                     rss_bytes = int(ln.split()[1]) * 1024
                 elif ln.startswith("VmHWM:"):
                     peak_bytes = int(ln.split()[1]) * 1024
+                elif ln.startswith("RssAnon:"):
+                    private_bytes = int(ln.split()[1]) * 1024
+            if private_bytes <= 0:
+                private_bytes = rss_bytes
             for ln in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
                 if ln.startswith("MemTotal:"):
                     total_gb = float(ln.split()[1]) / (1024.0 * 1024.0)
@@ -192,6 +197,8 @@ def get_zero_weight_status(budget_mb: float = 80.0) -> dict[str, Any]:
         "daemon_ram_mb": round(rss_bytes / 1024**2, 2),
         "daemon_rss_bytes": rss_bytes,
         "daemon_peak_rss_bytes": peak_bytes,
+        "daemon_private_mb": round(private_bytes / 1024**2, 2),
+        "daemon_private_bytes": private_bytes,
         "host_free_ram_gb": round(free_gb, 2),
         "host_total_ram_gb": round(total_gb, 2),
         "cpu_threads": os.cpu_count() or 1,

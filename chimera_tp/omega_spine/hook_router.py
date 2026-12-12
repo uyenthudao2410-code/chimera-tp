@@ -2258,6 +2258,7 @@ class HookRouter:
             "json_digest_parse_ms_last": 0.0,
         }
         self._ephemeral_raw_outputs: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
+        self._ephemeral_raw_bytes: int = 0
         self._mnemosyne_ref: Any = None
         self._prometheus_ref: Any = None
 
@@ -2540,6 +2541,10 @@ class HookRouter:
         with self._lock:
             return list(self._pending_tail_whispers.pop(cid, []))
 
+    _EPHEMERAL_RAW_MAX_ENTRIES = 16
+    _EPHEMERAL_RAW_MAX_ENTRY_BYTES = 262_144
+    _EPHEMERAL_RAW_MAX_TOTAL_BYTES = 2 * 1024 * 1024
+
     def _store_ephemeral_raw_output(
         self,
         *,
@@ -2550,9 +2555,19 @@ class HookRouter:
         output_text: str,
         exit_code: int,
     ) -> str:
-        sha = hashlib.sha256(output_text.encode("utf-8", errors="replace")).hexdigest()
+        raw_bytes = output_text.encode("utf-8", errors="replace")
+        sha = hashlib.sha256(raw_bytes).hexdigest()
+        if len(raw_bytes) > self._EPHEMERAL_RAW_MAX_ENTRY_BYTES:
+            stored_text = raw_bytes[: self._EPHEMERAL_RAW_MAX_ENTRY_BYTES].decode("utf-8", errors="ignore")
+            entry_bytes = self._EPHEMERAL_RAW_MAX_ENTRY_BYTES
+        else:
+            stored_text = output_text
+            entry_bytes = len(raw_bytes)
         ref_id = f"raw_ephem_{sha[:14]}_{int(time.time()) % 100000}"
         with self._lock:
+            prev = self._ephemeral_raw_outputs.pop(ref_id, None)
+            if prev is not None:
+                self._ephemeral_raw_bytes = max(0, self._ephemeral_raw_bytes - int(prev.get("_stored_bytes") or 0))
             self._ephemeral_raw_outputs[ref_id] = {
                 "raw_ref_id": ref_id,
                 "repo": repo,
@@ -2561,13 +2576,29 @@ class HookRouter:
                 "cmd": cmd[:300],
                 "exit_code": int(exit_code),
                 "sha256": sha[:16],
-                "full_text": output_text,
+                "full_text": stored_text,
+                "_stored_bytes": entry_bytes,
                 "ts": round(time.time(), 3),
             }
+            self._ephemeral_raw_bytes += entry_bytes
             self._ephemeral_raw_outputs.move_to_end(ref_id)
-            while len(self._ephemeral_raw_outputs) > 24:
-                self._ephemeral_raw_outputs.popitem(last=False)
+            while (
+                len(self._ephemeral_raw_outputs) > self._EPHEMERAL_RAW_MAX_ENTRIES
+                or self._ephemeral_raw_bytes > self._EPHEMERAL_RAW_MAX_TOTAL_BYTES
+            ) and len(self._ephemeral_raw_outputs) > 1:
+                _, evicted = self._ephemeral_raw_outputs.popitem(last=False)
+                self._ephemeral_raw_bytes = max(0, self._ephemeral_raw_bytes - int(evicted.get("_stored_bytes") or 0))
         return ref_id
+
+    def trim_ephemeral_caches(self) -> dict[str, int]:
+        """Release transient hook caches under Law 7 memory pressure."""
+        with self._lock:
+            ev_raw = len(self._ephemeral_raw_outputs)
+            self._ephemeral_raw_outputs.clear()
+            self._ephemeral_raw_bytes = 0
+            ev_cmd = len(self._readonly_cmd_cache)
+            self._readonly_cmd_cache.clear()
+        return {"ephemeral_raw_evicted": ev_raw, "readonly_cmd_evicted": ev_cmd}
 
     def get_ephemeral_raw_output(self, raw_ref_id: str) -> dict[str, Any] | None:
         with self._lock:

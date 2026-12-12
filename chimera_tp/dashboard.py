@@ -160,6 +160,24 @@ class _ThreadingControlServer(http.server.ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 64
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self._inflight_lock = threading.Lock()
+        self._inflight = 0
+        super().__init__(*args, **kwargs)
+
+    def shield_stats(self) -> dict[str, int]:
+        with self._inflight_lock:
+            return {"inflight": self._inflight}
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        with self._inflight_lock:
+            self._inflight += 1
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self._inflight_lock:
+                self._inflight -= 1
+
 
 class _VsaServiceOnDemand:
     """Share one VSA database connection across consumers only after a VSA operation."""
@@ -4759,13 +4777,22 @@ class ChimeraDaemon:
                                         _sr.read(64)
                                 except Exception:
                                     pass
-                            self._trim_daemon_memory(aggressive=False)
+                            if os.name != "nt":
+                                self._trim_daemon_memory(aggressive=False, omega_spine=self._omega_spine)
                             try:
                                 self.platform.mycelium.harvest_arp_macs()
                             except Exception:
                                 pass
-                        if float(zw.get("daemon_ram_mb") or 0.0) >= 55.0:
-                            self._trim_daemon_memory(aggressive=float(zw.get("daemon_ram_mb") or 0.0) >= 65.0)
+                        # The Windows black-box sampler owns automatic trims.
+                        # Reusing the pre-sync counter here can immediately repeat
+                        # a purge that already ran during the sync.
+                        if os.name != "nt":
+                            _eff_ram = max(
+                                float(zw.get("daemon_ram_mb") or 0.0),
+                                float(zw.get("daemon_private_mb") or 0.0),
+                            )
+                            if _eff_ram >= 55.0:
+                                self._trim_daemon_memory(aggressive=(_eff_ram >= 65.0), omega_spine=self._omega_spine)
                     if is_persistent and self.config.role == "server":
                         if (now_m - last_sentinel) >= sent_iv:
                             self.sentinel.scan(self.config, on_spike_callback=self._handle_sentinel_spike)
@@ -4805,8 +4832,15 @@ class ChimeraDaemon:
                     self.store.log_event("ERROR", "SCHEDULER", str(exc))
 
     @staticmethod
-    def _trim_daemon_memory(*, aggressive: bool = False) -> None:
-        # Law 2 + Law 7: Trim X-Ray caches + GC + jemalloc MADV_DONTNEED purge / glibc / Win32.
+    def _trim_daemon_memory(*, aggressive: bool = False, omega_spine: Any = None) -> None:
+        # Law 2 + Law 7: Trim X-Ray/hook caches + GC + jemalloc MADV_DONTNEED / glibc / Win32 HeapCompact.
+        if aggressive and omega_spine is not None:
+            try:
+                hooks = getattr(omega_spine, "hooks", None)
+                if hooks is not None and hasattr(hooks, "trim_ephemeral_caches"):
+                    hooks.trim_ephemeral_caches()
+            except Exception:
+                pass
         try:
             from .platform.zygote_worker import purge_process_memory
 
