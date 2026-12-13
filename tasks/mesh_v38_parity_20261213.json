@@ -1,0 +1,145 @@
+{
+  "epoch": "infra_zero_token_waste_20261213_v38",
+  "stage_daochienthang": {
+    "ok": true,
+    "tree_sha256": "6e640e6a7a257a86c7967a07e9d528e4d292d49cc22971cddbaad8fc7c0b6ef9",
+    "py_files": 316,
+    "verify_ok": true
+  },
+  "replicate_svhome": {
+    "ok": true,
+    "ms": 8287.47,
+    "tree_sha256": "6e640e6a7a257a86c7967a07e9d528e4d292d49cc22971cddbaad8fc7c0b6ef9",
+    "py_files": 316
+  },
+  "replicate_win_desktop": {
+    "ok": true,
+    "tree_sha256": "6e640e6a7a257a86c7967a07e9d528e4d292d49cc22971cddbaad8fc7c0b6ef9",
+    "py_files": 316
+  },
+  "win_desktop_hooks_install": {
+    "ok": true,
+    "counts": {
+      "total": 95,
+      "synced": 41,
+      "updated": 54,
+      "needs_update": 0,
+      "missing": 0,
+      "errors": 0
+    }
+  },
+  "win_desktop_codex_conduit": "",
+  "converge": {
+    "DaoChienThang": {
+      "ok": true,
+      "epoch": "infra_zero_token_waste_20261213_v38",
+      "rollback_epoch": "",
+      "rolled_back": false,
+      "converged_at": 1797171943.474,
+      "apply": {
+        "ok": true,
+        "platform": "windows_schtask",
+        "rel_dir": "C:\\Users\\daoth\\AppData\\Local\\chimera\\releases\\infra_zero_token_waste_20261213_v38",
+        "task_name": "ChimeraTP-Daemon",
+        "port": 9780,
+        "execution_time_limit": "PT0S",
+        "preserves_interactive_principal": true,
+        "precompiled": true,
+        "superseded_dropins": []
+      },
+      "superseded_dropins": [],
+      "rollback_apply": null,
+      "live": {
+        "pid": 2168,
+        "runtime_source_dir": "C:/Users/daoth/AppData/Local/chimera/releases/infra_zero_token_waste_20261213_v38",
+        "mcp_tools": 6,
+        "mcp_tools_ok": true,
+        "rss_mib": 45.63,
+        "rss_ok": true,
+        "epoch_ok": true,
+        "session_id": 1,
+        "caller_session_id": 1,
+        "daemon_session_id": 1,
+        "same_session": true,
+        "gpu_reservation": {
+          "supported": true,
+          "reserved": false,
+          "local_reserved": false,
+          "global_reserved": false,
+          "session_id": 1
+        }
+      }
+    },
+    "svhome": {
+      "ok": true,
+      "action": "already_converged",
+      "epoch": "infra_zero_token_waste_20261213_v38",
+      "live": {
+        "pid": 1856456,
+        "runtime_source_dir": "/home/svhome/.local/share/chimera/releases/infra_zero_token_waste_20261213_v38",
+        "mcp_tools": 6,
+        "mcp_tools_ok": true,
+        "rss_mib": 64.21,
+        "rss_ok": true,
+        "epoch_ok": true
+      }
+    },
+    "win_desktop": {
+      "ok": true,
+      "epoch": "infra_zero_token_waste_20261213_v38",
+      "rollback_epoch": "infra_autopoiesis_tquota_outer_20261213_v37",
+      "rolled_back": false,
+      "converged_at": 1797171936.086,
+      "apply": {
+        "ok": true,
+        "platform": "windows_schtask",
+        "rel_dir": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\infra_zero_token_waste_20261213_v38",
+        "task_name": "ChimeraHyperDashboard",
+        "port": 9780,
+        "execution_time_limit": "PT0S",
+        "preserves_interactive_principal": true,
+        "precompiled": true,
+        "superseded_dropins": []
+      },
+      "superseded_dropins": [],
+      "rollback_apply": null,
+      "live": {
+        "pid": 37292,
+        "runtime_source_dir": "C:/Users/Admin/AppData/Local/chimera/releases/infra_zero_token_waste_20261213_v38",
+        "mcp_tools": 6,
+        "mcp_tools_ok": true,
+        "rss_mib": 44.84,
+        "rss_ok": true,
+        "epoch_ok": true,
+        "session_id": 1,
+        "caller_session_id": 0,
+        "daemon_session_id": 1,
+        "same_session": false,
+        "gpu_reservation": {
+          "supported": true,
+          "reserved": false,
+          "local_reserved": false,
+          "global_reserved": false,
+          "session_id": 0
+        }
+      }
+    }
+  },
+  "live_v38_tquota_verify": {
+    "DaoChienThang": {
+      "ok": true,
+      "defaults_active": true,
+      "savings_ok": true
+    },
+    "svhome": {
+      "ok": true,
+      "defaults_active": true,
+      "savings_ok": true
+    },
+    "win_desktop": {
+      "ok": true,
+      "defaults_active": true,
+      "savings_ok": true
+    }
+  }
+}

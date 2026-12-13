@@ -967,6 +967,14 @@ class NocturnalDreamConsolidator:
         # Live single-account Tquota health snapshot (non-blocking 0.65s timeout)
         prism_live = _safe_http_json(f"{tquota_base.rstrip('/')}/api/gemini/prism", timeout=0.65)
         rss_after = _current_rss_mb()
+        if rss_after >= 65.0:
+            try:
+                from .zygote_worker import purge_process_memory
+
+                purge_process_memory(aggressive=True)
+                rss_after = _current_rss_mb()
+            except Exception:
+                pass
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
         epiphany: dict[str, Any] = {

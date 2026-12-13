@@ -561,6 +561,21 @@ _TOOLS = [
         },
     },
     {
+        "name": "chimera_exec_batch",
+        "description": "CHIMERA-EXEC-BATCH (Parallel Topological DAG + Birth-Time 7-Kind Smart Digest): Execute 1-16 shell/build/test jobs with `after`/`after_any`, `OUT_<id>`/`FILE_<id>` propagation, 150ms orphan-pipe detach, and <= 8.8 KB distilled output.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "jobs": {"type": "array", "items": {"type": "object"}},
+                "cwd": {"type": "string", "default": "."},
+                "fail_fast": {"type": "boolean", "default": False},
+                "max_concurrency": {"type": "integer", "default": 4},
+                "digest_budget": {"type": "integer", "default": 8800},
+            },
+            "required": ["jobs"],
+        },
+    },
+    {
         "name": "chimera_worktree_epoch",
         "description": "CHIMERA-WORKTREE-EPOCH: Create/list/remove isolated CoW Dev-Drive git worktrees (V:\\worktrees / /mnt/chimera-dev/worktrees) and coordinate Release-Epoch locks/signed publish receipts across concurrent Codex, Claude, and Antigravity agents.",
         "inputSchema": {
@@ -1431,6 +1446,14 @@ def handle_mcp_request(msg: dict[str, Any], anchor_url: str | None = None) -> di
                     cwd=str(args.get("cwd") or "."),
                     agent_id=str(args.get("agent_id") or "agent"),
                 )
+            elif tname == "chimera_exec_batch":
+                out = client.agent_exec_batch(
+                    list(args.get("jobs") or args.get("steps") or []),
+                    cwd=str(args.get("cwd") or "."),
+                    fail_fast=bool(args.get("fail_fast", False)),
+                    max_concurrency=int(args.get("max_concurrency") or 4),
+                    digest_budget=int(args.get("digest_budget") or 8800),
+                )
             elif tname == "chimera_worktree_epoch":
                 out = client.agent_worktree_epoch(
                     str(args.get("action") or "epoch_status"),
@@ -1586,6 +1609,7 @@ def handle_mcp_request(msg: dict[str, Any], anchor_url: str | None = None) -> di
                 "chimera_soft_shield",
                 "chimera_exec",
                 "chimera_run_dag",
+                "chimera_exec_batch",
                 "chimera_worktree_epoch",
                 "chimera_release_promote",
                 "chimera_darwin",

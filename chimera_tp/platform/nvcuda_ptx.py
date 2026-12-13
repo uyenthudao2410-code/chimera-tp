@@ -214,6 +214,236 @@ DONE:
 }
 """
 
+_PTX_Q4_0_GEMM_BATCH = b"""
+.version 7.0
+.target sm_75
+.address_size 64
+.visible .entry q4_0_gemm_batch(
+    .param .u64 p_w,
+    .param .u64 p_x,
+    .param .u64 p_y,
+    .param .u32 p_rows,
+    .param .u32 p_nb,
+    .param .u32 p_batch
+) {
+    // 4-row register-tiled coalesced Q4_0 GEMM (sm_30 Kepler .. sm_90 Hopper):
+    // 128 threads/block = 8 half-warps; loads x[b*32+j], x[b*32+j+16] ONCE per block
+    // and reuses across 4 rows of W (cuts sm_30 L2/GDDR x-traffic by 4x).
+    .shared .align 4 .f32 smem[512];
+    .reg .pred %p<10>;
+    .reg .b16 %h0;
+    .reg .u32 %r<22>;
+    .reg .s32 %rs<4>;
+    .reg .u64 %rd<26>;
+    .reg .f32 %f<18>;
+
+    ld.param.u64 %rd1, [p_w];
+    ld.param.u64 %rd2, [p_x];
+    ld.param.u64 %rd3, [p_y];
+    ld.param.u32 %r1, [p_rows];
+    ld.param.u32 %r2, [p_nb];
+    ld.param.u32 %r3, [p_batch];
+
+    mov.u32 %r4, %ctaid.x;
+    shl.b32 %r4, %r4, 2;          // r0 = ctaid.x * 4
+    mov.u32 %r5, %ctaid.y;        // bi
+    mov.u32 %r6, %tid.x;          // tid 0..127
+
+    setp.ge.u32 %p1, %r4, %r1;
+    setp.ge.u32 %p2, %r5, %r3;
+    or.pred %p1, %p1, %p2;
+    @%p1 bra DONE;
+
+    add.u32 %r16, %r4, 1;
+    add.u32 %r17, %r4, 2;
+    add.u32 %r18, %r4, 3;
+    setp.lt.u32 %p6, %r16, %r1;
+    setp.lt.u32 %p7, %r17, %r1;
+    setp.lt.u32 %p8, %r18, %r1;
+
+    // blk_lane = tid >> 4 (0..7) ; j = tid & 15 (0..15)
+    shr.u32 %r7, %r6, 4;
+    and.b32 %r8, %r6, 15;
+    add.u32 %r9, %r8, 2;
+    cvt.u64.u32 %rd13, %r9;       // qs_off = 2 + j
+    shl.b32 %r10, %r8, 2;
+    cvt.u64.u32 %rd14, %r10;      // j * 4
+
+    // row_stride_bytes = nb * 18
+    cvt.u64.u32 %rd19, %r2;
+    mul.lo.u64 %rd20, %rd19, 18;
+    // base_w0 = p_w + (r0 * nb) * 18
+    mul.wide.u32 %rd4, %r4, %r2;
+    mul.lo.u64 %rd4, %rd4, 18;
+    add.u64 %rd4, %rd1, %rd4;
+
+    // x_base = p_x + (bi * nb) * 128 + j * 4
+    mul.wide.u32 %rd5, %r5, %r2;
+    shl.b64 %rd5, %rd5, 7;
+    add.u64 %rd6, %rd2, %rd5;
+    add.u64 %rd6, %rd6, %rd14;
+
+    mov.f32 %f1, 0f00000000;      // acc0
+    mov.f32 %f10, 0f00000000;     // acc1
+    mov.f32 %f11, 0f00000000;     // acc2
+    mov.f32 %f12, 0f00000000;     // acc3
+
+BLK_LOOP:
+    setp.ge.u32 %p3, %r7, %r2;
+    @%p3 bra BLK_END;
+
+    // Load x ONCE for all 4 rows
+    cvt.u64.u32 %rd7, %r7;
+    shl.b64 %rd12, %rd7, 7;
+    add.u64 %rd15, %rd6, %rd12;
+    add.u64 %rd16, %rd15, 64;
+    ld.global.f32 %f5, [%rd15];
+    ld.global.f32 %f6, [%rd16];
+
+    // blk_off = b * 18
+    mul.lo.u64 %rd9, %rd7, 18;
+    add.u64 %rd10, %rd4, %rd9;    // ptr row 0
+
+    // --- Row 0 ---
+    ld.global.b16 %h0, [%rd10];
+    cvt.f32.f16 %f2, %h0;
+    add.u64 %rd11, %rd10, %rd13;
+    ld.global.u8 %r11, [%rd11];
+    and.b32 %r12, %r11, 15;
+    shr.u32 %r13, %r11, 4;
+    sub.s32 %rs1, %r12, 8;
+    sub.s32 %rs2, %r13, 8;
+    cvt.rn.f32.s32 %f3, %rs1;
+    cvt.rn.f32.s32 %f4, %rs2;
+    mul.f32 %f7, %f3, %f5;
+    fma.rn.f32 %f7, %f4, %f6, %f7;
+    fma.rn.f32 %f1, %f7, %f2, %f1;
+
+    // --- Row 1 ---
+    @!%p6 bra SKIP_R1;
+    add.u64 %rd10, %rd10, %rd20;
+    ld.global.b16 %h0, [%rd10];
+    cvt.f32.f16 %f2, %h0;
+    add.u64 %rd11, %rd10, %rd13;
+    ld.global.u8 %r11, [%rd11];
+    and.b32 %r12, %r11, 15;
+    shr.u32 %r13, %r11, 4;
+    sub.s32 %rs1, %r12, 8;
+    sub.s32 %rs2, %r13, 8;
+    cvt.rn.f32.s32 %f3, %rs1;
+    cvt.rn.f32.s32 %f4, %rs2;
+    mul.f32 %f7, %f3, %f5;
+    fma.rn.f32 %f7, %f4, %f6, %f7;
+    fma.rn.f32 %f10, %f7, %f2, %f10;
+SKIP_R1:
+
+    // --- Row 2 ---
+    @!%p7 bra SKIP_R2;
+    add.u64 %rd10, %rd10, %rd20;
+    ld.global.b16 %h0, [%rd10];
+    cvt.f32.f16 %f2, %h0;
+    add.u64 %rd11, %rd10, %rd13;
+    ld.global.u8 %r11, [%rd11];
+    and.b32 %r12, %r11, 15;
+    shr.u32 %r13, %r11, 4;
+    sub.s32 %rs1, %r12, 8;
+    sub.s32 %rs2, %r13, 8;
+    cvt.rn.f32.s32 %f3, %rs1;
+    cvt.rn.f32.s32 %f4, %rs2;
+    mul.f32 %f7, %f3, %f5;
+    fma.rn.f32 %f7, %f4, %f6, %f7;
+    fma.rn.f32 %f11, %f7, %f2, %f11;
+SKIP_R2:
+
+    // --- Row 3 ---
+    @!%p8 bra SKIP_R3;
+    add.u64 %rd10, %rd10, %rd20;
+    ld.global.b16 %h0, [%rd10];
+    cvt.f32.f16 %f2, %h0;
+    add.u64 %rd11, %rd10, %rd13;
+    ld.global.u8 %r11, [%rd11];
+    and.b32 %r12, %r11, 15;
+    shr.u32 %r13, %r11, 4;
+    sub.s32 %rs1, %r12, 8;
+    sub.s32 %rs2, %r13, 8;
+    cvt.rn.f32.s32 %f3, %rs1;
+    cvt.rn.f32.s32 %f4, %rs2;
+    mul.f32 %f7, %f3, %f5;
+    fma.rn.f32 %f7, %f4, %f6, %f7;
+    fma.rn.f32 %f12, %f7, %f2, %f12;
+SKIP_R3:
+
+    add.u32 %r7, %r7, 8;
+    bra BLK_LOOP;
+
+BLK_END:
+    // Store all 4 partial sums into smem[0..127], smem[128..255], smem[256..383], smem[384..511]
+    mov.u64 %rd15, smem;
+    mul.wide.u32 %rd16, %r6, 4;
+    add.u64 %rd17, %rd15, %rd16;
+    st.shared.f32 [%rd17], %f1;
+    st.shared.f32 [%rd17 + 512], %f10;
+    st.shared.f32 [%rd17 + 1024], %f11;
+    st.shared.f32 [%rd17 + 1536], %f12;
+    bar.sync 0;
+
+    mov.u32 %r14, 64;
+RED_LOOP:
+    setp.lt.u32 %p5, %r6, %r14;
+    @!%p5 bra RED_SYNC;
+    add.u32 %r15, %r6, %r14;
+    mul.wide.u32 %rd12, %r15, 4;
+    add.u64 %rd12, %rd15, %rd12;
+
+    ld.shared.f32 %f8, [%rd17];
+    ld.shared.f32 %f9, [%rd12];
+    add.f32 %f8, %f8, %f9;
+    st.shared.f32 [%rd17], %f8;
+
+    ld.shared.f32 %f8, [%rd17 + 512];
+    ld.shared.f32 %f9, [%rd12 + 512];
+    add.f32 %f8, %f8, %f9;
+    st.shared.f32 [%rd17 + 512], %f8;
+
+    ld.shared.f32 %f8, [%rd17 + 1024];
+    ld.shared.f32 %f9, [%rd12 + 1024];
+    add.f32 %f8, %f8, %f9;
+    st.shared.f32 [%rd17 + 1024], %f8;
+
+    ld.shared.f32 %f8, [%rd17 + 1536];
+    ld.shared.f32 %f9, [%rd12 + 1536];
+    add.f32 %f8, %f8, %f9;
+    st.shared.f32 [%rd17 + 1536], %f8;
+RED_SYNC:
+    bar.sync 0;
+    shr.u32 %r14, %r14, 1;
+    setp.gt.u32 %p5, %r14, 0;
+    @%p5 bra RED_LOOP;
+
+    setp.ne.u32 %p5, %r6, 0;
+    @%p5 bra DONE;
+
+    // out_base = p_y + (bi * rows + r0) * 4
+    mul.wide.u32 %rd16, %r5, %r1;
+    cvt.u64.u32 %rd17, %r4;
+    add.u64 %rd16, %rd16, %rd17;
+    shl.b64 %rd16, %rd16, 2;
+    add.u64 %rd16, %rd3, %rd16;
+
+    ld.shared.f32 %f14, [%rd15];
+    st.global.f32 [%rd16], %f14;
+    @%p6 ld.shared.f32 %f14, [%rd15 + 512];
+    @%p6 st.global.f32 [%rd16 + 4], %f14;
+    @%p7 ld.shared.f32 %f14, [%rd15 + 1024];
+    @%p7 st.global.f32 [%rd16 + 8], %f14;
+    @%p8 ld.shared.f32 %f14, [%rd15 + 1536];
+    @%p8 st.global.f32 [%rd16 + 12], %f14;
+
+DONE:
+    ret;
+}
+"""
+
 _VIP_GPU_EXES = frozenset({
     "acad.exe",
     "accoreconsole.exe",
@@ -355,6 +585,19 @@ class NvCudaPtxEngine:
                     ctypes.c_uint, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
                 ]
                 lib.cuCtxSynchronize.argtypes = []
+                # Optional async DMA, pinned host memory & hardware attribute APIs (CUDA 4.0+ / sm_30+)
+                for sym, atypes in (
+                    ("cuDeviceTotalMem_v2", [ctypes.POINTER(ctypes.c_size_t), ctypes.c_int]),
+                    ("cuMemHostAlloc", [ctypes.POINTER(ctypes.c_void_p), ctypes.c_size_t, ctypes.c_uint]),
+                    ("cuMemFreeHost", [ctypes.c_void_p]),
+                    ("cuStreamCreate", [ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint]),
+                    ("cuStreamDestroy_v2", [ctypes.c_void_p]),
+                    ("cuStreamSynchronize", [ctypes.c_void_p]),
+                    ("cuMemcpyHtoDAsync_v2", [ctypes.c_uint64, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p]),
+                    ("cuMemcpyDtoHAsync_v2", [ctypes.c_void_p, ctypes.c_uint64, ctypes.c_size_t, ctypes.c_void_p]),
+                ):
+                    if hasattr(lib, sym):
+                        getattr(lib, sym).argtypes = atypes
                 if lib.cuInit(0) != 0:
                     raise RuntimeError("cuInit failed")
                 dev = ctypes.c_int(0)
@@ -820,5 +1063,271 @@ class NvCudaPtxEngine:
             "kernel_ms": round(kernel_ms, 3),
             "total_ms": round((time.perf_counter() - t0) * 1000.0, 3),
             "lease_reused": lease_reused,
+            "vram_retained_mb": 0.0 if must_destroy else -1.0,
+        }
+
+    def probe_silicon_limits(self) -> dict[str, Any]:
+        """Inspect real CUDA silicon attributes: SM, Dual Copy Engines, VRAM bus width & bandwidth."""
+        info = self.probe()
+        if not info["available"]:
+            return {"available": False}
+        with self._lock:
+            cu = self._cu
+            dev = ctypes.c_int(0)
+            if cu.cuDeviceGet(ctypes.byref(dev), 0) != 0:
+                return {"available": False}
+
+            def _attr(code: int) -> int:
+                v = ctypes.c_int(0)
+                return int(v.value) if cu.cuDeviceGetAttribute(ctypes.byref(v), code, dev) == 0 else 0
+
+            total_mem = ctypes.c_size_t(0)
+            if hasattr(cu, "cuDeviceTotalMem_v2"):
+                cu.cuDeviceTotalMem_v2(ctypes.byref(total_mem), dev)
+            sm_count = _attr(16)
+            core_khz = _attr(13)
+            mem_khz = _attr(36)
+            bus_bits = _attr(37)
+            l2_bytes = _attr(38)
+            async_engines = _attr(40)
+            # Theoretical DDR/GDDR memory bandwidth: 2 * mem_clock_hz * (bus_width_bits / 8)
+            bw_gbps = (2.0 * mem_khz * 1e3 * (bus_bits / 8.0)) / 1e9 if (mem_khz and bus_bits) else 0.0
+            return {
+                "available": True,
+                "device": self._device_name,
+                "sm": self._sm,
+                "vram_total_mb": round(total_mem.value / (1024 * 1024), 1),
+                "sm_count": sm_count,
+                "core_clock_mhz": round(core_khz / 1000.0, 1),
+                "mem_clock_mhz": round(mem_khz / 1000.0, 1),
+                "mem_bus_bits": bus_bits,
+                "l2_cache_kb": round(l2_bytes / 1024.0, 1),
+                "async_engine_count": async_engines,
+                "dual_copy_engines": async_engines >= 2,
+                "theoretical_vram_gbps": round(bw_gbps, 2),
+            }
+
+    def run_q4_gemm_batch_kernel(
+        self,
+        w_q4: bytes | bytearray,
+        x_f32: bytes | bytearray,
+        *,
+        rows: int,
+        cols: int,
+        batch: int = 1,
+        resident_repeats: int = 1,
+        use_lease: bool = False,
+    ) -> dict[str, Any]:
+        """Run exact GGUF Q4_0 GEMV/GEMM via adaptive PTX (sm_30 Kepler .. sm_90 Hopper).
+
+        Separates H2D weight transfer cost from resident-VRAM kernel compute cost so
+        Reverse-Offload (CPU) vs PCIe Weight-Streaming (Magnitude-style) can be measured directly.
+        """
+        self._enforce_workstation_reservation()
+        info = self.probe()
+        if not info["available"]:
+            raise RuntimeError("nvcuda PTX JIT not available on this host")
+        if rows <= 0 or cols <= 0 or (cols % 32) != 0 or batch <= 0:
+            raise ValueError("Invalid Q4_0 GEMM dimensions")
+        nb = cols // 32
+        w_bytes = rows * nb * 18
+        x_bytes = batch * cols * 4
+        y_bytes = batch * rows * 4
+        if len(w_q4) < w_bytes or len(x_f32) < x_bytes:
+            raise ValueError("Input buffers smaller than required dimensions")
+
+        repeats = max(1, int(resident_repeats))
+        t0 = time.perf_counter()
+        with self._lock:
+            cu = self._cu
+            dw, dx, dy = ctypes.c_uint64(0), ctypes.c_uint64(0), ctypes.c_uint64(0)
+            fn, lease_reused, must_destroy = self._acquire_kernel_locked(
+                "q4_0_gemm_batch", _PTX_Q4_0_GEMM_BATCH, b"q4_0_gemm_batch", use_lease=use_lease
+            )
+            try:
+                # Use pinned host buffer for weights so PCIe H2D reflects real peak DMA speed
+                hw_pin = ctypes.c_void_p(0)
+                used_pinned = False
+                if hasattr(cu, "cuMemHostAlloc") and cu.cuMemHostAlloc(ctypes.byref(hw_pin), w_bytes, 0) == 0:
+                    ctypes.memmove(hw_pin, memoryview(w_q4)[:w_bytes].tobytes(), w_bytes)
+                    w_src_ptr = hw_pin
+                    used_pinned = True
+                else:
+                    cw = (ctypes.c_char * w_bytes).from_buffer_copy(memoryview(w_q4)[:w_bytes])
+                    w_src_ptr = cw
+                cx = (ctypes.c_char * x_bytes).from_buffer_copy(memoryview(x_f32)[:x_bytes])
+                cy = ctypes.create_string_buffer(y_bytes)
+                assert cu.cuMemAlloc_v2(ctypes.byref(dw), w_bytes) == 0
+                assert cu.cuMemAlloc_v2(ctypes.byref(dx), x_bytes) == 0
+                assert cu.cuMemAlloc_v2(ctypes.byref(dy), y_bytes) == 0
+
+                try:
+                    t_h2d_w0 = time.perf_counter()
+                    assert cu.cuMemcpyHtoD_v2(dw, w_src_ptr, w_bytes) == 0
+                    assert cu.cuCtxSynchronize() == 0
+                    h2d_weights_ms = (time.perf_counter() - t_h2d_w0) * 1000.0
+                finally:
+                    if used_pinned and hw_pin.value:
+                        cu.cuMemFreeHost(hw_pin)
+
+                t_h2d_x0 = time.perf_counter()
+                assert cu.cuMemcpyHtoD_v2(dx, cx, x_bytes) == 0
+                assert cu.cuCtxSynchronize() == 0
+                h2d_act_ms = (time.perf_counter() - t_h2d_x0) * 1000.0
+
+                c_rows = ctypes.c_uint32(rows)
+                c_nb = ctypes.c_uint32(nb)
+                c_batch = ctypes.c_uint32(batch)
+                params = (ctypes.c_void_p * 6)(
+                    ctypes.addressof(dw),
+                    ctypes.addressof(dx),
+                    ctypes.addressof(dy),
+                    ctypes.addressof(c_rows),
+                    ctypes.addressof(c_nb),
+                    ctypes.addressof(c_batch),
+                )
+
+                grid_x = (rows + 3) // 4
+                # Warmup 1 launch when measuring resident steady-state
+                if repeats > 1:
+                    assert cu.cuLaunchKernel(fn, grid_x, batch, 1, 128, 1, 1, 0, None, params, None) == 0
+                    assert cu.cuCtxSynchronize() == 0
+
+                t_k0 = time.perf_counter()
+                for _ in range(repeats):
+                    assert cu.cuLaunchKernel(fn, grid_x, batch, 1, 128, 1, 1, 0, None, params, None) == 0
+                assert cu.cuCtxSynchronize() == 0
+                kernel_ms = ((time.perf_counter() - t_k0) * 1000.0) / repeats
+
+                t_d2h0 = time.perf_counter()
+                assert cu.cuMemcpyDtoH_v2(cy, dy, y_bytes) == 0
+                d2h_out_ms = (time.perf_counter() - t_d2h0) * 1000.0
+
+                out_bytes = bytes(cy.raw)
+                self._runs += 1
+            finally:
+                for ptr in (dw, dx, dy):
+                    if ptr.value:
+                        cu.cuMemFree_v2(ptr)
+                if must_destroy:
+                    self._destroy_ctx_locked(reason="one_shot_done")
+
+        resident_ms = h2d_act_ms + kernel_ms + d2h_out_ms
+        stream_ms = h2d_weights_ms + resident_ms
+        return {
+            "ok": True,
+            "device": self._device_name,
+            "sm": self._sm,
+            "rows": rows,
+            "cols": cols,
+            "batch": batch,
+            "weight_bytes": w_bytes,
+            "h2d_weights_ms": round(h2d_weights_ms, 4),
+            "h2d_act_ms": round(h2d_act_ms, 4),
+            "kernel_ms": round(kernel_ms, 4),
+            "d2h_out_ms": round(d2h_out_ms, 4),
+            "resident_step_ms": round(resident_ms, 4),
+            "pcie_stream_step_ms": round(stream_ms, 4),
+            "effective_vram_gbps": round((w_bytes / 1e9) / max(1e-9, kernel_ms / 1000.0), 2),
+            "pcie_h2d_gbps": round((w_bytes / 1e9) / max(1e-9, h2d_weights_ms / 1000.0), 2),
+            "total_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+            "out_f32_bytes": out_bytes,
+            "lease_reused": lease_reused,
+            "vram_retained_mb": 0.0 if must_destroy else -1.0,
+        }
+
+    def benchmark_dual_dma_overlap(
+        self,
+        chunk_mb: int = 16,
+        repeats: int = 4,
+        *,
+        use_lease: bool = False,
+    ) -> dict[str, Any]:
+        """Measure pinned H2D, pinned D2H, and simultaneous full-duplex H2D || D2H across 2 streams."""
+        self._enforce_workstation_reservation()
+        info = self.probe()
+        if not info["available"]:
+            raise RuntimeError("nvcuda PTX JIT not available on this host")
+        nbytes = max(1, int(chunk_mb)) * 1024 * 1024
+        reps = max(1, int(repeats))
+        limits = self.probe_silicon_limits()
+
+        with self._lock:
+            cu = self._cu
+            # Acquire context via lightweight existing PTX entry (reuses focus guard + lease)
+            _, _, must_destroy = self._acquire_kernel_locked(
+                "vec_dot_elem", _PTX_VEC_MUL, b"vec_dot_elem", use_lease=use_lease
+            )
+            h_tx = ctypes.c_void_p(0)
+            h_rx = ctypes.c_void_p(0)
+            d_tx = ctypes.c_uint64(0)
+            d_rx = ctypes.c_uint64(0)
+            s_tx = ctypes.c_void_p(0)
+            s_rx = ctypes.c_void_p(0)
+            try:
+                assert cu.cuMemHostAlloc(ctypes.byref(h_tx), nbytes, 0) == 0
+                assert cu.cuMemHostAlloc(ctypes.byref(h_rx), nbytes, 0) == 0
+                assert cu.cuMemAlloc_v2(ctypes.byref(d_tx), nbytes) == 0
+                assert cu.cuMemAlloc_v2(ctypes.byref(d_rx), nbytes) == 0
+                assert cu.cuStreamCreate(ctypes.byref(s_tx), 1) == 0  # CU_STREAM_NON_BLOCKING
+                assert cu.cuStreamCreate(ctypes.byref(s_rx), 1) == 0
+
+                # Warmup
+                assert cu.cuMemcpyHtoDAsync_v2(d_tx, h_tx, nbytes, s_tx) == 0
+                assert cu.cuMemcpyDtoHAsync_v2(h_rx, d_rx, nbytes, s_rx) == 0
+                assert cu.cuCtxSynchronize() == 0
+
+                t0 = time.perf_counter()
+                for _ in range(reps):
+                    assert cu.cuMemcpyHtoDAsync_v2(d_tx, h_tx, nbytes, s_tx) == 0
+                assert cu.cuStreamSynchronize(s_tx) == 0
+                h2d_s = (time.perf_counter() - t0) / reps
+
+                t1 = time.perf_counter()
+                for _ in range(reps):
+                    assert cu.cuMemcpyDtoHAsync_v2(h_rx, d_rx, nbytes, s_rx) == 0
+                assert cu.cuStreamSynchronize(s_rx) == 0
+                d2h_s = (time.perf_counter() - t1) / reps
+
+                t2 = time.perf_counter()
+                for _ in range(reps):
+                    assert cu.cuMemcpyHtoDAsync_v2(d_tx, h_tx, nbytes, s_tx) == 0
+                    assert cu.cuMemcpyDtoHAsync_v2(h_rx, d_rx, nbytes, s_rx) == 0
+                assert cu.cuStreamSynchronize(s_tx) == 0
+                assert cu.cuStreamSynchronize(s_rx) == 0
+                duplex_s = (time.perf_counter() - t2) / reps
+            finally:
+                for st in (s_tx, s_rx):
+                    if st.value:
+                        cu.cuStreamDestroy_v2(st)
+                for dp in (d_tx, d_rx):
+                    if dp.value:
+                        cu.cuMemFree_v2(dp)
+                for hp in (h_tx, h_rx):
+                    if hp.value:
+                        cu.cuMemFreeHost(hp)
+                if must_destroy:
+                    self._destroy_ctx_locked(reason="dma_bench_done")
+
+        gb = nbytes / 1e9
+        h2d_gbps = gb / max(1e-9, h2d_s)
+        d2h_gbps = gb / max(1e-9, d2h_s)
+        duplex_gbps = (2.0 * gb) / max(1e-9, duplex_s)
+        serial_s = h2d_s + d2h_s
+        overlap_gain = serial_s / max(1e-9, duplex_s)
+        return {
+            "ok": True,
+            "device": self._device_name,
+            "sm": self._sm,
+            "async_engine_count": limits.get("async_engine_count", 0),
+            "dual_copy_engines": limits.get("dual_copy_engines", False),
+            "chunk_mb": chunk_mb,
+            "h2d_ms": round(h2d_s * 1000.0, 3),
+            "d2h_ms": round(d2h_s * 1000.0, 3),
+            "duplex_ms": round(duplex_s * 1000.0, 3),
+            "h2d_gbps": round(h2d_gbps, 2),
+            "d2h_gbps": round(d2h_gbps, 2),
+            "duplex_aggregate_gbps": round(duplex_gbps, 2),
+            "overlap_speedup": round(overlap_gain, 3),
             "vram_retained_mb": 0.0 if must_destroy else -1.0,
         }

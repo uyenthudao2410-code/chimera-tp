@@ -20,6 +20,7 @@ from typing import Any
 
 from .native import v12_native_caps, vsa_bind_xor, vsa_hamming
 from .overmind_cortex import EgressDlpGuard, _is_loopback_http
+import urllib.parse
 import urllib.request
 
 VSA_BITS = 10_000
@@ -117,6 +118,11 @@ class SharedVsaMemoryService:
                 updated_at TEXT NOT NULL
             )
             """
+        )
+        # Stats and recent exports can use this small index without reading vector pages.
+        conn.execute(
+            f"CREATE INDEX IF NOT EXISTS vsa_valid_by_updated ON vsa_items(updated_at DESC) "
+            f"WHERE {_VALID_VECTOR}"
         )
         conn.commit()
         self._conn = conn
@@ -355,8 +361,49 @@ class SharedVsaMemoryService:
             "matches": matches,
         }
 
-    def iter_export(self, *, domain: str | None = None, limit: int = 500):
+    def _latest_updated_at(self, *, domain: str | None = None) -> str:
         dom_filter = str(domain).strip() if domain else None
+        if self._conn is None:
+            rows = (
+                r["updated_at"]
+                for r in self._items.values()
+                if not dom_filter or r["domain"] == dom_filter
+            )
+            return max(rows, default="")
+        if dom_filter:
+            row = self._conn.execute(
+                f"SELECT updated_at FROM vsa_items WHERE {_VALID_VECTOR} AND domain=? "
+                f"ORDER BY updated_at DESC LIMIT 1",
+                (dom_filter,),
+            ).fetchone()
+        else:
+            row = self._conn.execute(
+                f"SELECT updated_at FROM vsa_items WHERE {_VALID_VECTOR} "
+                f"ORDER BY updated_at DESC LIMIT 1"
+            ).fetchone()
+        return str(row[0] or "") if row else ""
+
+    def watermark(self, *, domain: str | None = None) -> dict[str, Any]:
+        """Cheap indexed watermark (item_count + latest_updated_at) to avoid redundant full syncs."""
+        dom_filter = str(domain).strip() if domain else None
+        with self._lock:
+            if self._conn is None:
+                cnt = sum(1 for r in self._items.values() if not dom_filter or r["domain"] == dom_filter)
+            elif dom_filter:
+                cnt = int(
+                    self._conn.execute(
+                        f"SELECT count(*) FROM vsa_items WHERE {_VALID_VECTOR} AND domain=?",
+                        (dom_filter,),
+                    ).fetchone()[0]
+                )
+            else:
+                cnt = int(self._count())
+            latest = self._latest_updated_at(domain=dom_filter)
+        return {"item_count": cnt, "latest_updated_at": latest}
+
+    def iter_export(self, *, domain: str | None = None, limit: int = 500, since: str | None = None):
+        dom_filter = str(domain).strip() if domain else None
+        since_ts = str(since).strip() if since else None
         cap = max(1, min(2000, int(limit or 500)))
         def export_row(r):
             return {
@@ -371,8 +418,15 @@ class SharedVsaMemoryService:
 
         if self.db_path is None:
             with self._lock:
-                rows = heapq.nlargest(cap, (r for r in self._items.values() if not dom_filter or
-                                            r["domain"] == dom_filter), key=lambda r: r["updated_at"])
+                rows = heapq.nlargest(
+                    cap,
+                    (
+                        r for r in self._items.values()
+                        if (not dom_filter or r["domain"] == dom_filter)
+                        and (not since_ts or str(r["updated_at"]) > since_ts)
+                    ),
+                    key=lambda r: r["updated_at"],
+                )
             yield from (export_row(r) for r in rows)
             return
 
@@ -382,23 +436,34 @@ class SharedVsaMemoryService:
         with closing(sqlite3.connect(uri, uri=True)) as reader:
             reader.execute("PRAGMA cache_size=-256")
             reader.execute("BEGIN")
-            condition = " AND domain=?" if dom_filter else ""
-            args = (dom_filter, cap) if dom_filter else (cap,)
+            conds = []
+            args_list: list[Any] = []
+            if dom_filter:
+                conds.append("domain=?")
+                args_list.append(dom_filter)
+            if since_ts:
+                conds.append("updated_at>?")
+                args_list.append(since_ts)
+            condition = (" AND " + " AND ".join(conds)) if conds else ""
+            args_list.append(cap)
             # Sort identifiers and timestamps only. Carrying payloads through a sort
             # can materialize the entire export in SQLite's temporary storage.
             ids = reader.execute(f"SELECT rowid FROM vsa_items WHERE {_VALID_VECTOR}" + condition
-                                 + " ORDER BY updated_at DESC, rowid LIMIT ?", args)
+                                 + " ORDER BY updated_at DESC, rowid LIMIT ?", tuple(args_list))
             for (rowid,) in ids:
                 row = reader.execute(f"SELECT {_COLUMNS} FROM vsa_items WHERE rowid=?", (rowid,)).fetchone()
                 yield export_row(self._record(row))
 
-    def export_items(self, *, domain: str | None = None, limit: int = 500) -> list[dict[str, Any]]:
-        return list(self.iter_export(domain=domain, limit=limit))
+    def export_items(self, *, domain: str | None = None, limit: int = 500, since: str | None = None) -> list[dict[str, Any]]:
+        return list(self.iter_export(domain=domain, limit=limit, since=since))
 
-    def sync_peer(self, base, *, domain, limit, bidirectional, authorize):
+    def sync_peer(self, base, *, domain, limit, bidirectional, authorize, since: str | None = None):
         """Validate a complete export before applying it, and bound both directions to small batches."""
         limit = max(1, min(2000, int(limit or 500)))
-        params = urllib.parse.urlencode({"domain": domain or "", "limit": limit})
+        q: dict[str, Any] = {"domain": domain or "", "limit": limit}
+        if since:
+            q["since"] = str(since).strip()
+        params = urllib.parse.urlencode(q)
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         req = urllib.request.Request(f"{base}/api/vsa/export?{params}",
                                      headers={"Accept": "application/x-ndjson"})
@@ -436,7 +501,7 @@ class SharedVsaMemoryService:
             while batch := list(islice(items, 24)):
                 pulled += self.store_batch(batch, skip_unchanged=True)["stored_count"]
         if bidirectional:
-            items = self.iter_export(domain=domain, limit=limit)
+            items = self.iter_export(domain=domain, limit=limit, since=since)
             while batch := list(islice(items, 24)):
                 body = json.dumps({"items": batch, "skip_unchanged": True}, ensure_ascii=False).encode("utf-8")
                 req = urllib.request.Request(base + "/api/vsa/store", data=body,
@@ -456,6 +521,7 @@ class SharedVsaMemoryService:
         caps = v12_native_caps()
         with self._lock:
             cnt = self._count()
+            latest = self._latest_updated_at()
             q_cnt = self._queries_served
             tot_ms = self._total_recall_ms
         return {
@@ -464,6 +530,7 @@ class SharedVsaMemoryService:
             "native_v12": caps,
             "vsa_bits": VSA_BITS,
             "item_count": cnt,
+            "latest_updated_at": latest,
             "queries_served": q_cnt,
             "avg_recall_ms": round(tot_ms / q_cnt, 3) if q_cnt else 0.0,
         }

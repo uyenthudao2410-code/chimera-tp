@@ -2,6 +2,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.pytest_zygote_cache/
+chimera_tp/_bin/
 *.egg-info/
 dist/
 build/

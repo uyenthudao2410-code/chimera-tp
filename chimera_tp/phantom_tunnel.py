@@ -668,17 +668,22 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
             self._threads.append(t_rev)
         return self
 
+    _REVERSE_PEER_STALE_S: float = 60.0
+
     def _active_reverse_transport(
         self,
     ) -> tuple[socket.socket | None, tuple[str, int] | None, bytes, int, _ServerSession | None]:
+        now_m = time.monotonic()
         with self._sess_lock:
             cands = list(reversed(self._sessions.values()))
             for s in cands:
-                if s.sock is not None and s.peer_udp is not None and s.punched:
+                if (s.sock is not None and s.peer_udp is not None and s.punched
+                        and (now_m - s.last_rx) <= self._REVERSE_PEER_STALE_S):
                     return s.sock, s.peer_udp, s.key, s.session_id, s
             for s in cands:
                 sock = s.sock or self._fallback_sock
-                if sock is not None and s.peer_udp is not None:
+                if (sock is not None and s.peer_udp is not None
+                        and (now_m - s.last_rx) <= self._REVERSE_PEER_STALE_S):
                     return sock, s.peer_udp, s.key, s.session_id, s
         return None, None, b"", 0, None
 
@@ -692,8 +697,13 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
             sess.peer_udp = address
 
     def _has_reverse_peer_locked(self) -> bool:
-        return any(s.peer_udp is not None and (s.sock is not None or self._fallback_sock is not None)
-                   for s in self._sessions.values())
+        now_m = time.monotonic()
+        return any(
+            s.peer_udp is not None
+            and (s.sock is not None or self._fallback_sock is not None)
+            and (now_m - s.last_rx) <= self._REVERSE_PEER_STALE_S
+            for s in self._sessions.values()
+        )
 
     def _reverse_accept_loop(self, srv: socket.socket, remote_port: int) -> None:
         while not self._reader_done(self._stop):
@@ -967,7 +977,8 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
 
             # Phase 2: Persistent keepalive & encrypted multiplexing loop on punched socket
             while not self._reader_done(self._stop) and sess.sock is sock:
-                if (time.monotonic() - sess.last_rx) > 120.0 and not sess.conns:
+                idle_s = time.monotonic() - sess.last_rx
+                if idle_s > 180.0 or (idle_s > 120.0 and not any(c.open_acked for c in sess.conns.values())):
                     break
                 has_conns = bool(sess.conns)
                 r, _, _ = select.select([sock], [], [], 0.008 if has_conns else 0.25)
@@ -1034,7 +1045,10 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                 stale_sids = [
                     sid
                     for sid, s in self._sessions.items()
-                    if s.sock is None and not s.conns and (now_m - s.last_rx) > 120.0
+                    if s.sock is None and (
+                        (now_m - s.last_rx) > 180.0
+                        or ((now_m - s.last_rx) > 120.0 and not any(c.open_acked for c in s.conns.values()))
+                    )
                 ]
                 for sid in stale_sids:
                     stale_s = self._sessions.pop(sid, None)

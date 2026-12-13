@@ -1,0 +1,6 @@
+{
+  "ts": "2026-12-13T22:36:09+0700",
+  "before_cold_ps_pytest_1test_ms": 1418.38,
+  "before_cold_pytest_rc": 0,
+  "before_http_loopback_avg_ms": 7.139
+}

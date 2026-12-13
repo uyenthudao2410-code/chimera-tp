@@ -1,0 +1,155 @@
+{
+  "epoch": "infra_autopoiesis_tquota_outer_20261213_v37",
+  "stage_daochienthang": {
+    "ok": true,
+    "tree_sha256": "984c783e81b6d70c76deaaa3e0c84ea886fe04eb44db632342a01ae574f09bc6",
+    "py_files": 316,
+    "verify_ok": true
+  },
+  "replicate_svhome": {
+    "ok": true,
+    "ms": 7892.94,
+    "tree_sha256": "984c783e81b6d70c76deaaa3e0c84ea886fe04eb44db632342a01ae574f09bc6",
+    "py_files": 316,
+    "preserved_binaries": [
+      "chimera_tp/_chimera_core.so",
+      "chimera_tp/platform/frontier/_axiom_numeric.so",
+      "chimera_tp/platform/_silicon_stream.so",
+      "bin/chimera-hook"
+    ]
+  },
+  "replicate_win_desktop": {
+    "ok": true,
+    "tree_sha256": "984c783e81b6d70c76deaaa3e0c84ea886fe04eb44db632342a01ae574f09bc6",
+    "py_files": 316,
+    "preserved_binaries": [
+      "chimera_tp/_chimera_core.dll"
+    ]
+  },
+  "converge": {
+    "DaoChienThang": {
+      "ok": true,
+      "epoch": "infra_autopoiesis_tquota_outer_20261213_v37",
+      "rollback_epoch": "",
+      "rolled_back": false,
+      "converged_at": 1797171435.413,
+      "apply": {
+        "ok": true,
+        "platform": "windows_schtask",
+        "rel_dir": "C:\\Users\\daoth\\AppData\\Local\\chimera\\releases\\infra_autopoiesis_tquota_outer_20261213_v37",
+        "task_name": "ChimeraTP-Daemon",
+        "port": 9780,
+        "execution_time_limit": "PT0S",
+        "preserves_interactive_principal": true,
+        "precompiled": true,
+        "superseded_dropins": []
+      },
+      "superseded_dropins": [],
+      "rollback_apply": null,
+      "live": {
+        "pid": 20696,
+        "runtime_source_dir": "C:/Users/daoth/AppData/Local/chimera/releases/infra_autopoiesis_tquota_outer_20261213_v37",
+        "mcp_tools": 6,
+        "mcp_tools_ok": true,
+        "rss_mib": 45.14,
+        "rss_ok": true,
+        "epoch_ok": true,
+        "session_id": 1,
+        "caller_session_id": 1,
+        "daemon_session_id": 1,
+        "same_session": true,
+        "gpu_reservation": {
+          "supported": true,
+          "reserved": false,
+          "local_reserved": false,
+          "global_reserved": false,
+          "session_id": 1
+        }
+      }
+    },
+    "svhome": {
+      "ok": true,
+      "action": "already_converged",
+      "epoch": "infra_autopoiesis_tquota_outer_20261213_v37",
+      "live": {
+        "pid": 1849511,
+        "runtime_source_dir": "/home/svhome/.local/share/chimera/releases/infra_autopoiesis_tquota_outer_20261213_v37",
+        "mcp_tools": 6,
+        "mcp_tools_ok": true,
+        "rss_mib": 53.29,
+        "rss_ok": true,
+        "epoch_ok": true
+      }
+    },
+    "win_desktop": {
+      "ok": true,
+      "epoch": "infra_autopoiesis_tquota_outer_20261213_v37",
+      "rollback_epoch": "infra_apex_webrtc_p2p_crystal_20261213_v36b",
+      "rolled_back": false,
+      "converged_at": 1797171426.795,
+      "apply": {
+        "ok": true,
+        "platform": "windows_schtask",
+        "rel_dir": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\infra_autopoiesis_tquota_outer_20261213_v37",
+        "task_name": "ChimeraHyperDashboard",
+        "port": 9780,
+        "execution_time_limit": "PT0S",
+        "preserves_interactive_principal": true,
+        "precompiled": true,
+        "superseded_dropins": []
+      },
+      "superseded_dropins": [],
+      "rollback_apply": null,
+      "live": {
+        "pid": 41136,
+        "runtime_source_dir": "C:/Users/Admin/AppData/Local/chimera/releases/infra_autopoiesis_tquota_outer_20261213_v37",
+        "mcp_tools": 6,
+        "mcp_tools_ok": true,
+        "rss_mib": 44.43,
+        "rss_ok": true,
+        "epoch_ok": true,
+        "session_id": 1,
+        "caller_session_id": 0,
+        "daemon_session_id": 1,
+        "same_session": false,
+        "gpu_reservation": {
+          "supported": true,
+          "reserved": false,
+          "local_reserved": false,
+          "global_reserved": false,
+          "session_id": 0
+        }
+      }
+    }
+  },
+  "live_s6_verify": {
+    "DaoChienThang": {
+      "deck_ok": true,
+      "tquota_ok": true,
+      "morph": "IDLE_HARVEST",
+      "proposals": 1
+    },
+    "svhome": {
+      "sync": {
+        "ok": true,
+        "added": 2,
+        "total_findings": 2,
+        "bytes": 1343
+      },
+      "deck_ok": true,
+      "tquota_ok": true,
+      "morph": "IDLE_HARVEST"
+    },
+    "win_desktop": {
+      "sync": {
+        "ok": true,
+        "added": 2,
+        "total_findings": 2,
+        "bytes": 1343
+      },
+      "deck_ok": true,
+      "tquota_ok": true,
+      "morph": "CODE_SWARM"
+    }
+  }
+}

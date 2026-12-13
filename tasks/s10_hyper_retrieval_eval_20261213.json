@@ -1,0 +1,92 @@
+{
+  "ts": "2026-12-13T22:11:26+0700",
+  "diff_delta_read_400L": {
+    "before_bytes": 23382,
+    "after_bytes": 657,
+    "saved_pct": 97.19,
+    "hunks": 1,
+    "elapsed_ms": 0.656
+  },
+  "sigil_wire_vs_json": {
+    "json_bytes": 4458,
+    "sigil_bytes": 2185,
+    "saved_pct": 50.99
+  },
+  "ast_skeleton_substrate_py": {
+    "full_file_bytes": 354339,
+    "skeleton_focus_bytes": 4677,
+    "reduction_pct": 98.68,
+    "elapsed_ms": 103.4
+  },
+  "json_query_parity": {
+    "raw_bytes": 2148,
+    "result_bytes": 58,
+    "reduction_pct": 97.3,
+    "value": {
+      "DaoChienThang": 58.86,
+      "win_desktop": 37.96,
+      "svhome": 63.67
+    },
+    "elapsed_ms": 10.22
+  },
+  "l0_vram_live_twin": {
+    "backend": "vram_cuda",
+    "watcher_active": true,
+    "mount_ms": 7745.86,
+    "index": {
+      "ok": true,
+      "device": "Quadro K4000",
+      "repo": "E:\\Github\\chimera-tp",
+      "files_indexed": 985,
+      "raw_mb": 19.39,
+      "vram_mb": 8.13,
+      "compression_ratio": 2.38,
+      "codec": "lz4",
+      "trigrams_unique": 66795,
+      "htod_gbps": 2.19,
+      "host_ram_file_blobs_bytes": 0,
+      "elapsed_ms": 7732.98
+    },
+    "search_ms": 4.316,
+    "search_hits": 10,
+    "dtoh_bytes": 128396,
+    "read_ssd_immortality_ms": 0.16,
+    "read_bytes": 35628,
+    "list_py_files_count": 603,
+    "list_py_files_ms": 3.722,
+    "ssd_reads_during_queries": 0
+  },
+  "l1_semantic_oracle": {
+    "files_indexed": 231,
+    "chunks_indexed": 6000,
+    "symbols_in_callgraph": 4667,
+    "index_ms": 6179.13,
+    "query_backend": "numpy_avx_dense_hybrid",
+    "query_ms": 1.68,
+    "top_hit": {
+      "score": 15.107,
+      "file": "chimera_tp/platform/ssd_immortality.py",
+      "symbol": "__init__",
+      "kind": "func",
+      "line": 817,
+      "end_line": 820,
+      "snippet": "def __init__(self) -> None:",
+      "callers_1hop": [],
+      "callees_1hop": [
+        "ActivePipeEngine",
+        "AgentExileEngine",
+        "AkashicRawStore",
+        "AppRegistry",
+        "AtomicCommitVerifyEngine"
+      ]
+    }
+  },
+  "l2_immortal_bus_local": {
+    "episodic_ingested": 80,
+    "stubs_indexed": 187,
+    "episodic_query_ms": 0.39,
+    "episodic_hits": 3,
+    "stub_query_ms": 0.4,
+    "stub_hits": 2
+  }
+}

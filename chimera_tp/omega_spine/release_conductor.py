@@ -68,10 +68,12 @@ def _host_native_relpaths() -> tuple[str, ...]:
             "chimera_tp/_chimera_core.dll",
             "chimera_tp/_chimera_core.pyd",
             "chimera_tp/platform/frontier/_axiom_numeric.dll",
+            "chimera_tp/platform/_silicon_stream.dll",
         )
     return (
         "chimera_tp/_chimera_core.so",
         "chimera_tp/platform/frontier/_axiom_numeric.so",
+        "chimera_tp/platform/_silicon_stream.so",
     )
 
 
@@ -90,6 +92,34 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: fh.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def _cas_hardlink_copy(src: str | Path, dst: str | Path, cas_root: Path) -> str:
+    """Copy a file via content-addressed hardlink store (`releases/.cas/<h[:2]>/<h>`).
+
+    Deduplicates identical files across release epochs at 0 extra disk blocks while preserving
+    normal permissions for safe cross-platform cleanup (`shutil.rmtree`). Falls back cleanly to
+    `shutil.copy2` if hardlinking is unsupported on the target filesystem.
+    """
+    src_p = Path(src)
+    dst_p = Path(dst)
+    try:
+        digest = _sha256_file(src_p)
+        blob = cas_root / digest[:2] / digest
+        if not blob.is_file():
+            blob.parent.mkdir(parents=True, exist_ok=True)
+            tmp = blob.with_name(f".{digest}.{os.getpid()}.{time.time_ns()}.tmp")
+            shutil.copy2(src_p, tmp)
+            try:
+                os.replace(tmp, blob)
+            except OSError:
+                tmp.unlink(missing_ok=True)
+        if dst_p.exists() or dst_p.is_symlink():
+            dst_p.unlink(missing_ok=True)
+        os.link(blob, dst_p)
+        return str(dst_p)
+    except OSError:
+        return str(shutil.copy2(src_p, dst_p))
 
 
 def _collect_binary_receipts(release_dir: Path) -> dict[str, str]:
@@ -489,11 +519,13 @@ class ReleaseConductor:
                         skip.add(n)
                 return skip
 
-            shutil.copytree(src_pkg, tmp_dir / "chimera_tp", ignore=_ignore)
+            cas_root = self.releases_root / ".cas"
+            copy_fn = lambda s, d: _cas_hardlink_copy(s, d, cas_root)
+            shutil.copytree(src_pkg, tmp_dir / "chimera_tp", ignore=_ignore, copy_function=copy_fn)
             for root_ep in _ROOT_ENTRYPOINTS:
                 src_ep = src / root_ep
                 if src_ep.is_file():
-                    shutil.copy2(src_ep, tmp_dir / root_ep)
+                    _cas_hardlink_copy(src_ep, tmp_dir / root_ep, cas_root)
             src_bin = src / "bin"
             if src_bin.is_dir():
                 def _ignore_bin(_d: str, names: list[str]) -> set[str]:
@@ -567,8 +599,70 @@ class ReleaseConductor:
             "preserved_binaries": preserved,
             "preserved_binary_sha256": preserved_sha256,
             "binary_sha256": binary_sha256,
+            "cas_hardlinked": True,
             "verify": ver_res,
             "desired": desired_res,
+        }
+
+    def deduplicate_releases(self) -> dict[str, Any]:
+        """Retroactively hardlink-deduplicate identical files across all stored release epochs."""
+        cas_root = self.releases_root / ".cas"
+        cas_root.mkdir(parents=True, exist_ok=True)
+        files_scanned = 0
+        hardlinked = 0
+        bytes_reclaimed = 0
+        epochs_scanned: list[str] = []
+        if not self.releases_root.is_dir():
+            return {"ok": True, "epochs": [], "files_scanned": 0, "hardlinked": 0, "bytes_reclaimed": 0}
+        for entry in sorted(self.releases_root.iterdir(), key=lambda p: p.name):
+            if entry.is_symlink() or not entry.is_dir() or entry.name.startswith("."):
+                continue
+            epochs_scanned.append(entry.name)
+            for fp in entry.rglob("*"):
+                if fp.is_symlink() or not fp.is_file():
+                    continue
+                if fp.name in ("RELEASE_MANIFEST.json",):
+                    continue
+                files_scanned += 1
+                try:
+                    st = fp.stat()
+                    if st.st_size == 0:
+                        continue
+                    digest = _sha256_file(fp)
+                    blob = cas_root / digest[:2] / digest
+                    if not blob.is_file():
+                        blob.parent.mkdir(parents=True, exist_ok=True)
+                        tmp = blob.with_name(f".{digest}.{os.getpid()}.{time.time_ns()}.tmp")
+                        try:
+                            os.link(fp, tmp)
+                        except OSError:
+                            shutil.copy2(fp, tmp)
+                        try:
+                            os.replace(tmp, blob)
+                        except OSError:
+                            tmp.unlink(missing_ok=True)
+                        continue
+                    bst = blob.stat()
+                    if st.st_ino == bst.st_ino and st.st_dev == bst.st_dev:
+                        continue
+                    # Atomic same-dir link + replace so live readers never see missing file
+                    tmp_dst = fp.with_name(f".dedup.{fp.name}.{os.getpid()}.tmp")
+                    try:
+                        os.link(blob, tmp_dst)
+                        os.replace(tmp_dst, fp)
+                        hardlinked += 1
+                        bytes_reclaimed += int(st.st_size)
+                    except OSError:
+                        tmp_dst.unlink(missing_ok=True)
+                except OSError:
+                    continue
+        return {
+            "ok": True,
+            "epochs": epochs_scanned,
+            "files_scanned": files_scanned,
+            "hardlinked": hardlinked,
+            "bytes_reclaimed": bytes_reclaimed,
+            "mb_reclaimed": round(bytes_reclaimed / (1024.0 * 1024.0), 2),
         }
 
     def stage_from_wheel(
@@ -827,6 +921,18 @@ class ReleaseConductor:
         tree_sha, py_count, _ = _compute_tree_manifest(pkg_dir)
         buf = io.BytesIO()
         packed_artifacts: dict[str, str] = {}
+        def _add_regular_file(tf_obj: tarfile.TarFile, fp: Path, arcname: str) -> None:
+            # Always emit REGTYPE (never LNKTYPE) even when `.cas` hardlinks share an inode.
+            data = fp.read_bytes()
+            ti = tarfile.TarInfo(name=arcname)
+            ti.size = len(data)
+            ti.mode = 0o644
+            try:
+                ti.mtime = int(fp.stat().st_mtime)
+            except OSError:
+                ti.mtime = 0
+            tf_obj.addfile(ti, io.BytesIO(data))
+
         with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=6) as tf:
             for dirpath, dirnames, filenames in os.walk(pkg_dir):
                 dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIR_NAMES)
@@ -836,13 +942,13 @@ class ReleaseConductor:
                         continue
                     fp = Path(dirpath) / fn
                     arcname = fp.relative_to(rel_dir).as_posix()
-                    tf.add(fp, arcname=arcname, recursive=False)
+                    _add_regular_file(tf, fp, arcname)
                     if arcname in _NEUTRAL_SIDECAR_RELPATHS:
                         packed_artifacts[arcname] = _sha256_file(fp)
             for root_ep in _ROOT_ENTRYPOINTS:
                 ep_fp = rel_dir / root_ep
                 if ep_fp.is_file():
-                    tf.add(ep_fp, arcname=root_ep, recursive=False)
+                    _add_regular_file(tf, ep_fp, root_ep)
                     packed_artifacts[root_ep] = _sha256_file(ep_fp)
         archive_bytes = buf.getvalue()
         if len(archive_bytes) > _MAX_ARCHIVE_BYTES:
@@ -979,6 +1085,13 @@ class ReleaseConductor:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        if not _is_loopback_url(url):
+            try:
+                from ..platform.peer_guard import authenticate_peer_request
+
+                authenticate_peer_request(req, peer_url.rstrip("/"))
+            except Exception:
+                pass
         t0 = time.perf_counter()
         opener = (
             urllib.request.build_opener(urllib.request.ProxyHandler({}))

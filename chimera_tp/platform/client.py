@@ -1089,6 +1089,10 @@ class ChimeraClient:
         env_overrides: dict[str, str] | None = None,
         timeout_s: float = 60.0,
         max_preview_chars: int = 2400,
+        pipe_detach_ms: int = 150,
+        query: str | None = None,
+        find: str | None = None,
+        hint_kind: str | None = None,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "argv": list(argv),
@@ -1098,6 +1102,10 @@ class ChimeraClient:
             "env_overrides": env_overrides,
             "timeout_s": timeout_s,
             "max_preview_chars": max_preview_chars,
+            "pipe_detach_ms": pipe_detach_ms,
+            "query": query,
+            "find": find,
+            "hint_kind": hint_kind,
         }
         if self.available:
             try:
@@ -1114,6 +1122,43 @@ class ChimeraClient:
             env_overrides=env_overrides,
             timeout_s=timeout_s,
             max_preview_chars=max_preview_chars,
+            pipe_detach_ms=pipe_detach_ms,
+            query=query,
+            find=find,
+            hint_kind=hint_kind,
+        )
+        res["via"] = "in_process_fallback"
+        return res
+
+    def agent_exec_batch(
+        self,
+        jobs: list[dict[str, Any]],
+        *,
+        cwd: str = ".",
+        fail_fast: bool = False,
+        max_concurrency: int = 4,
+        digest_budget: int = 8800,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "jobs": list(jobs),
+            "cwd": cwd,
+            "fail_fast": fail_fast,
+            "max_concurrency": max_concurrency,
+            "digest_budget": digest_budget,
+        }
+        if self.available:
+            try:
+                return self._post_json("/v1/agent/exec-batch", payload, timeout=90.0)
+            except Exception:
+                pass
+        from .agent_probe import get_default_agent_bus
+
+        res = get_default_agent_bus().symbiont.exec_batch.run_batch(
+            jobs,
+            cwd=cwd,
+            fail_fast=fail_fast,
+            max_concurrency=max_concurrency,
+            combined_budget_bytes=digest_budget,
         )
         res["via"] = "in_process_fallback"
         return res

@@ -72,6 +72,154 @@ def build_wol_magic_packet(mac: str) -> bytes:
     return (b"\xff" * 6) + (mac_bytes * 16)
 
 
+def build_wol_l2_frame(mac: str, src_mac: str = "02:43:48:49:4d:01") -> bytes:
+    """Construct 116-byte raw Layer-2 Ethernet WOL frame (`Dst=FF..FF + Src + 0x0842 + MagicPacket`)."""
+    pkt = build_wol_magic_packet(mac)
+    src_norm = normalize_mac_address(src_mac) or "02:43:48:49:4d:01"
+    return (b"\xff" * 6) + bytes.fromhex(src_norm.replace(":", "")) + b"\x08\x42" + pkt
+
+
+def _is_private_lan_url(url: str) -> bool:
+    """Strict anti-SSRF guard: allow only http:// RFC1918 private LAN or loopback endpoints."""
+    import ipaddress
+    from urllib.parse import urlsplit
+
+    raw = str(url or "").strip()
+    if not raw:
+        return False
+    parts = urlsplit(raw)
+    if parts.scheme != "http" or not parts.hostname or parts.username is not None or parts.password is not None or parts.fragment:
+        return False
+    try:
+        ip = ipaddress.ip_address(parts.hostname)
+    except ValueError:
+        return False
+    return bool(ip.is_private or ip.is_loopback) and not bool(ip.is_multicast or ip.is_unspecified)
+
+
+def _resolve_lan_source_ip(target_ip: str, configured_lan_ip: str = "") -> str:
+    """Pick the local RFC1918 LAN IPv4 matching `target_ip` so WOL never leaks onto Tailscale."""
+    import ipaddress
+
+    t_raw = str(target_ip or "").strip()
+    if not t_raw:
+        return str(configured_lan_ip or "").strip()
+    try:
+        tip = ipaddress.ip_address(t_raw)
+    except ValueError:
+        return ""
+    if tip.is_loopback or not tip.is_private:
+        return ""
+    # Prefer explicitly configured LAN IP if same /24 subnet
+    cfg_raw = str(configured_lan_ip or "").strip()
+    if cfg_raw and cfg_raw.split(".")[:3] == t_raw.split(".")[:3]:
+        return cfg_raw
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect((t_raw, 9))
+            local_ip = str(probe.getsockname()[0])
+        lip = ipaddress.ip_address(local_ip)
+        if lip.is_private and not lip.is_loopback and local_ip.split(".")[:3] == t_raw.split(".")[:3]:
+            return local_ip
+    except OSError as exc:
+        _ = exc
+    return ""
+
+
+_SERIAL_DEV_RE = re.compile(r"^(?:/dev/tty(?:USB|ACM|S)\d+|COM\d{1,3})$", re.IGNORECASE)
+
+
+def _trigger_hardware_necromancer(
+    cfg: dict[str, Any],
+    *,
+    hard_reset: bool = False,
+    dry_run: bool = False,
+    http_fn: Any = None,
+    serial_fn: Any = None,
+) -> dict[str, Any]:
+    """Tier-2 (Local LAN Smart Plug AC-Cycle) or Tier-3 (USB Serial ESP32 PWR_SW Pin) escalation."""
+    if not isinstance(cfg, dict) or not cfg.get("kind"):
+        return {"ok": False, "error": "necromancer_not_configured"}
+    kind = str(cfg.get("kind") or "").strip().lower()
+
+    if kind == "smart_plug_lan":
+        base = str(cfg.get("base_url") or "").strip().rstrip("/")
+        if not _is_private_lan_url(base):
+            return {"ok": False, "kind": kind, "error": "smart_plug_requires_private_lan_http_url"}
+        driver = str(cfg.get("driver") or "tasmota").strip().lower()
+        cycle_off_s = max(0.0, min(15.0, float(cfg.get("cycle_off_s", 5.0))))
+        if driver == "shelly":
+            off_url = f"{base}/relay/0?turn=off"
+            on_url = f"{base}/relay/0?turn=on"
+        elif driver == "generic":
+            off_url = f"{base}{cfg.get('off_path') or '/power/off'}"
+            on_url = f"{base}{cfg.get('on_path') or '/power/on'}"
+        else:
+            off_url = f"{base}/cm?cmnd=Power%20Off"
+            on_url = f"{base}/cm?cmnd=Power%20On"
+        if dry_run:
+            return {
+                "ok": True,
+                "kind": kind,
+                "driver": driver,
+                "dry_run": True,
+                "planned_sequence": [off_url, f"sleep:{cycle_off_s}s", on_url],
+            }
+        caller = http_fn or _http_json
+        c1, r1, _ = caller(off_url, method="GET", timeout_s=3.0)
+        if cycle_off_s > 0.0:
+            time.sleep(cycle_off_s)
+        c2, r2, _ = caller(on_url, method="GET", timeout_s=3.0)
+        ok_cycle = (200 <= int(c1) < 300) and (200 <= int(c2) < 300)
+        return {
+            "ok": ok_cycle,
+            "kind": kind,
+            "driver": driver,
+            "dry_run": False,
+            "off_status": int(c1),
+            "on_status": int(c2),
+            "cycle_off_s": cycle_off_s,
+            "off_resp": r1,
+            "on_resp": r2,
+        }
+
+    if kind == "serial_pin":
+        port_dev = str(cfg.get("port") or "").strip()
+        if not _SERIAL_DEV_RE.match(port_dev):
+            return {"ok": False, "kind": kind, "error": f"invalid_serial_port:{port_dev!r}"}
+        pulse_ms = int(cfg.get("hard_reset_ms", 5000)) if hard_reset else int(cfg.get("pulse_ms", 300))
+        pulse_ms = max(100, min(8000, pulse_ms))
+        cmd = f"HARD_RESET {pulse_ms}\n" if hard_reset else f"PULSE_PWR {pulse_ms}\n"
+        if dry_run:
+            return {
+                "ok": True,
+                "kind": kind,
+                "port": port_dev,
+                "dry_run": True,
+                "command": cmd.strip(),
+                "pulse_ms": pulse_ms,
+                "hard_reset": bool(hard_reset),
+            }
+        if serial_fn is not None:
+            reply = str(serial_fn(port_dev, cmd))
+            return {
+                "ok": True,
+                "kind": kind,
+                "port": port_dev,
+                "command": cmd.strip(),
+                "pulse_ms": pulse_ms,
+                "reply": reply[:120],
+            }
+        try:
+            with open(port_dev, "wb", buffering=0) as ser:
+                ser.write(cmd.encode("ascii"))
+            return {"ok": True, "kind": kind, "port": port_dev, "command": cmd.strip(), "pulse_ms": pulse_ms}
+        except OSError as exc:
+            return {"ok": False, "kind": kind, "port": port_dev, "error": f"{type(exc).__name__}:{exc}"}
+
+    return {"ok": False, "error": f"unsupported_necromancer_kind:{kind}"}
+
+
 def get_local_user_idle_seconds() -> float | None:
     """Zero-spawn human input idle duration via Win32 `GetLastInputInfo` (< 0.02 ms)."""
     if os.name != "nt":
@@ -334,6 +482,8 @@ class MyceliumMeshEngine:
         self._default_node = str(node_name or socket.gethostname() or "chimera-node").strip()
         self._cfg: dict[str, Any] = self._load_config()
         self._last_probe: dict[str, Any] = {}
+        self._wake_inflight: dict[str, threading.Event] = {}
+        self._wake_inflight_results: dict[str, dict[str, Any]] = {}
         self._stats: dict[str, int] = {
             "mode_switches": 0,
             "probes_run": 0,
@@ -345,7 +495,43 @@ class MyceliumMeshEngine:
             "spore_pulls": 0,
             "cold_snapshots": 0,
             "auth_rejects": 0,
+            "wakes_sent": 0,
+            "wakes_coalesced": 0,
+            "necromancer_escalations": 0,
         }
+        self._auto_sleep_thread: threading.Thread | None = None
+        if os.name == "nt" and bool(self._cfg.get("elastic_auto_sleep", False)):
+            self._ensure_auto_sleep_watchdog()
+
+    def _ensure_auto_sleep_watchdog(self, *, poll_s: float = 60.0) -> None:
+        if os.name != "nt":
+            return
+        with self._lock:
+            if self._auto_sleep_thread is not None and self._auto_sleep_thread.is_alive():
+                return
+
+            def _loop() -> None:
+                while True:
+                    time.sleep(max(5.0, float(poll_s)))
+                    with self._lock:
+                        enabled = bool(self._cfg.get("elastic_auto_sleep", False))
+                        thresh = float(self._cfg.get("elastic_idle_threshold_s", 900.0))
+                    if not enabled:
+                        return
+                    try:
+                        sess = self._count_active_remote_tcp_sessions()
+                        active_cnt = int(sess.get("22", 0)) + int(sess.get("3389", 0))
+                        self.evaluate_idle_sleep_guard(
+                            idle_threshold_s=thresh,
+                            active_jobs=active_cnt,
+                            execute_sleep=True,
+                        )
+                    except Exception:
+                        pass
+
+            th = threading.Thread(target=_loop, name="chimera-auto-s3-watchdog", daemon=True)
+            self._auto_sleep_thread = th
+            th.start()
 
     # --- Configuration & Sovereignty Mode ---
 
@@ -525,6 +711,8 @@ class MyceliumMeshEngine:
             "capabilities": list(capabilities or []),
             "updated_at": round(time.time(), 3),
         }
+        if isinstance(prev.get("necromancer"), dict):
+            entry["necromancer"] = dict(prev["necromancer"])
         with self._lock:
             self._cfg.setdefault("peers", {})[clean_name] = entry
             self._save_config_locked()
@@ -692,6 +880,119 @@ class MyceliumMeshEngine:
                     self._save_config_locked()
         return {"ok": True, "arp_entries": len(arp), "updated_peers": updated}
 
+    def configure_necromancer(
+        self,
+        name: str,
+        *,
+        kind: str,
+        base_url: str = "",
+        driver: str = "tasmota",
+        cycle_off_s: float = 5.0,
+        port: str = "",
+        pulse_ms: int = 300,
+        hard_reset_ms: int = 5000,
+        auto_escalate: bool = False,
+    ) -> dict[str, Any]:
+        """Attach validated Tier-2 (Local LAN Smart Plug) or Tier-3 (USB Serial Pin) config to a peer."""
+        target = str(name or "").strip()
+        k = str(kind or "").strip().lower()
+        if not target:
+            return {"ok": False, "error": "peer_name_required"}
+        if k == "smart_plug_lan":
+            if not _is_private_lan_url(base_url):
+                return {"ok": False, "error": "smart_plug_requires_private_lan_http_url"}
+            ncfg: dict[str, Any] = {
+                "kind": k,
+                "base_url": str(base_url).strip().rstrip("/"),
+                "driver": str(driver or "tasmota").strip().lower(),
+                "cycle_off_s": max(0.0, min(15.0, float(cycle_off_s))),
+                "auto_escalate": bool(auto_escalate),
+            }
+        elif k == "serial_pin":
+            pdev = str(port or "").strip()
+            if not _SERIAL_DEV_RE.match(pdev):
+                return {"ok": False, "error": f"invalid_serial_port:{pdev!r}"}
+            ncfg = {
+                "kind": k,
+                "port": pdev,
+                "pulse_ms": max(100, min(3000, int(pulse_ms))),
+                "hard_reset_ms": max(3000, min(8000, int(hard_reset_ms))),
+                "auto_escalate": bool(auto_escalate),
+            }
+        else:
+            return {"ok": False, "error": f"unsupported_necromancer_kind:{k}"}
+
+        with self._lock:
+            peers = self._cfg.setdefault("peers", {})
+            resolved = target
+            if resolved not in peers:
+                for pk in peers:
+                    if pk.lower() == target.lower():
+                        resolved = pk
+                        break
+            if resolved not in peers:
+                return {"ok": False, "error": f"peer_not_found:{target}"}
+            peers[resolved]["necromancer"] = ncfg
+            peers[resolved]["updated_at"] = round(time.time(), 3)
+            self._save_config_locked()
+        return {"ok": True, "name": resolved, "necromancer": ncfg}
+
+    def _probe_peer_alive_once(self, peer_cfg: dict[str, Any], *, timeout_s: float = 2.0) -> tuple[bool, str]:
+        candidates: list[str] = []
+        for ep in peer_cfg.get("endpoints") or []:
+            u = str(ep).strip().rstrip("/")
+            if u and u not in candidates:
+                candidates.append(u)
+        lip = str(peer_cfg.get("lan_ip") or "").strip()
+        tip = str(peer_cfg.get("tailscale_ip") or "").strip()
+        for ip in (lip, tip):
+            if ip:
+                u = f"http://{ip}:9780"
+                if u not in candidates:
+                    candidates.append(u)
+        for base in candidates:
+            code, data, _ = _http_json(f"{base}/.well-known/chimera.json", timeout_s=timeout_s)
+            if code == 200 and isinstance(data, dict) and data.get("ok"):
+                return True, base
+        return False, ""
+
+    def _probe_peer_os_ports(
+        self,
+        peer_cfg: dict[str, Any],
+        *,
+        ports: tuple[int, ...] = (3389, 22),
+        timeout_s: float = 0.35,
+    ) -> dict[str, Any]:
+        """Probe SYSTEM TCP ports (RDP :3389 / SSH :22) to detect S5 cold-boot Lock Screen before user logon."""
+        hosts: list[str] = []
+        for k in ("lan_ip", "tailscale_ip"):
+            ip = str(peer_cfg.get(k) or "").strip()
+            if ip and ip not in hosts:
+                hosts.append(ip)
+        rdp_ready = False
+        ssh_ready = False
+        hit_host = ""
+        for h in hosts:
+            for p in ports:
+                try:
+                    with socket.create_connection((h, int(p)), timeout=float(timeout_s)):
+                        if p == 3389:
+                            rdp_ready = True
+                        elif p == 22:
+                            ssh_ready = True
+                        if not hit_host:
+                            hit_host = h
+                except OSError:
+                    pass
+            if rdp_ready or ssh_ready:
+                break
+        return {
+            "os_alive": bool(rdp_ready or ssh_ready),
+            "rdp_ready": rdp_ready,
+            "ssh_ready": ssh_ready,
+            "host": hit_host,
+        }
+
     def wake_peer(
         self,
         *,
@@ -701,8 +1002,23 @@ class MyceliumMeshEngine:
         broadcast_ip: str = "",
         port: int = 9,
         relay_via_hub: bool = True,
+        source_ip: str = "",
+        burst_count: int = 3,
+        burst_interval_s: float = 0.05,
+        extra_ports: tuple[int, ...] | list[int] | None = None,
+        send_l2_raw: bool = False,
+        l2_interface: str = "",
+        verify_alive: bool = False,
+        verify_timeout_s: float = 45.0,
+        verify_interval_s: float = 1.5,
+        escalate_hardware: bool = False,
+        hard_reset: bool = False,
+        dry_run: bool = False,
+        probe_fn: Any = None,
+        http_fn: Any = None,
+        serial_fn: Any = None,
     ) -> dict[str, Any]:
-        """Wake a sleeping LAN peer via IEEE 802.3 Magic Packet + optional svhome L2 Hub Relay."""
+        """Triple-Strike Wake-on-LAN (LAN-bound multi-burst UDP + optional L2 0x0842) + Hub Relay + Wake-and-Verify + Hardware Necromancer."""
         target_name = str(name or "").strip()
         peer_cfg: dict[str, Any] = {}
         if target_name:
@@ -731,8 +1047,10 @@ class MyceliumMeshEngine:
 
         hub_name = str(peer_cfg.get("relay_via") or "").strip()
         hub_result: dict[str, Any] | None = None
+        bursts = max(1, min(10, int(burst_count or 1)))
+        interval_s = max(0.0, min(1.0, float(burst_interval_s)))
 
-        if not resolved_mac and relay_via_hub and hub_name and mode_policy(self.mode)["allow_outbound_relay"]:
+        if not resolved_mac and not dry_run and relay_via_hub and hub_name and mode_policy(self.mode)["allow_outbound_relay"]:
             with self._lock:
                 hub = dict((self._cfg.get("peers") or {}).get(hub_name) or {})
             for hep in hub.get("endpoints") or []:
@@ -743,10 +1061,16 @@ class MyceliumMeshEngine:
                         "name": target_name,
                         "lan_ip": resolved_lan_ip,
                         "port": int(port or 9),
+                        "burst_count": bursts,
+                        "verify_alive": bool(verify_alive),
+                        "verify_timeout_s": float(verify_timeout_s),
+                        "escalate_hardware": bool(escalate_hardware),
+                        "hard_reset": bool(hard_reset),
+                        "dry_run": bool(dry_run),
                         "relay_via_hub": False,
                     },
                     headers=self._auth_headers(),
-                    timeout_s=3.5,
+                    timeout_s=max(3.5, float(verify_timeout_s) + 5.0) if verify_alive else 3.5,
                 )
                 if code == 200 and rdata.get("ok"):
                     learned = normalize_mac_address(rdata.get("mac"))
@@ -787,51 +1111,302 @@ class MyceliumMeshEngine:
                 bcast_targets.append("255.255.255.255")
 
         wol_port = int(port or 9)
+        ports_list: list[int] = [wol_port]
+        if extra_ports is not None:
+            for ep in extra_ports:
+                pi = int(ep)
+                if 1 <= pi <= 65535 and pi not in ports_list:
+                    ports_list.append(pi)
+        elif wol_port == 9 and not (broadcast_ip and str(broadcast_ip).strip() == "127.0.0.1"):
+            ports_list.append(7)
+
+        # Bind to RFC1918 LAN source IP when available so Linux multi-homed hosts (Tailscale + LAN) don't misroute WOL
+        bind_src = str(source_ip or "").strip()
+        if not bind_src and not (broadcast_ip and str(broadcast_ip).strip() == "127.0.0.1"):
+            bind_src = _resolve_lan_source_ip(resolved_lan_ip, str(self._cfg.get("lan_ip") or ""))
+
         local_sent: list[str] = []
         local_errors: list[str] = []
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-                s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-                for b_ip in bcast_targets:
-                    try:
-                        s.sendto(pkt, (b_ip, wol_port))
-                        local_sent.append(f"{b_ip}:{wol_port}")
-                    except OSError as exc:
-                        local_errors.append(f"{b_ip}:{exc}")
-        except OSError as exc:
-            local_errors.append(str(exc))
+        packets_transmitted = 0
+        if not dry_run:
+            try:
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                    if bind_src:
+                        try:
+                            s.bind((bind_src, 0))
+                        except OSError as bexc:
+                            local_errors.append(f"bind:{bind_src}:{bexc}")
+                            bind_src = ""
+                    for b_idx in range(bursts):
+                        for b_ip in bcast_targets:
+                            for p_num in ports_list:
+                                try:
+                                    s.sendto(pkt, (b_ip, p_num))
+                                    packets_transmitted += 1
+                                    lbl = f"{b_ip}:{p_num}"
+                                    if lbl not in local_sent:
+                                        local_sent.append(lbl)
+                                except OSError as exc:
+                                    local_errors.append(f"{b_ip}:{p_num}:{exc}")
+                        if b_idx + 1 < bursts and interval_s > 0.0:
+                            time.sleep(interval_s)
+            except OSError as exc:
+                local_errors.append(str(exc))
+
+        # Optional Raw Layer-2 EtherType 0x0842 frame (Linux AF_PACKET)
+        l2_status = "skipped"
+        if send_l2_raw:
+            l2_frame = build_wol_l2_frame(resolved_mac)
+            if dry_run:
+                l2_status = f"dry_run:{len(l2_frame)}B"
+            elif hasattr(socket, "AF_PACKET") and l2_interface:
+                try:
+                    with socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0842)) as lsock:
+                        lsock.bind((str(l2_interface), 0))
+                        lsock.send(l2_frame)
+                    l2_status = f"sent:{l2_interface}:{len(l2_frame)}B"
+                    packets_transmitted += 1
+                except OSError as exc:
+                    l2_status = f"unavailable:{type(exc).__name__}"
+            else:
+                l2_status = "unsupported_on_os_or_missing_interface"
 
         if relay_via_hub and hub_name and mode_policy(self.mode)["allow_outbound_relay"]:
-            with self._lock:
-                hub = dict((self._cfg.get("peers") or {}).get(hub_name) or {})
-            for hep in hub.get("endpoints") or []:
-                code, rdata, _ = _http_json(
-                    f"{hep}/v1/topology/wake",
-                    method="POST",
-                    payload={
-                        "name": target_name,
-                        "mac": resolved_mac,
-                        "lan_ip": resolved_lan_ip,
-                        "port": wol_port,
-                        "relay_via_hub": False,
-                    },
-                    headers=self._auth_headers(),
-                    timeout_s=3.5,
-                )
-                hub_result = rdata
-                if code == 200 and rdata.get("ok"):
-                    break
+            if dry_run:
+                hub_result = {"ok": True, "dry_run": True, "planned_hub": hub_name, "target": target_name}
+            else:
+                with self._lock:
+                    hub = dict((self._cfg.get("peers") or {}).get(hub_name) or {})
+                for hep in hub.get("endpoints") or []:
+                    code, rdata, _ = _http_json(
+                        f"{hep}/v1/topology/wake",
+                        method="POST",
+                        payload={
+                            "name": target_name,
+                            "mac": resolved_mac,
+                            "lan_ip": resolved_lan_ip,
+                            "port": wol_port,
+                            "burst_count": bursts,
+                            "verify_alive": bool(verify_alive),
+                            "verify_timeout_s": float(verify_timeout_s),
+                            "escalate_hardware": bool(escalate_hardware),
+                            "hard_reset": bool(hard_reset),
+                            "dry_run": False,
+                            "relay_via_hub": False,
+                        },
+                        headers=self._auth_headers(),
+                        timeout_s=max(3.5, float(verify_timeout_s) + 5.0) if verify_alive else 3.5,
+                    )
+                    hub_result = rdata
+                    if code == 200 and rdata.get("ok"):
+                        break
 
-        ok_any = bool(local_sent) or bool(hub_result and hub_result.get("ok"))
+        # Optional Wake-and-Verify loop
+        alive_verified: bool | None = None
+        reachable_ep = ""
+        boot_elapsed_s = 0.0
+        wake_stage = "offline"
+        os_probe_last: dict[str, Any] = {"os_alive": False, "rdp_ready": False, "ssh_ready": False, "host": ""}
+        if verify_alive and not dry_run:
+            vt0 = time.monotonic()
+            deadline = vt0 + max(0.1, float(verify_timeout_s))
+            v_int = max(0.05, min(5.0, float(verify_interval_s)))
+            alive_verified = False
+            os_first_seen: float | None = None
+            while True:
+                if probe_fn is not None:
+                    res_p = probe_fn(target_name, peer_cfg)
+                    if isinstance(res_p, tuple):
+                        up, ep_hit = bool(res_p[0]), str(res_p[1])
+                    else:
+                        up, ep_hit = bool(res_p), resolved_lan_ip
+                else:
+                    up, ep_hit = self._probe_peer_alive_once(peer_cfg, timeout_s=min(2.0, v_int + 0.5))
+                if up:
+                    alive_verified = True
+                    wake_stage = "chimera_ready"
+                    reachable_ep = ep_hit
+                    boot_elapsed_s = round(time.monotonic() - vt0, 2)
+                    break
+                if probe_fn is None:
+                    os_probe_last = self._probe_peer_os_ports(peer_cfg, timeout_s=0.35)
+                    if os_probe_last["os_alive"]:
+                        now_m = time.monotonic()
+                        if os_first_seen is None:
+                            os_first_seen = now_m
+                        elif (now_m - os_first_seen) >= 6.0:
+                            # OS is booted and RDP/SSH ready at Windows Lock Screen (pre-logon S5 boot)
+                            alive_verified = True
+                            wake_stage = "os_lockscreen_rdp_ready"
+                            reachable_ep = f"tcp://{os_probe_last['host']}:{3389 if os_probe_last['rdp_ready'] else 22}"
+                            boot_elapsed_s = round(now_m - vt0, 2)
+                            break
+                if time.monotonic() >= deadline:
+                    if os_probe_last.get("os_alive"):
+                        alive_verified = True
+                        wake_stage = "os_lockscreen_rdp_ready"
+                        reachable_ep = f"tcp://{os_probe_last['host']}:{3389 if os_probe_last['rdp_ready'] else 22}"
+                    boot_elapsed_s = round(time.monotonic() - vt0, 2)
+                    break
+                time.sleep(min(v_int, max(0.01, deadline - time.monotonic())))
+
+        # Optional Tier-2 / Tier-3 Hardware Necromancer escalation
+        necromancer_res: dict[str, Any] | None = None
+        ncfg = peer_cfg.get("necromancer") if isinstance(peer_cfg.get("necromancer"), dict) else None
+        should_escalate = bool(
+            escalate_hardware
+            or hard_reset
+            or (ncfg and ncfg.get("auto_escalate") and alive_verified is False)
+        )
+        if should_escalate and (alive_verified is not True or hard_reset):
+            if ncfg:
+                necromancer_res = _trigger_hardware_necromancer(
+                    ncfg,
+                    hard_reset=bool(hard_reset),
+                    dry_run=bool(dry_run),
+                    http_fn=http_fn,
+                    serial_fn=serial_fn,
+                )
+                with self._lock:
+                    self._stats["necromancer_escalations"] = self._stats.get("necromancer_escalations", 0) + 1
+            else:
+                necromancer_res = {"ok": False, "error": "necromancer_not_configured"}
+
+        with self._lock:
+            self._stats["wakes_sent"] = self._stats.get("wakes_sent", 0) + 1
+
+        ok_any = bool(local_sent) or bool(hub_result and hub_result.get("ok")) or bool(dry_run) or bool(necromancer_res and necromancer_res.get("ok"))
+        if verify_alive and not dry_run and alive_verified is False and not (necromancer_res and necromancer_res.get("ok")):
+            ok_any = False
+
         return {
             "ok": ok_any,
             "name": target_name,
             "mac": resolved_mac,
             "packet_bytes": len(pkt),
+            "source_ip_bound": bind_src,
+            "burst_count": bursts,
+            "packets_transmitted": packets_transmitted,
             "local_broadcasts": local_sent,
             "local_errors": local_errors,
+            "l2_raw_status": l2_status,
             "hub_relay": hub_result,
+            "verify_alive": bool(verify_alive),
+            "alive": alive_verified,
+            "stage": wake_stage,
+            "rdp_ready": bool(os_probe_last.get("rdp_ready")),
+            "ssh_ready": bool(os_probe_last.get("ssh_ready")),
+            "reachable_endpoint": reachable_ep,
+            "boot_elapsed_s": boot_elapsed_s,
+            "necromancer": necromancer_res,
+            "dry_run": bool(dry_run),
         }
+
+    def hold_and_wake_peer(
+        self,
+        *,
+        name: str,
+        verify_timeout_s: float = 45.0,
+        verify_interval_s: float = 1.0,
+        escalate_hardware: bool = False,
+        dry_run: bool = False,
+        probe_fn: Any = None,
+        wake_fn: Any = None,
+    ) -> dict[str, Any]:
+        """Singleflight Hold-and-Wake: coalesce concurrent callers waking a sleeping peer (e.g., DaoChienThang)."""
+        target = str(name or "").strip()
+        if not target:
+            return {"ok": False, "error": "peer_name_required"}
+
+        with self._lock:
+            peers = self._cfg.get("peers") or {}
+            peer_cfg = dict(peers.get(target) or {})
+            if not peer_cfg:
+                for pk, pv in peers.items():
+                    if pk.lower() == target.lower():
+                        target = pk
+                        peer_cfg = dict(pv)
+                        break
+
+        # Fast-path: check if peer is already awake before acquiring singleflight
+        if probe_fn is not None:
+            p_res = probe_fn(target, peer_cfg)
+            is_up = bool(p_res[0]) if isinstance(p_res, tuple) else bool(p_res)
+            ep_now = str(p_res[1]) if isinstance(p_res, tuple) else ""
+        else:
+            is_up, ep_now = self._probe_peer_alive_once(peer_cfg, timeout_s=1.2)
+        if is_up:
+            return {
+                "ok": True,
+                "name": target,
+                "already_awake": True,
+                "stage": "chimera_ready",
+                "coalesced": False,
+                "wol_sent": False,
+                "reachable_endpoint": ep_now,
+            }
+        if probe_fn is None:
+            os_now = self._probe_peer_os_ports(peer_cfg, timeout_s=0.35)
+            if os_now.get("os_alive"):
+                return {
+                    "ok": True,
+                    "name": target,
+                    "already_awake": True,
+                    "stage": "os_lockscreen_rdp_ready",
+                    "rdp_ready": bool(os_now.get("rdp_ready")),
+                    "ssh_ready": bool(os_now.get("ssh_ready")),
+                    "coalesced": False,
+                    "wol_sent": False,
+                    "reachable_endpoint": f"tcp://{os_now['host']}:{3389 if os_now.get('rdp_ready') else 22}",
+                }
+
+        key = target.lower()
+        leader = False
+        with self._lock:
+            ev = self._wake_inflight.get(key)
+            if ev is None:
+                ev = threading.Event()
+                self._wake_inflight[key] = ev
+                leader = True
+
+        if not leader:
+            ev.wait(timeout=max(5.0, float(verify_timeout_s) + 5.0))
+            with self._lock:
+                self._stats["wakes_coalesced"] = self._stats.get("wakes_coalesced", 0) + 1
+                shared = dict(self._wake_inflight_results.get(key) or {"ok": False, "error": "wake_leader_no_result"})
+            shared["coalesced"] = True
+            return shared
+
+        try:
+            if wake_fn is not None:
+                wres = dict(wake_fn(target))
+            else:
+                wres = self.wake_peer(
+                    name=target,
+                    verify_alive=True,
+                    verify_timeout_s=verify_timeout_s,
+                    verify_interval_s=verify_interval_s,
+                    escalate_hardware=escalate_hardware,
+                    dry_run=dry_run,
+                    probe_fn=probe_fn,
+                )
+            res = {
+                "ok": bool(wres.get("ok")),
+                "name": target,
+                "already_awake": False,
+                "coalesced": False,
+                "wol_sent": not dry_run,
+                "wake_result": wres,
+            }
+            with self._lock:
+                self._wake_inflight_results[key] = res
+            return res
+        finally:
+            with self._lock:
+                done = self._wake_inflight.pop(key, None)
+                if done is not None:
+                    done.set()
 
     def relay_to_peer(
         self,
@@ -890,7 +1465,63 @@ class MyceliumMeshEngine:
                     "body": body,
                 }
             last_err = str(body.get("error") or "connect_failed")
+
+        # Hub-Relay fallback: when a spoke peer (e.g. win-desktop behind reverse Phantom Tunnel on svhome)
+        # has no direct endpoints from this non-hub node, transparently forward via the Hub (svhome)!
+        hub_relay_paths = ("/v1/topology/remote-power", "/v1/topology/remote-control", "/v1/topology/hold-and-wake")
+        if hop_count == 0 and m == "POST" and clean_path in hub_relay_paths:
+            for hub_name, hub_ep in self._hub_relay_endpoints(exclude_peer=peer["name"]):
+                hub_payload = dict(payload or {})
+                hub_payload["target_peer"] = peer["name"]
+                if clean_path == "/v1/topology/hold-and-wake":
+                    hub_payload["name"] = peer["name"]
+                code, body, ms = _http_json(
+                    f"{hub_ep}{clean_path}",
+                    method="POST",
+                    payload=hub_payload,
+                    headers={**self._auth_headers(), "X-Chimera-Relay-Hop": "1"},
+                    timeout_s=max(4.5, float(timeout_s or 8.0)),
+                )
+                if code > 0:
+                    with self._lock:
+                        self._stats["relays_forwarded"] += 1
+                    inner_body = body.get("body") if isinstance(body, dict) and isinstance(body.get("body"), dict) else body
+                    ok_hub = (200 <= code < 300) and (not isinstance(body, dict) or bool(body.get("ok", True)))
+                    out_res: dict[str, Any] = {
+                        "ok": ok_hub,
+                        "status": code,
+                        "target_peer": peer["name"],
+                        "resolved_endpoint": f"{hub_ep} (via {hub_name})",
+                        "via_hub": hub_name,
+                        "hop_rtt_ms": ms,
+                        "body": inner_body,
+                    }
+                    if not ok_hub and isinstance(body, dict) and body.get("error"):
+                        out_res["error"] = body["error"]
+                    return out_res
+                last_err = f"via_{hub_name}:" + str(body.get("error") or "connect_failed")
         return {"ok": False, "status": 502, "error": f"peer_unreachable:{target_peer}:{last_err}"}
+
+    def _hub_relay_endpoints(self, *, exclude_peer: str = "") -> list[tuple[str, str]]:
+        """Return (hub_name, endpoint) pairs when this node is not the hub."""
+        out: list[tuple[str, str]] = []
+        excl = str(exclude_peer or "").lower()
+        with self._lock:
+            if str(self._cfg.get("role") or "").lower() == "hub":
+                return out
+            peers = dict(self._cfg.get("peers") or {})
+        for pname, pcfg in peers.items():
+            if not isinstance(pcfg, dict):
+                continue
+            if pname.lower() == excl:
+                continue
+            if str(pcfg.get("role") or "").lower() != "hub":
+                continue
+            for ep in pcfg.get("endpoints") or []:
+                s_ep = str(ep).rstrip("/")
+                if s_ep:
+                    out.append((pname, s_ep))
+        return out
 
     # --- SOLAR-SHIFT Day/Night Compute & Cold-Vault Placement Scheduler ---
 
@@ -1112,6 +1743,343 @@ class MyceliumMeshEngine:
             "idle_threshold_s": float(idle_threshold_s),
             "active_jobs": int(active_jobs),
         }
+
+    def _count_active_remote_tcp_sessions(self, ports: tuple[int, ...] = (22, 3389)) -> dict[str, int]:
+        """Zero-spawn count of ESTABLISHED remote sessions on SSH (:22) and RDP (:3389)."""
+        counts = {str(p): 0 for p in ports}
+        port_set = set(ports)
+        if os.name == "nt":
+            try:
+                import ctypes
+                import ctypes.wintypes as wt
+
+                class _MIB_TCPROW(ctypes.Structure):
+                    _fields_ = [
+                        ("dwState", wt.DWORD),
+                        ("dwLocalAddr", wt.DWORD),
+                        ("dwLocalPort", wt.DWORD),
+                        ("dwRemoteAddr", wt.DWORD),
+                        ("dwRemotePort", wt.DWORD),
+                    ]
+
+                iphlp = ctypes.windll.iphlpapi
+                buf_size = wt.DWORD(0)
+                iphlp.GetTcpTable(None, ctypes.byref(buf_size), False)
+                if buf_size.value > 0:
+                    buf = ctypes.create_string_buffer(buf_size.value)
+                    if iphlp.GetTcpTable(buf, ctypes.byref(buf_size), False) == 0:
+                        num = ctypes.cast(buf, ctypes.POINTER(wt.DWORD)).contents.value
+                        row_size = ctypes.sizeof(_MIB_TCPROW)
+                        base_addr = ctypes.addressof(buf) + ctypes.sizeof(wt.DWORD)
+                        for idx in range(num):
+                            row = _MIB_TCPROW.from_address(base_addr + idx * row_size)
+                            if int(row.dwState) == 5:  # MIB_TCP_STATE_ESTAB
+                                lport = socket.ntohs(int(row.dwLocalPort) & 0xFFFF)
+                                if lport in port_set:
+                                    counts[str(lport)] += 1
+            except Exception:
+                pass
+            return counts
+        try:
+            for pfile in ("/proc/net/tcp", "/proc/net/tcp6"):
+                fp = Path(pfile)
+                if not fp.is_file():
+                    continue
+                for line in fp.read_text(encoding="utf-8", errors="ignore").splitlines()[1:]:
+                    parts = line.split()
+                    if len(parts) < 4 or parts[3] != "01":  # TCP_ESTABLISHED
+                        continue
+                    try:
+                        lport = int(parts[1].rsplit(":", 1)[1], 16)
+                    except Exception:
+                        continue
+                    if lport in port_set:
+                        counts[str(lport)] += 1
+        except Exception:
+            pass
+        return counts
+
+    def remote_power_control(
+        self,
+        *,
+        action: str = "status",
+        target_peer: str = "",
+        force: bool = False,
+        verify_timeout_s: float = 45.0,
+        idle_threshold_s: float = 900.0,
+        enable_auto_sleep: bool | None = None,
+        delay_s: float = 1.5,
+        dry_run: bool = False,
+        sleep_fn: Any = None,
+        lock_fn: Any = None,
+    ) -> dict[str, Any]:
+        """Allowlisted remote wake / S3 sleep / lock / monitor_off / status control (zero arbitrary exec)."""
+        act = str(action or "status").strip().lower()
+        allowed = ("status", "wake", "sleep", "lock", "monitor_off", "idle_guard")
+        if act not in allowed:
+            return {"ok": False, "error": f"disallowed_power_action:{act}", "allowed": list(allowed)}
+
+        target = str(target_peer or "").strip()
+        local_name = self.node_name
+        is_remote_target = bool(target) and target.lower() != local_name.lower()
+
+        if is_remote_target:
+            with self._lock:
+                peers = self._cfg.get("peers") or {}
+                for pk in peers:
+                    if pk.lower() == target.lower():
+                        target = pk
+                        break
+                pcfg_t = dict(peers.get(target) or {})
+            if act == "wake":
+                if not pcfg_t.get("mac") and not pcfg_t.get("endpoints") and self._hub_relay_endpoints(exclude_peer=target):
+                    return self.relay_to_peer(
+                        target_peer=target,
+                        method="POST",
+                        path="/v1/topology/hold-and-wake",
+                        payload={"name": target, "verify_timeout_s": float(verify_timeout_s), "dry_run": bool(dry_run)},
+                        timeout_s=max(10.0, float(verify_timeout_s) + 5.0),
+                    )
+                return self.hold_and_wake_peer(
+                    name=target,
+                    verify_timeout_s=float(verify_timeout_s),
+                    dry_run=bool(dry_run),
+                )
+            rel_res = self.relay_to_peer(
+                target_peer=target,
+                method="POST",
+                path="/v1/topology/remote-power",
+                payload={
+                    "action": act,
+                    "force": bool(force),
+                    "verify_timeout_s": float(verify_timeout_s),
+                    "idle_threshold_s": float(idle_threshold_s),
+                    "enable_auto_sleep": enable_auto_sleep,
+                    "delay_s": float(delay_s),
+                    "dry_run": bool(dry_run),
+                },
+                timeout_s=8.0,
+            )
+            if act == "status" and not rel_res.get("ok"):
+                with self._lock:
+                    pcfg = dict((self._cfg.get("peers") or {}).get(target) or {})
+                os_st = self._probe_peer_os_ports(pcfg, timeout_s=0.35)
+                if os_st.get("os_alive"):
+                    return {
+                        "ok": True,
+                        "status": 200,
+                        "target_peer": target,
+                        "stage": "os_lockscreen_rdp_ready",
+                        "body": {
+                            "ok": True,
+                            "action": "status",
+                            "node_name": target,
+                            "stage": "os_lockscreen_rdp_ready",
+                            "rdp_ready": bool(os_st.get("rdp_ready")),
+                            "ssh_ready": bool(os_st.get("ssh_ready")),
+                            "active_sessions": {"22": 0, "3389": 0},
+                            "elastic_auto_sleep": False,
+                        },
+                    }
+            return rel_res
+
+        if act == "wake":
+            return {
+                "ok": True,
+                "action": "wake",
+                "node_name": local_name,
+                "already_awake": True,
+            }
+
+        sessions = self._count_active_remote_tcp_sessions()
+        idle_s = get_local_user_idle_seconds()
+        proxy_status: dict[str, Any] | None = None
+        proxy_file = self.chimera_dir / "phantom_wake_proxy.json"
+        if proxy_file.is_file():
+            try:
+                proxy_status = json.loads(proxy_file.read_text(encoding="utf-8"))
+            except Exception:
+                proxy_status = None
+
+        if act == "status":
+            with self._lock:
+                allow_sleep = bool(self._cfg.get("elastic_auto_sleep", False))
+                role_val = str(self._cfg.get("role", "workstation"))
+            return {
+                "ok": True,
+                "action": "status",
+                "node_name": local_name,
+                "role": role_val,
+                "os": platform.system().lower(),
+                "user_idle_s": idle_s,
+                "elastic_auto_sleep": allow_sleep,
+                "active_sessions": sessions,
+                "phantom_wake_proxy": proxy_status,
+            }
+
+        if act == "idle_guard":
+            if enable_auto_sleep is not None:
+                with self._lock:
+                    self._cfg["elastic_auto_sleep"] = bool(enable_auto_sleep)
+                    self._cfg["elastic_idle_threshold_s"] = float(idle_threshold_s)
+                    self._cfg["updated_at"] = round(time.time(), 3)
+                    self._save_config_locked()
+                if bool(enable_auto_sleep):
+                    self._ensure_auto_sleep_watchdog()
+            guard = self.evaluate_idle_sleep_guard(
+                idle_threshold_s=float(idle_threshold_s),
+                active_jobs=int(sessions.get("3389", 0)) + int(sessions.get("22", 0)),
+                execute_sleep=False,
+            )
+            guard["action"] = "idle_guard"
+            guard["node_name"] = local_name
+            guard["active_sessions"] = sessions
+            return guard
+
+        if act == "monitor_off":
+            if dry_run:
+                return {"ok": True, "action": "monitor_off", "node_name": local_name, "dry_run": True}
+            if os.name != "nt":
+                try:
+                    p = subprocess.run(["xset", "dpms", "force", "off"], capture_output=True, timeout=3.0, check=False)
+                    return {"ok": p.returncode == 0, "action": "monitor_off", "node_name": local_name, "display_off": p.returncode == 0}
+                except Exception as exc:
+                    return {"ok": False, "action": "monitor_off", "node_name": local_name, "error": str(exc)[:120]}
+            try:
+                import ctypes
+
+                # HWND_BROADCAST (0xFFFF), WM_SYSCOMMAND (0x0112), SC_MONITORPOWER (0xF170), PowerOff (2)
+                # Turns off physical monitor backlight WITHOUT locking Windows Session 1!
+                ok_mo = bool(ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2))
+                return {"ok": ok_mo, "action": "monitor_off", "node_name": local_name, "display_off": ok_mo, "session_kept_unlocked": True}
+            except Exception as exc:
+                return {"ok": False, "action": "monitor_off", "node_name": local_name, "error": str(exc)[:120]}
+
+        if act == "lock":
+            if dry_run:
+                return {"ok": True, "action": "lock", "node_name": local_name, "dry_run": True}
+            if lock_fn is not None:
+                ok_lock = bool(lock_fn())
+                return {"ok": ok_lock, "action": "lock", "node_name": local_name, "locked": ok_lock}
+            if os.name != "nt":
+                try:
+                    env = dict(os.environ)
+                    uid = os.getuid() if hasattr(os, "getuid") else 1000
+                    env.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path=/run/user/{uid}/bus")
+                    p = subprocess.run(
+                        [
+                            "gdbus", "call", "--session",
+                            "--dest", "org.gnome.ScreenSaver",
+                            "--object-path", "/org/gnome/ScreenSaver",
+                            "--method", "org.gnome.ScreenSaver.Lock",
+                        ],
+                        capture_output=True, env=env, timeout=4.0, check=False,
+                    )
+                    if p.returncode != 0:
+                        p = subprocess.run(["loginctl", "lock-session"], capture_output=True, timeout=4.0, check=False)
+                    ok_l = p.returncode == 0
+                    return {"ok": ok_l, "action": "lock", "node_name": local_name, "locked": ok_l}
+                except Exception as exc:
+                    return {"ok": False, "action": "lock", "node_name": local_name, "error": str(exc)}
+            try:
+                import ctypes
+
+                ok_lock = bool(ctypes.windll.user32.LockWorkStation())
+                return {"ok": ok_lock, "action": "lock", "node_name": local_name, "locked": ok_lock}
+            except Exception as exc:
+                return {"ok": False, "action": "lock", "node_name": local_name, "error": str(exc)}
+
+        # act == "sleep"
+        active_rdp = int(sessions.get("3389", 0))
+        if not force and active_rdp > 0:
+            return {
+                "ok": False,
+                "action": "sleep",
+                "node_name": local_name,
+                "error": "active_rdp_session_guard",
+                "active_sessions": sessions,
+                "hint": "Pass force=true to sleep with active RDP sessions.",
+            }
+        if not force and idle_s is not None and idle_s < 30.0:
+            return {
+                "ok": False,
+                "action": "sleep",
+                "node_name": local_name,
+                "error": "active_local_operator_guard",
+                "user_idle_s": idle_s,
+                "hint": "Operator interacted <30s ago; pass force=true to override.",
+            }
+        if dry_run:
+            return {
+                "ok": True,
+                "action": "sleep",
+                "node_name": local_name,
+                "dry_run": True,
+                "planned": "S3_SetSuspendState(0,0,0)",
+                "active_sessions": sessions,
+            }
+        if os.name != "nt" and sleep_fn is None:
+            return {
+                "ok": False,
+                "action": "sleep",
+                "node_name": local_name,
+                "error": "sleep_refused_on_linux_hub",
+            }
+
+        wait_s = max(0.0, min(10.0, float(delay_s)))
+
+        def _do_sleep() -> None:
+            if wait_s > 0.0:
+                time.sleep(wait_s)
+            if sleep_fn is not None:
+                sleep_fn()
+                return
+            import ctypes
+
+            # SetSuspendState(bHibernate=0, bForce=0, bWakeupEventsDisabled=0) keeps NIC WoL armed
+            ctypes.windll.powrprof.SetSuspendState(0, 0, 0)
+
+        threading.Thread(target=_do_sleep, name="chimera-delayed-s3-sleep", daemon=True).start()
+        return {
+            "ok": True,
+            "action": "sleep",
+            "node_name": local_name,
+            "scheduled_sleep_in_s": wait_s,
+            "active_sessions": sessions,
+        }
+
+    def remote_control(
+        self,
+        *,
+        op: str = "windows",
+        target_peer: str = "",
+        payload: dict[str, Any] | None = None,
+        timeout_s: float = 20.0,
+    ) -> dict[str, Any]:
+        """Dispatch comprehensive remote-control ops locally or 1-hop via authenticated peer relay."""
+        p = dict(payload or {})
+        act = str(op or p.get("op") or "windows").strip().lower()
+        target = str(target_peer or "").strip()
+        local_name = self.node_name
+        is_remote = bool(target) and target.lower() != local_name.lower()
+        if is_remote:
+            with self._lock:
+                for pk in (self._cfg.get("peers") or {}):
+                    if pk.lower() == target.lower():
+                        target = pk
+                        break
+            fwd = {k: v for k, v in p.items() if k not in ("target_peer", "peer", "name")}
+            fwd["op"] = act
+            return self.relay_to_peer(
+                target_peer=target,
+                method="POST",
+                path="/v1/topology/remote-control",
+                payload=fwd,
+                timeout_s=max(3.0, min(30.0, float(timeout_s or 20.0))),
+            )
+        from .remote_control import dispatch_remote_control
+
+        return dispatch_remote_control(act, p)
 
     # --- AKASHIC-TELEPORT (Day <-> Night Cognitive Continuity <1s) ---
 
@@ -1543,6 +2511,35 @@ class MyceliumMeshEngine:
                 broadcast_ip=str(kwargs.get("broadcast_ip") or ""),
                 port=int(kwargs.get("port") or 9),
                 relay_via_hub=bool(kwargs.get("relay_via_hub", True)),
+                source_ip=str(kwargs.get("source_ip") or ""),
+                burst_count=int(kwargs.get("burst_count") or 3),
+                send_l2_raw=bool(kwargs.get("send_l2_raw", False)),
+                l2_interface=str(kwargs.get("l2_interface") or ""),
+                verify_alive=bool(kwargs.get("verify_alive", False)),
+                verify_timeout_s=float(kwargs.get("verify_timeout_s") or 45.0),
+                escalate_hardware=bool(kwargs.get("escalate_hardware", False)),
+                hard_reset=bool(kwargs.get("hard_reset", False)),
+                dry_run=bool(kwargs.get("dry_run", False)),
+            )
+        if act == "hold_and_wake":
+            return self.hold_and_wake_peer(
+                name=str(kwargs.get("name") or kwargs.get("peer") or ""),
+                verify_timeout_s=float(kwargs.get("verify_timeout_s") or 45.0),
+                verify_interval_s=float(kwargs.get("verify_interval_s") or 1.0),
+                escalate_hardware=bool(kwargs.get("escalate_hardware", False)),
+                dry_run=bool(kwargs.get("dry_run", False)),
+            )
+        if act == "configure_necromancer":
+            return self.configure_necromancer(
+                str(kwargs.get("name") or kwargs.get("peer") or ""),
+                kind=str(kwargs.get("kind") or ""),
+                base_url=str(kwargs.get("base_url") or ""),
+                driver=str(kwargs.get("driver") or "tasmota"),
+                cycle_off_s=float(kwargs.get("cycle_off_s") or 5.0),
+                port=str(kwargs.get("port") or ""),
+                pulse_ms=int(kwargs.get("pulse_ms") or 300),
+                hard_reset_ms=int(kwargs.get("hard_reset_ms") or 5000),
+                auto_escalate=bool(kwargs.get("auto_escalate", False)),
             )
         if act == "harvest_macs":
             return self.harvest_arp_macs()
@@ -1558,6 +2555,17 @@ class MyceliumMeshEngine:
                 idle_threshold_s=float(kwargs.get("idle_threshold_s") or 900.0),
                 active_jobs=int(kwargs.get("active_jobs") or 0),
                 execute_sleep=bool(kwargs.get("execute_sleep", False)),
+            )
+        if act == "remote_power":
+            return self.remote_power_control(
+                action=str(kwargs.get("power_action") or kwargs.get("op") or "status"),
+                target_peer=str(kwargs.get("target_peer") or kwargs.get("peer") or kwargs.get("name") or ""),
+                force=bool(kwargs.get("force", False)),
+                verify_timeout_s=float(kwargs.get("verify_timeout_s") or 45.0),
+                idle_threshold_s=float(kwargs.get("idle_threshold_s") or 900.0),
+                enable_auto_sleep=kwargs.get("enable_auto_sleep"),
+                delay_s=float(kwargs.get("delay_s") if kwargs.get("delay_s") is not None else 1.5),
+                dry_run=bool(kwargs.get("dry_run", False)),
             )
         return {"ok": False, "error": f"unknown_topology_action:{act}"}
 

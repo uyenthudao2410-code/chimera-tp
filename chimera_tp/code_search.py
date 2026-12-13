@@ -342,3 +342,45 @@ class CodeSearchIndex:
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+
+    def index_in_worker(
+        self,
+        roots: list[Path],
+        *,
+        timeout_s: float = 180,
+        min_interval_s: float = 0.0,
+    ) -> dict[str, Any]:
+        """Keep directory inventories and FTS pages in a short-lived writer process."""
+        import json
+        import subprocess
+        import sys
+
+        if min_interval_s > 0.0:
+            try:
+                st = self.db_path.stat()
+                if st.st_size > 4096 and (time.time() - st.st_mtime) < min_interval_s:
+                    return {"ok": True, "skipped": "fresh_index", "age_s": round(time.time() - st.st_mtime, 1)}
+            except OSError:
+                pass
+
+        command = [sys.executable, "-B", "-m", "chimera_tp.code_search", str(self.db_path.resolve()),
+                   *(str(path.resolve()) for path in roots)]
+        result = subprocess.run(
+            command, cwd=Path(__file__).resolve().parents[1], capture_output=True,
+            timeout=timeout_s, check=True,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+        return json.loads(result.stdout)
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+
+    db, *directories = sys.argv[1:]
+    worker = CodeSearchIndex(Path(db))
+    try:
+        print(json.dumps(worker.incremental_index([Path(directory) for directory in directories])))
+    finally:
+        worker.close()
+

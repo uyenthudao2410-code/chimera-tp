@@ -436,6 +436,7 @@ class TrinityCommandBridge:
         self._busy: bool = False
         self._adapters: dict[str, DownstreamAdapterSpec] = {}
         self._cache: dict[str, dict[str, Any]] = {}
+        self._fallback_failures: dict[str, tuple[int, float]] = {}
 
         for default_spec in _default_adapter_specs(
             tquota_admin_url=self._tquota_admin_url,
@@ -810,7 +811,13 @@ class TrinityCommandBridge:
             return {"online": False}
 
         candidates = [u for u in (spec.base_url, *spec.fallback_urls) if u]
+        now_m = time.monotonic()
         for base in candidates:
+            is_fallback = bool(spec.base_url and base != spec.base_url)
+            if is_fallback:
+                _fc, _until = self._fallback_failures.get(base, (0, 0.0))
+                if now_m < _until:
+                    continue
             t0 = time.perf_counter()
             by_alias: dict[str, dict[str, Any]] = {}
             merged_raw: dict[str, Any] = {}
@@ -832,6 +839,8 @@ class TrinityCommandBridge:
                     merged_raw.update(resp)
             latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             if any_ok:
+                if is_fallback:
+                    self._fallback_failures.pop(base, None)
                 mapped = _apply_field_map(merged_raw, by_alias, spec.field_map)
                 healed = self._reconcile_adapter_split_brain(spec, base, merged_raw, by_alias)
                 status: dict[str, Any] = {
@@ -851,6 +860,11 @@ class TrinityCommandBridge:
                             status["pause_source"] = str(sv or "")
                     status["reconciled"] = healed
                 return status
+            if is_fallback:
+                _prev_c = self._fallback_failures.get(base, (0, 0.0))[0]
+                _next_c = min(_prev_c + 1, 8)
+                _backoff_s = min(300.0, 30.0 * (2 ** min(_next_c - 1, 3)))
+                self._fallback_failures[base] = (_next_c, time.monotonic() + _backoff_s)
 
         if spec.peer_relay and self.peer_trinity_resolver is not None:
             p_base, pt = peer_state_getter()

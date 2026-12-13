@@ -39,6 +39,48 @@ def default_zygote_socket_path() -> Path:
     return Path.home() / ".chimera" / "chimera-zygote.sock"
 
 
+if os.name == "nt":
+    class _PMC_EX(ctypes.Structure):
+        _fields_ = [
+            ("cb", ctypes.c_uint32),
+            ("PageFaultCount", ctypes.c_uint32),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+            ("PrivateUsage", ctypes.c_size_t),
+        ]
+
+
+def _win_memory_counters() -> tuple[float, float, float]:
+    """Return (working_set_mib, peak_working_set_mib, private_mib) on Windows without spawning subprocesses."""
+    if os.name != "nt":
+        return 0.0, 0.0, 0.0
+    try:
+        pmc = _PMC_EX()
+        pmc.cb = ctypes.sizeof(_PMC_EX)
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        get_pmi = getattr(k32, "K32GetProcessMemoryInfo", None) or ctypes.windll.psapi.GetProcessMemoryInfo
+        get_pmi.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32]
+        get_pmi.restype = ctypes.c_int
+        if get_pmi(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb):
+            div = 1024.0 * 1024.0
+            priv = pmc.PrivateUsage or pmc.PagefileUsage
+            return (
+                round(pmc.WorkingSetSize / div, 2),
+                round(pmc.PeakWorkingSetSize / div, 2),
+                round(priv / div, 2),
+            )
+    except Exception:
+        pass
+    return 0.0, 0.0, 0.0
+
+
 def current_rss_mib() -> float:
     """Zero-spawn live RSS reader (Linux /proc/self/status, Windows GetProcessMemoryInfo)."""
     if os.name == "posix":
@@ -49,31 +91,7 @@ def current_rss_mib() -> float:
         except OSError:
             pass
     elif os.name == "nt":
-        try:
-            class _PMC(ctypes.Structure):
-                _fields_ = [
-                    ("cb", ctypes.c_uint32),
-                    ("PageFaultCount", ctypes.c_uint32),
-                    ("PeakWorkingSetSize", ctypes.c_size_t),
-                    ("WorkingSetSize", ctypes.c_size_t),
-                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                    ("PagefileUsage", ctypes.c_size_t),
-                    ("PeakPagefileUsage", ctypes.c_size_t),
-                ]
-            pmc = _PMC()
-            pmc.cb = ctypes.sizeof(_PMC)
-            k32 = ctypes.windll.kernel32
-            psapi = ctypes.windll.psapi
-            k32.GetCurrentProcess.restype = ctypes.c_void_p
-            psapi.GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32]
-            psapi.GetProcessMemoryInfo.restype = ctypes.c_int
-            if psapi.GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb):
-                return round(pmc.WorkingSetSize / (1024.0 * 1024.0), 2)
-        except Exception:
-            pass
+        return _win_memory_counters()[0]
     return 0.0
 
 
@@ -82,6 +100,22 @@ def current_peak_rss_mib() -> float:
         try:
             for line in Path("/proc/self/status").read_text(encoding="ascii", errors="ignore").splitlines():
                 if line.startswith("VmHWM:"):
+                    return round(int(line.split()[1]) / 1024.0, 2)
+        except OSError:
+            pass
+    elif os.name == "nt":
+        return _win_memory_counters()[1]
+    return current_rss_mib()
+
+
+def current_private_mib() -> float:
+    """Zero-spawn live Private Commit reader (Windows PrivateUsage, Linux RssAnon/VmRSS)."""
+    if os.name == "nt":
+        return _win_memory_counters()[2]
+    if os.name == "posix":
+        try:
+            for line in Path("/proc/self/status").read_text(encoding="ascii", errors="ignore").splitlines():
+                if line.startswith("RssAnon:"):
                     return round(int(line.split()[1]) / 1024.0, 2)
         except OSError:
             pass
@@ -101,21 +135,61 @@ def detect_allocator() -> str:
     return "glibc"
 
 
-def purge_process_memory(*, aggressive: bool = False) -> dict[str, Any]:
-    """Reclaim freed Python + C heap pages back to OS via jemalloc MADV_DONTNEED / glibc / Win32."""
-    t0 = time.perf_counter()
-    before = current_rss_mib()
-    alloc = detect_allocator()
+def _process_memory_mib() -> tuple[float, float]:
+    if os.name == "nt":
+        rss, _, private = _win_memory_counters()
+        return rss, private
+    return current_rss_mib(), current_private_mib()
 
-    if aggressive:
+
+def purge_process_memory(*, aggressive: bool = False, maintenance: bool = False) -> dict[str, Any]:
+    """Reclaim caches and heap pages. Explicit purges retain full collection."""
+    t0 = time.perf_counter()
+    before, priv_before = _process_memory_mib()
+    alloc = detect_allocator()
+    light_gc = maintenance and os.name == "nt"
+    effective_aggressive = aggressive or (not maintenance and os.name == "nt" and priv_before >= 68.0)
+
+    if effective_aggressive:
         try:
             xray_mod = sys.modules.get("chimera_tp.omega_spine.csharp_xray")
             if xray_mod is not None and hasattr(xray_mod, "trim_xray_caches"):
                 xray_mod.trim_xray_caches(force=True)
         except Exception:
             pass
+        try:
+            vsa_mod = sys.modules.get("chimera_tp.vsa_memory_service")
+            tok_fn = getattr(vsa_mod, "_token_vec", None) if vsa_mod is not None else None
+            if tok_fn is not None and hasattr(tok_fn, "cache_clear"):
+                tok_fn.cache_clear()
+        except Exception:
+            pass
+        try:
+            mcp_mod = sys.modules.get("chimera_tp.omega_spine.streamable_mcp")
+            scout_cache = getattr(mcp_mod, "_SCOUT_FILE_LIST_CACHE", None) if mcp_mod is not None else None
+            if isinstance(scout_cache, dict):
+                scout_cache.clear()
+            ov_lock = getattr(mcp_mod, "_XRAY_OVERFLOW_LOCK", None) if mcp_mod is not None else None
+            ov_store = getattr(mcp_mod, "_XRAY_OVERFLOW_STORE", None) if mcp_mod is not None else None
+            if ov_lock is not None and isinstance(ov_store, dict):
+                with ov_lock:
+                    ov_store.clear()
+        except Exception:
+            pass
+        try:
+            sd_mod = sys.modules.get("chimera_tp.platform.smart_digest")
+            if sd_mod is not None and hasattr(sd_mod, "trim_bm25_cache"):
+                sd_mod.trim_bm25_cache()
+        except Exception:
+            pass
 
-    gc.collect()
+    # Repeated full scans fault cold, long-lived Python objects back into the
+    # working set immediately after a trim. Leave old-generation scheduling
+    # to CPython between explicit purges on Windows.
+    if light_gc:
+        gc.collect(1)
+    else:
+        gc.collect()
     purged_ok = False
     if os.name == "posix":
         try:
@@ -147,21 +221,39 @@ def purge_process_memory(*, aggressive: bool = False) -> dict[str, Any]:
         try:
             k32 = ctypes.windll.kernel32
             k32.GetCurrentProcess.restype = ctypes.c_void_p
-            ew = getattr(k32, "K32EmptyWorkingSet", None) or ctypes.windll.psapi.EmptyWorkingSet
-            ew.argtypes = [ctypes.c_void_p]
-            ew.restype = ctypes.c_int
-            purged_ok = bool(ew(k32.GetCurrentProcess()))
+            # First coalesce & decommit free Win32 heap pages (actually lowers PrivateUsage, Law 2 compliant).
+            try:
+                k32.GetProcessHeap.restype = ctypes.c_void_p
+                k32.HeapCompact.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+                k32.HeapCompact.restype = ctypes.c_size_t
+                hheap = k32.GetProcessHeap()
+                if hheap:
+                    k32.HeapCompact(hheap, 0)
+                    purged_ok = True
+            except Exception:
+                pass
+            # Private commit includes nonresident pages. Evicting the working
+            # set cannot release that allocation and disrupts hot code/data.
+            resident_pressure = current_rss_mib() >= 60.0 if light_gc else (effective_aggressive or before >= 55.0)
+            if resident_pressure:
+                ew = getattr(k32, "K32EmptyWorkingSet", None) or ctypes.windll.psapi.EmptyWorkingSet
+                ew.argtypes = [ctypes.c_void_p]
+                ew.restype = ctypes.c_int
+                purged_ok = bool(ew(k32.GetCurrentProcess())) or purged_ok
         except Exception:
             pass
 
-    after = current_rss_mib()
+    after, priv_after = _process_memory_mib()
     return {
         "ok": True,
         "allocator": alloc,
         "purged": purged_ok,
-        "aggressive": aggressive,
+        "aggressive": effective_aggressive,
+        "gc_generation": 1 if light_gc else 2,
         "before_mib": before,
         "after_mib": after,
+        "private_before_mib": priv_before,
+        "private_after_mib": priv_after,
         "freed_mib": round(max(0.0, before - after), 2),
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
     }
@@ -247,6 +339,78 @@ def _execute_zygote_job(job: str, params: dict[str, Any]) -> dict[str, Any]:
             "ok": True,
             "child_pid": os.getpid(),
             "alloc_mb": mb,
+            "child_rss_mib": current_rss_mib(),
+        }
+    if job == "run_script":
+        import contextlib
+        import io as _io
+        import runpy as _runpy
+        import tempfile as _tf
+
+        raw_script = str(params.get("script") or "").strip()
+        if not raw_script:
+            return {"ok": False, "error": "zygote_script_missing"}
+        try:
+            script_p = Path(raw_script).expanduser().resolve(strict=True)
+        except OSError as exc:
+            return {"ok": False, "error": f"zygote_script_not_found:{exc}"}
+        if not script_p.is_file() or script_p.suffix.lower() != ".py":
+            return {"ok": False, "error": "zygote_script_not_py"}
+
+        home = Path.home().resolve()
+        allowed_roots = [
+            home / "DEV",
+            home / "M365Projects",
+            home / ".local" / "share" / "chimera",
+        ]
+        if os.environ.get("CHIMERA_ZYGOTE_ALLOW_TMP", "").strip() in ("1", "true", "yes"):
+            allowed_roots.append(Path(_tf.gettempdir()).resolve())
+        if not any(script_p == r or r in script_p.parents for r in allowed_roots):
+            return {"ok": False, "error": f"zygote_script_not_allowed:{script_p}"}
+
+        args = [str(a) for a in (params.get("args") or [])]
+        cwd_raw = str(params.get("cwd") or "").strip()
+        target_cwd = Path(cwd_raw).expanduser() if cwd_raw else script_p.parent
+        if target_cwd.is_dir():
+            os.chdir(target_cwd)
+        env_ov = params.get("env")
+        if isinstance(env_ov, dict):
+            for k, v in env_ov.items():
+                if isinstance(k, str) and isinstance(v, str) and k:
+                    os.environ[k] = v
+
+        sys.argv = [str(script_p), *args]
+        parent_str = str(script_p.parent)
+        if parent_str not in sys.path:
+            sys.path.insert(0, parent_str)
+
+        out_buf = _io.StringIO()
+        err_buf = _io.StringIO()
+        rc = 0
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            try:
+                _runpy.run_path(str(script_p), run_name="__main__")
+            except SystemExit as exc:
+                code = exc.code
+                if code is None:
+                    rc = 0
+                elif isinstance(code, int):
+                    rc = code
+                else:
+                    err_buf.write(f"{code}\n")
+                    rc = 1
+            except BaseException as exc:
+                import traceback as _tb
+                _tb.print_exc(file=err_buf)
+                rc = 1
+
+        max_cap = 256 * 1024
+        return {
+            "ok": rc == 0,
+            "returncode": int(rc),
+            "stdout": out_buf.getvalue()[:max_cap],
+            "stderr": err_buf.getvalue()[:max_cap],
+            "child_pid": os.getpid(),
             "child_rss_mib": current_rss_mib(),
         }
     return {"ok": False, "error": f"unknown_zygote_job:{job}"}
@@ -386,11 +550,12 @@ class ChimeraZygoteServer:
         if os.name != "posix" or not hasattr(socket, "AF_UNIX"):
             raise RuntimeError("ChimeraZygoteServer requires POSIX AF_UNIX + os.fork()")
         if self.prewarm_modules:
-            # Keep single-threaded Zygote ultra-lean (~14-18 MiB); heavy imports stay inside COW child only
-            try:
-                import sqlite3  # noqa: F401
-            except Exception:
-                pass
+            # Pre-warm lean stdlib modules once in single-threaded COW parent so cron children inherit at 0 ms
+            for mod_name in ("sqlite3", "urllib.request", "ssl", "http.client", "re", "datetime", "runpy"):
+                try:
+                    __import__(mod_name)
+                except Exception:
+                    pass
             purge_process_memory(aggressive=False)
 
         self.socket_path.parent.mkdir(parents=True, exist_ok=True)

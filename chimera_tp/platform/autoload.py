@@ -6,8 +6,6 @@ import json
 import os
 import site
 import sys
-import threading
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +17,6 @@ _HOOK_SOURCE = r'''"""Auto-generated CHIMERA-CONNECT Python hook. Safe no-op (<0
 import json
 import os
 import sys
-import threading
-import time
-import urllib.request
 from pathlib import Path
 
 
@@ -226,6 +221,8 @@ def _bootstrap() -> None:
             extras = "127.0.0.1,localhost,::1,.chimera.local" + (f",{peer_ip}" if peer_ip else "")
             os.environ["NO_PROXY"] = f"{no_proxy},{extras}" if no_proxy else extras
 
+    if getattr(sys, "_chimera_autoload_lease", None) is not None:
+        return  # sitecustomize and the .pth file may both run in this interpreter.
     payload_bytes = json.dumps({
         "app": app_name,
         "pid": os.getpid(),
@@ -236,22 +233,42 @@ def _bootstrap() -> None:
         "attach_mode": str(app_info.get("attach_mode") or "python_autoload"),
     }).encode("utf-8")
 
-    def _heartbeat_loop() -> None:
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        while True:
-            try:
-                req = urllib.request.Request(
-                    f"{anchor}/v1/apps/register",
-                    data=payload_bytes,
-                    headers={"Content-Type": "application/json", "X-Chimera-App": app_name},
-                    method="POST",
-                )
-                opener.open(req, timeout=0.8).read()
-            except Exception:
-                pass
-            time.sleep(60.0)
+    # A local kernel lock is released even on SIGKILL. The daemon can rediscover
+    # this interpreter after its own restart without a socket or a client thread.
+    import atexit
+    import tempfile
 
-    threading.Thread(target=_heartbeat_loop, daemon=True).start()
+    if len(payload_bytes) > 8192:
+        return
+    lease_dir = home / "autoload" / "live"
+    lease_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    pid = os.getpid()
+    fd, path = tempfile.mkstemp(dir=lease_dir, prefix=f"{pid}-", suffix=".lease")
+    stream = os.fdopen(fd, "w+b")
+
+    def close_lease():
+        stream.close()
+        if os.getpid() == pid:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+    try:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            os.register_at_fork(after_in_child=stream.close)
+        stream.seek(1)  # Byte zero is reserved for the Windows range lock.
+        stream.write(payload_bytes)
+        stream.flush()
+        sys._chimera_autoload_lease = stream
+        atexit.register(close_lease)
+    except Exception:
+        close_lease()
 
 
 try:

@@ -1,0 +1,95 @@
+{
+  "timestamp": "2026-12-13T20:57:22+0700",
+  "num_agents": 12,
+  "benchmarks": {
+    "1_refs_cow_worktrees": {
+      "agents": 8,
+      "fs": "ReFS",
+      "is_refs": true,
+      "before_ntfs_copy_ms": 420.61,
+      "before_physical_mb": 13.69,
+      "after_refs_cow_ms": 216.52,
+      "after_virtual_mb": 13.68,
+      "after_physical_mb_added": 0.0,
+      "refs_cow_files_cloned": 248,
+      "speedup_x": 1.94
+    },
+    "2_swarm_build_barrier": {
+      "agents": 12,
+      "before_executions": 12,
+      "before_wall_ms": 2163.41,
+      "after_executions": 1,
+      "after_wall_ms": 261.94,
+      "speedup_x": 8.3,
+      "all_received_filtered_diags": true
+    },
+    "3_kv_prefix_convergence": {
+      "agents": 12,
+      "before_unique_prefixes": 12,
+      "before_kv_hit_pct": 0.0,
+      "after_unique_prefixes": 1,
+      "after_kv_hit_pct": 91.7,
+      "est_prefill_tokens_saved": 31999
+    },
+    "4_symbol_micro_lease": {
+      "before_whole_file_lock_parallelism": 1,
+      "after_same_file_symbol_parallelism": 10,
+      "overlap_conflicts_prevented_pre_edit": 2
+    },
+    "5_cross_session_epoch_cache": {
+      "concurrent_agents": 16,
+      "before_disk_scans": 16,
+      "before_wall_ms": 124.22,
+      "after_disk_scans": 1,
+      "after_wall_ms": 12.73,
+      "dedup_hit_pct": 93.8,
+      "speedup_x": 9.8
+    },
+    "6_commit_thermostat_routes": {
+      "live_browser_4agents": {
+        "ok": true,
+        "posture": "RED",
+        "commit_used_pct": 83.0,
+        "workload": "browser",
+        "active_agents": 4,
+        "target": "svhome_browser_grid@192.168.1.2",
+        "max_local_heavy_concurrency": 1,
+        "backpressure_ms": 0,
+        "hydra_auto_swept": false
+      },
+      "live_pytest_4agents": {
+        "ok": true,
+        "posture": "RED",
+        "commit_used_pct": 83.0,
+        "workload": "python_test",
+        "active_agents": 4,
+        "target": "svhome_lan_zygote@192.168.1.2",
+        "max_local_heavy_concurrency": 1,
+        "backpressure_ms": 0,
+        "hydra_auto_swept": false
+      },
+      "live_search_8agents": {
+        "ok": true,
+        "posture": "RED",
+        "commit_used_pct": 83.0,
+        "workload": "code_search",
+        "active_agents": 8,
+        "target": "k4000_vram_index",
+        "max_local_heavy_concurrency": 1,
+        "backpressure_ms": 0,
+        "hydra_auto_swept": false
+      },
+      "red_compile_6agents": {
+        "ok": true,
+        "posture": "RED",
+        "commit_used_pct": 88.0,
+        "workload": "heavy_compile",
+        "active_agents": 6,
+        "target": "local_barrier_backpressure",
+        "max_local_heavy_concurrency": 1,
+        "backpressure_ms": 350,
+        "hydra_auto_swept": false
+      }
+    }
+  }
+}

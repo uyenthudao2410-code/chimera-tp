@@ -1,0 +1,193 @@
+{
+  "epoch": "infra_agy_quota_slayer_20261213_v39",
+  "stage_daochienthang": {
+    "ok": true,
+    "tree_sha256": "0f4029f6e6c6f7b875adeb69e42cd3d2318cf54e724e6ad5015f528c1c119144",
+    "py_files": 318,
+    "verify_ok": true
+  },
+  "replicate_svhome": {
+    "ok": true,
+    "ms": 9181.65,
+    "tree_sha256": "0f4029f6e6c6f7b875adeb69e42cd3d2318cf54e724e6ad5015f528c1c119144",
+    "py_files": 318
+  },
+  "replicate_win_desktop": {
+    "ok": true,
+    "tree_sha256": "0f4029f6e6c6f7b875adeb69e42cd3d2318cf54e724e6ad5015f528c1c119144",
+    "py_files": 318
+  },
+  "win_desktop_static_fix": "File \"<string>\", line 1\n    import json, re; from pathlib import Path; h=Path.home()/'.gemini'; r={}; sp=h/'settings.json'; if sp.is_file(): d=json.loads(sp.rea",
+  "converge": {
+    "DaoChienThang": {
+      "ok": true,
+      "epoch": "infra_agy_quota_slayer_20261213_v39",
+      "rollback_epoch": "",
+      "rolled_back": false,
+      "converged_at": 1797173287.487,
+      "apply": {
+        "ok": true,
+        "platform": "windows_schtask",
+        "rel_dir": "C:\\Users\\daoth\\AppData\\Local\\chimera\\releases\\infra_agy_quota_slayer_20261213_v39",
+        "task_name": "ChimeraTP-Daemon",
+        "port": 9780,
+        "execution_time_limit": "PT0S",
+        "preserves_interactive_principal": true,
+        "precompiled": true,
+        "superseded_dropins": []
+      },
+      "superseded_dropins": [],
+      "rollback_apply": null,
+      "live": {
+        "pid": 5628,
+        "runtime_source_dir": "C:/Users/daoth/AppData/Local/chimera/releases/infra_agy_quota_slayer_20261213_v39",
+        "mcp_tools": 6,
+        "mcp_tools_ok": true,
+        "rss_mib": 41.55,
+        "rss_ok": true,
+        "epoch_ok": true,
+        "session_id": 1,
+        "caller_session_id": 1,
+        "daemon_session_id": 1,
+        "same_session": true,
+        "gpu_reservation": {
+          "supported": true,
+          "reserved": false,
+          "local_reserved": false,
+          "global_reserved": false,
+          "session_id": 1
+        }
+      }
+    },
+    "svhome": {
+      "ok": true,
+      "epoch": "infra_agy_quota_slayer_20261213_v39",
+      "rollback_epoch": "infra_beam_dual_file_20261213_v38",
+      "rolled_back": false,
+      "converged_at": 1797173273.923,
+      "apply": {
+        "ok": true,
+        "platform": "linux_systemd",
+        "rel_dir": "/home/svhome/.local/share/chimera/releases/infra_agy_quota_slayer_20261213_v39",
+        "current_symlink": "/home/svhome/.local/share/chimera/releases/current",
+        "companion_units_updated": [
+          "chimera-hyper-daily.service",
+          "chimera-zygote.service"
+        ],
+        "dropin_dir": "/home/svhome/.config/systemd/user/chimera-hyper-daemon.service.d",
+        "managed_dropin": "zz-workstation-active-release.conf",
+        "precompiled": true,
+        "compact_index_written": false,
+        "compact_index_file": "98-compact-index.conf",
+        "superseded_dropins": []
+      },
+      "superseded_dropins": [],
+      "rollback_apply": null,
+      "live": {
+        "pid": 1879431,
+        "runtime_source_dir": "/home/svhome/.local/share/chimera/releases/infra_agy_quota_slayer_20261213_v39",
+        "mcp_tools": 6,
+        "mcp_tools_ok": true,
+        "rss_mib": 54.42,
+        "rss_ok": true,
+        "epoch_ok": true
+      }
+    },
+    "win_desktop": {
+      "ok": true,
+      "epoch": "infra_agy_quota_slayer_20261213_v39",
+      "rollback_epoch": "infra_beam_dual_file_20261213_v38",
+      "rolled_back": false,
+      "converged_at": 1797173280.253,
+      "apply": {
+        "ok": true,
+        "platform": "windows_schtask",
+        "rel_dir": "C:\\Users\\Admin\\AppData\\Local\\chimera\\releases\\infra_agy_quota_slayer_20261213_v39",
+        "task_name": "ChimeraHyperDashboard",
+        "port": 9780,
+        "execution_time_limit": "PT0S",
+        "preserves_interactive_principal": true,
+        "precompiled": true,
+        "superseded_dropins": []
+      },
+      "superseded_dropins": [],
+      "rollback_apply": null,
+      "live": {
+        "pid": 26852,
+        "runtime_source_dir": "C:/Users/Admin/AppData/Local/chimera/releases/infra_agy_quota_slayer_20261213_v39",
+        "mcp_tools": 6,
+        "mcp_tools_ok": true,
+        "rss_mib": 44.31,
+        "rss_ok": true,
+        "epoch_ok": true,
+        "session_id": 1,
+        "caller_session_id": 0,
+        "daemon_session_id": 1,
+        "same_session": false,
+        "gpu_reservation": {
+          "supported": true,
+          "reserved": false,
+          "local_reserved": false,
+          "global_reserved": false,
+          "session_id": 0
+        }
+      }
+    }
+  },
+  "live_v39_slayer_verify": {
+    "DaoChienThang": {
+      "ok": true,
+      "kv_safe": true,
+      "thresh": 0.65,
+      "active_sessions": [
+        {
+          "cid": "9eb03ac8-f4a",
+          "age_min": 0.1,
+          "transcript_kb": 9.0,
+          "est_tokens": 2305,
+          "posture": "GREEN"
+        },
+        {
+          "cid": "1ba2e46a-a3e",
+          "age_min": 0.6,
+          "transcript_kb": 1592.8,
+          "est_tokens": 407748,
+          "posture": "RED"
+        },
+        {
+          "cid": "e2a2b1c8-206",
+          "age_min": 1.0,
+          "transcript_kb": 3050.5,
+          "est_tokens": 780931,
+          "posture": "RED"
+        },
+        {
+          "cid": "47872a84-e83",
+          "age_min": 2.5,
+          "transcript_kb": 487.7,
+          "est_tokens": 124863,
+          "posture": "RED"
+        },
+        {
+          "cid": "6658743b-85a",
+          "age_min": 90.6,
+          "transcript_kb": 10.3,
+          "est_tokens": 2647,
+          "posture": "GREEN"
+        }
+      ]
+    },
+    "svhome": {
+      "ok": true,
+      "kv_safe": true,
+      "thresh": null,
+      "sessions": 6
+    },
+    "win_desktop": {
+      "ok": true,
+      "kv_safe": true,
+      "thresh": null,
+      "sessions": 6
+    }
+  }
+}

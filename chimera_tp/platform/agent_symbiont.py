@@ -1251,7 +1251,14 @@ class SurgeonAtomicPatchEngine:
 
     def stats(self) -> dict[str, Any]:
         with self._lock:
-            return dict(self._stats)
+            st = dict(self._stats)
+        try:
+            from .warm_worker_pool import get_warm_worker_pool
+
+            st["warm_pool"] = get_warm_worker_pool().stats()
+        except Exception:
+            pass
+        return st
 
 
 # ---------------------------------------------------------------------------
@@ -2093,7 +2100,15 @@ class DirectExecEngine:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._stats = {"runs": 0, "ok_runs": 0, "failed_runs": 0, "logs_spilled_to_devdrive": 0}
+        self._stats = {
+            "runs": 0,
+            "ok_runs": 0,
+            "failed_runs": 0,
+            "pipe_detaches": 0,
+            "warm_pool_hits": 0,
+            "bytes_saved": 0,
+            "logs_spilled_to_devdrive": 0,
+        }
 
     def _log_dir(self) -> Path:
         dd = _resolve_dev_drive_root()
@@ -2118,6 +2133,11 @@ class DirectExecEngine:
         env_overrides: dict[str, str] | None = None,
         timeout_s: float = 60.0,
         max_preview_chars: int = 2400,
+        pipe_detach_ms: int = 150,
+        query: str | None = None,
+        find: str | None = None,
+        hint_kind: str | None = None,
+        use_warm_pool: bool = True,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
@@ -2125,11 +2145,13 @@ class DirectExecEngine:
         work_dir = Path(cwd).resolve()
         if not work_dir.is_dir():
             return {"ok": False, "error": "cwd_not_found", "cwd": str(work_dir)}
-        env = dict(os.environ)
-        dd = _resolve_dev_drive_root()
-        if dd is not None:
-            env.setdefault("CHIMERA_DEV_DRIVE", str(dd))
-        if isinstance(env_overrides, dict):
+
+        env: dict[str, str] | None = None
+        if isinstance(env_overrides, dict) and env_overrides:
+            env = dict(os.environ)
+            dd = _resolve_dev_drive_root()
+            if dd is not None:
+                env.setdefault("CHIMERA_DEV_DRIVE", str(dd))
             for k, v in env_overrides.items():
                 if isinstance(k, str) and k and v is not None:
                     env[k] = str(v)
@@ -2142,33 +2164,92 @@ class DirectExecEngine:
             inp_bytes = s_in.encode("utf-8")
 
         cap_timeout = max(1.0, min(180.0, float(timeout_s)))
+        detach_ms = max(20, min(5000, int(pipe_detach_ms or 150)))
+        pipe_detached = False
+        warm_pool_hit = False
+        engine = "python-pipe-detach-fallback"
         try:
-            proc = subprocess.run(
-                argv,
-                cwd=str(work_dir),
-                input=inp_bytes,
-                capture_output=True,
-                timeout=cap_timeout,
-                env=env,
-                shell=False,
-                creationflags=self._BATCH_FLAGS,
-            )
-            rc = int(proc.returncode)
-            stdout_s = proc.stdout.decode("utf-8", errors="replace")
-            stderr_s = proc.stderr.decode("utf-8", errors="replace")
-            timed_out = False
-        except subprocess.TimeoutExpired as exc:
-            rc = 124
-            stdout_s = (exc.stdout or b"").decode("utf-8", errors="replace") if isinstance(exc.stdout, (bytes, bytearray)) else str(exc.stdout or "")
-            stderr_s = (exc.stderr or b"").decode("utf-8", errors="replace") if isinstance(exc.stderr, (bytes, bytearray)) else str(exc.stderr or "")
-            timed_out = True
-        except OSError as exc:
+            sp_res: dict[str, Any] | None = None
+            if use_warm_pool and inp_bytes is None:
+                from .warm_worker_pool import get_warm_worker_pool
+
+                sp_res = get_warm_worker_pool().try_run(
+                    argv,
+                    cwd=work_dir,
+                    stdin_bytes=inp_bytes,
+                    env_overrides=env_overrides,
+                    timeout_s=cap_timeout,
+                )
+                if sp_res is not None:
+                    warm_pool_hit = True
+            if sp_res is None:
+                from .spine_client import exec_with_pipe_detach
+
+                sp_res = exec_with_pipe_detach(
+                    argv,
+                    cwd=work_dir,
+                    stdin_bytes=inp_bytes,
+                    env=env,
+                    timeout_s=cap_timeout,
+                    pipe_detach_ms=detach_ms,
+                    prefer_spine=(inp_bytes is None and env is None),
+                    low_priority=True,
+                )
+            if str(sp_res.get("error") or "").startswith("spawn_failed:"):
+                return {
+                    "ok": False,
+                    "error": f"exec_os_error: {sp_res['error']}",
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                }
+            rc = int(sp_res.get("exit_code", -1))
+            stdout_s = str(sp_res.get("stdout") or "")
+            stderr_s = str(sp_res.get("stderr") or "")
+            timed_out = bool(sp_res.get("timed_out", False))
+            pipe_detached = bool(sp_res.get("pipe_detached", False))
+            engine = str(sp_res.get("engine") or engine)
+            if timed_out:
+                rc = 124
+        except Exception as exc:
             return {"ok": False, "error": f"exec_os_error: {exc}", "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
 
         combined = stdout_s + ("\n--- STDERR ---\n" + stderr_s if stderr_s.strip() else "")
-        excerpt = _smart_excerpt_output(combined, max_preview_chars=max(400, min(4000, int(max_preview_chars))))
+        cap = max(400, min(8800, int(max_preview_chars or 2400)))
+        bytes_before = len(combined.encode("utf-8", errors="replace"))
+        total_lines = len(combined.splitlines())
+
+        from .smart_digest import (
+            extract_find_with_breadcrumbs,
+            extract_query_chunks,
+            smart_digest,
+        )
+
+        digest_mode = "smart_digest"
+        digest_kind = "flat"
+        preview = ""
+        if isinstance(query, str) and query.strip():
+            qres = extract_query_chunks(combined, query.strip(), budget_bytes=cap)
+            if qres.get("text"):
+                digest_mode = "bm25"
+                digest_kind = "bm25"
+                preview = str(qres["text"])
+        elif isinstance(find, str) and find.strip():
+            fres = extract_find_with_breadcrumbs(combined, find.strip(), budget_bytes=cap)
+            if fres.get("ok"):
+                digest_mode = "find"
+                digest_kind = "find"
+                preview = str(fres["text"])
+
+        if not preview and combined:
+            sd = smart_digest(combined, budget_bytes=cap, hint_kind=hint_kind)
+            digest_kind = str(sd["kind"])
+            preview = str(sd["text"])
+
+        bytes_after = len(preview.encode("utf-8", errors="replace"))
+        bytes_saved = max(0, bytes_before - bytes_after)
+        omitted_lines = max(0, total_lines - len(preview.splitlines()))
+
         log_path: str | None = None
-        if len(combined) > max_preview_chars:
+        if bytes_before > cap:
             try:
                 ld = self._log_dir()
                 lp = ld / f"exec_{int(time.time())}_{uuid.uuid4().hex[:6]}.log"
@@ -2186,15 +2267,28 @@ class DirectExecEngine:
                 self._stats["ok_runs"] += 1
             else:
                 self._stats["failed_runs"] += 1
+            if pipe_detached:
+                self._stats["pipe_detaches"] += 1
+            if warm_pool_hit:
+                self._stats["warm_pool_hits"] += 1
+            self._stats["bytes_saved"] += bytes_saved
         return {
             "ok": ok,
             "rc": rc,
             "timed_out": timed_out,
+            "pipe_detached": pipe_detached,
+            "warm_pool_hit": warm_pool_hit,
+            "engine": engine,
             "stdout_bytes": len(stdout_s.encode("utf-8", errors="replace")),
             "stderr_bytes": len(stderr_s.encode("utf-8", errors="replace")),
-            "lines": excerpt["lines"],
-            "omitted": excerpt["omitted"],
-            "preview": excerpt["preview"],
+            "bytes_before": bytes_before,
+            "bytes_after": bytes_after,
+            "bytes_saved": bytes_saved,
+            "digest_kind": digest_kind,
+            "digest_mode": digest_mode,
+            "lines": total_lines,
+            "omitted": omitted_lines,
+            "preview": preview,
             "log_path": log_path,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
@@ -3050,6 +3144,8 @@ class AgentSymbiontCore:
         self.mirror_race = MirrorRaceEngine(self.surgeon, bus.verifier, self.hive)
         self.coroner = PostMortemCoronerEngine(self.hive)
         self.direct_exec = DirectExecEngine()
+        self._exec_batch: Any = None
+        self._exec_batch_lock = threading.Lock()
         self.worktree_epoch = WorktreeEpochEngine(self.hive)
         self.macro_dag = MacroDagEngine(bus, self.surgeon, self.direct_exec, self.worktree_epoch)
         self.release_promote = ReleasePromoteEngine(self.worktree_epoch, self.direct_exec, self.hive)
@@ -3066,6 +3162,17 @@ class AgentSymbiontCore:
         self._mnemosyne_lock = threading.Lock()
         self._git_cache_lock = threading.Lock()
         self._git_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+
+    @property
+    def exec_batch(self) -> Any:
+        """100% lazy-loaded Parallel Topological DAG + 7-Kind Smart-Digest batch runner."""
+        if self._exec_batch is None:
+            with self._exec_batch_lock:
+                if self._exec_batch is None:
+                    from .exec_batch import ExecBatchEngine
+
+                    self._exec_batch = ExecBatchEngine(self.direct_exec)
+        return self._exec_batch
 
     @property
     def darwin(self) -> Any:

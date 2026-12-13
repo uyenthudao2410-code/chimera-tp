@@ -1,0 +1,17 @@
+{
+  "timestamp": "2026-12-13T21:23:41+0700",
+  "before_single_turn_bytes": 188313,
+  "before_single_turn_tokens_est": 47078,
+  "after_green_bytes": 47361,
+  "after_green_tokens_est": 11840,
+  "green_token_reduction_pct": 74.8,
+  "green_duplicates_collapsed": 6,
+  "green_digests_compacted": 1,
+  "after_red_bytes": 12275,
+  "after_red_tokens_est": 3068,
+  "red_token_reduction_pct": 93.5,
+  "red_tool_schema_tokens_saved": 2180,
+  "effective_session_quota_multiplier_green_x": 3.98,
+  "effective_session_quota_multiplier_red_x": 15.34,
+  "shield_overhead_ms": 11.38
+}

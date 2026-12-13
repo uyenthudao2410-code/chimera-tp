@@ -1,0 +1,44 @@
+{
+  "epoch": "infra_agent_turbo_swarm_20261213_v36",
+  "tree_sha256": "524587ec045ebfe9e8ec419e771f1e875ffa9e20366ae66beb929db5e69b7e0d",
+  "nodes": {
+    "DaoChienThang": {
+      "epoch": "infra_agent_turbo_swarm_20261213_v36",
+      "pid": 19524,
+      "rss_mb": 38.7,
+      "law7_ok": true,
+      "turbo_status_ok": true,
+      "swarm_status_ok": true,
+      "refs_is_refs": true,
+      "models_swr_ms": 1.98,
+      "models_swr_tag": "fresh",
+      "models_count": 18
+    },
+    "svhome": {
+      "epoch": "infra_agent_turbo_swarm_20261213_v36",
+      "pid": 1838208,
+      "rss_mb": 61.96,
+      "law7_ok": true,
+      "turbo_status_ok": true,
+      "swarm_status_ok": true,
+      "models_swr_ms": 24.59,
+      "models_swr_tag": "fresh",
+      "verified_via": "loopback_127.0.0.1:9780"
+    },
+    "win-desktop": {
+      "epoch": "infra_agent_turbo_swarm_20261213_v36",
+      "pid": 9960,
+      "rss_mb": 33.25,
+      "law7_ok": true,
+      "turbo_status_ok": true,
+      "swarm_status_ok": true,
+      "refs_is_refs": true,
+      "models_swr_ms": 1.93,
+      "models_swr_tag": "fresh",
+      "models_count": 21
+    }
+  },
+  "parity_3_of_3": true,
+  "all_turbo_swarm_live": true,
+  "all_law7_ok": true
+}

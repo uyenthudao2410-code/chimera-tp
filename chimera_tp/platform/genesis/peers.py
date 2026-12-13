@@ -42,6 +42,7 @@ class PeerLink:
         self.pool = WorkerGroup(8, "genesis-peer")
         self.active = {}
         self.last_attempt = {}
+        self.consecutive_failures = {}
         self.last_route_kind = {}
         self._routes_lock = threading.Lock()
         self.thread = threading.Thread(target=self._loop, name="genesis-leases", daemon=True)
@@ -141,10 +142,29 @@ class PeerLink:
         self._note_route(target["key"], route)
         return {"wire": response}
 
+    def _peer_interval(self, key, base_renew):
+        fails = int(self.consecutive_failures.get(key, 0))
+        if fails <= 1:
+            return base_renew
+        # Exponential backoff (2s -> 4s -> 8s -> 16s -> 30s) prevents offline peers
+        # from hammering Tailscale/reverse tunnels and spawning tens of thousands of threads.
+        return min(30.0, max(base_renew, 2.0 * (2 ** min(fails - 2, 4))))
+
     def heartbeat(self, pin):
+        key = pin["key"]
+        from ..tailnet_presence import known_offline
+
+        if known_offline(pin.get("url", "")) and not self._resolve_phantom_origin(pin):
+            self._note_route(key, "offline")
+            return
         start = time.monotonic()
-        res = self.call(pin["key"], "heartbeat", self.s.beacon(pin), timeout=0.65)
-        self.accept(pin, res, (time.monotonic() - start) * 1000)
+        try:
+            res = self.call(key, "heartbeat", self.s.beacon(pin), timeout=0.65)
+            self.accept(pin, res, (time.monotonic() - start) * 1000)
+            self.consecutive_failures.pop(key, None)
+        except Exception:
+            self.consecutive_failures[key] = min(int(self.consecutive_failures.get(key, 0)) + 1, 16)
+            raise
 
     def accept(self, pin, data, rtt):
         fields(data, ("name", "tensor", "grant"), ("friction",) if pin["ring"] == 1 else ())
@@ -182,7 +202,7 @@ class PeerLink:
                     live = {k for k, v in self.s.members.seen.items() if now - v["at"] < LEASE_SECONDS}
                 cold = sum(k not in live for k in self.active)
                 due = (p for p in pins if p["key"] not in self.active and
-                       now - self.last_attempt.get(p["key"], -1e12) >= renew)
+                       now - self.last_attempt.get(p["key"], -1e12) >= self._peer_interval(p["key"], renew))
                 for pin in sorted(due, key=lambda p: self.last_attempt.get(p["key"], -1e12)):
                     if len(self.active) >= self.pool.size:
                         break

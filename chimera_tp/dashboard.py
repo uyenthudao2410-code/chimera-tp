@@ -7,9 +7,11 @@ from collections import deque
 import gc
 import gzip
 import hashlib
+import http.client
 import http.server
 import json
 import os
+import socket
 import sys
 import threading
 from contextlib import ExitStack, contextmanager
@@ -155,10 +157,240 @@ if TYPE_CHECKING:
     from .http_handoff import ManagedHttpListeners
 
 
+class _PeerKeepAlivePool:
+    """Thread-safe HTTP/1.1 Keep-Alive + TCP_NODELAY pool for sub-10ms remote frame & input forwarding."""
+
+    def __init__(self, max_per_host: int = 4) -> None:
+        self._lock = threading.Lock()
+        self._max = max(1, int(max_per_host))
+        self._conns: dict[tuple[str, str, int], list[http.client.HTTPConnection]] = {}
+        self._peer_cache: dict[str, tuple[float, list[str], str, bool]] = {}
+
+    def resolve_peer_route(self, mm: Any, peer_name: str, *, force: bool = False) -> tuple[list[str], str, bool] | None:
+        key = peer_name.lower()
+        now = time.monotonic()
+        if not force:
+            with self._lock:
+                cached = self._peer_cache.get(key)
+                if cached and (now - cached[0]) < 15.0:
+                    return cached[1], cached[2], cached[3]
+        st_m = mm.status()
+        peers_list = list(st_m.get("peers") or [])
+        peer_cfg = None
+        for p in peers_list:
+            if str(p.get("name") or "").lower() == key:
+                peer_cfg = p
+                break
+        if not peer_cfg:
+            return None
+        direct_eps = list(peer_cfg.get("endpoints") or [])
+        via_hub = False
+        eps = list(direct_eps)
+        if not direct_eps and str(st_m.get("role") or "").lower() != "hub":
+            # Spoke peer without direct endpoints (e.g. win-desktop behind reverse tunnel on svhome): relay via Hub!
+            for hp in peers_list:
+                if str(hp.get("role") or "").lower() == "hub" and str(hp.get("name") or "").lower() != key:
+                    for hep in hp.get("endpoints") or []:
+                        if hep and hep not in eps:
+                            eps.append(hep)
+            if eps:
+                via_hub = True
+        if not via_hub:
+            if peer_cfg.get("lan_ip"):
+                ep_l = f"http://{peer_cfg['lan_ip']}:9780"
+                if ep_l not in eps:
+                    eps.insert(0, ep_l)
+            if peer_cfg.get("tailscale_ip"):
+                ep_t = f"http://{peer_cfg['tailscale_ip']}:9780"
+                if ep_t not in eps:
+                    eps.append(ep_t)
+        sec = mm.get_peer_secret() or ""
+        with self._lock:
+            self._peer_cache[key] = (now, eps, sec, via_hub)
+        return eps, sec, via_hub
+
+    def resolve_peer(self, mm: Any, peer_name: str, *, force: bool = False) -> tuple[list[str], str] | None:
+        r = self.resolve_peer_route(mm, peer_name, force=force)
+        if not r:
+            return None
+        return r[0], r[1]
+
+    def invalidate_peer(self, peer_name: str) -> None:
+        with self._lock:
+            self._peer_cache.pop(peer_name.lower(), None)
+
+    def _checkout(self, scheme: str, host: str, port: int, timeout_s: float) -> http.client.HTTPConnection:
+        hkey = (scheme, host, port)
+        with self._lock:
+            bucket = self._conns.get(hkey)
+            if bucket:
+                conn = bucket.pop()
+                conn.timeout = timeout_s
+                if conn.sock is not None:
+                    try:
+                        conn.sock.settimeout(timeout_s)
+                    except Exception:
+                        pass
+                return conn
+        if scheme == "https":
+            return http.client.HTTPSConnection(host, port, timeout=timeout_s)
+        return http.client.HTTPConnection(host, port, timeout=timeout_s)
+
+    def _checkin(self, scheme: str, host: str, port: int, conn: http.client.HTTPConnection) -> None:
+        hkey = (scheme, host, port)
+        with self._lock:
+            bucket = self._conns.setdefault(hkey, [])
+            if len(bucket) < self._max:
+                bucket.append(conn)
+                return
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+    def request(
+        self,
+        endpoint: str,
+        method: str,
+        path_qs: str,
+        *,
+        body: bytes | None = None,
+        headers: dict[str, str] | None = None,
+        timeout_s: float = 5.0,
+    ) -> tuple[int, dict[str, str], bytes]:
+        u = urllib.parse.urlparse(endpoint)
+        scheme = (u.scheme or "http").lower()
+        host = u.hostname or "127.0.0.1"
+        port = u.port or (443 if scheme == "https" else 80)
+        hdrs = {"Connection": "keep-alive"}
+        if headers:
+            hdrs.update(headers)
+        if body is not None:
+            hdrs.setdefault("Content-Length", str(len(body)))
+
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            conn = self._checkout(scheme, host, port, timeout_s)
+            try:
+                if conn.sock is None:
+                    conn.connect()
+                    if conn.sock is not None:
+                        try:
+                            conn.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                        except Exception:
+                            pass
+                conn.request(method, path_qs, body=body, headers=hdrs)
+                resp = conn.getresponse()
+                resp_body = resp.read()
+                resp_hdrs = {k: v for k, v in resp.getheaders()}
+                status = int(resp.status)
+                if resp.will_close:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                else:
+                    self._checkin(scheme, host, port, conn)
+                return status, resp_hdrs, resp_body
+            except Exception as exc:
+                last_exc = exc
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                if attempt == 0:
+                    continue
+        raise RuntimeError(str(last_exc or "peer_request_failed"))
+
+
+_REMOTE_KEEPALIVE_POOL = _PeerKeepAlivePool(max_per_host=4)
+
+
 class _ThreadingControlServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
     request_queue_size = 64
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self._inflight_lock = threading.Lock()
+        self._inflight_cv = threading.Condition(self._inflight_lock)
+        self._inflight = 0
+        self._draining = False
+        self.client_resets_suppressed = 0
+        self.draining_rejects = 0
+        self.unhandled_errors = 0
+        super().__init__(*args, **kwargs)
+
+    def begin_drain(self) -> None:
+        with self._inflight_cv:
+            self._draining = True
+            self._inflight_cv.notify_all()
+
+    def wait_drain(self, timeout_s: float = 2.5) -> bool:
+        deadline = time.monotonic() + max(0.0, float(timeout_s))
+        with self._inflight_cv:
+            while self._inflight > 0:
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    return False
+                self._inflight_cv.wait(timeout=rem)
+            return True
+
+    def shield_stats(self) -> dict[str, int | bool]:
+        with self._inflight_lock:
+            return {
+                "client_resets_suppressed": int(self.client_resets_suppressed),
+                "draining_rejects": int(self.draining_rejects),
+                "unhandled_errors": int(self.unhandled_errors),
+                "inflight": int(self._inflight),
+                "draining": bool(self._draining),
+            }
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        with self._inflight_cv:
+            if self._draining:
+                self.draining_rejects += 1
+                try:
+                    request.sendall(
+                        b"HTTP/1.1 503 Service Unavailable\r\n"
+                        b"Content-Type: application/json\r\n"
+                        b"Content-Length: 39\r\n"
+                        b"Connection: close\r\n\r\n"
+                        b'{"ok": false, "error": "daemon_draining"}'
+                    )
+                except OSError:
+                    pass
+                self.shutdown_request(request)
+                return
+            self._inflight += 1
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self._inflight_cv:
+                self._inflight = max(0, self._inflight - 1)
+                if self._inflight == 0:
+                    self._inflight_cv.notify_all()
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, TimeoutError)):
+            with self._inflight_lock:
+                self.client_resets_suppressed += 1
+            return
+        if isinstance(exc, OSError):
+            err_no = getattr(exc, "errno", None)
+            win_err = getattr(exc, "winerror", None)
+            if err_no in (32, 103, 104, 10053, 10054) or win_err in (64, 995, 10053, 10054):
+                with self._inflight_lock:
+                    self.client_resets_suppressed += 1
+                return
+        if isinstance(exc, RuntimeError) and "substrate_closed" in str(exc) and self._draining:
+            with self._inflight_lock:
+                self.draining_rejects += 1
+            return
+        with self._inflight_lock:
+            self.unhandled_errors += 1
+        super().handle_error(request, client_address)
 
 
 class _VsaServiceOnDemand:
@@ -256,10 +488,26 @@ class ChimeraDaemon:
         self.host_governor = HostYieldGovernor(role=self.config.role)
         self.overmind = OvermindCortex(ops_dir=self.ops_dir, node_id=self.config.node_name)
         self.overmind.midbrain.vsa_memory = self.vsa_memory
+        _cfg_peer_radar = str(getattr(self.config, "peer_radar_url", "") or "").strip()
+        _peer_ip_s = str(self.config.peer_ipv4 or "").strip()
+        _peer_ip_parts = _peer_ip_s.split(".")
+        _is_tailscale_peer = (
+            len(_peer_ip_parts) == 4
+            and all(p.isdigit() for p in _peer_ip_parts)
+            and int(_peer_ip_parts[0]) == 100
+            and 64 <= int(_peer_ip_parts[1]) <= 127
+        )
+        # Over Tailscale, peer :8787 is typically Tailscale Serve HTTPS; peer_trinity_resolver
+        # already retrieves radar telemetry cleanly via Chimera :9780/api/trinity/status without
+        # triggering TLS handshake errors every 10s.
         _peer_radar = (
-            f"http://{self.config.peer_ipv4}:8787"
-            if self.config.role == "controller" and self.config.peer_ipv4
-            else ""
+            _cfg_peer_radar
+            if _cfg_peer_radar
+            else (
+                f"http://{_peer_ip_s}:8787"
+                if self.config.role == "controller" and _peer_ip_s and not _is_tailscale_peer
+                else ""
+            )
         )
         self.trinity = TrinityCommandBridge(
             governor=self.host_governor,
@@ -799,6 +1047,13 @@ class ChimeraDaemon:
             protocol_version = "HTTP/1.1"
             timeout = 15.0
 
+            def setup(self) -> None:
+                try:
+                    self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                except Exception:
+                    pass
+                super().setup()
+
             def _send_bytes(
                 self,
                 code: int,
@@ -807,7 +1062,11 @@ class ChimeraDaemon:
                 extra_headers: dict[str, str] | None = None,
             ) -> None:
                 accept_enc = (self.headers.get("Accept-Encoding") or "").lower()
-                use_gzip = len(raw) >= 512 and "gzip" in accept_enc
+                ct_low = (ctype or "").lower()
+                already_compressed = ct_low.startswith(
+                    ("image/", "video/", "audio/", "multipart/", "application/octet-stream")
+                )
+                use_gzip = (not already_compressed) and len(raw) >= 512 and "gzip" in accept_enc
                 body = gzip.compress(raw, compresslevel=5) if use_gzip else raw
                 self.send_response(code)
                 self.send_header("Content-Type", ctype)
@@ -818,11 +1077,11 @@ class ChimeraDaemon:
                     for k, v in extra_headers.items():
                         self.send_header(k, v)
                 self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
                 try:
+                    self.end_headers()
                     self.wfile.write(body)
-                except (BrokenPipeError, ConnectionResetError, OSError):
-                    pass
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                    self.close_connection = True
 
             def _send_json(
                 self,
@@ -887,6 +1146,10 @@ class ChimeraDaemon:
 
             def _read_body(self) -> bytes:
                 clen = int(self.headers.get("Content-Length", "0"))
+                max_b = max(1024 * 1024, int(os.environ.get("CHIMERA_MAX_HTTP_BODY_BYTES", str(32 * 1024 * 1024))))
+                if clen > max_b:
+                    self.close_connection = True
+                    raise ValueError(f"http_body_too_large:{clen}>{max_b}")
                 return self.rfile.read(clen) if clen > 0 else b""
 
             def _allow_management_request(self) -> bool:
@@ -915,7 +1178,7 @@ class ChimeraDaemon:
                     return True
                 secret = load_peer_secret()
                 if secret and verify_peer_auth(self.headers.get("X-Chimera-Peer-Auth"), expected=secret):
-                    if path != "/api/phantom/offer" and not path.startswith(("/v1/topology/", "/v1/hyperion/", "/v1/omega/cas/", "/v1/harness/", "/v1/memory/", "/v1/exorcist/", "/v1/apex/")):
+                    if path != "/api/phantom/offer" and not path.startswith(("/v1/topology/", "/v1/hyperion/", "/v1/omega/cas/", "/v1/harness/", "/v1/memory/", "/v1/exorcist/", "/v1/apex/", "/v1/retrieval/", "/v1/ssd/", "/v1/autopoiesis/", "/v1/tquota/", "/v1/agy/", "/v1/turbo/", "/v1/autonomy/", "/v1/exoskeleton/")):
                         del self.headers["X-Chimera-Peer-Auth"]
                     return True
                 # A denied POST can still have an unread body on this connection.
@@ -1148,10 +1411,405 @@ class ChimeraDaemon:
                     if callable(raw_fn) and raw_fn(self, parsed, self.headers):
                         return
                 if parsed.path == "/.well-known/chimera.json" or parsed.path.startswith("/v1/"):
-                    plat_res = daemon_ref.platform.handle_get(parsed, self.headers, client_ip=self.client_address[0])
+                    try:
+                        plat_res = daemon_ref.platform.handle_get(parsed, self.headers, client_ip=self.client_address[0])
+                    except RuntimeError as exc:
+                        if "substrate_closed" in str(exc):
+                            self._send_json(503, {"ok": False, "error": "daemon_draining"})
+                            return
+                        raise
                     if plat_res is not None:
                         self._send_json(plat_res[0], plat_res[1])
                         return
+                if parsed.path in ("/remote", "/remote/"):
+                    from .platform.remote_mobile_ui import render_remote_html
+
+                    mm = daemon_ref.platform.mycelium
+                    st_m = mm.status()
+                    peers_raw = list(st_m.get("peers") or [])
+                    peers_m = [str(p.get("name") or "") for p in peers_raw if p.get("name")]
+                    local_nm = str(st_m.get("node_name") or "svhome").strip()
+                    if local_nm and not any(p.lower() == local_nm.lower() for p in peers_m):
+                        peers_m.append(local_nm)
+                    default_peer = "DaoChienThang" if any(p.lower() == "daochienthang" for p in peers_m) else (peers_m[0] if peers_m else local_nm)
+                    hub_ip = str(st_m.get("tailscale_ip") or "").strip() if st_m.get("role") == "hub" else ""
+                    if not hub_ip:
+                        for p in peers_raw:
+                            if str(p.get("role") or "") == "hub" and p.get("tailscale_ip"):
+                                hub_ip = str(p["tailscale_ip"]).strip()
+                                break
+                    ts_ip = hub_ip or "100.116.112.22"
+                    rdp_map: dict[str, str] = {default_peer: f"{ts_ip}:33890"}
+                    for p in peers_raw:
+                        pn = str(p.get("name") or "").strip()
+                        if not pn:
+                            continue
+                        if pn.lower() == "daochienthang":
+                            rdp_map[pn] = f"{ts_ip}:33890"
+                        elif p.get("tailscale_ip"):
+                            rdp_map[pn] = f"{str(p['tailscale_ip']).strip()}:3389"
+                    if local_nm:
+                        local_ts = str(st_m.get("tailscale_ip") or ts_ip).strip()
+                        rdp_map.setdefault(local_nm, f"{local_ts}:3389")
+                    html_bytes = render_remote_html(
+                        default_peer=default_peer,
+                        rdp_target=rdp_map.get(default_peer, f"{ts_ip}:33890"),
+                        rdp_targets=rdp_map,
+                        ssh_target=f"{ts_ip}:2222",
+                        hub_name=local_nm,
+                        peers=peers_m or [default_peer],
+                    )
+                    self._send_bytes(
+                        200,
+                        "text/html; charset=utf-8",
+                        html_bytes,
+                        extra_headers={"Cache-Control": "no-cache"},
+                    )
+                    return
+                if parsed.path == "/remote/manifest.webmanifest":
+                    from .platform.remote_mobile_ui import render_manifest_json
+
+                    self._send_bytes(
+                        200,
+                        "application/manifest+json; charset=utf-8",
+                        render_manifest_json(),
+                        extra_headers={"Cache-Control": "public, max-age=3600"},
+                    )
+                    return
+                if parsed.path == "/remote/apple-touch-icon.png":
+                    from .platform.remote_mobile_ui import render_apple_touch_icon_png
+
+                    self._send_bytes(
+                        200,
+                        "image/png",
+                        render_apple_touch_icon_png(180),
+                        extra_headers={"Cache-Control": "public, max-age=86400"},
+                    )
+                    return
+                if parsed.path == "/remote/icon.svg":
+                    from .platform.remote_mobile_ui import render_icon_svg
+
+                    self._send_bytes(
+                        200,
+                        "image/svg+xml; charset=utf-8",
+                        render_icon_svg(),
+                        extra_headers={"Cache-Control": "public, max-age=86400"},
+                    )
+                    return
+                if parsed.path == "/remote/rtc/status":
+                    from .platform.rtc_bridge import rtc_status
+
+                    self._send_json(200, rtc_status())
+                    return
+                if parsed.path == "/remote/rdp":
+                    qs_rdp = urllib.parse.parse_qs(parsed.query)
+                    peer_r = (qs_rdp.get("peer") or [""])[0].strip()
+                    addr_r = (qs_rdp.get("addr") or [""])[0].strip()
+                    if not addr_r:
+                        mm = daemon_ref.platform.mycelium
+                        st_m = mm.status()
+                        hub_ip = str(st_m.get("tailscale_ip") or "").strip() if st_m.get("role") == "hub" else ""
+                        for p in (st_m.get("peers") or []):
+                            if str(p.get("role") or "") == "hub" and p.get("tailscale_ip"):
+                                hub_ip = str(p["tailscale_ip"]).strip()
+                                break
+                        ts_ip = hub_ip or "100.116.112.22"
+                        if peer_r.lower() == "daochienthang":
+                            addr_r = f"{ts_ip}:33890"
+                        else:
+                            for p in (st_m.get("peers") or []):
+                                if str(p.get("name") or "").lower() == peer_r.lower() and p.get("tailscale_ip"):
+                                    addr_r = f"{str(p['tailscale_ip']).strip()}:3389"
+                                    break
+                        if not addr_r:
+                            addr_r = f"{str(st_m.get('tailscale_ip') or ts_ip).strip()}:3389"
+                    safe_fn = "".join(c if c.isalnum() or c in "-_" else "_" for c in (peer_r or "CHIMERA"))[:40]
+                    rdp_body = (
+                        f"full address:s:{addr_r}\r\n"
+                        "prompt for credentials:i:1\r\n"
+                        "screen mode id:i:2\r\n"
+                        "smart sizing:i:1\r\n"
+                        "compression:i:1\r\n"
+                        "audiomode:i:0\r\n"
+                        "redirectclipboard:i:1\r\n"
+                        "autoreconnection enabled:i:1\r\n"
+                    ).encode("utf-8")
+                    self._send_bytes(
+                        200,
+                        "application/x-rdp; charset=utf-8",
+                        rdp_body,
+                        extra_headers={
+                            "Content-Disposition": f'attachment; filename="CHIMERA_{safe_fn}.rdp"',
+                            "Cache-Control": "no-store",
+                        },
+                    )
+                    return
+                if parsed.path in ("/remote/ws", "/remote/audio-ws"):
+                    from .platform.remote_ws import proxy_ws_to_peer, serve_local_audio_ws, serve_local_ws
+
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    peer_q = (qs.get("peer") or [""])[0].strip()
+                    mm = daemon_ref.platform.mycelium
+                    if peer_q and peer_q.lower() != mm.node_name.lower():
+                        resolved = _REMOTE_KEEPALIVE_POOL.resolve_peer_route(mm, peer_q)
+                        if not resolved:
+                            self._send_json(404, {"ok": False, "error": f"unknown_peer:{peer_q}"})
+                            return
+                        eps, sec, via_hub = resolved
+                        fwd_pairs = [(k, v) for k, vals in qs.items() if (via_hub or k != "peer") for v in vals]
+                        fwd_q = urllib.parse.urlencode(fwd_pairs)
+                        proxy_ws_to_peer(self, eps, sec, fwd_q, ws_path=parsed.path)
+                        return
+                    if parsed.path == "/remote/audio-ws":
+                        serve_local_audio_ws(self, qs)
+                    else:
+                        serve_local_ws(self, qs)
+                    return
+                if parsed.path == "/remote/fs/download":
+                    from .platform import file_beam as _fb
+
+                    _fb.handle_fs_download(self, daemon_ref, parsed, _REMOTE_KEEPALIVE_POOL)
+                    return
+                if parsed.path == "/remote/fs/beam/status":
+                    from .platform import file_beam as _fb
+
+                    qs_b = urllib.parse.parse_qs(parsed.query)
+                    jid = (qs_b.get("id") or [""])[0].strip()
+                    res_b = _fb.list_beam_jobs(job_id=jid)
+                    self._send_json(200 if res_b.get("ok") else 404, res_b)
+                    return
+                if parsed.path == "/remote/roi":
+                    # Out-of-band Lossless PNG / 4:4:4 Retina Zoom ROI & Crystal 1x Full-Frame Sharpen
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    peer_q = (qs.get("peer") or [""])[0].strip()
+                    allow_full = (qs.get("full") or ["0"])[0].strip() == "1"
+                    max_w_q = 2560 if allow_full else 1200
+                    max_h_q = 1600 if allow_full else 1200
+                    rx = int((qs.get("x") or ["0"])[0] or "0")
+                    ry = int((qs.get("y") or ["0"])[0] or "0")
+                    rw = max(32, min(max_w_q, int((qs.get("w") or ["640"])[0] or "640")))
+                    rh = max(32, min(max_h_q, int((qs.get("h") or ["480"])[0] or "480")))
+                    prev_h = int((qs.get("prev") or ["0"])[0] or "0") & 0xFFFFFFFF
+                    mm = daemon_ref.platform.mycelium
+                    is_remote_peer = bool(peer_q) and peer_q.lower() != mm.node_name.lower()
+                    if is_remote_peer:
+                        resolved = _REMOTE_KEEPALIVE_POOL.resolve_peer_route(mm, peer_q)
+                        if not resolved:
+                            self._send_json(404, {"ok": False, "error": f"unknown_peer:{peer_q}"})
+                            return
+                        eps, sec, via_hub = resolved
+                        peer_part = f"peer={urllib.parse.quote(peer_q, safe='')}&" if via_hub else ""
+                        fwd_q = f"{peer_part}x={rx}&y={ry}&w={rw}&h={rh}&prev={prev_h}&full={'1' if allow_full else '0'}"
+                        last_err = "peer_unreachable"
+                        for ep in eps:
+                            try:
+                                st_u, hdr_u, body_u = _REMOTE_KEEPALIVE_POOL.request(
+                                    str(ep).rstrip("/"),
+                                    "GET",
+                                    f"/remote/roi?{fwd_q}",
+                                    headers={"X-Chimera-Peer-Auth": sec} if sec else {},
+                                    timeout_s=4.0,
+                                )
+                                h_low = {k.lower(): v for k, v in hdr_u.items()}
+                                xh = {"Cache-Control": "no-store"}
+                                for hk in ("X-Chimera-Roi-Box", "X-Chimera-Roi-Hash", "X-Chimera-Roi-Fmt"):
+                                    hv = h_low.get(hk.lower())
+                                    if hv:
+                                        xh[hk] = hv
+                                if st_u == 204:
+                                    self.send_response(204)
+                                    for k_h, v_h in xh.items():
+                                        self.send_header(k_h, v_h)
+                                    self.send_header("Content-Length", "0")
+                                    self.end_headers()
+                                    return
+                                self._send_bytes(st_u, h_low.get("content-type") or "image/png", body_u, extra_headers=xh)
+                                return
+                            except Exception as exc:
+                                last_err = str(exc)
+                        _REMOTE_KEEPALIVE_POOL.invalidate_peer(peer_q)
+                        self._send_json(502, {"ok": False, "error": f"roi_proxy_failed:{last_err[:120]}"})
+                        return
+                    if os.name != "nt":
+                        self.send_response(204)
+                        self.send_header("X-Chimera-Roi-Fallback", "ws")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
+                    from .platform.remote_control import capture_sharp_roi
+
+                    res_roi = capture_sharp_roi(rx, ry, rw, rh, prev_hash=prev_h, quality=95, allow_full=allow_full)
+                    if not res_roi:
+                        self._send_json(500, {"ok": False, "error": "roi_capture_failed"})
+                        return
+                    img_b, h_val, ax, ay, aw, ah, fmt_id = res_roi
+                    xh = {
+                        "Cache-Control": "no-store",
+                        "X-Chimera-Roi-Box": f"{ax},{ay},{aw},{ah}",
+                        "X-Chimera-Roi-Hash": str(h_val),
+                        "X-Chimera-Roi-Fmt": str(fmt_id),
+                    }
+                    if not img_b:
+                        self.send_response(204)
+                        for k_h, v_h in xh.items():
+                            self.send_header(k_h, v_h)
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
+                    self._send_bytes(200, "image/png" if fmt_id == 2 else "image/jpeg", img_b, extra_headers=xh)
+                    return
+                if parsed.path in ("/remote/frame.jpg", "/remote/stream"):
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    peer_q = (qs.get("peer") or [""])[0].strip()
+                    mon_i = int((qs.get("monitor") or ["1"])[0] or "1")
+                    w_i = max(320, min(3840, int((qs.get("w") or ["1920"])[0] or "1920")))
+                    q_i = max(25, min(95, int((qs.get("q") or ["84"])[0] or "84")))
+                    fps_f = max(1.0, min(30.0, float((qs.get("fps") or ["15"])[0] or "15")))
+                    draw_cur = (qs.get("cursor") or ["1"])[0].strip() != "0"
+                    sub_raw = (qs.get("sub") or [""])[0].strip()
+                    sub_opt = int(sub_raw) if sub_raw in ("0", "1", "2") else None
+                    prev_sig = (qs.get("prev") or [""])[0].strip()
+                    mm = daemon_ref.platform.mycelium
+                    is_remote_peer = bool(peer_q) and peer_q.lower() != mm.node_name.lower()
+
+                    if is_remote_peer:
+                        resolved = _REMOTE_KEEPALIVE_POOL.resolve_peer(mm, peer_q)
+                        if not resolved:
+                            self._send_json(404, {"ok": False, "error": f"unknown_peer:{peer_q}"})
+                            return
+                        eps, sec = resolved
+                        fwd_q = f"monitor={mon_i}&w={w_i}&q={q_i}&fps={fps_f}&cursor={'1' if draw_cur else '0'}"
+                        if sub_opt is not None:
+                            fwd_q += f"&sub={sub_opt}"
+                        if prev_sig:
+                            fwd_q += f"&prev={urllib.parse.quote(prev_sig, safe='')}"
+                        last_err = "peer_unreachable"
+                        if parsed.path == "/remote/frame.jpg":
+                            for ep in eps:
+                                try:
+                                    st_u, hdr_u, body_u = _REMOTE_KEEPALIVE_POOL.request(
+                                        str(ep).rstrip("/"),
+                                        "GET",
+                                        f"/remote/frame.jpg?{fwd_q}",
+                                        headers={"X-Chimera-Peer-Auth": sec} if sec else {},
+                                        timeout_s=6.0,
+                                    )
+                                    xh = {"Cache-Control": "no-store"}
+                                    h_low = {k.lower(): v for k, v in hdr_u.items()}
+                                    for hk in ("X-Chimera-Rect", "X-Chimera-Cursor", "X-Chimera-Monitors", "X-Chimera-Capture-Ms", "X-Chimera-Sig"):
+                                        hv = h_low.get(hk.lower())
+                                        if hv:
+                                            xh[hk] = hv
+                                    if st_u == 204:
+                                        self.send_response(204)
+                                        for k_h, v_h in xh.items():
+                                            self.send_header(k_h, v_h)
+                                        self.send_header("Content-Length", "0")
+                                        self.end_headers()
+                                        return
+                                    ctype_u = h_low.get("content-type") or "image/jpeg"
+                                    self._send_bytes(st_u, ctype_u, body_u, extra_headers=xh)
+                                    return
+                                except Exception as exc:
+                                    last_err = str(exc)
+                            _REMOTE_KEEPALIVE_POOL.invalidate_peer(peer_q)
+                            self._send_json(502, {"ok": False, "error": f"stream_proxy_failed:{last_err[:120]}"})
+                            return
+
+                        # Streaming pass-through for /remote/stream (multipart MJPEG)
+                        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                        for ep in eps:
+                            target_url = f"{str(ep).rstrip('/')}/remote/stream?{fwd_q}"
+                            req = urllib.request.Request(
+                                target_url,
+                                method="GET",
+                                headers={"X-Chimera-Peer-Auth": sec} if sec else {},
+                            )
+                            try:
+                                resp_u = opener.open(req, timeout=15.0)
+                                try:
+                                    self.send_response(200)
+                                    self.send_header("Content-Type", resp_u.headers.get("Content-Type") or "multipart/x-mixed-replace; boundary=chimeraframe")
+                                    self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+                                    self.send_header("Pragma", "no-cache")
+                                    self.send_header("X-Accel-Buffering", "no")
+                                    self.send_header("Connection", "close")
+                                    self.end_headers()
+                                    self.close_connection = True
+                                    while True:
+                                        chunk = resp_u.read(16384)
+                                        if not chunk:
+                                            break
+                                        self.wfile.write(chunk)
+                                        self.wfile.flush()
+                                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                                    pass
+                                finally:
+                                    resp_u.close()
+                                return
+                            except Exception as exc:
+                                last_err = str(exc)
+                        self._send_json(502, {"ok": False, "error": f"stream_proxy_failed:{last_err[:120]}"})
+                        return
+
+                    # Local Windows capture / MJPEG stream
+                    from .platform.remote_control import capture_frame_jpeg, iter_mjpeg_frames
+
+                    if parsed.path == "/remote/frame.jpg":
+                        try:
+                            mime_f, img_b, meta_f = capture_frame_jpeg(
+                                monitor=mon_i,
+                                max_width=w_i,
+                                quality=q_i,
+                                draw_cursor=draw_cur,
+                                subsampling=sub_opt,
+                                prev_sig=prev_sig,
+                            )
+                            xh_loc = {
+                                "Cache-Control": "no-store",
+                                "X-Chimera-Rect": str(meta_f["rect"]),
+                                "X-Chimera-Cursor": str(meta_f["cursor"]),
+                                "X-Chimera-Monitors": str(meta_f["monitors"]),
+                                "X-Chimera-Capture-Ms": str(meta_f["capture_ms"]),
+                                "X-Chimera-Sig": str(meta_f.get("sig") or ""),
+                            }
+                            if meta_f.get("unchanged"):
+                                self.send_response(204)
+                                for k_h, v_h in xh_loc.items():
+                                    self.send_header(k_h, v_h)
+                                self.send_header("Content-Length", "0")
+                                self.end_headers()
+                                return
+                            self._send_bytes(200, mime_f, img_b, extra_headers=xh_loc)
+                        except Exception as exc:
+                            self._send_json(500, {"ok": False, "error": str(exc)})
+                        return
+
+                    # /remote/stream local MJPEG generator
+                    self.send_response(200)
+                    self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=chimeraframe")
+                    self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+                    self.send_header("Pragma", "no-cache")
+                    self.send_header("X-Accel-Buffering", "no")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.close_connection = True
+                    try:
+                        for frame_b in iter_mjpeg_frames(
+                            monitor=mon_i, max_width=w_i, quality=q_i, fps=fps_f, draw_cursor=draw_cur
+                        ):
+                            hdr = (
+                                b"--chimeraframe\r\n"
+                                b"Content-Type: image/jpeg\r\n"
+                                + f"Content-Length: {len(frame_b)}\r\n\r\n".encode("ascii")
+                            )
+                            self.wfile.write(hdr)
+                            self.wfile.write(frame_b)
+                            self.wfile.write(b"\r\n")
+                            self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                        pass
+                    return
                 if parsed.path == "/":
                     payload, raw_json, etag = daemon_ref.get_cached_status()
                     if "packed=1" in parsed.query:
@@ -1240,6 +1898,7 @@ class ChimeraDaemon:
                             "edge": daemon_ref.edge_stats(),
                             "trinity": daemon_ref.trinity.pulse_summary(),
                             "platform": daemon_ref.platform.pulse_summary(),
+                            "http_shield": daemon_ref._httpd.shield_stats() if daemon_ref._httpd is not None else {},
                         },
                         extra_headers={"Cache-Control": "no-store"},
                     )
@@ -1328,6 +1987,7 @@ class ChimeraDaemon:
                     qs = urllib.parse.parse_qs(parsed.query)
                     dom = (qs.get("domain") or [""])[0].strip() or None
                     lim = int((qs.get("limit") or ["500"])[0] or 500)
+                    since = (qs.get("since") or [""])[0].strip() or None
                     if self.headers.get("Accept") == "application/x-ndjson":
                         self.send_response(200)
                         self.send_header("Content-Type", "application/x-ndjson")
@@ -1336,7 +1996,7 @@ class ChimeraDaemon:
                         self.end_headers()
                         count = 0
                         try:
-                            for row in daemon_ref.vsa_memory.iter_export(domain=dom, limit=lim):
+                            for row in daemon_ref.vsa_memory.iter_export(domain=dom, limit=lim, since=since):
                                 line = json.dumps(row, ensure_ascii=False).encode("utf-8")
                                 self._write_http_chunk(line + b"\n")
                                 count += 1
@@ -1347,7 +2007,7 @@ class ChimeraDaemon:
                         return
                     self._send_json(
                         200,
-                        {"ok": True, "items": daemon_ref.vsa_memory.export_items(domain=dom, limit=lim)},
+                        {"ok": True, "items": daemon_ref.vsa_memory.export_items(domain=dom, limit=lim, since=since)},
                     )
                     return
                 if parsed.path == "/api/trinity/governor":
@@ -1765,6 +2425,147 @@ class ChimeraDaemon:
                         self._send_bytes(host_prox[0], host_prox[1], host_prox[2])
                         return
                 parsed = urllib.parse.urlparse(self.path)
+                if parsed.path == "/remote/fs/upload":
+                    from .platform import file_beam as _fb
+
+                    _fb.handle_fs_upload(self, daemon_ref, parsed, _REMOTE_KEEPALIVE_POOL)
+                    return
+                if parsed.path == "/remote/fs/beam":
+                    from .platform import file_beam as _fb
+
+                    try:
+                        raw_bm = self._read_body()
+                        body_bm = json.loads(raw_bm.decode("utf-8") or "{}") if raw_bm.strip() else {}
+                        if not isinstance(body_bm, dict):
+                            body_bm = {}
+                    except Exception:
+                        self._send_json(400, {"ok": False, "error": "invalid_json"})
+                        return
+                    res_bm = _fb.start_beam_job(
+                        daemon_ref,
+                        _REMOTE_KEEPALIVE_POOL,
+                        src_peer=str(body_bm.get("src_peer") or ""),
+                        dst_peer=str(body_bm.get("dst_peer") or ""),
+                        src_path=str(body_bm.get("src_path") or ""),
+                        dst_dir=str(body_bm.get("dst_dir") or ""),
+                        copy_clipboard=bool(body_bm.get("copy_clipboard", False)),
+                    )
+                    self._send_json(200 if res_bm.get("ok") else 400, res_bm)
+                    return
+                if parsed.path == "/remote/rtc/offer":
+                    try:
+                        raw_rtc = self._read_body()
+                        body_rtc = json.loads(raw_rtc.decode("utf-8") or "{}") if raw_rtc.strip() else {}
+                        if not isinstance(body_rtc, dict):
+                            body_rtc = {}
+                    except Exception:
+                        self._send_json(400, {"ok": False, "error": "invalid_json"})
+                        return
+                    qs_rtc = urllib.parse.parse_qs(parsed.query)
+                    force_local_rtc = (qs_rtc.get("local") or ["0"])[0] == "1"
+                    peer_rtc = "" if force_local_rtc else str(body_rtc.get("peer") or body_rtc.get("target_peer") or "").strip()
+                    mm = daemon_ref.platform.mycelium
+                    if peer_rtc and peer_rtc.lower() != mm.node_name.lower():
+                        resolved = _REMOTE_KEEPALIVE_POOL.resolve_peer_route(mm, peer_rtc)
+                        if not resolved:
+                            self._send_json(404, {"ok": False, "error": f"unknown_peer:{peer_rtc}"})
+                            return
+                        eps, sec, via_hub = resolved
+                        fwd_hdrs = {"Content-Type": "application/json"}
+                        if sec:
+                            fwd_hdrs["X-Chimera-Peer-Auth"] = sec
+                        last_err = "peer_unreachable"
+                        fwd_url_rtc = "/remote/rtc/offer" if via_hub else "/remote/rtc/offer?local=1"
+                        for ep in eps:
+                            try:
+                                st_u, _, b_u = _REMOTE_KEEPALIVE_POOL.request(
+                                    str(ep).rstrip("/"),
+                                    "POST",
+                                    fwd_url_rtc,
+                                    body=raw_rtc,
+                                    headers=fwd_hdrs,
+                                    timeout_s=10.0,
+                                )
+                                self._send_bytes(st_u, "application/json; charset=utf-8", b_u, extra_headers={"Cache-Control": "no-store"})
+                                return
+                            except Exception as exc:
+                                last_err = str(exc)
+                        _REMOTE_KEEPALIVE_POOL.invalidate_peer(peer_rtc)
+                        self._send_json(502, {"ok": False, "error": f"rtc_proxy_failed:{last_err[:120]}"})
+                        return
+                    from .platform.rtc_bridge import handle_rtc_offer
+
+                    ans = handle_rtc_offer(body_rtc)
+                    self._send_json(200 if ans.get("ok") else 503, ans)
+                    return
+                if parsed.path == "/remote/input":
+                    try:
+                        raw_in = self._read_body()
+                        body_in = json.loads(raw_in.decode("utf-8") or "{}") if raw_in.strip() else {}
+                        if not isinstance(body_in, dict):
+                            body_in = {}
+                    except Exception:
+                        self._send_json(400, {"ok": False, "error": "invalid_json"})
+                        return
+                    qs_in = urllib.parse.parse_qs(parsed.query)
+                    force_local = (qs_in.get("local") or ["0"])[0] == "1"
+                    peer_in = "" if force_local else str(body_in.get("peer") or body_in.get("target_peer") or "").strip()
+                    mm = daemon_ref.platform.mycelium
+                    if peer_in and peer_in.lower() != mm.node_name.lower():
+                        resolved = _REMOTE_KEEPALIVE_POOL.resolve_peer_route(mm, peer_in)
+                        if not resolved:
+                            self._send_json(404, {"ok": False, "error": f"unknown_peer:{peer_in}"})
+                            return
+                        eps, sec, via_hub = resolved
+                        fwd_hdrs = {"Content-Type": "application/json"}
+                        if sec:
+                            fwd_hdrs["X-Chimera-Peer-Auth"] = sec
+                        last_err = "peer_unreachable"
+                        fwd_url_in = "/remote/input" if via_hub else "/remote/input?local=1"
+                        for ep in eps:
+                            try:
+                                st_u, _, b_u = _REMOTE_KEEPALIVE_POOL.request(
+                                    str(ep).rstrip("/"),
+                                    "POST",
+                                    fwd_url_in,
+                                    body=raw_in,
+                                    headers=fwd_hdrs,
+                                    timeout_s=4.5,
+                                )
+                                self._send_bytes(st_u, "application/json; charset=utf-8", b_u, extra_headers={"Cache-Control": "no-store"})
+                                return
+                            except Exception as exc:
+                                last_err = str(exc)
+                        _REMOTE_KEEPALIVE_POOL.invalidate_peer(peer_in)
+                        self._send_json(502, {"ok": False, "error": f"input_proxy_failed:{last_err[:120]}"})
+                        return
+                    from .platform.remote_control import ui_action, ui_action_batch
+
+                    if isinstance(body_in.get("batch"), list):
+                        res_in = ui_action_batch(body_in["batch"])
+                    else:
+                        res_in = ui_action(
+                            op=str(body_in.get("ui_op") or body_in.get("op") or ""),
+                            x=int(body_in.get("x") or 0),
+                            y=int(body_in.get("y") or 0),
+                            x2=int(body_in.get("x2") or 0),
+                            y2=int(body_in.get("y2") or 0),
+                            dx=int(body_in.get("dx") or 0),
+                            dy=int(body_in.get("dy") or 0),
+                            delta=int(body_in.get("delta") or 0),
+                            hdelta=int(body_in.get("hdelta") or 0),
+                            hwnd=int(body_in.get("hwnd") or 0),
+                            text=str(body_in.get("text") or ""),
+                            keys=list(body_in.get("keys") or []),
+                            double=bool(body_in.get("double", False)),
+                            right=bool(body_in.get("right", False)),
+                            button=str(body_in.get("button") or ""),
+                            use_current=bool(body_in.get("use_current", False)),
+                            press_enter=bool(body_in.get("press_enter", False)),
+                            backspaces=int(body_in.get("backspaces") or 0),
+                        )
+                    self._send_json(200 if res_in.get("ok") else 400, res_in, extra_headers={"Cache-Control": "no-store"})
+                    return
                 if parsed.path == "/mcp":
                     code, resp_obj, hdrs = daemon_ref.omega_spine.mcp.handle_post(self._read_body(), self.headers)
                     if resp_obj is None:
@@ -2681,12 +3482,18 @@ class ChimeraDaemon:
                     ):
                         return
                 if parsed.path.startswith("/v1/"):
-                    plat_res = daemon_ref.platform.handle_post(
-                        parsed,
-                        self._read_body(),
-                        self.headers,
-                        client_ip=str(self.client_address[0] if self.client_address else "127.0.0.1"),
-                    )
+                    try:
+                        plat_res = daemon_ref.platform.handle_post(
+                            parsed,
+                            self._read_body(),
+                            self.headers,
+                            client_ip=str(self.client_address[0] if self.client_address else "127.0.0.1"),
+                        )
+                    except RuntimeError as exc:
+                        if "substrate_closed" in str(exc):
+                            self._send_json(503, {"ok": False, "error": "daemon_draining"})
+                            return
+                        raise
                     if plat_res is not None:
                         self._send_json(plat_res[0], plat_res[1])
                         return
@@ -4015,11 +4822,13 @@ class ChimeraDaemon:
                             return
                         dom = str(body.get("domain") or "").strip()
                         lim = int(body.get("limit") or 500)
+                        since = str(body.get("since") or "").strip() or None
                         t0 = time.perf_counter()
                         sync = daemon_ref.vsa_memory.sync_peer(
                             peer_base, domain=dom or None, limit=lim,
                             bidirectional=bool(body.get("bidirectional", True)),
                             authorize=daemon_ref.authenticate_peer_request,
+                            since=since,
                         )
                         pulled, pushed = sync["pulled"], sync["pushed"]
                         peer_total = sync["peer_total"]
@@ -4701,10 +5510,18 @@ class ChimeraDaemon:
             is_persistent = not self._ephemeral_mode
             last_sentinel = 0.0
             last_hippocampus = 0.0
+            last_wal_check = float("-inf")
+            last_vsa_sync_sig: dict[str, tuple[int, str, int, str]] = {}
+            if is_persistent:
+                from .platform.infra_shield import RssWindow, wal_auto_checkpoint
+                self._rss_window = RssWindow()
             if is_persistent and (self.config.role == "server" or self.config.search_roots):
                 try:
                     if self.config.search_roots:
-                        self.code_search.incremental_index([Path(p) for p in self.config.search_roots])
+                        self.code_search.index_in_worker(
+                            [Path(p) for p in self.config.search_roots],
+                            min_interval_s=(3600.0 if self.config.role == "server" else 0.0),
+                        )
                     if self.config.role == "server":
                         self.sentinel.scan(self.config, on_spike_callback=self._handle_sentinel_spike)
                         last_sentinel = time.monotonic()
@@ -4724,6 +5541,14 @@ class ChimeraDaemon:
                         self.run_cycle(trigger="daemon_daily")
                     if is_persistent:
                         zw = get_zero_weight_status()
+                        self._rss_window.observe(float(zw.get("daemon_ram_mb") or 0),
+                                                 float(zw.get("ram_budget_mb") or 80))
+                        if now_m - last_wal_check >= 60:
+                            last_wal_check = now_m
+                            checkpoint = wal_auto_checkpoint(
+                                min_wal_bytes=1, trigger_total_bytes=4718592, busy_timeout_ms=0)
+                            if not checkpoint["ok"]:
+                                self.store.log_event("WARN", "WAL_CHECKPOINT", str(checkpoint["details"])[:1024])
                         ph = self.phantom_status()
                         cli_st = ph.get("client") if isinstance(ph.get("client"), dict) else {}
                         tr_snap = self.trinity.snapshot(refresh=False)
@@ -4742,30 +5567,97 @@ class ChimeraDaemon:
                         if last_hippocampus == 0.0 or (now_m - last_hippocampus) >= 600.0:
                             last_hippocampus = now_m
                             tq_url = str(getattr(self.config, "tquota_admin_url", "http://127.0.0.1:12504"))
-                            self.vsa_memory.ingest_tquota_thought_briefs(tq_url, limit=300)
+                            try:
+                                self.vsa_memory.ingest_tquota_thought_briefs(tq_url, limit=300)
+                            except Exception:
+                                pass
                             peer_base = self.active_edge_peer_base()
+                            _peer_offline = False
                             if peer_base:
-                                _http_post_json(f"{peer_base}/api/overmind/state", self.overmind.crdt.snapshot(), timeout_s=1.5)
                                 try:
-                                    with urllib.request.urlopen(
-                                        urllib.request.Request(
-                                            f"http://127.0.0.1:{self.http_addr[1]}/api/vsa/sync-peer",
-                                            data=json.dumps({"peer_base": peer_base, "bidirectional": True}).encode("utf-8"),
-                                            headers={"Content-Type": "application/json"},
-                                            method="POST",
-                                        ),
-                                        timeout=4.0,
-                                    ) as _sr:
-                                        _sr.read(64)
+                                    from .platform.tailnet_presence import known_offline
+
+                                    _peer_offline = known_offline(peer_base)
+                                except Exception:
+                                    _peer_offline = False
+                            if peer_base and not _peer_offline:
+                                try:
+                                    _http_post_json(
+                                        f"{peer_base}/api/overmind/state",
+                                        self.overmind.crdt.snapshot(),
+                                        timeout_s=1.5,
+                                    )
                                 except Exception:
                                     pass
-                            self._trim_daemon_memory(aggressive=False)
+                                try:
+                                    # Law 1 (Eliminate Before Offload): probe lightweight watermark before
+                                    # running a ~5 MB bidirectional VSA_SYNC; skip completely if unchanged.
+                                    loc_wm = self.vsa_memory.watermark()
+                                    peer_wm: tuple[int, str] | None = None
+                                    try:
+                                        _pq = urllib.request.Request(f"{peer_base}/api/vsa/stats", method="GET")
+                                        self.authenticate_peer_request(_pq)
+                                        _popener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                                        with _popener.open(_pq, timeout=1.5) as _pr:
+                                            _pst = json.loads(_pr.read(65536).decode("utf-8", errors="replace"))
+                                        if isinstance(_pst, dict) and _pst.get("latest_updated_at"):
+                                            peer_wm = (
+                                                int(_pst.get("item_count") or 0),
+                                                str(_pst.get("latest_updated_at") or ""),
+                                            )
+                                    except Exception:
+                                        peer_wm = None
+                                    prev_sig = last_vsa_sync_sig.get(peer_base)
+                                    cur_sig = (
+                                        (int(loc_wm["item_count"]), str(loc_wm["latest_updated_at"]), peer_wm[0], peer_wm[1])
+                                        if peer_wm is not None
+                                        else None
+                                    )
+                                    if cur_sig is not None and prev_sig == cur_sig:
+                                        pass  # Zero changes on both nodes — skip redundant 5 MB sync!
+                                    else:
+                                        sync_payload: dict[str, Any] = {"peer_base": peer_base, "bidirectional": True}
+                                        if prev_sig is not None and peer_wm is not None:
+                                            # Delta sync using earlier of last-synced local/peer timestamps
+                                            sync_since = min(prev_sig[1], prev_sig[3])
+                                            if sync_since:
+                                                sync_payload["since"] = sync_since
+                                        with urllib.request.urlopen(
+                                            urllib.request.Request(
+                                                f"http://127.0.0.1:{self.http_addr[1]}/api/vsa/sync-peer",
+                                                data=json.dumps(sync_payload).encode("utf-8"),
+                                                headers={"Content-Type": "application/json"},
+                                                method="POST",
+                                            ),
+                                            timeout=4.0,
+                                        ) as _sr:
+                                            _sr.read(64)
+                                        post_wm = self.vsa_memory.watermark()
+                                        if peer_wm is not None:
+                                            last_vsa_sync_sig[peer_base] = (
+                                                int(post_wm["item_count"]),
+                                                str(post_wm["latest_updated_at"]),
+                                                max(peer_wm[0], int(post_wm["item_count"])),
+                                                max(peer_wm[1], str(post_wm["latest_updated_at"])),
+                                            )
+                                except Exception:
+                                    pass
+                            if os.name != "nt":
+                                self._trim_daemon_memory(aggressive=False, omega_spine=self._omega_spine)
                             try:
                                 self.platform.mycelium.harvest_arp_macs()
                             except Exception:
                                 pass
-                        if float(zw.get("daemon_ram_mb") or 0.0) >= 55.0:
-                            self._trim_daemon_memory(aggressive=float(zw.get("daemon_ram_mb") or 0.0) >= 65.0)
+                        # The Windows black-box sampler owns automatic trims.
+                        # Reusing the pre-sync counter here can immediately repeat
+                        # a purge that already ran during the sync.
+                        if os.name != "nt":
+                            _eff_ram = max(
+                                float(zw.get("daemon_ram_mb") or 0.0),
+                                float(zw.get("daemon_private_mb") or 0.0),
+                            )
+                            if _eff_ram >= 55.0:
+                                self._trim_daemon_memory(aggressive=(_eff_ram >= 65.0), omega_spine=self._omega_spine)
                     if is_persistent and self.config.role == "server":
                         if (now_m - last_sentinel) >= sent_iv:
                             self.sentinel.scan(self.config, on_spike_callback=self._handle_sentinel_spike)
@@ -4805,8 +5697,15 @@ class ChimeraDaemon:
                     self.store.log_event("ERROR", "SCHEDULER", str(exc))
 
     @staticmethod
-    def _trim_daemon_memory(*, aggressive: bool = False) -> None:
-        # Law 2 + Law 7: Trim X-Ray caches + GC + jemalloc MADV_DONTNEED purge / glibc / Win32.
+    def _trim_daemon_memory(*, aggressive: bool = False, omega_spine: Any = None) -> None:
+        # Law 2 + Law 7: Trim X-Ray/hook caches + GC + jemalloc MADV_DONTNEED / glibc / Win32 HeapCompact.
+        if aggressive and omega_spine is not None:
+            try:
+                hooks = getattr(omega_spine, "hooks", None)
+                if hooks is not None and hasattr(hooks, "trim_ephemeral_caches"):
+                    hooks.trim_ephemeral_caches()
+            except Exception:
+                pass
         try:
             from .platform.zygote_worker import purge_process_memory
 
@@ -4824,8 +5723,14 @@ class ChimeraDaemon:
 
     def close(self) -> None:
         self._stop.set()
+        if self._httpd is not None:
+            self._httpd.begin_drain()
         if self._http_acceptor is not None:
             self._http_acceptor.close()
+        if self._httpd is not None:
+            if self._http_acceptor is None:
+                self._httpd.shutdown()
+            self._httpd.wait_drain(timeout_s=2.5)
         if self._omega_spine is not None:
             self._omega_spine.close()
         self.platform.close()
@@ -4837,8 +5742,6 @@ class ChimeraDaemon:
             self._local_edge_proxy.close()
         self.ghost_pty.close_all()
         if self._httpd is not None:
-            if self._http_acceptor is None:
-                self._httpd.shutdown()
             self._httpd.server_close()
         for srv in (
             self._warp_srv,

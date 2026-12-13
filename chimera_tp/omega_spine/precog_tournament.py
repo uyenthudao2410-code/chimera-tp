@@ -190,7 +190,133 @@ def _fallback_syntax_gate_csharp(content: str, path: str = "") -> dict[str, Any]
     return {"ok": len(errors) == 0, "errors": errors, "path": path}
 
 
-def syntax_gate_content(content: str, path: str, *, iron_cage: IronCage | None = None) -> dict[str, Any]:
+def is_embedded_code_gate_enabled() -> bool:
+    return os.environ.get("CHIMERA_EMBEDDED_CODE_GATE", "1").strip().lower() not in {"0", "false", "no", "off"}
+
+
+def _decode_js_string_literal(raw_inner: str) -> str:
+    def decode(match: re.Match[str]) -> str:
+        escape = match[0][1:]
+        if escape[0] in "\r\n\u2028\u2029":
+            return ""
+        if len(escape) > 1 and escape[0] in "xu":
+            digits = escape[2:-1] if escape[1] == "{" else escape[1:]
+            value = int(digits.lstrip("0") or "0", 16)
+            return chr(value) if value <= 0x10FFFF else "\ufffd"
+        return {"n": "\n", "r": "\r", "t": "\t", "b": "\b", "f": "\f", "v": "\v", "0": "\0"}.get(escape, escape)
+
+    text = re.sub(r"\\(?:\r\n|x[0-9a-fA-F]{2}|u(?:[0-9a-fA-F]{4}|\{[0-9a-fA-F]+\})|[\s\S])", decode, raw_inner)
+    if re.search(r"[\ud800-\udfff]", text):
+        # JS strings use UTF-16 code units; combine pairs before writing a UTF-8 syntax fixture.
+        text = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+    return text
+
+
+def _extract_js_joined_code_arrays(content: str) -> list[dict[str, Any]]:
+    """Recognize literal-only code builders, not arbitrary JS expressions or templates."""
+    if ".join(" not in content:
+        return []
+    lexer = re.compile(
+        r"(?P<trivia>\s+|//[^\r\n\u2028\u2029]*|/\*[\s\S]*?\*/)"
+        r"|(?P<string>'(?:\\(?:\r\n|[\s\S])|[^'\\])*'|\"(?:\\(?:\r\n|[\s\S])|[^\"\\])*\")"
+        r"|`(?:\\[\s\S]|[^`\\])*`|[\w$]+|[\s\S]"
+    )
+    newline = re.compile(r"\r\n|[\r\n\u2028\u2029]")
+    blocks: list[dict[str, Any]] = []
+    elements: list[tuple[int, str]] = []
+    line = 1
+    size = 0
+    state = ""
+    suffix = {"dot": (".", "join"), "join": ("join", "open"), "open": ("(", "newline")}
+    for match in lexer.finditer(content):
+        token = match[0]
+        outer_line = line
+        line += len(newline.findall(token))
+        if match.lastgroup == "trivia":
+            continue
+        if token == "[":
+            state, size, elements = "item", 0, []
+            continue
+        if state == "item" and match.lastgroup == "string":
+            decoded = _decode_js_string_literal(token[1:-1])
+            size += len(decoded) + bool(elements)
+            if size <= 131_072:
+                elements.append((outer_line, decoded))
+                state = "separator"
+                continue
+        elif state == "separator" and token == ",":
+            state = "item"
+            continue
+        elif state in {"item", "separator"} and token == "]" and len(elements) >= 3:
+            state = "dot"
+            continue
+        elif state in suffix and token == suffix[state][0]:
+            state = suffix[state][1]
+            continue
+        elif state == "newline" and match.lastgroup == "string" and _decode_js_string_literal(token[1:-1]) == "\n":
+            state = "close"
+            continue
+        elif state == "close" and token == ")":
+            joined = "\n".join(text for _, text in elements)
+            first = next((s for ln in joined.splitlines() if (s := ln.strip())
+                          and not s.startswith(("//", "/*", "*", "*/"))
+                          and (not s.startswith("#") or s.startswith("#!/usr/bin/env python"))), "")
+            markers = ("export function ", "export const ", "function ", "return {", "=> {")
+            if first.startswith(("def ", "async def ", "from ", "#!/usr/bin/env python")) or (
+                first.startswith("class ") and first.endswith(":")
+            ) or (first.startswith("import ") and re.fullmatch(r"import [\w.,\s]+", first)):
+                lang = "python"
+            elif first.startswith(("export ", "import ", "function ", "async function ", "class ", "'use strict'", '"use strict"')) or sum(m in joined for m in markers) >= 2:
+                lang = "javascript"
+            else:
+                lang = ""
+            if lang:
+                blocks.append({"lang": lang, "elements": elements, "joined": joined})
+                if len(blocks) == 4:
+                    break
+        state, elements = "", []
+    return blocks
+
+
+def _lint_js_embedded_code_literals(content: str, path: str, *, iron_cage: IronCage | None = None) -> list[dict[str, Any]]:
+    diagnostics: list[dict[str, Any]] = []
+    for block in _extract_js_joined_code_arrays(content):
+        lang = block["lang"]
+        ext, code = (".mjs", "JS_EMBEDDED_SYNTAX") if lang == "javascript" else (".py", "PY_EMBEDDED_SYNTAX")
+        elements = block["elements"]
+        line_map: list[tuple[int, bool]] = []
+        for line, text in elements:
+            count = len(re.findall(r"\r\n|[\r\n\u2028\u2029]", text))
+            line_map.extend([(line, bool(count))] * (count + 1))
+        fallback = next((entry for entry in line_map if entry[1]), line_map[0])
+        result = syntax_gate_content(block["joined"], f"{path}::<embedded>{ext}", iron_cage=iron_cage, _check_embedded=False)
+        for diag in result["diagnostics"]:
+            inner = diag.get("line") or 1
+            outer, split = line_map[inner - 1] if 1 <= inner <= len(line_map) else fallback
+            hint = r" Unescaped '\n' split the embedded line; use '\\n' in the outer literal." if split else ""
+            message = f"Embedded {lang} line {inner}: {str(diag['message'])[:140]}{hint}"
+            diagnostics.append({"file": path, "line": outer, "severity": "error", "code": code, "message": message[:260]})
+        if lang == "javascript":
+            regex_arg = re.compile(r"\bRegExp\s*\(\s*(?:\"((?:\\.|[^\"\\])*)\"|'((?:\\.|[^'\\])*)')")
+            control = re.compile(r"(?:^|[^\\])(?:\\\\)*\\[bfv]|[\x08\x0c\x0b]")
+            for outer, text in elements:
+                if len(diagnostics) >= 8:
+                    break
+                if text.lstrip().startswith(("//", "/*", "*")):
+                    continue
+                if any(control.search(arg[1] if arg[1] is not None else arg[2]) for arg in regex_arg.finditer(text)):
+                    diagnostics.append({
+                        "file": path, "line": outer, "severity": "error", "code": "JS_EMBEDDED_REGEX_BACKSPACE",
+                        "message": r"Embedded RegExp string has a control escape (e.g. '\b' becomes a backspace); use '\\\\b' in the outer literal for a word boundary.",
+                    })
+        if len(diagnostics) >= 8:
+            break
+    return diagnostics[:8]
+
+
+def syntax_gate_content(
+    content: str, path: str, *, iron_cage: IronCage | None = None, _check_embedded: bool = True,
+) -> dict[str, Any]:
     """Run instant in-RAM syntax gate for .cs/.py/.json/.toml/.js/.mjs/.cjs."""
     ext = Path(path).suffix.lower()
     if ext == ".cs":
@@ -266,6 +392,11 @@ def syntax_gate_content(content: str, path: str, *, iron_cage: IronCage | None =
             }
 
     if ext in (".js", ".mjs", ".cjs"):
+        def check_embedded() -> list[dict[str, Any]]:
+            if _check_embedded and is_embedded_code_gate_enabled():
+                return _lint_js_embedded_code_literals(content, path, iron_cage=iron_cage)
+            return []
+
         node_bin = shutil.which("node")
         if node_bin:
             cage = iron_cage or get_iron_cage()
@@ -286,7 +417,8 @@ def syntax_gate_content(content: str, path: str, *, iron_cage: IronCage | None =
                 except OSError:
                     pass
             if out["ok"]:
-                return {"ok": True, "diagnostics": [], "lang": "javascript"}
+                embedded = check_embedded()
+                return {"ok": not embedded, "diagnostics": embedded, "lang": "javascript"}
             err_txt = (out.get("stderr") or out.get("stdout") or "JS syntax error").strip()
             line_no = 1
             m = re.search(r":(\d+)\b", err_txt)
@@ -313,6 +445,7 @@ def syntax_gate_content(content: str, path: str, *, iron_cage: IronCage | None =
             "code": "JS_SYNTAX",
             "message": str(e.get("message") or "JS syntax error"),
         } for e in (fb.get("errors") or [])]
+        diags = diags or check_embedded()
         return {"ok": not diags, "diagnostics": diags, "lang": "javascript"}
 
     return {"ok": True, "diagnostics": [], "lang": ext.lstrip(".") or "text"}

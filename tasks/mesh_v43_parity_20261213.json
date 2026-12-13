@@ -1,0 +1,66 @@
+{
+  "epoch": "infra_exoskeleton_20261213_v43",
+  "ts": "2026-12-13T22:42:52+0700",
+  "stage_daochienthang": {
+    "ok": true,
+    "tree_sha256": "1820365767e793c8272588b55d93e293f8331225fa47c621d7694d4d0bfcf782",
+    "py_files": 330,
+    "verify_ok": true
+  },
+  "replicate_svhome": {
+    "ok": true,
+    "ms": 9771.86,
+    "tree_sha256": "1820365767e793c8272588b55d93e293f8331225fa47c621d7694d4d0bfcf782",
+    "py_files": 330,
+    "sha_match": true
+  },
+  "replicate_win_desktop": {
+    "ok": true,
+    "tree_sha256": "1820365767e793c8272588b55d93e293f8331225fa47c621d7694d4d0bfcf782",
+    "py_files": 330,
+    "sha_match": true
+  },
+  "live_win_desktop": {
+    "ok": true,
+    "pid": 32800,
+    "rss_mib": 54.15,
+    "rss_ok": true,
+    "epoch_ok": true,
+    "mcp_tools": 6,
+    "exoskeleton_ok": true,
+    "named_pipe_running": true,
+    "time_travel_on_refs_v": true,
+    "deck_has_exoskeleton": true
+  },
+  "live_svhome": {
+    "ok": true,
+    "pid": 1939355,
+    "rss_mib": 55.09,
+    "rss_ok": true,
+    "runtime_source_dir": "/home/svhome/.local/share/chimera/releases/infra_exoskeleton_20261213_v43",
+    "epoch_ok": true,
+    "mcp_tools": 6,
+    "l2_in_ram_shm": true,
+    "l2_stubs": 186,
+    "l2_episodic": 95,
+    "exoskeleton_ok": true,
+    "deck_has_exoskeleton": true
+  },
+  "live_daochienthang": {
+    "ok": true,
+    "conv_rc": 0,
+    "pid": 23584,
+    "rss_mib": 57.26,
+    "rss_ok": true,
+    "runtime_source_dir": "C:/Users/daoth/AppData/Local/chimera/releases/infra_exoskeleton_20261213_v43",
+    "epoch_ok": true,
+    "mcp_tools": 6,
+    "l0_backend": "vram_cuda",
+    "l0_vram_mb": 8.23,
+    "named_pipe_running": true,
+    "named_pipe_live_ping_ms": 0.222,
+    "time_travel_on_refs_v": true,
+    "deck_has_exoskeleton": true
+  },
+  "all_3_nodes_v43_parity_ok": true
+}

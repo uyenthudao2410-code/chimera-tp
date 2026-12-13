@@ -512,6 +512,24 @@ def _extract_focused_clause(text: str, match_start: int, max_len: int = 240) -> 
     return clause
 
 
+def _iter_bounded_jsonl_lines(path: Path, *, max_line_bytes: int = 524_288):
+    """Stream UTF-8 JSONL lines without ever materializing multi-MB base64/media lines into RAM."""
+    cap = max(4096, int(max_line_bytes))
+    with path.open("rb") as fh:
+        while True:
+            chunk = fh.readline(cap + 1)
+            if not chunk:
+                break
+            if len(chunk) > cap and not chunk.endswith(b"\n"):
+                # Drain remainder of oversized line in small 64 KiB chunks so RSS stays flat (Law 7).
+                while True:
+                    discard = fh.readline(65_536)
+                    if not discard or discard.endswith(b"\n"):
+                        break
+                continue
+            yield chunk.decode("utf-8", errors="replace")
+
+
 def _load_full_user_lines(full_path: Path, needed_steps: set[int], max_line_chars: int = 32768) -> dict[int, str]:
     """Stream `transcript_full.jsonl` for specific truncated USER_INPUT step indices only."""
     result: dict[int, str] = {}
@@ -519,26 +537,21 @@ def _load_full_user_lines(full_path: Path, needed_steps: set[int], max_line_char
         return result
     remaining = set(needed_steps)
     try:
-        with full_path.open("r", encoding="utf-8", errors="replace") as fh:
-            for raw_line in fh:
-                if not remaining:
-                    break
-                if '"USER_INPUT"' not in raw_line:
-                    continue
-                if len(raw_line) > max_line_chars:
-                    # Still parse safely if line is modestly larger; cap huge base64/media lines
-                    if len(raw_line) > 524288:
-                        continue
-                try:
-                    obj = json.loads(raw_line)
-                except Exception:
-                    continue
-                step_idx = obj.get("step_index")
-                if step_idx in remaining:
-                    content = obj.get("content", "")
-                    if isinstance(content, str):
-                        result[int(step_idx)] = content
-                    remaining.discard(step_idx)
+        for raw_line in _iter_bounded_jsonl_lines(full_path, max_line_bytes=max(524_288, int(max_line_chars))):
+            if not remaining:
+                break
+            if '"USER_INPUT"' not in raw_line:
+                continue
+            try:
+                obj = json.loads(raw_line)
+            except Exception:
+                continue
+            step_idx = obj.get("step_index")
+            if step_idx in remaining:
+                content = obj.get("content", "")
+                if isinstance(content, str):
+                    result[int(step_idx)] = content
+                remaining.discard(step_idx)
     except OSError:
         pass
     return result
@@ -1942,73 +1955,72 @@ class MnemosyneCortex:
         detected_repos: dict[str, int] = {}
 
         try:
-            with transcript_path.open("r", encoding="utf-8", errors="replace") as fh:
-                for raw_line in fh:
-                    if not raw_line.strip():
-                        continue
-                    try:
-                        obj = json.loads(raw_line)
-                    except Exception:
-                        continue
+            for raw_line in _iter_bounded_jsonl_lines(transcript_path, max_line_bytes=524_288):
+                if not raw_line.strip():
+                    continue
+                try:
+                    obj = json.loads(raw_line)
+                except Exception:
+                    continue
 
-                    ev_type = str(obj.get("type") or "").upper()
-                    step_idx = int(obj.get("step_index") or 0)
-                    content = obj.get("content")
-                    if not isinstance(content, str):
-                        content = ""
+                ev_type = str(obj.get("type") or "").upper()
+                step_idx = int(obj.get("step_index") or 0)
+                content = obj.get("content")
+                if not isinstance(content, str):
+                    content = ""
 
-                    # Repo detection
-                    if content:
-                        r_hit = _detect_repo_in_text(content)
-                        if r_hit:
-                            detected_repos[r_hit] = detected_repos.get(r_hit, 0) + 1
+                # Repo detection
+                if content:
+                    r_hit = _detect_repo_in_text(content)
+                    if r_hit:
+                        detected_repos[r_hit] = detected_repos.get(r_hit, 0) + 1
 
-                    # Check known high-value dead-end signatures across any step
-                    if content and len(dead_end_hits) < 4:
-                        for pat, msg, tag in _DEAD_END_PATTERNS:
-                            if pat.search(content):
-                                if not any(t == tag for _, t in dead_end_hits):
-                                    dead_end_hits.append((msg, tag))
+                # Check known high-value dead-end signatures across any step
+                if content and len(dead_end_hits) < 4:
+                    for pat, msg, tag in _DEAD_END_PATTERNS:
+                        if pat.search(content):
+                            if not any(t == tag for _, t in dead_end_hits):
+                                dead_end_hits.append((msg, tag))
 
-                    if ev_type == "USER_INPUT":
-                        trunc = obj.get("truncated_fields") or []
-                        if isinstance(trunc, list) and "content" in trunc and "<t3_code_instructions>" in content.lower():
-                            if "</t3_code_instructions>" not in content.lower():
-                                truncated_user_steps.add(step_idx)
-                        cleaned = _clean_user_transcript_text(content)
-                        if cleaned:
-                            user_messages.append((step_idx, cleaned))
-                    elif ev_type == "CHECKPOINT":
-                        for ln in content.splitlines():
-                            s_ln = ln.strip("-*# \t")
-                            low_ln = s_ln.lower()
-                            if any(ns in low_ln for ns in _NOISE_SUBSTRINGS):
-                                continue
-                            if 24 <= len(s_ln) <= 220 and any(p.search(s_ln) for p in _DECISION_PATTERNS):
-                                if len(decision_candidates) < 6:
-                                    decision_candidates.append(s_ln)
-                    elif ev_type in ("GENERIC", "ERROR_MESSAGE"):
-                        if content and len(error_traces) < 6:
-                            em = _ERROR_LINE_RE.search(content)
-                            if em:
-                                # Pick first line containing the error token
-                                err_ln = ""
-                                for ln in content.splitlines():
-                                    if em.group(1) in ln:
-                                        err_ln = re.sub(r"\s+", " ", ln).strip()[:150]
-                                        break
-                                if err_ln:
-                                    fm = _PROTECTED_FILE_REF_RE.search(content)
-                                    error_traces.append((step_idx, err_ln, fm.group(1) if fm else ""))
-                    elif ev_type == "PLANNER_RESPONSE":
-                        # Check response text or thinking summary for fix hints
-                        resp_txt = content or str(obj.get("thinking") or "")
-                        if resp_txt and error_traces:
-                            low_r = resp_txt.lower()
-                            if any(k in low_r for k in ("fixed", "resolved", "root cause", "passed", "đã sửa", "fix:")):
-                                first_sent = re.sub(r"\s+", " ", resp_txt.strip()).split(". ")[0][:160]
-                                if len(first_sent) >= 16:
-                                    recent_fixes.append((step_idx, first_sent))
+                if ev_type == "USER_INPUT":
+                    trunc = obj.get("truncated_fields") or []
+                    if isinstance(trunc, list) and "content" in trunc and "<t3_code_instructions>" in content.lower():
+                        if "</t3_code_instructions>" not in content.lower():
+                            truncated_user_steps.add(step_idx)
+                    cleaned = _clean_user_transcript_text(content)
+                    if cleaned:
+                        user_messages.append((step_idx, cleaned))
+                elif ev_type == "CHECKPOINT":
+                    for ln in content.splitlines():
+                        s_ln = ln.strip("-*# \t")
+                        low_ln = s_ln.lower()
+                        if any(ns in low_ln for ns in _NOISE_SUBSTRINGS):
+                            continue
+                        if 24 <= len(s_ln) <= 220 and any(p.search(s_ln) for p in _DECISION_PATTERNS):
+                            if len(decision_candidates) < 6:
+                                decision_candidates.append(s_ln)
+                elif ev_type in ("GENERIC", "ERROR_MESSAGE"):
+                    if content and len(error_traces) < 6:
+                        em = _ERROR_LINE_RE.search(content)
+                        if em:
+                            # Pick first line containing the error token
+                            err_ln = ""
+                            for ln in content.splitlines():
+                                if em.group(1) in ln:
+                                    err_ln = re.sub(r"\s+", " ", ln).strip()[:150]
+                                    break
+                            if err_ln:
+                                fm = _PROTECTED_FILE_REF_RE.search(content)
+                                error_traces.append((step_idx, err_ln, fm.group(1) if fm else ""))
+                elif ev_type == "PLANNER_RESPONSE":
+                    # Check response text or thinking summary for fix hints
+                    resp_txt = content or str(obj.get("thinking") or "")
+                    if resp_txt and error_traces:
+                        low_r = resp_txt.lower()
+                        if any(k in low_r for k in ("fixed", "resolved", "root cause", "passed", "đã sửa", "fix:")):
+                            first_sent = re.sub(r"\s+", " ", resp_txt.strip()).split(". ")[0][:160]
+                            if len(first_sent) >= 16:
+                                recent_fixes.append((step_idx, first_sent))
         except OSError:
             return "global", 0, 0, {}
 

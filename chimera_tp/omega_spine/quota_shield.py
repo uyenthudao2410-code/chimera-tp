@@ -421,7 +421,7 @@ def detect_shell_chain(cmd: str) -> dict[str, Any]:
         if is_readonly_chain:
             replacement = "Use chimera_xray_batch (outline/regex_search/file_slice/list_files) or a single clean read-only command."
         elif is_test_or_build:
-            replacement = "Use chimera_commit_verify or chimera_hive_cortex(action='turn_transaction') instead of chained build/test shell."
+            replacement = "Use chimera_commit_verify({repo,jobs:[...]}) (parallel DAG + 7-kind smart_digest) or chimera_hive_cortex(action='turn_transaction') instead of chained build/test shell."
         else:
             replacement = "Avoid shell chaining (&&/|/;); batch reads/edits/verify via chimera_hive_cortex(action='turn_transaction')."
 

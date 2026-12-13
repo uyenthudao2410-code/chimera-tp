@@ -231,7 +231,7 @@ _CHIMERA_MCP_INLINE_SIG = (
     "chimera_surgical_bundle({repo,symbol,hops:2}) | "
     "chimera_xray_batch({repo,ops:[{op:'outline|regex_search|file_slice|list_files',path,pattern,start_line,end_line}]}) | "
     "chimera_atomic_patch({repo,edits:[{path,old,new}],auto_verify:true}) | "
-    "chimera_commit_verify({repo,changed_files})"
+    "chimera_commit_verify({repo,changed_files|jobs:[{id,argv,after,query}]})"
 )
 
 _BIG_FILE_SKIP_DIRS = frozenset({
@@ -794,6 +794,34 @@ def compact_signal_preserving_output(
             "signal_lines_preserved": 0,
             "exit_code": exit_code,
         }
+
+    # Structured 7-kind birth-time distillation for clean JSON/HTML/Table/Diff outputs
+    if exit_code in (None, 0) and raw_bytes > budget:
+        try:
+            from ..platform.smart_digest import smart_digest as _smart_digest
+
+            sd = _smart_digest(raw, budget_bytes=budget)
+            if sd.get("kind") in ("json", "html", "table", "diff") and sd.get("compressed") and sd["bytes_after"] < raw_bytes:
+                comp_txt = str(sd["text"])
+                comp_bytes = int(sd["bytes_after"])
+                saved = max(0, raw_bytes - comp_bytes)
+                kept_n = len(comp_txt.splitlines())
+                return {
+                    "compacted": True,
+                    "text": comp_txt,
+                    "raw_bytes": raw_bytes,
+                    "compacted_bytes": comp_bytes,
+                    "saved_bytes": saved,
+                    "saved_pct": round((saved / max(1, raw_bytes)) * 100.0, 1),
+                    "lines_in": n,
+                    "lines_kept": kept_n,
+                    "lines_folded": max(0, n - kept_n),
+                    "signal_lines_preserved": kept_n,
+                    "digest_kind": str(sd["kind"]),
+                    "exit_code": exit_code,
+                }
+        except Exception:
+            pass
 
     # Priority 1: Hard errors, stack-trace blocks, assertion diffs, and failure summaries (NEVER dropped!)
     hard_idx: set[int] = set()
@@ -1427,6 +1455,147 @@ def _build_inram_search_overwrite(args: dict[str, Any], output_text: str) -> dic
         return {key: f"Write-Output '{escaped}'"}
     escaped = cleaned.replace("'", "'\"'\"'")
     return {key: f"printf '%s\\n' '{escaped}'"}
+
+
+def _parse_readonly_fs_cmd(cmd: str, default_ws: str) -> dict[str, Any] | None:
+    """Safely parse pure read-only Get-Content/cat/Get-ChildItem/ls/dir inside workspace."""
+    raw = str(cmd or "").strip()
+    if not raw or len(raw) > 1000 or _has_unquoted_shell_ops(raw):
+        return None
+    if not default_ws or not Path(default_ws).is_dir():
+        return None
+    tokens = _tokenize_ps_args(raw)
+    if not tokens:
+        return None
+    head = tokens[0].lower()
+    base = Path(default_ws).resolve()
+
+    if head in ("get-content", "gc", "cat"):
+        target = ""
+        first_n: int | None = None
+        tail_n: int | None = None
+        i = 1
+        while i < len(tokens):
+            t = tokens[i]
+            tl = t.lower()
+            if tl in ("-path", "-literalpath") and i + 1 < len(tokens):
+                target = tokens[i + 1]
+                i += 2
+            elif tl in ("-totalcount", "-first", "-head") and i + 1 < len(tokens):
+                try:
+                    first_n = max(1, min(200, int(tokens[i + 1])))
+                except ValueError:
+                    return None
+                i += 2
+            elif tl in ("-tail", "-last") and i + 1 < len(tokens):
+                try:
+                    tail_n = max(1, min(200, int(tokens[i + 1])))
+                except ValueError:
+                    return None
+                i += 2
+            elif tl in ("-raw",):
+                i += 1
+            elif tl.startswith("-"):
+                return None
+            elif not target:
+                target = t
+                i += 1
+            else:
+                return None
+        if not target or any(ch in target for ch in ("*", "?", "[")):
+            return None
+        p = Path(target).expanduser()
+        if not p.is_absolute():
+            p = base / p
+        try:
+            rp = p.resolve(strict=True)
+        except OSError:
+            return None
+        if not rp.is_file() or (rp != base and base not in rp.parents):
+            return None
+        return {"op": "read", "path": rp, "base": base, "first_n": first_n, "tail_n": tail_n}
+
+    if head in ("get-childitem", "gci", "ls", "dir"):
+        target = "."
+        names_only = False
+        files_only = False
+        dirs_only = False
+        i = 1
+        while i < len(tokens):
+            t = tokens[i]
+            tl = t.lower()
+            if tl in ("-path", "-literalpath") and i + 1 < len(tokens):
+                target = tokens[i + 1]
+                i += 2
+            elif tl in ("-name", "-1"):
+                names_only = True
+                i += 1
+            elif tl == "-file":
+                files_only = True
+                i += 1
+            elif tl == "-directory":
+                dirs_only = True
+                i += 1
+            elif tl.startswith("-"):
+                return None
+            elif target == ".":
+                target = t
+                i += 1
+            else:
+                return None
+        if any(ch in target for ch in ("*", "?", "[")):
+            return None
+        p = Path(target).expanduser()
+        if not p.is_absolute():
+            p = base / p
+        try:
+            rp = p.resolve(strict=True)
+        except OSError:
+            return None
+        if not rp.is_dir() or (rp != base and base not in rp.parents):
+            return None
+        return {"op": "list", "path": rp, "base": base, "names_only": names_only, "files_only": files_only, "dirs_only": dirs_only}
+
+    return None
+
+
+def _execute_inram_fs_cmd(spec: dict[str, Any]) -> dict[str, Any] | None:
+    """Execute validated read-only Get-Content / Get-ChildItem in < 2 ms without disk scan storm."""
+    t0 = time.perf_counter()
+    op = spec.get("op")
+    rp: Path = spec["path"]
+    try:
+        if op == "read":
+            st = rp.stat()
+            if st.st_size > 262_144:
+                return None
+            lines = rp.read_text(encoding="utf-8", errors="replace").splitlines()
+            if spec.get("first_n"):
+                lines = lines[: int(spec["first_n"])]
+            elif spec.get("tail_n"):
+                lines = lines[-int(spec["tail_n"]) :]
+            else:
+                lines = lines[:120]
+            out = "\n".join(lines)[:2900]
+            return {"ok": True, "op": "read", "output": out, "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
+        if op == "list":
+            entries = sorted(rp.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))
+            rows: list[str] = []
+            for e in entries[:120]:
+                if spec.get("files_only") and not e.is_file():
+                    continue
+                if spec.get("dirs_only") and not e.is_dir():
+                    continue
+                if spec.get("names_only"):
+                    rows.append(e.name)
+                else:
+                    tag = "d" if e.is_dir() else "f"
+                    sz = e.stat().st_size if e.is_file() else 0
+                    rows.append(f"[{tag}] {e.name}" + (f" ({sz}B)" if tag == "f" else "/"))
+            return {"ok": True, "op": "list", "output": "\n".join(rows)[:2900], "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
+    except OSError:
+        return None
+    return None
 
 
 def _sanitize_inject_steps(steps: Any) -> list[dict[str, Any]]:
@@ -2258,6 +2427,7 @@ class HookRouter:
             "json_digest_parse_ms_last": 0.0,
         }
         self._ephemeral_raw_outputs: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
+        self._ephemeral_raw_bytes: int = 0
         self._mnemosyne_ref: Any = None
         self._prometheus_ref: Any = None
 
@@ -2540,6 +2710,10 @@ class HookRouter:
         with self._lock:
             return list(self._pending_tail_whispers.pop(cid, []))
 
+    _EPHEMERAL_RAW_MAX_ENTRIES = 16
+    _EPHEMERAL_RAW_MAX_ENTRY_BYTES = 262_144
+    _EPHEMERAL_RAW_MAX_TOTAL_BYTES = 2 * 1024 * 1024
+
     def _store_ephemeral_raw_output(
         self,
         *,
@@ -2550,9 +2724,19 @@ class HookRouter:
         output_text: str,
         exit_code: int,
     ) -> str:
-        sha = hashlib.sha256(output_text.encode("utf-8", errors="replace")).hexdigest()
+        raw_bytes = output_text.encode("utf-8", errors="replace")
+        sha = hashlib.sha256(raw_bytes).hexdigest()
+        if len(raw_bytes) > self._EPHEMERAL_RAW_MAX_ENTRY_BYTES:
+            stored_text = raw_bytes[: self._EPHEMERAL_RAW_MAX_ENTRY_BYTES].decode("utf-8", errors="ignore")
+            entry_bytes = self._EPHEMERAL_RAW_MAX_ENTRY_BYTES
+        else:
+            stored_text = output_text
+            entry_bytes = len(raw_bytes)
         ref_id = f"raw_ephem_{sha[:14]}_{int(time.time()) % 100000}"
         with self._lock:
+            prev = self._ephemeral_raw_outputs.pop(ref_id, None)
+            if prev is not None:
+                self._ephemeral_raw_bytes = max(0, self._ephemeral_raw_bytes - int(prev.get("_stored_bytes") or 0))
             self._ephemeral_raw_outputs[ref_id] = {
                 "raw_ref_id": ref_id,
                 "repo": repo,
@@ -2561,13 +2745,29 @@ class HookRouter:
                 "cmd": cmd[:300],
                 "exit_code": int(exit_code),
                 "sha256": sha[:16],
-                "full_text": output_text,
+                "full_text": stored_text,
+                "_stored_bytes": entry_bytes,
                 "ts": round(time.time(), 3),
             }
+            self._ephemeral_raw_bytes += entry_bytes
             self._ephemeral_raw_outputs.move_to_end(ref_id)
-            while len(self._ephemeral_raw_outputs) > 24:
-                self._ephemeral_raw_outputs.popitem(last=False)
+            while (
+                len(self._ephemeral_raw_outputs) > self._EPHEMERAL_RAW_MAX_ENTRIES
+                or self._ephemeral_raw_bytes > self._EPHEMERAL_RAW_MAX_TOTAL_BYTES
+            ) and len(self._ephemeral_raw_outputs) > 1:
+                _, evicted = self._ephemeral_raw_outputs.popitem(last=False)
+                self._ephemeral_raw_bytes = max(0, self._ephemeral_raw_bytes - int(evicted.get("_stored_bytes") or 0))
         return ref_id
+
+    def trim_ephemeral_caches(self) -> dict[str, int]:
+        """Release transient hook caches under Law 7 memory pressure."""
+        with self._lock:
+            ev_raw = len(self._ephemeral_raw_outputs)
+            self._ephemeral_raw_outputs.clear()
+            self._ephemeral_raw_bytes = 0
+            ev_cmd = len(self._readonly_cmd_cache)
+            self._readonly_cmd_cache.clear()
+        return {"ephemeral_raw_evicted": ev_raw, "readonly_cmd_evicted": ev_cmd}
 
     def get_ephemeral_raw_output(self, raw_ref_id: str) -> dict[str, Any] | None:
         with self._lock:
@@ -3268,6 +3468,20 @@ class HookRouter:
                     parts.append(f"Swarm ZK-Immunity: {ssum}")
         except Exception:
             pass
+        # Cross-Agent Shared Brain (Antigravity <-> Codex Turn-0 Crystal, <0.5ms zero-lock read)
+        try:
+            cab_p = Path.home() / ".chimera" / "cross_agent_crystal.json"
+            if cab_p.is_file():
+                cab = json.loads(cab_p.read_text(encoding="utf-8", errors="replace"))
+                fnds = [
+                    f for f in (cab.get("findings") or [])
+                    if isinstance(f, dict) and (not repo_name or repo_name == "unregistered" or str(f.get("repo") or "").lower() == repo_name.lower())
+                ][:2]
+                if fnds:
+                    csum = "; ".join(f"[{f.get('agent','agent')}] {str(f.get('topic',''))[:40]}: {str(f.get('summary',''))[:110]}" for f in fnds)
+                    parts.append(f"CrossAgentCrystal: {csum}")
+        except Exception:
+            pass
 
         # CHIMERA-MNEMOSYNE BirthPrimer (<20ms Env + Docs + Top-K Akashic Raw + Swarm Bulletin + Pacing)
         mn = self._get_mnemosyne()
@@ -3482,6 +3696,37 @@ class HookRouter:
                         "hive_conflict",
                         f"Sibling `{conflict.get('agent_id')}` holds soft lease on {', '.join(conflict.get('overlap') or rel_paths)}",
                     )
+                # S5 Symbol-Level Micro-Lease + Sibling Delta Drain (zero false whole-file blocking)
+                try:
+                    from ..platform.swarm_concurrency import get_swarm_concurrency_hub
+                    s_reg = get_swarm_concurrency_hub().symbol_leases
+                    sym_hint = ""
+                    tgt_txt = str(args.get("Target") or args.get("TargetContent") or args.get("old") or "")
+                    m_sym = re.search(r"\b(?:def|async\s+def|class|fn|function)\s+([A-Za-z_][A-Za-z0-9_]*)", tgt_txt)
+                    if m_sym:
+                        sym_hint = m_sym.group(1)
+                    s_line = _parse_optional_int(args.get("StartLine")) or 0
+                    e_line = _parse_optional_int(args.get("EndLine")) or s_line
+                    for rel_s in rel_paths[:4]:
+                        if sym_hint or s_line > 0:
+                            sl_res = s_reg.acquire_symbol(
+                                agent_id=cid,
+                                repo=ws,
+                                rel_path=rel_s,
+                                symbol=sym_hint or f"L{s_line}-{e_line}",
+                                start_line=s_line,
+                                end_line=e_line,
+                            )
+                            if sl_res.get("decision") == "warn_redirect" and sl_res.get("advisory"):
+                                self.sessions.push_advisory(cid, "symbol_lease", str(sl_res["advisory"]))
+                        for dlt in s_reg.drain_sibling_deltas(agent_id=cid, repo=ws, rel_path=rel_s)[:2]:
+                            self.sessions.push_advisory(
+                                cid,
+                                "sibling_delta",
+                                f"Sibling `{dlt['agent_id']}` patched {rel_s}:{dlt['symbol']} -> {dlt['summary'][:120]}",
+                            )
+                except Exception:
+                    pass
                 seen_ab_ids: set[str] = set()
                 for rel in rel_paths:
                     self.sessions.record_touched_file(cid, rel)
@@ -3794,6 +4039,28 @@ class HookRouter:
                     except Exception:
                         pass
 
+                # In-RAM Get-Content / Get-ChildItem Instant Hijack (< 2 ms, zero directory/AMSI churn)
+                if os.environ.get("CHIMERA_INRAM_FS_HIJACK", "1") == "1":
+                    try:
+                        fs_spec = _parse_readonly_fs_cmd(cmd, ws)
+                        if fs_spec is not None:
+                            fres = _execute_inram_fs_cmd(fs_spec)
+                            if fres is not None and fres.get("ok"):
+                                ov_fs = _build_inram_search_overwrite(args, str(fres.get("output") or ""))
+                                if ov_fs:
+                                    with self._lock:
+                                        self._stats["inram_search_hijacks"] += 1
+                                        self._stats["overwrite_rewrites"] += 1
+                                    return {
+                                        "decision": "allow",
+                                        "overwrite": ov_fs,
+                                        "inram_fs_hijacked": True,
+                                        "fs_op": fres["op"],
+                                        "elapsed_ms": fres["elapsed_ms"],
+                                    }
+                    except Exception:
+                        pass
+
                 for ab in self.cortex.match_antibodies(cmd, limit=2):
                     antibody_hints.append({
                         "antibody_id": ab.get("antibody_id", ""),
@@ -3834,6 +4101,27 @@ class HookRouter:
                         daemon=True,
                         name="chimera-hook-cage-sweep",
                     ).start()
+
+                # S9 SSD-Immortality Ring-Tee guard for noisy daemon/watch commands (< 0.05 ms, non-blocking)
+                if os.environ.get("CHIMERA_SSD_RING_TEE_GUARD", "1") != "0":
+                    try:
+                        from ..platform.ssd_immortality import detect_long_running_daemon_cmd
+                        is_dmn = bool(args.get("IsDaemon") or args.get("is_daemon"))
+                        rt_chk = detect_long_running_daemon_cmd(cmd, is_daemon=is_dmn)
+                        if rt_chk.get("risky") and rt_chk.get("advisory"):
+                            self.sessions.push_advisory(cid, "ssd_shield", str(rt_chk["advisory"]))
+                    except Exception:
+                        pass
+
+                # S11A Pre-LLM Micro-Doctor PS5.1 chain hazard detector (< 0.1 ms, non-blocking)
+                if os.name == "nt" and os.environ.get("CHIMERA_MICRO_DOCTOR", "1") != "0":
+                    try:
+                        from .reflex_autonomy import get_reflex_autonomy_hub
+                        md_chk = get_reflex_autonomy_hub().doctor.diagnose_shell_cmd(cmd)
+                        if md_chk.get("hazard") and md_chk.get("advisory"):
+                            self.sessions.push_advisory(cid, "micro_doctor", str(md_chk["advisory"]))
+                    except Exception:
+                        pass
 
             resp = {"decision": "allow"}
             if cmd and os.environ.get("CHIMERA_HOOK_AUTO_HEAL", "1") == "1":
@@ -4264,6 +4552,23 @@ class HookRouter:
                             m_s,
                             m_e,
                         )
+                        # S10A Diff-Delta Read snapshot for subsequent small-edit re-reads
+                        if snapshot is not None:
+                            try:
+                                from .hyper_retrieval import get_hyper_retrieval_core
+                                snap_lines = snapshot.decode("utf-8", errors="replace").splitlines()
+                                slice_txt = "\n".join(snap_lines[max(0, m_s - 1) : m_e])
+                                get_hyper_retrieval_core().delta_engine.record_snapshot(
+                                    explicit_cid,
+                                    abs_rd,
+                                    text=slice_txt,
+                                    start_line=m_s,
+                                    end_line=m_e,
+                                    mtime_ns=st_rd.st_mtime_ns,
+                                    size=st_rd.st_size,
+                                )
+                            except Exception:
+                                pass
 
         # Auto-Bundle (speculative_cache < 2ms hit) + Auto-Capsule + Slot B Append-Only Causal Whisper!
         if post_read is not None:
@@ -4658,10 +4963,76 @@ class HookRouter:
                             output_text=combined_out_txt,
                             exit_code=exit_code,
                         )
+                # S8 Antigravity Quota-Slayer: scale birth-time diet by live transcript.jsonl size (<0.3ms os.stat)
+                slayer_max_chars = 2200
+                slayer_max_lines = 44
+                try:
+                    from .agy_quota_slayer import get_agy_quota_slayer
+                    sl_chk = get_agy_quota_slayer().sentinel.check_session(cid, repo=ws, auto_crystallize=True)
+                    slayer_max_chars = min(2200, int(sl_chk.get("recommended_max_chars") or 2200))
+                    slayer_max_lines = min(44, int(sl_chk.get("recommended_max_lines") or 44))
+                    if sl_chk.get("phoenix_triggered") and sl_chk.get("advisory"):
+                        post_tail_bits.append(str(sl_chk["advisory"]))
+                except Exception:
+                    pass
+                # S9 SSD-Immortality TaskLogGuillotine (rate-limited every 30s, < 1ms os.stat fuse)
+                if os.environ.get("CHIMERA_SSD_GUILLOTINE", "1") != "0":
+                    try:
+                        from ..platform.ssd_immortality import get_ssd_immortality_hub
+                        g_chk = get_ssd_immortality_hub().guillotine.maybe_scan(min_interval_s=30.0, apply=True)
+                        if g_chk and (g_chk.get("actions") or g_chk.get("locked_alerts")):
+                            n_act = len(g_chk.get("actions") or [])
+                            n_lck = len(g_chk.get("locked_alerts") or [])
+                            post_tail_bits.append(
+                                f"[CHIMERA SSD-GUILLOTINE] Runaway task-*.log intercepted: actions={n_act} locked_alerts={n_lck} max_kb={g_chk.get('max_log_kb')}"
+                            )
+                    except Exception:
+                        pass
+                # S11A Pre-LLM Micro-Doctor instant failure prescription on non-zero exit (< 0.3 ms)
+                if exit_code not in (None, 0) and os.environ.get("CHIMERA_MICRO_DOCTOR", "1") != "0":
+                    try:
+                        from .reflex_autonomy import get_reflex_autonomy_hub
+                        d_err = get_reflex_autonomy_hub().doctor.diagnose_error(combined_out_txt[-2000:])
+                        if d_err.get("diagnosable") and d_err.get("prescription"):
+                            post_tail_bits.append(
+                                f"[CHIMERA MICRO-DOCTOR auto={d_err.get('auto_healable')}] {d_err['prescription']}"
+                            )
+                    except Exception:
+                        pass
+                # S12 Traceback Scalpel on failed commands containing Python tracebacks (< 0.3 ms)
+                if (
+                    exit_code not in (None, 0)
+                    and ("Traceback (most recent call last):" in combined_out_txt or "FAILED " in combined_out_txt)
+                    and os.environ.get("CHIMERA_TRACEBACK_SCALPEL", "1") != "0"
+                ):
+                    try:
+                        from .hyper_verbs import scalpel_traceback
+                        sc_r = scalpel_traceback(combined_out_txt, repo_root=Path(ws) if ws else None, max_bytes=700)
+                        if sc_r.get("ok") and sc_r.get("reduction_pct", 0) >= 35.0:
+                            post_tail_bits.append(str(sc_r["text"]))
+                    except Exception:
+                        pass
+                # S12 Think-Time Speculative Pre-Execution right after edit_file / write_file (< 1ms AST + bg PytestZygote)
+                if (
+                    tlow in ("edit_file", "write_file", "replace_file_content", "multi_replace_file_content", "write_to_file")
+                    and ws
+                    and rel_paths
+                    and os.environ.get("CHIMERA_THINK_TIME_SPEC", "1") != "0"
+                ):
+                    try:
+                        from ..platform.speculative_zygote import get_speculative_executor
+                        spec_r = get_speculative_executor().trigger_after_edit(ws, rel_paths[0], run_pytest=False)
+                        if spec_r.get("immediate_red"):
+                            post_tail_bits.append(
+                                f"[CHIMERA THINK-TIME SPEC RED] {spec_r['immediate_red'].get('error', '')}"
+                            )
+                    except Exception:
+                        pass
                 diet = compact_signal_preserving_output(
                     combined_out_txt,
                     exit_code=exit_code,
-                    max_chars=2200,
+                    max_chars=slayer_max_chars,
+                    max_lines=slayer_max_lines,
                 )
                 if diet.get("compacted"):
                     with self._lock:

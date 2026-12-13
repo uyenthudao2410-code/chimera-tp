@@ -64,7 +64,18 @@ from .vgpu_gateway import VgpuParetoGateway
 from .zygote_canary import CanaryTwinJudge, ZygoteWorkerPool
 
 
-_OPERATOR_ONLY_PATHS = frozenset({"/v1/evolution/audit", "/v1/egress/cooldowns", "/v1/egress/fetch"})
+_OPERATOR_ONLY_PATHS = frozenset(
+    {
+        "/v1/evolution/audit",
+        "/v1/evolution/scientist/status",
+        "/v1/evolution/scientist/receipts",
+        "/v1/evolution/scientist/dispatch",
+        "/v1/evolution/stability/status",
+        "/v1/evolution/stability/dispatch",
+        "/v1/egress/cooldowns",
+        "/v1/egress/fetch",
+    }
+)
 
 
 def _is_trusted_operator_host(raw_host: str, client_ip: str | None = None) -> bool:
@@ -92,6 +103,7 @@ class PlatformSubstrate:
         self.ephemeral = bool(getattr(daemon, "_ephemeral_mode", False))
         self.boot_token = generate_boot_token()
         self.started_at = datetime.now().astimezone().isoformat(timespec="seconds")
+        self._boot_mono = time.monotonic()
 
         reg_path = (
             Path(daemon.ops_dir) / "apps.json"
@@ -194,11 +206,13 @@ class PlatformSubstrate:
         self._omega = None
         self._bios = None
         self._exile_handoff = None
+        self._telemetry_ring = None
         self._peer_apps_lock = threading.Lock()
         self._peer_apps_ts: float = 0.0
         self._peer_apps_cache: list[dict[str, Any]] = []
         self._openai_models_lock = threading.Lock()
         self._openai_models_ts: float = 0.0
+        self._openai_models_refreshing: bool = False
         self._openai_models_cache: list[dict[str, Any]] = []
         self._openai_model_routes: dict[str, tuple[str, float]] = {}
         self._openai_conduit_lock = threading.Lock()
@@ -246,6 +260,8 @@ class PlatformSubstrate:
             auto_discover_defaults=(not self.ephemeral),
         )
         self._trim_tick: int = 0
+        self._last_win_trim_tick = 0
+        self._private_base_mb = 0.0
         self._pulse_beat: int = 0
         self._unify_check_ts: float = 0.0
         self._unify_active_cache: bool = False
@@ -328,7 +344,7 @@ class PlatformSubstrate:
             return self._genesis
 
     def _resolve_genesis_phantom_route(self, pin: dict[str, Any]) -> str | None:
-        """Use only the active forward for the configured peer; the signed pin stays authoritative."""
+        """Use a live forward bound to this pin by configuration or explicit topology."""
         if not isinstance(pin, dict) or pin.get("ring") != 1:
             return None
         try:
@@ -350,9 +366,6 @@ class PlatformSubstrate:
                     if peer.get("name") == peer_name:
                         configured_hosts.update(str(peer[k]).strip().lower().strip("[]")
                                                 for k in ("lan_ip", "tailscale_ip") if peer.get(k))
-            if pinned.hostname not in configured_hosts:
-                return None
-
             ph_cli = getattr(self.daemon, "_phantom_client", None)
             ph_srv = getattr(self.daemon, "_phantom_srv", None)
             if ph_cli is None and ph_srv is None:
@@ -365,7 +378,7 @@ class PlatformSubstrate:
             port = urllib.parse.urlsplit(active).port
             if not port or port == own_port or active not in (f"http://127.0.0.1:{port}", f"http://[::1]:{port}"):
                 return None
-            if ph_cli is not None:
+            if ph_cli is not None and pinned.hostname in configured_hosts:
                 st = ph_cli.status()
                 listeners = st.get("listeners") or {}
                 if (st.get("connected") is True and st.get("mode") == "PHANTOM_5MS_DIRECT"
@@ -374,8 +387,30 @@ class PlatformSubstrate:
             if ph_srv is not None:
                 st = ph_srv.stats()
                 listeners = st.get("reverse_listeners") or {}
-                if (any(s.get("punched") for s in (st.get("sessions") or []))
-                        and int(listeners.get(peer_port) or listeners.get(str(peer_port)) or 0) == port):
+                if (not any(s.get("punched") and float(s.get("age_s", 0.0)) <= 60.0
+                            for s in (st.get("sessions") or []))
+                        or int(listeners.get(peer_port) or listeners.get(str(peer_port)) or 0) != port):
+                    return None
+                peers = []
+                if self._mycelium is not None:
+                    peers = self._mycelium.list_peers()
+                elif not getattr(self, "ephemeral", False):
+                    from .discovery import chimera_home_dir
+                    topology = chimera_home_dir() / "topology.json"
+                    if topology.is_file():
+                        peers = json.loads(topology.read_text(encoding="utf-8")).get("peers", {}).values()
+                # A reverse listener is shared. Never offer it to every personal
+                # pin just because some session succeeded in punching through.
+                owners = [p for p in peers if active in (p.get("endpoints") or [])]
+                if owners:
+                    if len(owners) != 1:
+                        return None
+                    owner = owners[0]
+                    hosts = {str(owner.get(k) or "").lower() for k in ("lan_ip", "tailscale_ip")}
+                    hosts.update(urllib.parse.urlsplit(url).hostname for url in owner["endpoints"]
+                                 if url != active)
+                    return active if pinned.hostname in hosts else None
+                if pinned.hostname in configured_hosts:
                     return active
         except (AttributeError, IndexError, OSError, RuntimeError, TypeError, ValueError):
             pass
@@ -704,21 +739,62 @@ class PlatformSubstrate:
             "cartridges": dict(self._cartridge_enabled),
         }
 
-    def _trim_memory_if_needed(self, ram_mb: float) -> None:
-        """Keep Linux jemalloc/glibc RSS strictly under Law 7 (< 80 MiB) with auto-purge + safety molt."""
+    def _trim_memory_if_needed(self, ram_mb: float, *, private_mb: float = 0.0) -> None:
+        """Sample once per black-box tick. Keep Windows commit separate from RSS."""
         self._trim_tick += 1
-        if ram_mb < 60.0 and (self._trim_tick % 30) != 0:
-            self._high_rss_streak = 0
-            return
+        windows = os.name == "nt"
+        if windows:
+            # EmptyWorkingSet can make RSS tiny without lowering private commit.
+            # Reclaim caches on the first crossing and each additional 8 MiB
+            # of growth. A flat allocation is not fresh pressure every 3 s.
+            base = getattr(self, "_private_base_mb", 0.0)
+            if 0 < private_mb < 68.0:
+                base = 0.0
+            elif private_mb > 0:
+                base = min(base, private_mb)
+            self._private_base_mb = base
+            growth = private_mb >= 68.0 and private_mb - base >= 8.0
+            if ram_mb < 74.0:
+                self._high_rss_streak = 0
+            if ram_mb < 60.0 and not growth:
+                return
+            interval = 3 if ram_mb >= 74.0 or growth else 15
+            if self._trim_tick - getattr(self, "_last_win_trim_tick", 0) < interval:
+                return
+            self._last_win_trim_tick = self._trim_tick
+            aggressive = growth or ram_mb >= 68.0
+        else:
+            # Retain the Linux allocator cadence and emergency restart guard.
+            effective_mb = max(ram_mb, private_mb)
+            if effective_mb < 74.0:
+                self._high_rss_streak = 0
+            interval = 30 if effective_mb < 60.0 else (15 if effective_mb < 74.0 else 3)
+            if self._trim_tick % interval:
+                return
+            aggressive = effective_mb >= 68.0
+        if windows and aggressive:
+            # The dashboard used to run a second, independent purge loop.
+            # Trim only hooks already loaded by a real request.
+            spine = getattr(getattr(self, "daemon", None), "_omega_spine", None)
+            if spine is not None:
+                try:
+                    spine.hooks.trim_ephemeral_caches()
+                except Exception:
+                    pass
         try:
             from .zygote_worker import purge_process_memory
 
-            res = purge_process_memory(aggressive=(ram_mb >= 68.0))
+            if windows:
+                res = purge_process_memory(aggressive=aggressive, maintenance=True)
+                if private_mb > 0:
+                    self._private_base_mb = float(res.get("private_after_mib") or private_mb)
+            else:
+                res = purge_process_memory(aggressive=aggressive)
             after_mb = float(res.get("after_mib") or ram_mb)
         except Exception:
             after_mb = ram_mb
             try:
-                gc.collect()
+                gc.collect(1 if windows else 2)
             except Exception:
                 pass
 
@@ -735,18 +811,40 @@ class PlatformSubstrate:
             except Exception:
                 pass
 
-        # Autonomous Self-Healing Molt: ONLY if RSS stays >= 76 MiB for 5 consecutive post-purge ticks
-        # under systemd (Restart=always cleanly recycles process to ~30 MiB with minimal interruption).
-        if not self.ephemeral and after_mb >= 76.0 and os.name == "posix" and os.environ.get("INVOCATION_ID"):
+        # Autonomous Self-Healing Molt (emergency leak fuse ONLY):
+        # Never crash-loop on normal loaded-module working sets (~90-115 MiB on Linux Python 3.14),
+        # never restart within the first 30 min of uptime, and never kill active MCP/HTTP turns.
+        try:
+            _molt_rss_mib = float(os.environ.get("CHIMERA_MOLT_RSS_MIB", "124.0") or "124.0")
+        except ValueError:
+            _molt_rss_mib = 124.0
+        try:
+            _molt_min_uptime_s = float(os.environ.get("CHIMERA_MOLT_MIN_UPTIME_S", "1800.0") or "1800.0")
+        except ValueError:
+            _molt_min_uptime_s = 1800.0
+        if not self.ephemeral and after_mb >= _molt_rss_mib and os.name == "posix" and os.environ.get("INVOCATION_ID"):
             streak = int(getattr(self, "_high_rss_streak", 0)) + 1
             self._high_rss_streak = streak
-            if streak >= 5:
+            uptime_s = time.monotonic() - float(getattr(self, "_boot_mono", 0.0) or 0.0)
+            _busy = False
+            try:
+                _httpd = getattr(self.daemon, "_httpd", None)
+                if _httpd is not None and hasattr(_httpd, "shield_stats"):
+                    _st = _httpd.shield_stats() or {}
+                    if int(_st.get("inflight") or 0) > 1:
+                        _busy = True
+                _mcp = getattr(self, "_omega_mcp", None)
+                if _mcp is not None and len(getattr(_mcp, "_sessions", {}) or {}) > 0:
+                    _busy = True
+            except Exception:
+                pass
+            if streak >= 10 and uptime_s >= _molt_min_uptime_s and not _busy:
                 self._high_rss_streak = 0
                 try:
                     self.daemon.store.log_event(
                         "WARN",
                         "IMMORTAL_MOLT",
-                        f"Auto-molt triggered: RSS persisted at {after_mb:.1f} MiB after 5 aggressive purges",
+                        f"Auto-molt triggered: RSS persisted at {after_mb:.1f} MiB (>={_molt_rss_mib:.0f} MiB) after 10 aggressive purges (uptime={int(uptime_s)}s)",
                     )
                 except Exception:
                     pass
@@ -762,7 +860,8 @@ class PlatformSubstrate:
     def _sample_frame(self) -> dict[str, Any]:
         zw = get_zero_weight_status()
         ram_mb = float(zw.get("daemon_ram_mb", 0.0))
-        self._trim_memory_if_needed(ram_mb)
+        priv_mb = float(zw.get("daemon_private_mb", 0.0))
+        self._trim_memory_if_needed(ram_mb, private_mb=priv_mb)
         if not self.ephemeral:
             try:
                 coroner_cb = None
@@ -927,12 +1026,21 @@ class PlatformSubstrate:
                 self._omega.close()
             if self._bios is not None:
                 self._bios.close()
+            for opt_eng in (self._prometheus, self._ncm, self._frontier):
+                if opt_eng is not None and hasattr(opt_eng, "close"):
+                    try:
+                        opt_eng.close()
+                    except Exception:
+                        pass
             bus = getattr(self, "_agent_bus", None) or self.__dict__.get("agent_bus")
             if bus is not None:
                 bus.close()
             hu = getattr(self, "_host_upgrade_router", None)
             if hu is not None:
                 hu.close()
+            if self._telemetry_ring is not None:
+                self._telemetry_ring.close()
+                self._telemetry_ring = None
         self.evidence.flush_traffic()
         self.colab.close()
 
@@ -1193,6 +1301,23 @@ class PlatformSubstrate:
         if not self.ephemeral:
             write_agents_infra_doc(caps)
         return written
+
+    def tray_summary(self) -> dict[str, Any]:
+        """Read local app counts or a recent pulse without initiating remote probes."""
+        with self._pulse_cache_lock:
+            cached = self._pulse_cache_val
+            if cached is not None and time.monotonic() - self._pulse_cache_ts < 15.0:
+                return {
+                    "apps_total": cached.get("apps_total", 0),
+                    "apps_online": list(cached.get("apps_online") or []),
+                    "host_cpu_pct": cached.get("host_cpu_pct"),
+                    "gpu_temp_c": cached.get("gpu_temp_c"),
+                }
+        apps = self.registry.list_apps()
+        return {
+            "apps_total": len(apps),
+            "apps_online": sum(1 for app in apps if app.get("online")),
+        }
 
     def pulse_summary(self) -> dict[str, Any]:
         now_m = time.monotonic()
@@ -1661,43 +1786,68 @@ class PlatformSubstrate:
         if path == "/v1/openai/v1/models":
             now_m = time.monotonic()
             with self._openai_models_lock:
-                if self._openai_models_cache and (now_m - self._openai_models_ts) < 30.0:
-                    return 200, {"object": "list", "data": list(self._openai_models_cache)}
+                age_m = now_m - self._openai_models_ts
+                cached_copy = list(self._openai_models_cache) if self._openai_models_cache else []
+                already_refreshing = self._openai_models_refreshing
+            # Fast RAM SWR hit: serve immediately < 2ms when fresh (<60s) or stale (<300s, refresh in background)
+            if cached_copy and age_m < 60.0:
+                return 200, {"object": "list", "data": cached_copy, "chimera_cache": "fresh"}
 
-            models: list[dict[str, Any]] = [
-                {"id": "chimera-vsa-embed-256", "object": "model", "owned_by": "chimera-vgpu-avx2"},
-                {"id": "chimera-cuda-embed", "object": "model", "owned_by": "chimera-colab-elastic"},
-                {"id": "chimera-colab-elastic", "object": "model", "owned_by": "chimera-colab-elastic"},
-            ]
-            gateways = self._discover_openai_gateways(headers)
-            import urllib.request as _ur
+            def _refresh_models_from_gateways(hdr_snap: dict[str, Any]) -> list[dict[str, Any]]:
+                t_now = time.monotonic()
+                models_out: list[dict[str, Any]] = [
+                    {"id": "chimera-vsa-embed-256", "object": "model", "owned_by": "chimera-vgpu-avx2"},
+                    {"id": "chimera-cuda-embed", "object": "model", "owned_by": "chimera-colab-elastic"},
+                    {"id": "chimera-colab-elastic", "object": "model", "owned_by": "chimera-colab-elastic"},
+                ]
+                gateways = self._discover_openai_gateways(hdr_snap)
+                import urllib.request as _ur
 
-            opener = _ur.build_opener(_ur.ProxyHandler({}))
-            seen = {m["id"] for m in models}
-            for base_url, extra_hdrs in gateways:
-                murl = f"{base_url}/v1/models" if not base_url.endswith("/v1") else f"{base_url}/models"
-                tout = 1.5 if extra_hdrs.get("X-Chimera-OpenAI-Hop") == "1" else 0.45
-                try:
-                    req_hdrs = dict(extra_hdrs)
-                    if headers.get("Authorization"):
-                        req_hdrs["Authorization"] = str(headers.get("Authorization"))
-                    req = _ur.Request(murl, headers=req_hdrs, method="GET")
-                    with opener.open(req, timeout=tout) as r:
-                        rem = json.loads(r.read().decode("utf-8"))
-                    for item in (rem.get("data") or []):
-                        mid = item.get("id")
-                        if mid:
-                            with self._openai_models_lock:
-                                self._openai_model_routes[str(mid)] = (base_url, now_m + 60.0)
-                            if mid not in seen:
-                                models.append(item)
-                                seen.add(mid)
-                except Exception:
-                    continue
-            with self._openai_models_lock:
-                self._openai_models_cache = list(models)
-                self._openai_models_ts = now_m
-            return 200, {"object": "list", "data": models}
+                opener = _ur.build_opener(_ur.ProxyHandler({}))
+                seen = {m["id"] for m in models_out}
+                for base_url, extra_hdrs in gateways:
+                    murl = f"{base_url}/v1/models" if not base_url.endswith("/v1") else f"{base_url}/models"
+                    # Allow up to 2.5s for slow local relays (e.g., Tquota cold spikes) so models are never dropped
+                    tout = 2.5
+                    try:
+                        req_hdrs = dict(extra_hdrs)
+                        if hdr_snap.get("Authorization"):
+                            req_hdrs["Authorization"] = str(hdr_snap.get("Authorization"))
+                        req = _ur.Request(murl, headers=req_hdrs, method="GET")
+                        with opener.open(req, timeout=tout) as r:
+                            rem = json.loads(r.read().decode("utf-8"))
+                        for item in (rem.get("data") or []):
+                            mid = item.get("id")
+                            if mid:
+                                with self._openai_models_lock:
+                                    self._openai_model_routes[str(mid)] = (base_url, t_now + 180.0)
+                                if mid not in seen:
+                                    models_out.append(item)
+                                    seen.add(mid)
+                    except Exception:
+                        continue
+                with self._openai_models_lock:
+                    if len(models_out) > 3 or not self._openai_models_cache:
+                        self._openai_models_cache = list(models_out)
+                        self._openai_models_ts = time.monotonic()
+                    self._openai_models_refreshing = False
+                return models_out
+
+            hdr_snap = dict(headers.items()) if hasattr(headers, "items") else {}
+            if cached_copy and age_m < 300.0:
+                if not already_refreshing:
+                    with self._openai_models_lock:
+                        self._openai_models_refreshing = True
+                    threading.Thread(
+                        target=_refresh_models_from_gateways,
+                        args=(hdr_snap,),
+                        daemon=True,
+                        name="chimera-models-swr",
+                    ).start()
+                return 200, {"object": "list", "data": cached_copy, "chimera_cache": "stale_revalidating"}
+
+            models = _refresh_models_from_gateways(hdr_snap)
+            return 200, {"object": "list", "data": models, "chimera_cache": "refreshed"}
 
         if path == "/v1/ghost/status":
             return 200, self.ghost.status()
@@ -1742,6 +1892,181 @@ class PlatformSubstrate:
                 "blackbox": self.blackbox.stats(),
                 "freezes": self.blackbox.list_freezes(limit=10),
             }
+
+        if path == "/v1/infra/pain-truth":
+            from .infra_shield import evaluate_pain_truth
+
+            return 200, evaluate_pain_truth(daemon=self.daemon, ops_dir=Path(self.daemon.ops_dir))
+
+        if path == "/v1/infra/wal":
+            from .infra_shield import scan_sqlite_wal_bloat
+
+            return 200, scan_sqlite_wal_bloat()
+
+        if path == "/v1/infra/ring":
+            from .infra_shield import TelemetryRing
+
+            lim = max(1, min(128, int((qs.get("limit") or ["32"])[0] or 32)))
+            with self._engine_lock:
+                if self._engines_closed:
+                    raise RuntimeError("substrate_closed")
+                if self._telemetry_ring is None:
+                    ring_dir = Path(self.daemon.ops_dir) if self.ephemeral else (Path.home() / ".chimera")
+                    self._telemetry_ring = TelemetryRing(ring_dir / "telemetry.ring")
+                return 200, self._telemetry_ring.read_recent(limit=lim)
+
+        if path in ("/v1/evolution/scientist/status", "/v1/evolution/scientist/receipts"):
+            denied = self._admit_operator_route(headers, client_ip)
+            if denied is not None:
+                return denied
+            from .scientist_engine import ChimeraScientistEngine
+
+            ops_p = Path(self.daemon.ops_dir)
+            ch_dir = ops_p if self.ephemeral else None
+            repo_root = Path(__file__).resolve().parents[2]
+            eng = ChimeraScientistEngine(repo_root=repo_root, chimera_home=ch_dir, ops_dir=ops_p)
+            if path == "/v1/evolution/scientist/status":
+                return 200, eng.status()
+            lim = max(1, min(100, int((qs.get("limit") or ["20"])[0] or 20)))
+            return 200, eng.dispatch("list_receipts", limit=lim)
+
+        if path == "/v1/evolution/stability/status":
+            denied = self._admit_operator_route(headers, client_ip)
+            if denied is not None:
+                return denied
+            from .stability_core import ChimeraStabilityCore
+
+            ops_p = Path(self.daemon.ops_dir)
+            ch_dir = ops_p if self.ephemeral else None
+            repo_root = Path(__file__).resolve().parents[2]
+            return 200, ChimeraStabilityCore(repo_root=repo_root, chimera_home=ch_dir).status()
+
+        if path.startswith("/v1/evolution/"):
+            from . import organism_evolution as _evo
+
+            ops_p = Path(self.daemon.ops_dir)
+            if path == "/v1/evolution/status":
+                return 200, _evo.organism_evolution_status(daemon=self.daemon, ops_dir=ops_p)
+            if path == "/v1/evolution/metabolic":
+                return 200, _evo.compute_metabolic_report(ops_dir=ops_p)
+            if path == "/v1/evolution/epigenetics":
+                return 200, _evo.express_epigenetic_phenotype()
+            if path == "/v1/evolution/reflexes":
+                return 200, _evo.SpinalReflexCompiler().list_reflexes()
+            if path == "/v1/evolution/immunity/export":
+                return 200, _evo.export_signed_immune_packet(daemon=self.daemon, ops_dir=ops_p)
+            return 404, {"ok": False, "error": f"unknown_evolution_route:{path}"}
+
+        if path.startswith("/v1/breakthrough/"):
+            from . import breakthrough_core as _bt
+            from .infra_shield import find_chimera_shim_binary
+
+            env_ch = os.environ.get("CHIMERA_HOME", "").strip()
+            ch_arg = Path(env_ch).expanduser() if env_ch else None
+            ch = _bt._chimera_home(ch_arg)
+
+            if path == "/v1/breakthrough/corpses":
+                return 200, _bt.scan_living_corpses(chimera_home=ch_arg)
+
+            if path == "/v1/breakthrough/swallows":
+                thr = max(1, int((qs.get("threshold") or ["3"])[0] or 3))
+                return 200, _bt.get_silent_swallows(threshold=thr)
+
+            if path == "/v1/breakthrough/scars":
+                lim = max(1, min(200, int((qs.get("limit") or ["50"])[0] or 50)))
+                scars = _bt.load_auto_scars(chimera_home=ch, max_scars=lim)
+                return 200, {
+                    "ok": True,
+                    "count": len(scars),
+                    "scar_dir": str(ch / "auto_scars"),
+                    "scars": scars,
+                }
+
+            if path in ("/v1/breakthrough/drift", "/v1/breakthrough/status"):
+                refresh = str((qs.get("refresh") or ["0"])[0] or "0").lower() in ("1", "true", "yes")
+                local_genome = _bt.collect_software_genome(chimera_home=ch, force_refresh=refresh)
+                gossip_p = ch / "gossip_immunity.json"
+                gdata: dict[str, Any] = {}
+                if gossip_p.is_file():
+                    try:
+                        parsed_g = json.loads(gossip_p.read_text(encoding="utf-8", errors="replace"))
+                        if isinstance(parsed_g, dict):
+                            gdata = parsed_g
+                    except Exception as exc:
+                        _bt.record_swallow(exc, context="substrate.breakthrough.read_gossip")
+                peers_map = gdata.get("peers") if isinstance(gdata.get("peers"), dict) else {}
+                peer_genomes = {
+                    pname: pval["software_genome"]
+                    for pname, pval in peers_map.items()
+                    if isinstance(pval, dict)
+                    and isinstance(pval.get("software_genome"), dict)
+                    and pval["software_genome"]
+                }
+                drift = _bt.detect_cluster_drift(local_genome, peer_genomes)
+                if path == "/v1/breakthrough/drift":
+                    return 200, {
+                        "ok": True,
+                        "local_genome": local_genome,
+                        "peer_genomes": peer_genomes,
+                        **drift,
+                    }
+                corpses = _bt.scan_living_corpses(chimera_home=ch_arg)
+                swallows = _bt.get_silent_swallows()
+                scars = _bt.load_auto_scars(chimera_home=ch, max_scars=50)
+                shim_bin = find_chimera_shim_binary()
+                return 200, {
+                    "ok": True,
+                    "schema": "chimera.breakthrough.v1",
+                    "chimera_home": str(ch),
+                    "shim_binary": str(shim_bin) if shim_bin else None,
+                    "software_genome": local_genome,
+                    "living_corpses": corpses,
+                    "silent_swallows": swallows,
+                    "auto_scars": {
+                        "count": len(scars),
+                        "scar_dir": str(ch / "auto_scars"),
+                        "scars": scars[:20],
+                    },
+                    "cluster_drift": drift,
+                }
+
+            if path == "/v1/breakthrough/spore/export":
+                from .. import __version__ as _chimera_ver
+
+                sp = ch / "peer.secret"
+                secret = sp.read_bytes().strip() if sp.is_file() else b""
+                if not secret:
+                    return 403, {"ok": False, "error": "missing_peer_secret"}
+                include_bundle = str((qs.get("include_bundle") or ["0"])[0] or "0").lower() in (
+                    "1",
+                    "true",
+                    "yes",
+                )
+                epoch = str((qs.get("epoch") or [""])[0] or "").strip()
+                if not epoch:
+                    rel_root = _bt._default_releases_root(ch_arg)
+                    desired_p = rel_root / "DESIRED_RELEASE.json"
+                    if desired_p.is_file():
+                        try:
+                            desired = json.loads(desired_p.read_text(encoding="utf-8", errors="replace"))
+                            if isinstance(desired, dict):
+                                epoch = str(desired.get("epoch") or "").strip()
+                        except Exception as exc:
+                            _bt.record_swallow(exc, context="substrate.breakthrough.read_desired_release")
+                if not epoch:
+                    epoch = f"v{_chimera_ver}"
+                release_dir = Path(__file__).resolve().parents[2]
+                try:
+                    spore = _bt.build_signed_release_spore(release_dir, epoch, secret)
+                except (ValueError, FileNotFoundError) as exc:
+                    return 400, {"ok": False, "error": str(exc)}
+                tar_bytes = spore.pop("tar_bytes", b"")
+                spore["bundle_included"] = include_bundle
+                if include_bundle:
+                    spore["tar_gz_b64"] = base64.b64encode(tar_bytes).decode("ascii")
+                return 200, spore
+
+            return 404, {"ok": False, "error": f"unknown_breakthrough_route:{path}"}
 
         if path == "/v1/blackbox/forensics":
             kind = str((qs.get("kind") or [""])[0] or "")
@@ -2079,7 +2404,147 @@ class PlatformSubstrate:
                 return 200, sf.dispatch("dna")
             if path == "/v1/silicon/reflex":
                 return 200, sf.dispatch("reflex")
+            if path.startswith("/v1/silicon/stream/"):
+                if getattr(self, "_silicon_exocortex", None) is None:
+                    from .silicon_stream import SiliconExocortexEngine
+
+                    self._silicon_exocortex = SiliconExocortexEngine(node_name=mm.node_name)
+                if path == "/v1/silicon/stream/status":
+                    return 200, self._silicon_exocortex.status()
+                if path == "/v1/silicon/stream/blob":
+                    bkey = (qs.get("key") or [""])[0]
+                    res_b = self._silicon_exocortex.blob_get(bkey)
+                    return (200 if res_b.get("ok") else 404), res_b
             return 404, {"ok": False, "error": f"unknown_silicon_route:{path}"}
+
+        # --- CHIMERA WINDOWS AGENT TURBO EXOSKELETON (S1-S4 lazy routes, 0 B boot RSS) ---
+        if path.startswith("/v1/turbo/"):
+            mm = self.mycelium
+            hdr_ci_t = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_t = _is_trusted_operator_host(hdr_ci_t.get("host") or "", client_ip=client_ip)
+            tok_t = hdr_ci_t.get("x-chimera-peer-auth") or hdr_ci_t.get("authorization")
+            if not is_local_t and not mm.verify_peer_auth(tok_t, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path == "/v1/turbo/status":
+                from .win_agent_turbo import CrossAgentBrain, get_windows_commit_telemetry
+                from .warm_worker_pool import get_warm_worker_pool
+                vram_st: dict[str, Any] = {"loaded": False}
+                if getattr(self, "_vram_agent_index", None) is not None:
+                    vram_st = self._vram_agent_index.status()
+                return 200, {
+                    "ok": True,
+                    "commit": get_windows_commit_telemetry(),
+                    "warm_pool": get_warm_worker_pool().stats(),
+                    "cross_agent_crystal": CrossAgentBrain().read_crystal(),
+                    "vram_index": vram_st,
+                }
+            if path == "/v1/turbo/crystal":
+                from .win_agent_turbo import CrossAgentBrain
+                return 200, {"ok": True, "crystal": CrossAgentBrain().read_crystal()}
+            if path == "/v1/turbo/swarm/status":
+                from .swarm_concurrency import get_swarm_concurrency_hub
+                return 200, get_swarm_concurrency_hub().status()
+            if path in ("/v1/turbo/vram/status", "/v1/turbo/vram-status"):
+                from .vram_live_twin import get_vram_live_twin
+                return 200, get_vram_live_twin().status()
+            return 404, {"ok": False, "error": f"unknown_turbo_route:{path}"}
+
+        # --- CHIMERA S6-S12 GET routes (lazy, 0 B boot RSS) ---
+        if (
+            path.startswith("/v1/autopoiesis/")
+            or path.startswith("/v1/tquota/")
+            or path.startswith("/v1/agy/")
+            or path.startswith("/v1/ssd/")
+            or path.startswith("/v1/retrieval/")
+            or path.startswith("/v1/autonomy/")
+            or path.startswith("/v1/exoskeleton/")
+        ):
+            mm = self.mycelium
+            hdr_ci_a = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_a = _is_trusted_operator_host(hdr_ci_a.get("host") or "", client_ip=client_ip)
+            tok_a = hdr_ci_a.get("x-chimera-peer-auth") or hdr_ci_a.get("authorization")
+            from .peer_guard import verify_peer_auth as _pg_verify_peer_auth
+            _pg_ok_a = bool(tok_a) and _pg_verify_peer_auth(tok_a)
+            if not is_local_a and not _pg_ok_a and not mm.verify_peer_auth(tok_a, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path == "/v1/autopoiesis/deck":
+                from .autopoiesis_engine import get_autopoiesis_hub
+                do_probe = (qs.get("probe") or ["0"])[0].lower() in ("1", "true", "yes")
+                return 200, get_autopoiesis_hub().build_sovereign_deck(
+                    vram_index=getattr(self, "_vram_agent_index", None),
+                    probe_tquota=do_probe,
+                )
+            if path == "/v1/autopoiesis/morph":
+                from .autopoiesis_engine import get_autopoiesis_hub
+                return 200, {"ok": True, "morph": get_autopoiesis_hub().morph.status()}
+            if path == "/v1/autopoiesis/proposals":
+                from .autopoiesis_engine import get_autopoiesis_hub
+                return 200, {"ok": True, **get_autopoiesis_hub().darwin_loop.list_proposals()}
+            if path == "/v1/tquota/status":
+                from .tquota_outer_ring import get_tquota_outer_hub
+                return 200, get_tquota_outer_hub().status()
+            if path == "/v1/tquota/savings":
+                from .tquota_outer_ring import get_tquota_outer_hub
+                return 200, get_tquota_outer_hub().savings_report()
+            if path == "/v1/agy/quota-slayer":
+                from ..omega_spine.agy_quota_slayer import get_agy_quota_slayer
+                return 200, get_agy_quota_slayer().status()
+            if path == "/v1/ssd/status":
+                from .ssd_immortality import get_ssd_immortality_hub
+                inc_m = (qs.get("mirage") or ["1"])[0].lower() not in ("0", "false", "no")
+                return 200, get_ssd_immortality_hub().status(include_mirage=inc_m, apply_guillotine=False)
+            if path == "/v1/ssd/io":
+                from .ssd_immortality import get_ssd_immortality_hub
+                return 200, get_ssd_immortality_hub().watchdog.poll()
+            if path == "/v1/ssd/mirage":
+                from .ssd_immortality import get_ssd_immortality_hub
+                inc_c = (qs.get("chrome") or ["1"])[0].lower() not in ("0", "false", "no")
+                return 200, get_ssd_immortality_hub().mirage.audit(include_chrome=inc_c)
+            if path == "/v1/retrieval/status":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                return 200, get_mesh_retrieval_fabric().status()
+            if path == "/v1/retrieval/l2/web-get":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                u_q = (qs.get("url") or [""])[0]
+                hit = get_mesh_retrieval_fabric().l2.get_web_doc(u_q)
+                if hit is None:
+                    return 200, {"ok": True, "cache_hit": False, "url": u_q}
+                return 200, hit
+            if path == "/v1/autonomy/status":
+                from .autonomy_ladder import get_autonomy_ladder_hub
+                return 200, get_autonomy_ladder_hub().status()
+            if path == "/v1/autonomy/reflex/list":
+                from ..omega_spine.reflex_autonomy import get_reflex_autonomy_hub
+                return 200, get_reflex_autonomy_hub().reflex.list_macros()
+            if path == "/v1/autonomy/frames":
+                from .autonomy_ladder import get_autonomy_ladder_hub
+                fid_q = (qs.get("frame_id") or [""])[0]
+                hub_a = get_autonomy_ladder_hub()
+                return 200, (hub_a.frames.read_frame(fid_q) if fid_q else hub_a.frames.status())
+            if path == "/v1/exoskeleton/status":
+                from .screensaver_darwin import get_screensaver_darwin
+                from .speculative_zygote import get_speculative_executor
+                from .time_travel_cow import get_time_travel_workspace
+                from .win_named_pipe_ipc import _GLOBAL_PIPE_SERVER
+                return 200, {
+                    "ok": True,
+                    "schema": "chimera.exoskeleton.v1",
+                    "speculative_zygote": get_speculative_executor().status(),
+                    "time_travel": get_time_travel_workspace().status(),
+                    "named_pipe_ipc": (_GLOBAL_PIPE_SERVER.status() if _GLOBAL_PIPE_SERVER is not None else {"running": False}),
+                    "screensaver_darwin": get_screensaver_darwin().status(),
+                }
+            if path == "/v1/tquota/probe":
+                from .tquota_outer_ring import get_tquota_outer_hub
+                return 200, get_tquota_outer_hub().mesh_pool.probe_all_fast(timeout_s=2.0)
+            if path == "/v1/tquota/diet-recall":
+                from .tquota_outer_ring import get_tquota_outer_hub
+                ref_id = (qs.get("ref") or [""])[0]
+                raw_txt = get_tquota_outer_hub().diet.recall_raw(ref_id)
+                if raw_txt is None:
+                    return 404, {"ok": False, "error": "diet_ref_not_found"}
+                return 200, {"ok": True, "ref": ref_id, "raw": raw_txt}
+            return 404, {"ok": False, "error": f"unknown_s6_route:{path}"}
 
         # --- CHIMERA UNIVERSAL APP-ORGAN HARNESS (CLI-Anything++) GET routes ---
         if path == "/v1/harness" or path.startswith("/v1/harness/"):
@@ -2186,7 +2651,9 @@ class PlatformSubstrate:
             hdr_ci_a = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
             is_local_a = _is_trusted_operator_host(hdr_ci_a.get("host") or "", client_ip=client_ip)
             tok_a = hdr_ci_a.get("x-chimera-peer-auth") or hdr_ci_a.get("authorization")
-            if not is_local_a and not mm.verify_peer_auth(tok_a, is_loopback=False):
+            from .peer_guard import verify_peer_auth as _pg_verify_peer_auth
+            _pg_ok_a = bool(tok_a) and _pg_verify_peer_auth(tok_a)
+            if not is_local_a and not _pg_ok_a and not mm.verify_peer_auth(tok_a, is_loopback=False):
                 return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
             if path in ("/v1/apex", "/v1/apex/status"):
                 return 200, apx.status()
@@ -2349,7 +2816,7 @@ class PlatformSubstrate:
         if not path.startswith("/v1/"):
             return None
         is_cooperative = path in ("/v1/egress/cooldowns", "/v1/egress/fetch")
-        if is_cooperative:
+        if is_cooperative or path in ("/v1/evolution/scientist/dispatch", "/v1/evolution/stability/dispatch"):
             denied = self._admit_operator_route(headers, client_ip)
             if denied is not None:
                 return denied
@@ -2359,6 +2826,196 @@ class PlatformSubstrate:
                 return 400, {"error": "json_object_required"}
         except Exception:
             return 400, {"error": "invalid_json"}
+
+        if path == "/v1/infra/checkpoint":
+            from .infra_shield import wal_auto_checkpoint
+
+            min_kb = int(body.get("min_wal_kb") or 1024)
+            return 200, wal_auto_checkpoint(min_wal_bytes=max(0, min_kb) * 1024)
+
+        if path == "/v1/infra/ring/append":
+            from .infra_shield import TelemetryRing
+
+            ev = body.get("event") if isinstance(body.get("event"), dict) else body
+            with self._engine_lock:
+                if self._engines_closed:
+                    raise RuntimeError("substrate_closed")
+                if self._telemetry_ring is None:
+                    ring_dir = Path(self.daemon.ops_dir) if self.ephemeral else (Path.home() / ".chimera")
+                    self._telemetry_ring = TelemetryRing(ring_dir / "telemetry.ring")
+                seq = self._telemetry_ring.append(dict(ev))
+                return 200, {"ok": True, "seq": seq}
+
+        if path == "/v1/evolution/scientist/dispatch":
+            from .scientist_engine import ChimeraScientistEngine, SCIENTIST_ACTIONS
+
+            sci_act = str(body.get("action") or "status").strip().lower()
+            if sci_act not in SCIENTIST_ACTIONS:
+                return 400, {"ok": False, "error": f"unknown_scientist_action:{sci_act}", "allowed": list(SCIENTIST_ACTIONS)}
+            ops_p = Path(self.daemon.ops_dir)
+            ch_dir = ops_p if self.ephemeral else None
+            repo_root = Path(__file__).resolve().parents[2]
+            sci_params = dict(body.get("params") or {}) if isinstance(body.get("params"), dict) else {}
+            sci_params.pop("chimera_home", None)
+            sci_params.pop("ops_dir", None)
+            eng = ChimeraScientistEngine(repo_root=repo_root, chimera_home=ch_dir, ops_dir=ops_p)
+            res = eng.dispatch(sci_act, **sci_params)
+            return (200 if res.get("ok") else 422), res
+
+        if path == "/v1/evolution/stability/dispatch":
+            from .stability_core import ChimeraStabilityCore, STABILITY_ACTIONS
+
+            stb_act = str(body.get("action") or "status").strip().lower()
+            if stb_act not in STABILITY_ACTIONS:
+                return 400, {"ok": False, "error": f"unknown_stability_action:{stb_act}", "allowed": list(STABILITY_ACTIONS)}
+            ops_p = Path(self.daemon.ops_dir)
+            ch_dir = ops_p if self.ephemeral else None
+            repo_root = Path(__file__).resolve().parents[2]
+            stb_params = dict(body.get("params") or {}) if isinstance(body.get("params"), dict) else {}
+            stb_params.pop("chimera_home", None)
+            res = ChimeraStabilityCore(repo_root=repo_root, chimera_home=ch_dir).dispatch(stb_act, **stb_params)
+            return (200 if res.get("ok") else 422), res
+
+        if path.startswith("/v1/evolution/"):
+            from . import organism_evolution as _evo
+
+            ops_p = Path(self.daemon.ops_dir)
+            if path == "/v1/evolution/metabolic/hibernate":
+                return 200, _evo.apply_metabolic_hibernation(
+                    ops_dir=ops_p, dry_run=bool(body.get("dry_run", True))
+                )
+            if path == "/v1/evolution/metabolic/wake":
+                cname = str(body.get("cartridge") or "").strip()
+                if not cname:
+                    return 400, {"ok": False, "error": "cartridge_required"}
+                return 200, _evo.wake_hibernated_cartridge(cname)
+            if path == "/v1/evolution/reflex/observe":
+                op = str(body.get("op") or "").strip()
+                if not op:
+                    return 400, {"ok": False, "error": "op_required"}
+                return 200, _evo.SpinalReflexCompiler().observe(op, str(body.get("target") or ""))
+            if path == "/v1/evolution/reflex/run":
+                rid = str(body.get("reflex_id") or "").strip()
+                if not rid:
+                    return 400, {"ok": False, "error": "reflex_id_required"}
+                res = _evo.SpinalReflexCompiler().execute(rid, daemon=self.daemon, ops_dir=ops_p)
+                return (200 if res.get("ok") else 404), res
+            if path == "/v1/evolution/sidecar/wal-heal":
+                min_kb = int(body.get("min_wal_kb") or 512)
+                return 200, _evo.heal_attached_app_wals(ops_dir=ops_p, min_wal_bytes=max(0, min_kb) * 1024)
+            if path == "/v1/evolution/immunity/sync":
+                if "payload" in body and "signature" in body:
+                    return _evo.ingest_signed_immune_packet(body)
+                return 200, _evo.gossip_exchange_with_peer(
+                    peer_url=str(body.get("peer_url") or ""),
+                    daemon=self.daemon,
+                    ops_dir=ops_p,
+                )
+            if path == "/v1/evolution/shadow/surgery":
+                return 200, _evo.run_shadow_surgery(
+                    shim_listen_url=str(body.get("shim_listen_url") or ""),
+                    shim_admin_url=str(body.get("shim_admin_url") or ""),
+                    green_addr=str(body.get("green_addr") or ""),
+                    sample_paths=body.get("sample_paths"),
+                    auto_swap=bool(body.get("auto_swap", False)),
+                    rst_count=int(body.get("rst_count") or 20),
+                )
+            return 404, {"ok": False, "error": f"unknown_evolution_route:{path}"}
+
+        if path.startswith("/v1/breakthrough/"):
+            from . import breakthrough_core as _bt
+
+            env_ch = os.environ.get("CHIMERA_HOME", "").strip()
+            ch_arg = Path(env_ch).expanduser() if env_ch else None
+            ch = _bt._chimera_home(ch_arg)
+
+            if path == "/v1/breakthrough/scars/record":
+                scar_path = str(body.get("path") or "").strip()
+                if not scar_path:
+                    return 400, {"ok": False, "error": "path_required"}
+                meth = str(body.get("method") or "GET").strip().upper() or "GET"
+                try:
+                    status_code = int(body.get("status") if body.get("status") is not None else 500)
+                except (TypeError, ValueError):
+                    return 400, {"ok": False, "error": "invalid_status"}
+                source = str(body.get("source") or "api")
+                detail = str(body.get("detail") or "")
+                return 200, _bt.record_auto_scar(
+                    meth,
+                    scar_path,
+                    status_code,
+                    source=source,
+                    chimera_home=ch,
+                    detail=detail,
+                )
+
+            if path == "/v1/breakthrough/spore/converge":
+                sp = ch / "peer.secret"
+                secret = sp.read_bytes().strip() if sp.is_file() else b""
+                if not secret:
+                    return 403, {"ok": False, "error": "missing_peer_secret"}
+                epoch = str(body.get("epoch") or body.get("expected_epoch") or "").strip()
+                signature = str(body.get("signature") or "").strip()
+                tar_b64 = str(body.get("tar_gz_b64") or body.get("bundle_b64") or "").strip()
+                if not epoch or not signature or not tar_b64:
+                    return 400, {"ok": False, "error": "epoch_signature_and_tar_gz_b64_required"}
+                try:
+                    tar_bytes = base64.b64decode(tar_b64, validate=True)
+                except Exception:
+                    return 400, {"ok": False, "error": "invalid_tar_gz_b64"}
+                if os.environ.get("CHIMERA_RELEASES_ROOT", "").strip():
+                    rel_root = Path(os.environ["CHIMERA_RELEASES_ROOT"]).expanduser()
+                elif self.ephemeral or ch_arg is not None:
+                    rel_root = ch / "releases"
+                else:
+                    rel_root = _bt._default_releases_root(None)
+                try:
+                    staged = _bt.verify_and_stage_release_spore(
+                        tar_bytes=tar_bytes,
+                        signature=signature,
+                        expected_epoch=epoch,
+                        releases_root=rel_root,
+                        secret=secret,
+                    )
+                except ValueError as exc:
+                    err = str(exc)
+                    code = 403 if err in ("invalid_hmac_signature", "missing_signature") else 400
+                    return code, {"ok": False, "error": err}
+                if "local_epoch" in body:
+                    staged["convergence"] = _bt.check_epoch_convergence(body.get("local_epoch"), epoch)
+                return 200, staged
+
+            if path == "/v1/breakthrough/snake-shed":
+                from .frontier_supervisor import FrontierSupervisor
+
+                listen_u = str(body.get("shim_listen_url") or body.get("listen_addr") or "").strip()
+                admin_u = str(body.get("shim_admin_url") or body.get("admin_addr") or "").strip()
+                if not listen_u or not admin_u:
+                    return 400, {"ok": False, "error": "shim_listen_url_and_shim_admin_url_required"}
+                sup = FrontierSupervisor.attach(
+                    shim_listen_url=listen_u,
+                    shim_admin_url=admin_u,
+                    blue_addr=str(body.get("blue_addr") or ""),
+                    green_addr=str(body.get("green_addr") or "") or None,
+                    chimera_home=ch,
+                    scar_dir=body.get("scar_dir"),
+                )
+                if body.get("rollback"):
+                    return 200, sup.rollback(str(body.get("target_backend") or "") or None)
+                green_a = str(body.get("green_addr") or "").strip()
+                if not green_a:
+                    return 400, {"ok": False, "error": "green_addr_required"}
+                res = sup.snake_shed_swap(
+                    green_addr=green_a,
+                    sample_paths=body.get("sample_paths"),
+                    auto_swap=bool(body.get("auto_swap", True)),
+                    rst_count=int(body.get("rst_count") if body.get("rst_count") is not None else 20),
+                    include_live_pain=bool(body.get("include_live_pain", True)),
+                    require_chaos=bool(body.get("require_chaos", True)),
+                )
+                return 200, res
+
+            return 404, {"ok": False, "error": f"unknown_breakthrough_route:{path}"}
 
         if is_cooperative:
             allowed = self._cooperative_egress_allowlist()
@@ -2407,7 +3064,7 @@ class PlatformSubstrate:
         if sys.platform.startswith("linux") and path.startswith("/v1/agent/"):
             # A forwarded loopback request has the daemon's privileges, not a guest
             # cgroup. Delegate build/test execution to the existing reserved worker.
-            needs_guest = path in {"/v1/agent/exec", "/v1/agent/commit-verify",
+            needs_guest = path in {"/v1/agent/exec", "/v1/agent/exec-batch", "/v1/agent/commit-verify",
                                    "/v1/agent/atomic-patch", "/v1/agent/mirror-race"}
             if path == "/v1/agent/run-dag":
                 steps = body.get("steps") or []
@@ -3403,7 +4060,33 @@ class PlatformSubstrate:
                     env_overrides=(dict(body["env_overrides"]) if isinstance(body.get("env_overrides"), dict) else None),
                     timeout_s=float(body.get("timeout_s") or 60.0),
                     max_preview_chars=int(body.get("max_preview_chars") or 2400),
+                    pipe_detach_ms=int(body.get("pipe_detach_ms") or 150),
+                    query=(str(body["query"]) if body.get("query") else None),
+                    find=(str(body["find"]) if body.get("find") else None),
+                    hint_kind=(str(body["hint_kind"]) if body.get("hint_kind") else None),
                 )
+            if path == "/v1/agent/exec-batch":
+                raw_jobs = body.get("jobs") if isinstance(body.get("jobs"), list) else body.get("steps")
+                res = self.agent_bus.symbiont.exec_batch.run_batch(
+                    list(raw_jobs or []),
+                    cwd=str(body.get("cwd") or "."),
+                    fail_fast=bool(body.get("fail_fast", False)),
+                    max_concurrency=int(body.get("max_concurrency") or 4),
+                    combined_budget_bytes=int(body.get("digest_budget") or body.get("combined_budget_bytes") or 8800),
+                )
+                try:
+                    self.daemon.record_flow(
+                        "compute",
+                        "agent",
+                        "exec-batch",
+                        "EXEC_BATCH",
+                        detail=f"jobs={res.get('jobs_total')} ok={res.get('jobs_ok')} saved_b={res.get('bytes_saved')}",
+                        ms=float(res.get("elapsed_ms") or 0.0),
+                        ok=bool(res.get("ok")),
+                    )
+                except Exception:
+                    pass
+                return 200, res
             if path == "/v1/agent/run-dag":
                 res = self.agent_bus.symbiont.macro_dag.run_dag(
                     list(body.get("steps") or []),
@@ -3522,6 +4205,24 @@ class PlatformSubstrate:
             if path == "/v1/noosphere/subconscious":
                 res_s = noo.dispatch("subconscious", **body)
                 return (200 if res_s.get("ok") else 400), res_s
+            if path == "/v1/noosphere/workspace":
+                if isinstance(body.get("items"), list):
+                    res_w = noo.dispatch("merge_workspace", items=body["items"])
+                else:
+                    res_w = noo.dispatch("publish_fact", **body)
+                return (200 if res_w.get("ok") else 400), res_w
+            if path == "/v1/noosphere/sync":
+                res_sy = noo.sync_with_peer(
+                    peer_base=body.get("peer_base"),
+                    timeout=float(body.get("timeout") or 2.5),
+                )
+                return (200 if res_sy.get("ok") or res_sy.get("skipped") else 502), res_sy
+            if path == "/v1/noosphere/sync_exchange":
+                res_ex = noo.handle_sync_exchange(body)
+                return (200 if res_ex.get("ok") else 400), res_ex
+            if path == "/v1/noosphere/deploy-gate":
+                res_dg = self.agent_bus.symbiont.eidolon.dispatch("deploy_gate", **body)
+                return (200 if res_dg.get("ok") else 400), res_dg
 
         # --- CHIMERA UNIVERSAL APP-ORGAN HARNESS (CLI-Anything++) POST routes ---
         if path.startswith("/v1/harness/"):
@@ -3902,24 +4603,6 @@ class PlatformSubstrate:
             except Exception:
                 pass
             return (200 if res_a.get("ok") else 400), res_a
-            if path == "/v1/noosphere/workspace":
-                if isinstance(body.get("items"), list):
-                    res_w = noo.dispatch("merge_workspace", items=body["items"])
-                else:
-                    res_w = noo.dispatch("publish_fact", **body)
-                return (200 if res_w.get("ok") else 400), res_w
-            if path == "/v1/noosphere/sync":
-                res_sy = noo.sync_with_peer(
-                    peer_base=body.get("peer_base"),
-                    timeout=float(body.get("timeout") or 2.5),
-                )
-                return (200 if res_sy.get("ok") or res_sy.get("skipped") else 502), res_sy
-            if path == "/v1/noosphere/sync_exchange":
-                res_ex = noo.handle_sync_exchange(body)
-                return (200 if res_ex.get("ok") else 400), res_ex
-            if path == "/v1/noosphere/deploy-gate":
-                res_dg = self.agent_bus.symbiont.eidolon.dispatch("deploy_gate", **body)
-                return (200 if res_dg.get("ok") else 400), res_dg
 
         # --- CHIMERA-EIDOLON & MOONSHOT #2-#5 POST routes ---
         if path.startswith("/v1/eidolon/"):
@@ -4085,8 +4768,52 @@ class PlatformSubstrate:
                     broadcast_ip=str(body.get("broadcast_ip") or ""),
                     port=int(body.get("port") or 9),
                     relay_via_hub=bool(body.get("relay_via_hub", is_lb)),
+                    source_ip=str(body.get("source_ip") or ""),
+                    burst_count=int(body.get("burst_count") or 3),
+                    send_l2_raw=bool(body.get("send_l2_raw", False)),
+                    l2_interface=str(body.get("l2_interface") or ""),
+                    verify_alive=bool(body.get("verify_alive", False)),
+                    verify_timeout_s=float(body.get("verify_timeout_s") or 45.0),
+                    escalate_hardware=bool(body.get("escalate_hardware", False)),
+                    hard_reset=bool(body.get("hard_reset", False)),
+                    dry_run=bool(body.get("dry_run", False)),
                 )
                 return (200 if res_m.get("ok") else 400), res_m
+            if path == "/v1/topology/hold-and-wake":
+                if not mm.verify_peer_auth(tok, is_loopback=is_lb):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                res_m = mm.hold_and_wake_peer(
+                    name=str(body.get("name") or body.get("peer") or ""),
+                    verify_timeout_s=float(body.get("verify_timeout_s") or 45.0),
+                    verify_interval_s=float(body.get("verify_interval_s") or 1.0),
+                    escalate_hardware=bool(body.get("escalate_hardware", False)),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+                return (200 if res_m.get("ok") else 400), res_m
+            if path == "/v1/topology/remote-power":
+                if not mm.verify_peer_auth(tok, is_loopback=is_lb):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                res_m = mm.remote_power_control(
+                    action=str(body.get("action") or body.get("op") or "status"),
+                    target_peer=str(body.get("target_peer") or body.get("peer") or body.get("name") or ""),
+                    force=bool(body.get("force", False)),
+                    verify_timeout_s=float(body.get("verify_timeout_s") or 45.0),
+                    idle_threshold_s=float(body.get("idle_threshold_s") or 900.0),
+                    enable_auto_sleep=body.get("enable_auto_sleep"),
+                    delay_s=float(body.get("delay_s") if body.get("delay_s") is not None else 1.5),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+                return (200 if res_m.get("ok") else int(res_m.get("status") or 400)), res_m
+            if path == "/v1/topology/remote-control":
+                if not mm.verify_peer_auth(tok, is_loopback=is_lb):
+                    return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+                res_m = mm.remote_control(
+                    op=str(body.get("op") or body.get("action") or "windows"),
+                    target_peer=str(body.get("target_peer") or body.get("peer") or ""),
+                    payload=body,
+                    timeout_s=float(body.get("timeout_s") or 20.0),
+                )
+                return (200 if res_m.get("ok") else int(res_m.get("status") or 400)), res_m
             # Local operator control mutations are STRICTLY loopback-only!
             if not is_lb:
                 return 403, {"ok": False, "error": "loopback_only"}
@@ -4101,6 +4828,8 @@ class PlatformSubstrate:
                 "/v1/topology/cold-vault/snapshot": "cold_vault",
                 "/v1/topology/elastic-forge": "elastic_forge",
                 "/v1/topology/elastic-sleep": "elastic_sleep",
+                "/v1/topology/hold-and-wake": "hold_and_wake",
+                "/v1/topology/necromancer": "configure_necromancer",
             }
             if path == "/v1/topology/dispatch":
                 act_m = str(body.get("action") or "status").strip().lower()
@@ -4220,6 +4949,30 @@ class PlatformSubstrate:
                 "/v1/silicon/exocortex/evacuate": "evacuate",
                 "/v1/silicon/reflex": "reflex",
             }
+            if path.startswith("/v1/silicon/stream/"):
+                if getattr(self, "_silicon_exocortex", None) is None:
+                    from .silicon_stream import SiliconExocortexEngine
+
+                    self._silicon_exocortex = SiliconExocortexEngine(node_name=mm.node_name)
+                sx = self._silicon_exocortex
+                if path == "/v1/silicon/stream/route":
+                    return 200, sx.route(body)
+                if path == "/v1/silicon/stream/evict-cache":
+                    res_e = sx.evict_cache(body)
+                    return (200 if res_e.get("ok") else 400), res_e
+                if path == "/v1/silicon/stream/gemm":
+                    res_g = sx.exocortex_gemm(body)
+                    return (200 if res_g.get("ok") else 400), res_g
+                if path == "/v1/silicon/stream/blob":
+                    import base64 as _b64
+
+                    bkey = str(body.get("key") or "").strip()
+                    bdata = str(body.get("data_b64") or "")
+                    if not bkey or not bdata:
+                        return 400, {"ok": False, "error": "missing_key_or_data_b64"}
+                    res_bp = sx.blob_put(bkey, _b64.b64decode(bdata))
+                    return (200 if res_bp.get("ok") else 400), res_bp
+                return 404, {"ok": False, "error": f"unknown_silicon_route:{path}"}
             if path == "/v1/silicon/dispatch":
                 act_s = str(body.get("action") or "status").strip().lower()
                 res_s = sf.dispatch(act_s, **{k: v for k, v in body.items() if k != "action"})
@@ -4240,6 +4993,406 @@ class PlatformSubstrate:
             except Exception:
                 pass
             return (200 if res_s.get("ok") else 400), res_s
+
+        # --- CHIMERA WINDOWS AGENT TURBO EXOSKELETON POST routes (lazy, 0 B boot RSS) ---
+        if path.startswith("/v1/turbo/"):
+            mm = self.mycelium
+            hdr_ci_tp = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_tp = _is_trusted_operator_host(hdr_ci_tp.get("host") or "", client_ip=client_ip)
+            tok_tp = hdr_ci_tp.get("x-chimera-peer-auth") or hdr_ci_tp.get("authorization")
+            if not is_local_tp and not mm.verify_peer_auth(tok_tp, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path == "/v1/turbo/hydra-sweep":
+                from .win_agent_turbo import get_hydra_exorcist
+                res_h = get_hydra_exorcist().sweep_background_hogs(
+                    dry_run=bool(body.get("dry_run", False)),
+                    min_ws_mb=float(body.get("min_ws_mb", 40.0)),
+                )
+                return 200, res_h
+            if path == "/v1/turbo/hydra-restore":
+                from .win_agent_turbo import get_hydra_exorcist
+                return 200, get_hydra_exorcist().restore_all()
+            if path == "/v1/turbo/crystal":
+                from .win_agent_turbo import CrossAgentBrain
+                res_c = CrossAgentBrain().publish_finding(
+                    source_agent=str(body.get("source_agent") or "antigravity"),
+                    repo=str(body.get("repo") or "."),
+                    topic=str(body.get("topic") or "finding"),
+                    summary=str(body.get("summary") or ""),
+                    files=list(body.get("files") or []),
+                    symbols=list(body.get("symbols") or []),
+                    confidence=float(body.get("confidence", 0.95)),
+                )
+                return 200, res_c
+            if path in ("/v1/turbo/vram-index", "/v1/turbo/vram-search", "/v1/turbo/vram-yield"):
+                if getattr(self, "_vram_agent_index", None) is None:
+                    from .vram_agent_index import VramAgentIndex
+                    self._vram_agent_index = VramAgentIndex()
+                vi = self._vram_agent_index
+                if path == "/v1/turbo/vram-index":
+                    res_v = vi.index_repo(
+                        str(body.get("repo") or "."),
+                        max_file_kb=int(body.get("max_file_kb", 512)),
+                        max_files=int(body.get("max_files", 2500)),
+                    )
+                    return (200 if res_v.get("ok") else 400), res_v
+                if path == "/v1/turbo/vram-search":
+                    res_v = vi.search(
+                        str(body.get("query") or ""),
+                        max_hits=int(body.get("max_hits", 30)),
+                        case_sensitive=bool(body.get("case_sensitive", False)),
+                    )
+                    return (200 if res_v.get("ok") else 400), res_v
+                return 200, vi.yield_vram()
+            if path.startswith("/v1/turbo/swarm/"):
+                from .swarm_concurrency import ast_three_way_merge, get_swarm_concurrency_hub
+                hub = get_swarm_concurrency_hub()
+                if path == "/v1/turbo/swarm/worktree-seed":
+                    return 200, hub.refs_swarm.seed_base(str(body.get("repo") or "."), max_files=int(body.get("max_files", 2000)))
+                if path == "/v1/turbo/swarm/worktree-spawn":
+                    return 200, hub.refs_swarm.spawn_agent_worktree(str(body.get("base_dir") or ""), str(body.get("agent_id") or "agent"))
+                if path == "/v1/turbo/swarm/worktree-cleanup":
+                    return 200, {"ok": hub.refs_swarm.cleanup_worktree(str(body.get("worktree") or ""))}
+                if path == "/v1/turbo/swarm/ast-merge":
+                    return 200, ast_three_way_merge(str(body.get("base") or ""), str(body.get("branch_a") or ""), str(body.get("branch_b") or ""))
+                if path == "/v1/turbo/swarm/kv-converge":
+                    return 200, hub.kv_converger.converge(list(body.get("messages") or []), swarm_group=str(body.get("swarm_group") or "default"))
+                if path == "/v1/turbo/swarm/symbol-lease":
+                    return 200, hub.symbol_leases.acquire_symbol(
+                        agent_id=str(body.get("agent_id") or "agent"),
+                        repo=str(body.get("repo") or "."),
+                        rel_path=str(body.get("rel_path") or ""),
+                        symbol=str(body.get("symbol") or ""),
+                        start_line=int(body.get("start_line") or 0),
+                        end_line=int(body.get("end_line") or 0),
+                        ttl_s=float(body.get("ttl_s") or 45.0),
+                    )
+                if path == "/v1/turbo/swarm/symbol-delta":
+                    return 200, hub.symbol_leases.release_and_broadcast_delta(
+                        agent_id=str(body.get("agent_id") or "agent"),
+                        repo=str(body.get("repo") or "."),
+                        rel_path=str(body.get("rel_path") or ""),
+                        symbol=str(body.get("symbol") or ""),
+                        delta_summary=str(body.get("delta_summary") or ""),
+                    )
+                if path == "/v1/turbo/swarm/symbol-drain":
+                    return 200, {
+                        "ok": True,
+                        "deltas": hub.symbol_leases.drain_sibling_deltas(
+                            agent_id=str(body.get("agent_id") or "agent"),
+                            repo=str(body.get("repo") or "."),
+                            rel_path=str(body.get("rel_path") or ""),
+                        ),
+                    }
+                if path == "/v1/turbo/swarm/route":
+                    return 200, hub.thermostat.evaluate_route(
+                        workload=str(body.get("workload") or "code_search"),
+                        active_agents=int(body.get("active_agents") or 1),
+                        commit_override_pct=body.get("commit_override_pct"),
+                        auto_hydra=bool(body.get("auto_hydra", False)),
+                    )
+                return 404, {"ok": False, "error": f"unknown_swarm_route:{path}"}
+            return 404, {"ok": False, "error": f"unknown_turbo_route:{path}"}
+
+        # --- CHIMERA S6-S12 POST routes (lazy, 0 B boot RSS) ---
+        if (
+            path.startswith("/v1/autopoiesis/")
+            or path.startswith("/v1/tquota/")
+            or path.startswith("/v1/agy/")
+            or path.startswith("/v1/ssd/")
+            or path.startswith("/v1/retrieval/")
+            or path.startswith("/v1/autonomy/")
+            or path.startswith("/v1/exoskeleton/")
+        ):
+            mm = self.mycelium
+            hdr_ci_ap = {str(k).lower(): v for k, v in (headers.items() if hasattr(headers, "items") else [])}
+            is_local_ap = _is_trusted_operator_host(hdr_ci_ap.get("host") or "", client_ip=client_ip)
+            tok_ap = hdr_ci_ap.get("x-chimera-peer-auth") or hdr_ci_ap.get("authorization")
+            from .peer_guard import verify_peer_auth as _pg_verify_peer_auth_p
+            _pg_ok_ap = bool(tok_ap) and _pg_verify_peer_auth_p(tok_ap)
+            if not is_local_ap and not _pg_ok_ap and not mm.verify_peer_auth(tok_ap, is_loopback=False):
+                return 403, {"ok": False, "error": "peer_auth_denied_or_sovereign_island"}
+            if path == "/v1/autopoiesis/morph":
+                from .autopoiesis_engine import get_autopoiesis_hub
+                return 200, get_autopoiesis_hub().morph.evaluate_and_morph(
+                    app_override=body.get("app_override"),
+                    remote_session_active=bool(body.get("remote_session_active", False)),
+                    vram_index=getattr(self, "_vram_agent_index", None),
+                    apply_actions=bool(body.get("apply_actions", True)),
+                )
+            if path == "/v1/autopoiesis/propose":
+                from .autopoiesis_engine import get_autopoiesis_hub
+                return 200, get_autopoiesis_hub().darwin_loop.evaluate_proposal(
+                    proposal_id=str(body.get("proposal_id") or f"prop_{int(time.time())}"),
+                    target_organ=str(body.get("target_organ") or "unknown"),
+                    pain_metric=str(body.get("pain_metric") or "latency"),
+                    tests_100pct=bool(body.get("tests_100pct", False)),
+                    rss_mib=float(body.get("rss_mib", 99.0)),
+                    speedup_pct=float(body.get("speedup_pct", 0.0)),
+                    law2_zero_choke=bool(body.get("law2_zero_choke", False)),
+                    summary=str(body.get("summary") or ""),
+                )
+            if path == "/v1/autopoiesis/sync-crystal":
+                from .autopoiesis_engine import get_autopoiesis_hub
+                return 200, get_autopoiesis_hub().mesh_akashic.merge_remote_crystal(
+                    body.get("crystal") or {},
+                    source_node=str(body.get("source_node") or "peer"),
+                )
+            if path == "/v1/tquota/diet":
+                from .tquota_outer_ring import get_tquota_outer_hub
+                return 200, get_tquota_outer_hub().diet.compact_messages(
+                    list(body.get("messages") or []),
+                    keep_tail=int(body.get("keep_tail", 4)),
+                )
+            if path == "/v1/tquota/advise":
+                from .tquota_outer_ring import advise_pareto_tquota_effort
+                return 200, advise_pareto_tquota_effort(
+                    body.get("payload") or body,
+                    inflight_swarm=int(body.get("inflight_swarm", 1)),
+                    rate_limit_pressure=bool(body.get("rate_limit_pressure", False)),
+                )
+            if path == "/v1/agy/codex-hand":
+                from ..omega_spine.agy_quota_slayer import get_agy_quota_slayer
+                return 200, get_agy_quota_slayer().codex_hand.run_task(
+                    task=str(body.get("task") or ""),
+                    mode=str(body.get("mode") or "scout"),
+                    repo=str(body.get("repo") or ""),
+                    files=list(body.get("files") or []),
+                    model=str(body.get("model") or "gpt-6.2-sol"),
+                    timeout_s=float(body.get("timeout_s") or 45.0),
+                )
+            if path == "/v1/agy/dom-distill":
+                from ..omega_spine.agy_quota_slayer import distill_url_zero_vision
+                return 200, distill_url_zero_vision(
+                    str(body.get("url") or ""),
+                    max_chars=int(body.get("max_chars") or 2400),
+                    timeout_s=float(body.get("timeout_s") or 8.0),
+                )
+            if path == "/v1/ssd/guillotine":
+                from .ssd_immortality import get_ssd_immortality_hub
+                return 200, get_ssd_immortality_hub().guillotine.scan(
+                    apply=bool(body.get("apply", True)),
+                )
+            if path == "/v1/ssd/migrate":
+                from .ssd_immortality import get_ssd_immortality_hub
+                return 200, get_ssd_immortality_hub().mirage.migrate_unlocked(
+                    ids=list(body.get("ids") or []) or None,
+                    groups=list(body.get("groups") or []) or None,
+                    min_mb=float(body.get("min_mb") or 0.0),
+                    dry_run=bool(body.get("dry_run", True)),
+                )
+            if path == "/v1/retrieval/l0/mount":
+                from .vram_live_twin import get_vram_live_twin
+                return 200, get_vram_live_twin().mount(
+                    str(body.get("repo") or ""),
+                    start_watcher=bool(body.get("start_watcher", True)),
+                )
+            if path == "/v1/retrieval/l0/search":
+                from .vram_live_twin import get_vram_live_twin
+                res_l0 = get_vram_live_twin().search_literal(
+                    str(body.get("query") or ""),
+                    path_prefix=str(body.get("path") or ""),
+                    ignore_case=bool(body.get("ignore_case", False)),
+                    max_hits=int(body.get("max_hits") or 30),
+                )
+                return 200, (res_l0 or {"ok": False, "error": "l0_twin_unmounted_or_short_query"})
+            if path == "/v1/retrieval/l0/skeleton":
+                from ..omega_spine.hyper_retrieval import build_ast_skeleton_focus
+                fp_sk = Path(str(body.get("path") or ""))
+                if not fp_sk.is_file():
+                    return 404, {"ok": False, "error": "file_not_found"}
+                return 200, build_ast_skeleton_focus(
+                    fp_sk,
+                    focus_symbols=list(body.get("focus_symbols") or []),
+                    max_bytes=int(body.get("max_bytes") or 7200),
+                )
+            if path == "/v1/retrieval/l1/index":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                return 200, get_mesh_retrieval_fabric().l1.index_repo(
+                    str(body.get("repo") or ""),
+                    max_files=int(body.get("max_files") or 800),
+                )
+            if path == "/v1/retrieval/l1/search":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                fab = get_mesh_retrieval_fabric()
+                if fab.l1._stats["chunks_indexed"] == 0 and body.get("repo"):
+                    fab.l1.index_repo(str(body.get("repo")))
+                return 200, fab.l1.search(
+                    str(body.get("query") or ""),
+                    top_k=int(body.get("top_k") or 5),
+                    include_callgraph=bool(body.get("include_callgraph", True)),
+                )
+            if path == "/v1/retrieval/l1/callgraph":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                return 200, get_mesh_retrieval_fabric().l1.callgraph_hops(
+                    str(body.get("symbol") or ""),
+                    hops=int(body.get("hops") or 3),
+                )
+            if path == "/v1/retrieval/l1/sync-delta":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                return 200, get_mesh_retrieval_fabric().l1.sync_delta(list(body.get("files") or []))
+            if path == "/v1/retrieval/l2/ingest":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                return 200, get_mesh_retrieval_fabric().l2.ingest_episodic(list(body.get("items") or []))
+            if path == "/v1/retrieval/l2/ingest-local":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                rp_l2 = Path(str(body.get("repo"))) if body.get("repo") else None
+                return 200, get_mesh_retrieval_fabric().l2.ingest_local_crystals_and_tasks(rp_l2)
+            if path == "/v1/retrieval/l2/query":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                return 200, get_mesh_retrieval_fabric().l2.query(
+                    str(body.get("query") or ""),
+                    scope=str(body.get("scope") or "all"),
+                    limit=int(body.get("limit") or 6),
+                )
+            if path == "/v1/retrieval/l2/stub-index":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                mods = list(body.get("modules") or []) or None
+                return 200, get_mesh_retrieval_fabric().l2.index_dependency_stubs(mods)
+            if path == "/v1/retrieval/l2/web-put":
+                from .mesh_retrieval_fabric import get_mesh_retrieval_fabric
+                return 200, get_mesh_retrieval_fabric().l2.put_web_doc(
+                    str(body.get("url") or ""),
+                    title=str(body.get("title") or ""),
+                    distilled_text=str(body.get("text") or ""),
+                    source_node=str(body.get("source_node") or ""),
+                )
+            if path == "/v1/autonomy/reflex/record":
+                from ..omega_spine.reflex_autonomy import get_reflex_autonomy_hub
+                return 200, get_reflex_autonomy_hub().reflex.record_trajectory(
+                    str(body.get("name") or ""),
+                    list(body.get("steps") or []),
+                    succeeded=bool(body.get("succeeded", True)),
+                    params=list(body.get("params") or []),
+                )
+            if path == "/v1/autonomy/reflex/run":
+                from ..omega_spine.reflex_autonomy import get_reflex_autonomy_hub
+                return 200, get_reflex_autonomy_hub().reflex.run_macro(
+                    str(body.get("name") or ""),
+                    repo=str(body.get("repo") or ""),
+                    params=dict(body.get("params") or {}),
+                )
+            if path == "/v1/autonomy/doctor/heal":
+                from ..omega_spine.reflex_autonomy import get_reflex_autonomy_hub
+                return 200, get_reflex_autonomy_hub().doctor.heal_file(
+                    str(body.get("file_path") or ""),
+                    str(body.get("error_text") or ""),
+                    verify_cmd=list(body.get("verify_cmd") or []) or None,
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+            if path == "/v1/autonomy/scout":
+                from ..omega_spine.reflex_autonomy import get_reflex_autonomy_hub
+                return 200, get_reflex_autonomy_hub().scout.scout(
+                    str(body.get("query") or ""),
+                    repo=str(body.get("repo") or "."),
+                    urls=list(body.get("urls") or []) or None,
+                    max_bytes=int(body.get("max_bytes") or 2048),
+                    include_l2=bool(body.get("include_l2", True)),
+                )
+            if path == "/v1/autonomy/switchboard/dispatch":
+                from .autonomy_ladder import get_autonomy_ladder_hub
+                return 200, get_autonomy_ladder_hub().switchboard.dispatch(
+                    str(body.get("lane") or "scout"),
+                    str(body.get("payload") or body.get("task") or ""),
+                    frame_id=str(body.get("frame_id") or ""),
+                    dry_run=bool(body.get("dry_run", True)),
+                )
+            if path == "/v1/autonomy/frame/create":
+                from .autonomy_ladder import get_autonomy_ladder_hub
+                return 200, get_autonomy_ladder_hub().frames.create_frame(
+                    goal=str(body.get("goal") or ""),
+                    repo=str(body.get("repo") or ""),
+                    pinned_symbols=list(body.get("pinned_symbols") or []),
+                    contract=str(body.get("contract") or "diff+json"),
+                    parent_context_tokens=int(body.get("parent_context_tokens") or 0),
+                )
+            if path == "/v1/autonomy/frame/sibling":
+                from .autonomy_ladder import get_autonomy_ladder_hub
+                return 200, get_autonomy_ladder_hub().frames.post_sibling_note(
+                    str(body.get("frame_id") or ""),
+                    agent=str(body.get("agent") or "worker"),
+                    kind=str(body.get("kind") or "fact"),
+                    note=str(body.get("note") or ""),
+                )
+            if path == "/v1/autonomy/frame/capsule":
+                from .autonomy_ladder import get_autonomy_ladder_hub
+                return 200, get_autonomy_ladder_hub().frames.seal_mutation_capsule(
+                    str(body.get("frame_id") or ""),
+                    lane=str(body.get("lane") or "worker"),
+                    tier_used=str(body.get("tier_used") or "T0"),
+                    files_changed=list(body.get("files_changed") or []),
+                    tests_passed=bool(body.get("tests_passed", False)),
+                    git_diff_text=str(body.get("git_diff_text") or ""),
+                    findings=list(body.get("findings") or []),
+                )
+            if path == "/v1/autonomy/arena/race":
+                from .autonomy_ladder import get_autonomy_ladder_hub
+                return 200, get_autonomy_ladder_hub().arena.race_candidates(
+                    base_file_path=str(body.get("base_file_path") or ""),
+                    candidates=list(body.get("candidates") or []),
+                    test_code=body.get("test_code"),
+                )
+            if path == "/v1/autonomy/escalate":
+                from .autonomy_ladder import get_autonomy_ladder_hub
+                return 200, get_autonomy_ladder_hub().escalate(
+                    kind=str(body.get("kind") or "scout"),
+                    query_or_error=str(body.get("query") or body.get("error_text") or ""),
+                    repo=str(body.get("repo") or ""),
+                    file_path=str(body.get("file_path") or ""),
+                    macro_name=str(body.get("macro_name") or ""),
+                    lane=str(body.get("lane") or "scout"),
+                    allow_t2_live=bool(body.get("allow_t2_live", False)),
+                )
+            if path == "/v1/exoskeleton/context":
+                from ..omega_spine.hyper_verbs import context_for_intent
+                return 200, context_for_intent(
+                    str(body.get("intent") or body.get("query") or ""),
+                    repo=str(body.get("repo") or "."),
+                    max_bytes=int(body.get("max_bytes") or 3200),
+                )
+            if path == "/v1/exoskeleton/edit-prove":
+                from ..omega_spine.hyper_verbs import edit_and_prove
+                return 200, edit_and_prove(
+                    str(body.get("repo") or "."),
+                    list(body.get("edits") or []),
+                    tests=list(body.get("tests") or []) or None,
+                    auto_heal=bool(body.get("auto_heal", True)),
+                    rollback_on_fail=bool(body.get("rollback_on_fail", True)),
+                )
+            if path == "/v1/exoskeleton/verify-ship":
+                from ..omega_spine.hyper_verbs import verify_and_ship
+                return 200, verify_and_ship(
+                    str(body.get("repo") or "."),
+                    tests=list(body.get("tests") or []) or None,
+                    epoch=body.get("epoch"),
+                    stage=bool(body.get("stage", False)),
+                )
+            if path == "/v1/exoskeleton/zygote/run":
+                from .speculative_zygote import get_speculative_executor
+                return 200, get_speculative_executor().zygote.run_tests(
+                    str(body.get("repo") or "."),
+                    list(body.get("pytest_args") or []),
+                    edited_files=list(body.get("edited_files") or []) or None,
+                    use_proof_cache=bool(body.get("use_proof_cache", True)),
+                )
+            if path == "/v1/exoskeleton/time-travel/snapshot":
+                from .time_travel_cow import get_time_travel_workspace
+                return 200, get_time_travel_workspace().snapshot(
+                    str(body.get("repo") or "."),
+                    list(body.get("files") or []),
+                    label=str(body.get("label") or "manual"),
+                )
+            if path == "/v1/exoskeleton/time-travel/rollback":
+                from .time_travel_cow import get_time_travel_workspace
+                return 200, get_time_travel_workspace().rollback(str(body.get("snapshot_id") or ""))
+            if path == "/v1/exoskeleton/pipe/start":
+                from .win_named_pipe_ipc import ensure_spine_named_pipe
+                srv = ensure_spine_named_pipe()
+                return 200, srv.status()
+            if path == "/v1/exoskeleton/darwin/audit":
+                from .screensaver_darwin import get_screensaver_darwin
+                return 200, get_screensaver_darwin().run_idle_audit(force=bool(body.get("force", False)))
+            return 404, {"ok": False, "error": f"unknown_s6_route:{path}"}
 
         # --- CHIMERA-NCM POST routes ---
         if path.startswith("/v1/ncm/"):
@@ -4956,6 +6109,119 @@ class PlatformSubstrate:
         items = body.get("messages") if isinstance(body.get("messages"), list) else (
             body.get("input") if isinstance(body.get("input"), list) else []
         )
+        # S5/S7 Smart Default-On Token-Quota Shield (instant kill-switch: X-Chimera-Verbatim: 1 or per-feature =0)
+        verbatim_req = str(headers.get("X-Chimera-Verbatim") or "").strip().lower() in ("1", "true", "yes")
+        tokens_saved_turn = 0
+        quota_posture = "GREEN"
+        try:
+            os_rt = getattr(self.daemon, "omega_spine", None)
+            if os_rt is not None and hasattr(os_rt, "quota_shield"):
+                quota_posture = str(os_rt.quota_shield.status().get("posture") or "GREEN").upper()
+        except Exception:
+            quota_posture = "GREEN"
+
+        swarm_converge = (not verbatim_req) and (
+            str(headers.get("X-Chimera-Swarm-Converge") or os.environ.get("CHIMERA_SWARM_KV_CONVERGE", "1")).strip().lower()
+            not in ("0", "false", "no", "off")
+        )
+        if swarm_converge and isinstance(body.get("messages"), list) and body["messages"]:
+            try:
+                from .swarm_concurrency import get_swarm_concurrency_hub
+                from .tquota_outer_ring import get_tquota_outer_hub
+                sgroup = str(headers.get("X-Chimera-Swarm-Group") or workspace_root or "default")
+                cv = get_swarm_concurrency_hub().kv_converger.converge(body["messages"], swarm_group=sgroup)
+                if cv.get("ok") and cv.get("demoted_lines", 0) > 0:
+                    body["messages"] = cv["messages"]
+                    items = cv["messages"]
+                    raw_body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+                    if cv.get("sticky_key"):
+                        sticky_key = str(cv["sticky_key"])
+                if cv.get("kv_cache_hit"):
+                    kv_saved = int(cv.get("prefix_tokens_est") or 0)
+                    tokens_saved_turn += kv_saved
+                    get_tquota_outer_hub().record_savings(kv_prefix_tokens=kv_saved)
+            except Exception:
+                pass
+
+        # S7 Smart Default-On Stale Tool-Output Diet + Lossless Duplicate Collapse (0-op when no stale >threshold blobs)
+        tquota_diet_on = (not verbatim_req) and (
+            str(headers.get("X-Chimera-Tquota-Diet") or os.environ.get("CHIMERA_TQUOTA_DIET", "1")).strip().lower()
+            not in ("0", "false", "no", "off")
+        )
+        if tquota_diet_on and isinstance(body.get("messages"), list) and len(body["messages"]) > 3:
+            try:
+                from .tquota_outer_ring import get_tquota_outer_hub
+                tq_hub = get_tquota_outer_hub()
+                dr = tq_hub.diet.compact_messages(body["messages"], quota_posture=quota_posture)
+                if dr.get("compacted_count", 0) > 0 or dr.get("duplicates_collapsed", 0) > 0:
+                    body["messages"] = dr["messages"]
+                    items = dr["messages"]
+                    raw_body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+                    est_tok = int(dr.get("est_tokens_saved") or 0)
+                    tokens_saved_turn += est_tok
+                    tq_hub.record_savings(
+                        diet_tokens=est_tok if dr.get("compacted_count", 0) > 0 else 0,
+                        dedup_tokens=est_tok if (dr.get("duplicates_collapsed", 0) > 0 and dr.get("compacted_count", 0) == 0) else 0,
+                    )
+            except Exception:
+                pass
+
+        # S7 Tool-Schema Slimmer (auto-activates on RED 5h quota posture or X-Chimera-Slim-Tools: 1)
+        slim_hdr = str(headers.get("X-Chimera-Slim-Tools") or os.environ.get("CHIMERA_TQUOTA_SLIM_TOOLS", "auto")).strip().lower()
+        slim_on = (not verbatim_req) and (slim_hdr in ("1", "true", "yes") or (slim_hdr == "auto" and quota_posture == "RED"))
+        if slim_on and isinstance(body.get("tools"), list) and body["tools"]:
+            try:
+                from .tquota_outer_ring import get_tquota_outer_hub, slim_tool_definitions
+                slimmed, saved_b = slim_tool_definitions(body["tools"])
+                if saved_b > 0:
+                    body["tools"] = slimmed
+                    raw_body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+                    tokens_saved_turn += saved_b // 4
+                    get_tquota_outer_hub().record_savings(tool_slim_tokens=saved_b // 4)
+            except Exception:
+                pass
+
+        # S7 Smart Default-On Deterministic Micro-Call Memo (temperature <= 0.1, non-stream, skipped on no_replay)
+        tquota_memo_on = (not verbatim_req) and (not no_replay) and (
+            str(headers.get("X-Chimera-Tquota-Memo") or os.environ.get("CHIMERA_TQUOTA_MEMO", "1")).strip().lower()
+            not in ("0", "false", "no", "off")
+        )
+        if tquota_memo_on and not is_stream:
+            try:
+                from .tquota_outer_ring import get_tquota_outer_hub
+                tq_hub = get_tquota_outer_hub()
+                mhit = tq_hub.memo.get(body)
+                if mhit is not None:
+                    est_m = max(32, len(raw_body) // 4)
+                    tq_hub.record_savings(memo_tokens=est_m, calls_avoided=1)
+                    mb = json.dumps(mhit, ensure_ascii=False).encode("utf-8")
+                    handler.send_response(200)
+                    handler.send_header("Content-Type", "application/json")
+                    handler.send_header("Content-Length", str(len(mb)))
+                    handler.send_header("X-Chimera-Conduit", "tquota-micro-memo")
+                    handler.send_header("X-Chimera-Micro-Memo", "HIT")
+                    handler.send_header("X-Chimera-Tokens-Saved", str(est_m))
+                    handler.send_header("Connection", "close")
+                    handler.end_headers()
+                    handler.wfile.write(mb)
+                    handler.wfile.flush()
+                    return True
+            except Exception:
+                pass
+
+        # S7 Swarm 429 Token-Bucket Pacer (0 ms for normal bursts <=6; smooths 8-16 agent thundering herds)
+        tquota_pace_on = (not verbatim_req) and (
+            str(headers.get("X-Chimera-Tquota-Pace") or os.environ.get("CHIMERA_TQUOTA_PACE", "1")).strip().lower()
+            not in ("0", "false", "no", "off")
+        )
+        if tquota_pace_on:
+            try:
+                from .tquota_outer_ring import get_tquota_outer_hub
+                pcr = get_tquota_outer_hub().pacer
+                pcr.acquire_slot(max_wait_s=2.0)
+                pcr.release_slot()
+            except Exception:
+                pass
         if items and symbiote is not None:
             try:
                 digests, item_metas = self._hash_prompt_items(items)
@@ -5252,6 +6518,12 @@ class PlatformSubstrate:
                                 except Exception:
                                     pass
                         body_out = json.dumps(jobj, ensure_ascii=False).encode("utf-8")
+                        if tquota_memo_on and fault_detected == "ok":
+                            try:
+                                from .tquota_outer_ring import get_tquota_outer_hub
+                                get_tquota_outer_hub().memo.put(body, jobj)
+                            except Exception:
+                                pass
                 except Exception:
                     pass
             if model:
@@ -5268,6 +6540,8 @@ class PlatformSubstrate:
             handler.send_header("X-Chimera-Upstream", chosen_base)
             handler.send_header("X-Chimera-Turn-Id", turn_id)
             handler.send_header("X-Chimera-Prefix-Clean", "1" if prefix_clean else "0")
+            if tokens_saved_turn > 0:
+                handler.send_header("X-Chimera-Tokens-Saved", str(tokens_saved_turn))
             if proto_shimmed:
                 handler.send_header("X-Chimera-Protocol-Shim", "anthropic->openai")
             if self_healed_tag:

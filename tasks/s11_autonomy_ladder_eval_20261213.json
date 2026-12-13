@@ -1,0 +1,56 @@
+{
+  "ts": "2026-12-13T22:33:13+0700",
+  "t0_reflex_macro": {
+    "before_llm_turns": 4,
+    "after_llm_turns": 0,
+    "cloud_tokens_used": 0,
+    "receipt_bytes": 223,
+    "elapsed_ms": 79.95
+  },
+  "t0_micro_doctor_heal": {
+    "before_llm_repair_turns": 2,
+    "after_llm_repair_turns": 0,
+    "healed": true,
+    "cloud_tokens_used": 0,
+    "elapsed_ms": 155.12
+  },
+  "t0_synthetic_subagent": {
+    "before_subagent_est_tokens": 32000,
+    "after_cloud_tokens": 0,
+    "packet_bytes": 1352,
+    "l1_hits": 4,
+    "l2_via": "svhome_lan_shm",
+    "related_tests": [],
+    "elapsed_ms": 37.23
+  },
+  "t1_trace_distill": {
+    "before_bytes": 52902,
+    "after_bytes": 283,
+    "reduction_pct": 99.47,
+    "tier": "T1_deterministic_fallback",
+    "cloud_tokens_used": 0,
+    "elapsed_ms": 2470.96
+  },
+  "t2_tquota_switchboard": {
+    "lanes": 4,
+    "kv_prefix_hit_pct": 100.0,
+    "worker_429_isolated_unaffected_lanes": [
+      "scout",
+      "verifier",
+      "architect"
+    ]
+  },
+  "zero_copy_cognitive_frame": {
+    "parent_to_child_bytes": 51,
+    "child_raw_bytes": 18400,
+    "child_capsule_bytes": 190,
+    "parent_context_saved_pct": 98.97
+  },
+  "speculative_cow_arena": {
+    "arena_on_refs_v": true,
+    "candidates_tested": 3,
+    "winner": "t1_win",
+    "winner_tier": "T1",
+    "elapsed_ms": 452.69
+  }
+}

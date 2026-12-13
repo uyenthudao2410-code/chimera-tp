@@ -1,0 +1,48 @@
+{
+  "ts": "2026-12-13T21:57:06+0700",
+  "node": "DaoChienThang",
+  "live_process_io": {
+    "backend": "win32_GetProcessIoCounters",
+    "avg_poll_ms": 14.595,
+    "cumulative_mb": {
+      "antigravity": 36892.12,
+      "language_server": 3400.33,
+      "chrome": 6828.79,
+      "webview2": 1800.11,
+      "chimera_python": 11.05,
+      "total_non_chimera": 49031.51
+    },
+    "efficiency_ratio_vs_agy": 3646.4,
+    "wear_posture": "RED"
+  },
+  "guillotine_10mb_stress": {
+    "before_bytes": 10620056,
+    "after_bytes": 6483,
+    "size_reduction_pct": 99.939,
+    "scan_and_cap_ms": 14.278,
+    "uncapped_10min_o_n2_writes_mb": 3043.49,
+    "capped_10min_writes_mb": 3.71,
+    "ssd_write_savings_factor": 820.3
+  },
+  "ring_tee_10mb_stream": {
+    "raw_est_bytes": 10400000,
+    "emitted_stdout_bytes": 746,
+    "reduction_pct": 99.993,
+    "errors_preserved_100pct": true,
+    "elapsed_ms": 632.54
+  },
+  "wear_mirage_live": {
+    "sink_root": "F:\\ChimeraWearSink",
+    "sink_free_gb": 339.71,
+    "shielded_count": 21,
+    "shielded_mb": 1502.17,
+    "unshielded_count": 14,
+    "unshielded_mb": 2080.27
+  },
+  "disks_free_gb": {
+    "C": 42.05,
+    "E": 92.82,
+    "F": 339.71,
+    "V": 51.37
+  }
+}

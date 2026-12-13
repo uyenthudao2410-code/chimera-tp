@@ -40,6 +40,10 @@ button,input,.ds,.kpi,.cc,.wsb,.sp,.srw{background:var(--s2);border:1px solid va
 button,input{font:600 10.5px var(--sn);color:var(--fg);border-color:var(--d2);padding:4.5px 10px;outline:0}
 button:hover,.tab.active,.flt.active,.cc:hover,.srw:hover{border-color:var(--bl);background:#1a73e814;color:var(--bl)}
 button.pri{background:var(--bl);border-color:var(--bl);color:#fff}
+a.rmt{display:inline-flex;align-items:center;gap:5px;text-decoration:none;font:700 10.5px var(--sn);color:#fff;padding:4.5px 11px;border-radius:9px;background:linear-gradient(135deg,#0ea5e9,#10b981);border:1px solid #22d3ee88;box-shadow:0 3px 12px #0ea5e938;transition:transform .14s,box-shadow .2s}
+a.rmt:hover{transform:translateY(-1px);box-shadow:0 5px 16px #10b98155}
+a.rmt i{width:6px;height:6px;border-radius:50%;background:#ecfeff;box-shadow:0 0 8px #fff;animation:rmp 2s infinite}
+@keyframes rmp{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(1.35)}}
 button.xs,.tab,.flt,.mb{padding:3.5px 8.5px;font-size:10px}.mb{border-color:transparent;background:0;color:var(--mu)}
 .mb.on-s{background:#0f766e1a;border-color:#0f766e55;color:var(--tl)}.mb.on-i,.tag.am{background:#d9770618;border-color:#d9770655;color:var(--am)}
 #tw{background:var(--s1);padding:4px 8px 0}#mesh-svg{width:100%;height:500px}
@@ -77,7 +81,7 @@ button.xs,.tab,.flt,.mb{padding:3.5px 8.5px;font-size:10px}.mb{border-color:tran
 <div id="app">
 <header id="top" class="card">
 <div class="row m0"><span style="font:800 15px var(--sn);letter-spacing:-.02em"><b style="color:#4285f4">C</b><b style="color:#ea4335">H</b><b style="color:#fbbc04">I</b><b style="color:#4285f4">M</b><b style="color:#34a853">E</b><b style="color:#ea4335">R</b><b style="color:#4285f4">A</b></span><span class="mu m" style="font-size:10.5px">/ Infrastructure / Loop Set</span><span class="pill lv"><span class="dot p"></span><span id="hb-l">ONLINE #0</span></span><span class="pill bi cp" id="h-mode" onclick="sS('mesh')">Dùng chung</span><span class="mu el m" style="font-size:10px" id="h-sub">Đang đồng bộ...</span></div>
-<div class="row fs0" style="gap:6px"><div class="seg" id="m-bar"></div><span class="pill" id="h-win">RAM --/80M</span><button class="bio" onclick="act('mprobe')">Quét lưới</button><button id="th-b" onclick="togTh()">Tối</button><button onclick="tac()">Gọn</button><button class="pri" onclick="oP()">Ctrl+K</button></div>
+<div class="row fs0" style="gap:6px"><div class="seg" id="m-bar"></div><span class="pill" id="h-win">RAM --/80M</span><a class="rmt" id="btn-remote-hub" href="/remote" title="Mở điều khiển màn hình từ xa 60 FPS"><i></i>Remote</a><button class="bio" onclick="act('mprobe')">Quét lưới</button><button id="th-b" onclick="togTh()">Tối</button><button onclick="tac()">Gọn</button><button class="pri" onclick="oP()">Ctrl+K</button></div>
 </header>
 <section id="hero" class="card">
 <div class="specbar"></div>
@@ -103,7 +107,7 @@ button.xs,.tab,.flt,.mb{padding:3.5px 8.5px;font-size:10px}.mb{border-color:tran
 </article>
 </section>
 </div>
-<section id="tactical-deck"><div class="sb"><b>CHIMERA // GỌN</b><div class="row"><button onclick="act('mprobe')">Quét lưới</button><button class="pri" onclick="tac()">Mở đầy đủ</button></div></div><div class="out" id="t-out" style="height:280px">--</div></section>
+<section id="tactical-deck"><div class="sb"><b>CHIMERA // GỌN</b><div class="row"><a class="rmt" href="/remote"><i></i>Remote</a><button onclick="act('mprobe')">Quét lưới</button><button class="pri" onclick="tac()">Mở đầy đủ</button></div></div><div class="out" id="t-out" style="height:280px">--</div></section>
 <div id="spotlight-modal" onclick="if(event.target===this)cP()"><div class="pc"><div class="sb"><b class="in">Ctrl+K</b><button onclick="cP()">ESC</button></div><div class="row"><input id="spotlight-input" class="f1" placeholder="mprobe / over / sent / island" onkeydown="if(event.key==='Enter')xP()"><button class="pri" onclick="xP()">Chạy</button></div><div class="out" id="spotlight-out" style="height:180px">Gõ lệnh...</div></div></div>
 <script>
 window.__INIT_STATE__=/*__INIT_STATE__*/null;let _et=/*__INIT_ETAG__*/"";
@@ -177,7 +181,7 @@ return;
 }
 const c=nC(s),[cp,rp,rT]=nSt(s),pls=[...s.tools,...(s.sb?['wasmtime']:[]),...(s.vault?['vault-340G']:[])];
 const bar=(l,v,p,cl)=>`<div class="br f1"><div class="bl"><span>${l}</span><span>${v}</span></div><div class="bt"><div class="bf" style="width:${p}%;background:${cl}"></div></div></div>`;
-el.innerHTML=`<div class="dh"><div><div class="dt"><i class="dot" style="background:${c}"></i>${E(s.name)}</div><div class="dsb">${E(RV[s.role]||s.role)} · ${E(s.os.toUpperCase())} · ${E(s.gl)}</div></div><div class="row g4">${!s.online?`<button class="xs bio" onclick="wake('${E(s.id)}')">Đánh thức</button>`:''}<button class="xs" onclick="sN(null)">Đóng</button></div></div><div class="dg">${ds('Trạng thái',s.online?(s.gL?`ONLINE · R${s.ring||1}`:'ONLINE'):'NGỦ',s.online?'ok':'wn')}${ds('Trễ',s.local?'0ms':s.rtt>0?fMs(s.rtt):s.via,'in')}${ds('Tailscale',s.ip||'—')}${ds('LAN',s.lan||'—')}</div><div class="row" style="gap:12px">${bar(`CPU (${s.cpu_t||'?'}T)`,s.cp!=null?cp+'%':'—',cp,c)}${bar(`RAM (${s.rt?F(s.rt,0)+'G':'—'})`,rT,rp,V('tl'))}</div><div class="tags">${pls.length?pls.map(p=>`<span class="tag ${p==='wasmtime'?'gr':''}">${E(p)}</span>`).join(''):'<span class="tag am">Ngủ · Bấm Đánh thức</span>'}</div>`;
+el.innerHTML=`<div class="dh"><div><div class="dt"><i class="dot" style="background:${c}"></i>${E(s.name)}</div><div class="dsb">${E(RV[s.role]||s.role)} · ${E(s.os.toUpperCase())} · ${E(s.gl)}</div></div><div class="row g4"><a class="rmt" style="padding:3px 9px;font-size:10px" href="/remote?peer=${encodeURIComponent(s.name)}&amp;tab=live"><i></i>Remote</a>${!s.online?`<button class="xs bio" onclick="wake('${E(s.id)}')">Đánh thức</button>`:''}<button class="xs" onclick="sN(null)">Đóng</button></div></div><div class="dg">${ds('Trạng thái',s.online?(s.gL?`ONLINE · R${s.ring||1}`:'ONLINE'):'NGỦ',s.online?'ok':'wn')}${ds('Trễ',s.local?'0ms':s.rtt>0?fMs(s.rtt):s.via,'in')}${ds('Tailscale',s.ip||'—')}${ds('LAN',s.lan||'—')}</div><div class="row" style="gap:12px">${bar(`CPU (${s.cpu_t||'?'}T)`,s.cp!=null?cp+'%':'—',cp,c)}${bar(`RAM (${s.rt?F(s.rt,0)+'G':'—'})`,rT,rp,V('tl'))}</div><div class="tags">${pls.length?pls.map(p=>`<span class="tag ${p==='wasmtime'?'gr':''}">${E(p)}</span>`).join(''):'<span class="tag am">Ngủ · Bấm Đánh thức</span>'}</div>`;
 }
 function sN(k){S.fo=(!k||k===S.fo)?null:k;rMsh();dTop();rFl(S.fl,1);}
 const wake=id=>{const n=gNod().find(x=>x.id===id||x.name===id);return rq(P5+'wake',{name:n?n.name:id},'WOL');};

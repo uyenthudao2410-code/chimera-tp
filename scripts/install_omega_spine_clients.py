@@ -140,6 +140,62 @@ def _build_hooks_json(hook_bin: Path) -> dict[str, Any]:
     }
 
 
+def _build_codex_hooks_json(hook_bin: Path) -> dict[str, Any]:
+    """Build native Codex CLI hooks.json wiring PreToolUse/PostToolUse/SessionStart/Stop to chimera-hook."""
+    return {
+        "hooks": {
+            "SessionStart": [
+                {
+                    "matcher": "*",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": _format_hook_command(hook_bin, "session_start"),
+                            "timeout": 5,
+                        }
+                    ],
+                }
+            ],
+            "PreToolUse": [
+                {
+                    "matcher": "Bash|exec|shell|run_command|edit_file|write_file|read_file",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": _format_hook_command(hook_bin, "codex_pre_tool_use"),
+                            "timeout": 5,
+                        }
+                    ],
+                }
+            ],
+            "PostToolUse": [
+                {
+                    "matcher": "Bash|exec|shell|run_command|edit_file|write_file|read_file",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": _format_hook_command(hook_bin, "codex_post_tool_use"),
+                            "timeout": 5,
+                        }
+                    ],
+                }
+            ],
+            "Stop": [
+                {
+                    "matcher": "*",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": _format_hook_command(hook_bin, "stop"),
+                            "timeout": 5,
+                        }
+                    ],
+                }
+            ],
+        }
+    }
+
+
 def _build_omega_routing_rule(mcp_url: str) -> str:
     return (
         "## CHIMERA Omega-Spine Cognitive Hypervisor (Streamable HTTP MCP + Hooks)\n\n"
@@ -487,6 +543,20 @@ def run_installer(
                 AGENT_BUS_BEGIN,
                 AGENT_BUS_END,
                 rule_body,
+                mode,
+            )
+        )
+
+    if codex_dir.is_dir():
+        codex_hook_bin = home / ".gemini" / "config" / "plugins" / PLUGIN_NAME / "bin" / hook_bin.name
+        if not codex_hook_bin.is_file():
+            codex_hook_bin = hook_bin
+        codex_hooks_text = json.dumps(_build_codex_hooks_json(codex_hook_bin), indent=2) + "\n"
+        items.append(
+            _plan_text_file(
+                "codex:hooks.json",
+                codex_dir / "hooks.json",
+                codex_hooks_text,
                 mode,
             )
         )

@@ -1,0 +1,172 @@
+{
+  "ts": 1797173492.548183,
+  "io_sample_ms": 9.198,
+  "process_io": {
+    "msedgewebview2.exe": {
+      "procs": 25,
+      "write_bytes": 1882128515,
+      "read_bytes": 4517149256,
+      "write_ops": 1683904,
+      "write_mb": 1794.94,
+      "read_mb": 4307.89
+    },
+    "node.exe": {
+      "procs": 4,
+      "write_bytes": 115513050,
+      "read_bytes": 206776968,
+      "write_ops": 4633,
+      "write_mb": 110.16,
+      "read_mb": 197.2
+    },
+    "chrome.exe": {
+      "procs": 25,
+      "write_bytes": 7124096050,
+      "read_bytes": 11617399733,
+      "write_ops": 6870720,
+      "write_mb": 6794.07,
+      "read_mb": 11079.22
+    },
+    "antigravity.exe": {
+      "procs": 11,
+      "write_bytes": 37166978385,
+      "read_bytes": 45519528973,
+      "write_ops": 10291440,
+      "write_mb": 35445.19,
+      "read_mb": 43410.81
+    },
+    "pythonw.exe": {
+      "procs": 1,
+      "write_bytes": 3271848,
+      "read_bytes": 27702004,
+      "write_ops": 883,
+      "write_mb": 3.12,
+      "read_mb": 26.42
+    }
+  },
+  "caches": [
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Roaming\\Antigravity\\Cache",
+      "exists": true,
+      "is_junction": false,
+      "files": 1074,
+      "size_mb": 328.05
+    },
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Roaming\\Antigravity\\Code Cache",
+      "exists": true,
+      "is_junction": false,
+      "files": 543,
+      "size_mb": 59.8
+    },
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Roaming\\Antigravity\\GPUCache",
+      "exists": true,
+      "is_junction": false,
+      "files": 5,
+      "size_mb": 5.57
+    },
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Roaming\\Antigravity\\Service Worker",
+      "exists": false
+    },
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Roaming\\Antigravity\\DawnWebGPUCache",
+      "exists": true,
+      "is_junction": false,
+      "files": 5,
+      "size_mb": 0.53
+    },
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Roaming\\Antigravity\\DawnGraphiteCache",
+      "exists": true,
+      "is_junction": false,
+      "files": 5,
+      "size_mb": 0.53
+    },
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Roaming\\Antigravity\\CachedData",
+      "exists": false
+    },
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Roaming\\Antigravity\\logs",
+      "exists": true,
+      "is_junction": false,
+      "files": 2,
+      "size_mb": 4.36
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\browser_recordings",
+      "exists": true,
+      "is_junction": false,
+      "files": 478,
+      "size_mb": 21.12
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\code_tracker",
+      "exists": true,
+      "is_junction": false,
+      "files": 73,
+      "size_mb": 1.7
+    },
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache",
+      "exists": false
+    },
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Code Cache",
+      "exists": false
+    },
+    {
+      "path": "C:\\Users\\daoth\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Service Worker",
+      "exists": false
+    }
+  ],
+  "task_logs_count": 110,
+  "task_logs_top10": [
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\brain\\e2a2b1c8-206a-4f8e-9771-51b01ee8d815\\.system_generated\\tasks\\task-1663.log",
+      "size_kb": 17.91
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\brain\\e2a2b1c8-206a-4f8e-9771-51b01ee8d815\\.system_generated\\tasks\\task-497.log",
+      "size_kb": 17.88
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\brain\\e2a2b1c8-206a-4f8e-9771-51b01ee8d815\\.system_generated\\tasks\\task-465.log",
+      "size_kb": 17.49
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\brain\\e2a2b1c8-206a-4f8e-9771-51b01ee8d815\\.system_generated\\tasks\\task-387.log",
+      "size_kb": 15.92
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\brain\\1ba2e46a-a3e4-40e0-9c87-9b3a4037d0e6\\.system_generated\\tasks\\task-200.log",
+      "size_kb": 10.5
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\brain\\1ba2e46a-a3e4-40e0-9c87-9b3a4037d0e6\\.system_generated\\tasks\\task-450.log",
+      "size_kb": 9.95
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\brain\\1ba2e46a-a3e4-40e0-9c87-9b3a4037d0e6\\.system_generated\\tasks\\task-74.log",
+      "size_kb": 7.68
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\brain\\1ba2e46a-a3e4-40e0-9c87-9b3a4037d0e6\\.system_generated\\tasks\\task-386.log",
+      "size_kb": 7.43
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\brain\\e2a2b1c8-206a-4f8e-9771-51b01ee8d815\\.system_generated\\tasks\\task-348.log",
+      "size_kb": 7.03
+    },
+    {
+      "path": "C:\\Users\\daoth\\.gemini\\antigravity\\brain\\e2a2b1c8-206a-4f8e-9771-51b01ee8d815\\.system_generated\\tasks\\task-299.log",
+      "size_kb": 6.97
+    }
+  ],
+  "disks_free_gb": {
+    "C": 40.6,
+    "F": 341.2,
+    "V": 51.38
+  }
+}

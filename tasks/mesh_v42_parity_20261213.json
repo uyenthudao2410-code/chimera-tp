@@ -1,0 +1,62 @@
+{
+  "epoch": "infra_autonomy_ladder_20261213_v42",
+  "ts": "2026-12-13T22:33:49+0700",
+  "stage_daochienthang": {
+    "ok": true,
+    "tree_sha256": "d86bfac2e683ff5e099bda35346a0409f23d362b9b24668a72c64d27936e5b0c",
+    "py_files": 324,
+    "verify_ok": true
+  },
+  "replicate_svhome": {
+    "ok": true,
+    "ms": 9911.52,
+    "tree_sha256": "d86bfac2e683ff5e099bda35346a0409f23d362b9b24668a72c64d27936e5b0c",
+    "py_files": 324,
+    "sha_match": true
+  },
+  "replicate_win_desktop": {
+    "ok": true,
+    "tree_sha256": "d86bfac2e683ff5e099bda35346a0409f23d362b9b24668a72c64d27936e5b0c",
+    "sha_match": true
+  },
+  "live_win_desktop": {
+    "ok": true,
+    "pid": 36908,
+    "rss_mib": 53.79,
+    "rss_ok": true,
+    "epoch_ok": true,
+    "mcp_tools": 6,
+    "autonomy_ok": true,
+    "deck_has_autonomy": true
+  },
+  "live_svhome": {
+    "ok": true,
+    "pid": 1920339,
+    "rss_mib": 71.54,
+    "rss_ok": true,
+    "runtime_source_dir": "/home/svhome/.local/share/chimera/releases/infra_autonomy_ladder_20261213_v42",
+    "epoch_ok": true,
+    "mcp_tools": 6,
+    "autonomy_ok": true,
+    "t2_lanes": 4,
+    "deck_has_autonomy": true
+  },
+  "live_daochienthang": {
+    "ok": true,
+    "conv_rc": 0,
+    "pid": 8008,
+    "rss_mib": 20.44,
+    "rss_ok": true,
+    "runtime_source_dir": "C:/Users/daoth/AppData/Local/chimera/releases/infra_autonomy_ladder_20261213_v42",
+    "epoch_ok": true,
+    "mcp_tools": 6,
+    "l0_backend": "vram_cuda",
+    "l0_vram_mb": 8.19,
+    "live_t0_reflex_resolved": true,
+    "live_t0_scout_bytes": 1507,
+    "live_t0_scout_l2_via": "svhome_lan_shm",
+    "live_t0_scout_ms": 2619.13,
+    "live_t2_lane_kv_hash": "2db0a537a9f9",
+    "deck_has_autonomy": true
+  }
+}

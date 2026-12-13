@@ -1,0 +1,26 @@
+{
+  "ts": "2026-12-13T22:02:58+0700",
+  "before_mcp_wire": {
+    "regex_search_bytes": 10715,
+    "regex_search_ms": 12.5,
+    "substrate_outline_bytes": 5895,
+    "substrate_outline_ms": 89.37,
+    "substrate_slice_75L_bytes": 14578,
+    "substrate_slice_75L_ms": 8.6
+  },
+  "before_vram_route_status": 404,
+  "file_sizes_bytes": {
+    "substrate_py": 348986,
+    "remote_mobile_ui_py": 320036
+  },
+  "svhome_caps": {
+    "fts5": true,
+    "shm_exists": true
+  },
+  "win_desktop_caps": {
+    "numpy": true,
+    "onnxruntime": false,
+    "torch": true,
+    "sqlite3": true
+  }
+}

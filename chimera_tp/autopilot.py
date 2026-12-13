@@ -145,7 +145,7 @@ if os.name == "nt":
 
 def get_zero_weight_status(budget_mb: float = 80.0) -> dict[str, Any]:
     """Read current process RSS & host free RAM using pure OS APIs (zero heavy deps)."""
-    rss_bytes = peak_bytes = 0
+    rss_bytes = peak_bytes = private_bytes = 0
     free_gb = 0.0
     total_gb = 0.0
 
@@ -164,6 +164,7 @@ def get_zero_weight_status(budget_mb: float = 80.0) -> dict[str, Any]:
             if get_pmi(hproc, ctypes.byref(pmc), pmc.cb):
                 rss_bytes = pmc.WorkingSetSize
                 peak_bytes = pmc.PeakWorkingSetSize
+                private_bytes = pmc.PrivateUsage or pmc.PagefileUsage
             ms = _MEMSTAT()
             ms.dwLength = ctypes.sizeof(ms)
             k32.GlobalMemoryStatusEx.argtypes = [ctypes.c_void_p]
@@ -180,6 +181,10 @@ def get_zero_weight_status(budget_mb: float = 80.0) -> dict[str, Any]:
                     rss_bytes = int(ln.split()[1]) * 1024
                 elif ln.startswith("VmHWM:"):
                     peak_bytes = int(ln.split()[1]) * 1024
+                elif ln.startswith("RssAnon:"):
+                    private_bytes = int(ln.split()[1]) * 1024
+            if private_bytes <= 0:
+                private_bytes = rss_bytes
             for ln in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
                 if ln.startswith("MemTotal:"):
                     total_gb = float(ln.split()[1]) / (1024.0 * 1024.0)
@@ -192,6 +197,8 @@ def get_zero_weight_status(budget_mb: float = 80.0) -> dict[str, Any]:
         "daemon_ram_mb": round(rss_bytes / 1024**2, 2),
         "daemon_rss_bytes": rss_bytes,
         "daemon_peak_rss_bytes": peak_bytes,
+        "daemon_private_mb": round(private_bytes / 1024**2, 2),
+        "daemon_private_bytes": private_bytes,
         "host_free_ram_gb": round(free_gb, 2),
         "host_total_ram_gb": round(total_gb, 2),
         "cpu_threads": os.cpu_count() or 1,
@@ -308,8 +315,19 @@ class OpsConfig:
         target = base / "config.json"
         if not target.exists():
             cfg = cls()
-            return cfg
-        return cls.from_dict(json.loads(target.read_text(encoding="utf-8")))
+        else:
+            cfg = cls.from_dict(json.loads(target.read_text(encoding="utf-8")))
+        if not cfg.peer_ipv4 and (ops_dir is None or base.resolve() == default_ops_dir().resolve()):
+            try:
+                from .platform.infra_shield import resolve_topology_peer
+
+                inferred = resolve_topology_peer(local_node_name=cfg.node_name)
+                if inferred and inferred.get("peer_ipv4"):
+                    cfg.peer_name = cfg.peer_name or str(inferred["peer_name"])
+                    cfg.peer_ipv4 = str(inferred["peer_ipv4"])
+            except Exception:
+                pass
+        return cfg
 
 
 class TelemetryStore:
@@ -1653,6 +1671,21 @@ def _run_autopilot_cycle(
         if local_res["wan_5pct_speedup"] < avg_7d["wan_5pct_speedup"] * 0.55:
             score -= 10
             anomalies.append("REGRESSION_VS_7D_WAN")
+
+    # Pain-Truth Nociceptor: prevent false 100/100 scores when real host infra errors exist.
+    try:
+        if base_dir.resolve() == default_ops_dir().resolve():
+            from .platform.infra_shield import evaluate_pain_truth
+
+            pt = evaluate_pain_truth(ops_dir=base_dir, zero_weight=zw, check_systemd=True, check_tquota_slo=True)
+            for sig in pt.get("signals") or []:
+                code = str(sig.get("code") or "")
+                if code in ("RSS_OVER_BUDGET", "PEAK_RSS_OVER_BUDGET"):
+                    continue  # Already accounted for above
+                anomalies.append(f"PAIN_{code}: {sig.get('detail', '')}")
+            score = min(score, int(pt.get("effective_health_score", score)))
+    except Exception:
+        pass
 
     score = max(0, min(100, score))
 

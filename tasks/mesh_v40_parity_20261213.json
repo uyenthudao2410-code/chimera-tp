@@ -1,0 +1,73 @@
+{
+  "epoch": "infra_ssd_immortality_20261213_v40",
+  "tree_sha256": "9dfbd451a0acbc7b6019629126d98149b2ce631f01a9bfe9c442d3db0695bb06",
+  "py_files": 319,
+  "ts": "2026-12-13T22:02:08+0700",
+  "all_3_nodes_v40_parity_ok": true,
+  "nodes": {
+    "DaoChienThang": {
+      "pid": 15444,
+      "rss_mib": 58.86,
+      "rss_ok": true,
+      "runtime_source_dir": "C:/Users/daoth/AppData/Local/chimera/releases/infra_ssd_immortality_20261213_v40",
+      "epoch_ok": true,
+      "mcp_tools": 6,
+      "ssd_ok": true,
+      "wear_posture": "GREEN",
+      "guillotine_logs_scanned": 114,
+      "guillotine_max_log_kb": 17.91,
+      "wear_mirage_shielded_count": 21,
+      "wear_mirage_shielded_mb": 1502.17,
+      "wear_mirage_unshielded_mb": 2080.33,
+      "disks_free_gb": {
+        "C": 41.99,
+        "E": 92.82,
+        "F": 339.71,
+        "V": 51.31
+      },
+      "deck_has_ssd_radar": true
+    },
+    "win_desktop": {
+      "pid": 23508,
+      "rss_mib": 37.96,
+      "rss_ok": true,
+      "runtime_source_dir": "C:/Users/Admin/AppData/Local/chimera/releases/infra_ssd_immortality_20261213_v40",
+      "epoch_ok": true,
+      "mcp_tools": 6,
+      "ssd_ok": true,
+      "wear_posture": "RED",
+      "write_rate_gb_per_hr": 12.9543,
+      "guillotine_logs_scanned": 4058,
+      "guillotine_max_log_kb": 4771.21,
+      "guillotine_truncated_total": 9,
+      "guillotine_saved_mb": 306.72,
+      "disks_free_gb": {
+        "C": 114.44,
+        "E": 479.58,
+        "V": 60.63
+      },
+      "deck_has_ssd_radar": true
+    },
+    "svhome": {
+      "pid": 1887638,
+      "rss_mib": 63.67,
+      "rss_ok": true,
+      "runtime_source_dir": "/home/svhome/.local/share/chimera/releases/infra_ssd_immortality_20261213_v40",
+      "epoch_ok": true,
+      "mcp_tools": 6,
+      "ssd_ok": true,
+      "wear_posture": "GREEN",
+      "write_rate_gb_per_hr": 0.0,
+      "guillotine_logs_scanned": 945,
+      "guillotine_max_log_kb": 281.6,
+      "guillotine_truncated_total": 2,
+      "guillotine_saved_mb": 19.61,
+      "disks_free_gb": {
+        "root": 29.2,
+        "organ_usb": 20.96,
+        "shm": 5.23
+      },
+      "deck_has_ssd_radar": true
+    }
+  }
+}

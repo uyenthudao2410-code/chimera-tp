@@ -1,0 +1,118 @@
+{
+  "timestamp": "2026-12-13T20:34:09+0700",
+  "memory": {
+    "ok": true,
+    "posture": "AMBER",
+    "memory_load_pct": 60,
+    "total_phys_gb": 15.92,
+    "avail_phys_gb": 6.29,
+    "commit_limit_gb": 19.94,
+    "commit_used_gb": 15.84,
+    "commit_free_gb": 4.1,
+    "commit_used_pct": 79.5
+  },
+  "disks": {
+    "C_free_gb": 45.74,
+    "F_free_gb": 341.22
+  },
+  "bloat": {
+    "codex_tmp": {
+      "exists": true,
+      "mb": 24.54,
+      "files": 3
+    },
+    "codex_sessions": {
+      "exists": true,
+      "mb": 582.39,
+      "files": 591
+    },
+    "agy_brain": {
+      "exists": true,
+      "mb": 63.14,
+      "files": 1764
+    },
+    "agy_conversations": {
+      "exists": true,
+      "mb": 374.55,
+      "files": 120
+    },
+    "agy_presence_locks": 4,
+    "win_releases_count": 5,
+    "win_releases": {
+      "exists": true,
+      "mb": 186.78,
+      "files": 4397
+    },
+    "phoenix_crystals_count": 443
+  },
+  "hooks_after": {
+    "codex_hooks_json": true,
+    "agy_hooks_points_to_daoth": true,
+    "rg_on_path": true
+  },
+  "latencies_after": {
+    "warm_powershell_echo_median_ms": 5.15,
+    "warm_powershell_select_string_median_ms": 19.13,
+    "warm_python_print_median_ms": 4.21,
+    "rg_search_median_ms": 24.67,
+    "chimera_hook_roundtrip_median_ms": 13.29,
+    "dgm_fast_filter_4k_lines_ms": 0.419,
+    "swr_openai_models": {
+      "cold_ms": 793.93,
+      "models_count": 18,
+      "has_gpt_6_2_sol": true,
+      "warm_median_ms": 2.04,
+      "cache_tag": "fresh"
+    },
+    "k4000_vram_index": {
+      "ok": true,
+      "device": "Quadro K4000",
+      "files_indexed": 952,
+      "raw_mb": 18.84,
+      "vram_mb": 7.89,
+      "compression_ratio": 2.39,
+      "codec": "lz4",
+      "htod_gbps": 1.81,
+      "search_SpeculativeCache_ms": 24.142,
+      "search_HydraCommitExorcist_ms": 6.115,
+      "yield_ms": 6.833
+    },
+    "svhome_lan_zygote": {
+      "ok": true,
+      "lan_rtt_ms": 52.54,
+      "linux_cow_exec_ms": 47.632
+    }
+  },
+  "cross_agent_brain": {
+    "stores": {
+      "handoff_capsules": 1,
+      "mnemosyne_memories": 1,
+      "aeon_synapse_facts": 3
+    },
+    "crystal_bytes": 1079
+  },
+  "live_chimera_daemon": {
+    "pid": 3972,
+    "rss_mb": 36.52,
+    "law7_ok": true,
+    "runtime_dir": "C:/Users/daoth/AppData/Local/chimera/releases/infra_hyper_direct_gpu_audio_20261213_v34"
+  },
+  "svhome_usb_vault": {
+    "ok": true,
+    "out": "total 943M\n-rw-rw-r-- 1 svhome svhome 384M Dec 13 20:33 agy_brain_20261213_202412.tar.gz\n-rw-rw-r-- 1 svhome svhome 560M Dec 13 20:27 agy_conversations_20261213_202412.tar.gz\n/dev/sdb2            49G   28G       21G  57% /mnt/chimera-organ"
+  },
+  "deltas_vs_before": {
+    "C_free_gb_delta": 2.98,
+    "ps_echo_speedup_x": 74.8,
+    "ps_select_string_vs_warm_x": 27.7,
+    "ps_select_string_vs_rg_x": 21.5,
+    "ps_select_string_vs_k4000_vram_x": 86.6,
+    "py_print_speedup_x": 34.0,
+    "models_tquota_vs_swr_x": 19.8,
+    "releases_mb_delta": -340.6,
+    "agy_conversations_mb_delta": -1680.32,
+    "agy_brain_mb_delta": -821.36,
+    "codex_sessions_mb_delta": 0.0,
+    "codex_tmp_files_delta": -5731
+  }
+}

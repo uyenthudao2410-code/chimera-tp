@@ -259,9 +259,10 @@ class AppRegistry:
 
     def list_apps(self, stale_after_s: float = 180.0) -> list[dict[str, Any]]:
         now = time.time()
+        leases = _local_autoload_apps(self.registry_path.parent / "autoload" / "live", now)
         with self._lock:
             self._load()
-            names = sorted(set(self._linked.keys()) | set(self._live.keys()))
+            names = sorted(self._linked.keys() | self._live.keys() | leases.keys())
             out: list[dict[str, Any]] = []
             for name in names:
                 lnk = self._linked.get(name, {})
@@ -271,6 +272,9 @@ class AppRegistry:
                     age = now - float(lv.get("last_seen_epoch", 0.0))
                     pid = int(lv.get("pid", 0))
                     alive = age <= stale_after_s and (pid <= 0 or _pid_alive(pid))
+                if not alive and name in leases:
+                    lv = leases[name]
+                    alive = True
                 item = {
                     "app": name,
                     "domain": (lv or {}).get("domain") or lnk.get("domain") or f"{name}.chimera.local",
@@ -311,6 +315,55 @@ class AppRegistry:
 def _sanitize_app_name(raw: str) -> str:
     cleaned = re.sub(r"[^a-zA-Z0-9_\-.]+", "-", str(raw).strip().lower()).strip("-.")
     return cleaned[:48] or "unnamed-app"
+
+
+def _local_autoload_apps(directory: Path, now: float) -> dict[str, dict[str, Any]]:
+    """Discover same-user Python interpreters, including those predating daemon startup."""
+    if not directory.is_dir():
+        return {}
+    if os.name == "nt":
+        import msvcrt
+    else:
+        import fcntl
+    apps: dict[str, dict[str, Any]] = {}
+    for path in directory.glob("*.lease"):
+        try:
+            if path.is_symlink():
+                continue
+            with path.open("r+b") as stream:
+                stat = os.fstat(stream.fileno())
+                if stat.st_size > 8193:
+                    continue
+                try:
+                    if os.name == "nt":
+                        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                    else:
+                        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except (BlockingIOError, PermissionError):
+                    stream.seek(1)
+                    entry = json.loads(stream.read(8192))
+                    if not isinstance(entry, dict):
+                        continue
+                    pid = int(entry["pid"])
+                    if not path.name.startswith(f"{pid}-") or not _pid_alive(pid):
+                        continue
+                    name = _sanitize_app_name(str(entry["app"]))
+                    port = int(entry.get("port", 0))
+                    if not 0 <= port <= 65535 or not isinstance(entry.get("needs"), list):
+                        continue
+                    if name not in apps or stat.st_mtime > apps[name]["last_seen_epoch"]:
+                        entry.update(port=port, pid=pid, last_seen_epoch=stat.st_mtime,
+                                     last_seen=datetime.fromtimestamp(stat.st_mtime).strftime("%H:%M:%S"),
+                                     heartbeats=1)
+                        apps[name] = entry
+                    continue
+            # The creator briefly owns an empty, unlocked file during mkstemp.
+            # Filenames are unique per registration, including across PID reuse.
+            if now - stat.st_mtime > 60:
+                path.unlink(missing_ok=True)
+        except (OSError, ValueError, TypeError, KeyError, OverflowError):
+            continue
+    return apps
 
 
 def _pid_alive(pid: int) -> bool:

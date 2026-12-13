@@ -1,0 +1,137 @@
+{
+  "timestamp": "2026-12-13T20:13:15+0700",
+  "is_admin": false,
+  "memory": {
+    "memory_load_pct": 75,
+    "total_phys_gb": 15.92,
+    "avail_phys_gb": 3.88,
+    "commit_limit_gb": 19.94,
+    "commit_used_gb": 17.91,
+    "commit_used_pct": 89.8
+  },
+  "disks": {
+    "C_free_gb": 42.76,
+    "F_free_gb": 341.23,
+    "V_exists": false
+  },
+  "bloat": {
+    "codex_tmp": {
+      "exists": true,
+      "mb": 97.14,
+      "files": 5734
+    },
+    "codex_sessions": {
+      "exists": true,
+      "mb": 582.39,
+      "files": 591
+    },
+    "codex_thread_history_mb": 625.22,
+    "codex_f_runtime": {
+      "exists": true,
+      "mb": 1935.95,
+      "files": 22435
+    },
+    "agy_brain": {
+      "exists": true,
+      "mb": 884.5,
+      "files": 34894
+    },
+    "agy_conversations": {
+      "exists": true,
+      "mb": 2054.87,
+      "files": 370
+    },
+    "agy_presence_locks": 49,
+    "win_releases_count": 21,
+    "win_releases": {
+      "exists": true,
+      "mb": 527.38,
+      "files": 12496
+    }
+  },
+  "latencies_before": {
+    "powershell_cold_echo": {
+      "ms_samples": [
+        385.19,
+        373.14,
+        400.25
+      ],
+      "median_ms": 385.19,
+      "rc": 0
+    },
+    "powershell_select_string_50files": {
+      "ms_samples": [
+        529.55,
+        417.9
+      ],
+      "median_ms": 529.55,
+      "rc": 0
+    },
+    "python_cold_print": {
+      "ms_samples": [
+        169.64,
+        142.63,
+        143.28
+      ],
+      "median_ms": 143.28,
+      "rc": 0
+    },
+    "chimera_well_known": {
+      "ok": true,
+      "ms_samples": [
+        13.47,
+        4.72,
+        14.15
+      ],
+      "median_ms": 13.47
+    },
+    "tquota_models": {
+      "ok": true,
+      "ms_samples": [
+        57.84,
+        40.48,
+        29.92
+      ],
+      "median_ms": 40.48
+    }
+  },
+  "tools": {
+    "rg": null,
+    "cargo": "C:\\Users\\daoth\\.cargo\\bin\\cargo.EXE",
+    "rustc": "C:\\Users\\daoth\\.cargo\\bin\\rustc.EXE",
+    "gcc": null,
+    "clang": null,
+    "cl": null,
+    "winget": "C:\\Users\\daoth\\AppData\\Local\\Microsoft\\WindowsApps\\winget.EXE",
+    "pwsh": "C:\\Users\\daoth\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.EXE",
+    "powershell": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.EXE",
+    "codex": "C:\\Users\\daoth\\AppData\\Roaming\\npm\\codex.CMD",
+    "python": "C:\\Users\\daoth\\AppData\\Local\\Programs\\Python\\Python311\\python.EXE",
+    "node": "C:\\Program Files\\nodejs\\node.EXE",
+    "zstd": null
+  },
+  "cdp_ports": [],
+  "plugin_files": [
+    "bin",
+    "hooks.json",
+    "mcp_config.json",
+    "mcp_instructions.md",
+    "plugin.json",
+    "rules",
+    "skills",
+    "bin\\chimera-hook.exe",
+    "rules\\AGENTS.md",
+    "skills\\chimera-omega-spine",
+    "skills\\chimera-omega-spine\\SKILL.md"
+  ],
+  "svhome": {
+    "ok": true,
+    "rtt_ms": 379.1,
+    "out": "/dev/sdb2            49G   27G       22G  55% /mnt/chimera-organ\n/dev/sda2           109G   74G       30G  72% /\n---\nMem:           10869        3989         813         200        6605        6879\n---\nsrw------- 1 svhome svhome 0 Dec 13 20:13 /run/user/1000/chimera-zygote.sock",
+    "err": ""
+  },
+  "hooks_before": {
+    "codex_hooks_json": false,
+    "agy_plugin_hooks_json": false
+  }
+}

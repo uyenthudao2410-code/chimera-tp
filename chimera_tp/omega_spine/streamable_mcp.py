@@ -1137,7 +1137,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
         "description": (
             "Execute up to 40 zero-spawn read-only probes (outline, list_files, regex_search, file_slice, "
             "slice_hits, related_tests, outline_from, git_status, surgical_bundle, file_hash, win_probe, "
-            "watch_until, remote_xray, raw_recall, doc_page) with server-side $op dataflow piping "
+            "watch_until, remote_xray, raw_recall, doc_page, cas_query) with server-side $op dataflow piping "
             "in one singleflight-coalesced call strictly confined to `repo`."
         ),
         "inputSchema": {
@@ -1146,7 +1146,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "repo": {"type": "string", "description": "Repository root path (required unless session workspace registered)."},
                 "ops": {
                     "type": "array",
-                    "description": "List of probe objects: {id?, op: outline|ui_map|list_files|regex_search|file_slice|slice_hits|related_tests|outline_from|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|raw_recall|doc_page, from?, ...}.",
+                    "description": "List of probe objects: {id?, op: outline|ui_map|list_files|regex_search|file_slice|slice_hits|related_tests|outline_from|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|raw_recall|doc_page|cas_query, from?, ...}.",
                     "items": {"type": "object"},
                 },
                 "conversation_id": {"type": "string"},
@@ -1219,7 +1219,9 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
         "name": "chimera_commit_verify",
         "description": (
             "Run BLAKE2s-cached impacted verification (syntax gate + targeted dotnet test / pytest / "
-            "node --test or custom `cmd`) inside the Kernel Iron Cage."
+            "node --test or custom `cmd`) inside the Kernel Iron Cage, OR run a parallel DAG batch "
+            "(`jobs`: [{id, argv/cmd, after, after_any, query, find}]) with 7-kind birth-time smart_digest "
+            "and 150ms orphan-pipe detach."
         ),
         "inputSchema": {
             "type": "object",
@@ -1227,6 +1229,13 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "repo": {"type": "string", "description": "Repository root path."},
                 "changed_files": {"type": "array", "items": {"type": "string"}},
                 "cmd": {"type": "string", "description": "Optional explicit verification command."},
+                "jobs": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional parallel DAG batch [{id, argv|cmd, after?, after_any?, query?, find?, timeout_s?, digest_budget?}].",
+                },
+                "fail_fast": {"type": "boolean", "default": False},
+                "digest_budget": {"type": "integer", "default": 8800},
                 "timeout_s": {"type": "number", "default": 60},
                 "force": {"type": "boolean", "default": False},
                 "auto_traceback_slice": {"type": "boolean", "default": True},
@@ -1352,12 +1361,25 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                         "apex_pain_antibody",
                         "apex_broker_route",
                         "tala_dispatch",
+                        "scientist_dispatch",
+                        "stability_dispatch",
                         "akashic_detox_dryrun",
                         "rem_audit",
+                        "terminal_commit",
+                        "exec_batch",
+                        "exec_batch_stats",
+                        "prewarm_batch",
+                        "web_digest",
+                        "web_digest_stats",
+                        "cas_teleport_stats",
                     ],
                 },
                 "tala_action": {"type": "string"},
                 "tala_params": {"type": "object"},
+                "scientist_action": {"type": "string"},
+                "scientist_params": {"type": "object"},
+                "stability_action": {"type": "string"},
+                "stability_params": {"type": "object"},
                 "mission": {"type": "string"},
                 "next_steps": {"type": "array", "items": {"type": "string"}},
                 "caller_source": {"type": "string"},
@@ -1454,6 +1476,18 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                     "type": "integer",
                     "description": "Logical turns for stream_continuation tracking.",
                 },
+                "jobs": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Parallel DAG jobs for action=exec_batch [{id, argv|cmd, after?, after_any?, query?, find?}].",
+                },
+                "fail_fast": {"type": "boolean"},
+                "digest_budget": {"type": "integer"},
+                "url": {"type": "string", "description": "Public http(s) URL for action=web_digest (SSRF-validated)."},
+                "find": {"type": "string", "description": "Optional regex/literal filter for web_digest/cas_query."},
+                "bypass_cache": {"type": "boolean"},
+                "use_cache": {"type": "boolean"},
+                "force": {"type": "boolean"},
             },
             "required": ["action"],
         },
@@ -2085,13 +2119,15 @@ def is_read_dedup_guard_enabled() -> bool:
 
 
 def canonical_file_key(path: Path, *, resolved_path: Path | None = None) -> str:
-    """Format a canonical cache key; resolved_path is only for internal verified paths."""
+    """Format a canonical cache key; Windows normcase guarantees `e:\\` == `E:\\` parity."""
     try:
         p = resolved_path if resolved_path is not None else path.resolve()
     except OSError:
         p = path
-    s = str(p).replace("\\", "/")
-    return s.lower() if os.name == "nt" else s
+    s = os.path.normpath(str(p))
+    if os.name == "nt":
+        s = os.path.normcase(s)
+    return s.replace("\\", "/")
 
 
 class SessionReadDedupCache:
@@ -3069,7 +3105,8 @@ _SCOUT_CODE_EXTS = frozenset({
     ".js", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".cs", ".go", ".rs", ".json", ".css", ".html", ".md", ".ps1",
 })
 _SCOUT_DOC_EXTS = frozenset({".md", ".json"})
-_SCOUT_FILE_LIST_CACHE: dict[str, tuple[float, list[tuple[str, Path]]]] = {}
+_SCOUT_FILE_LIST_MAX_REPOS = 4
+_SCOUT_FILE_LIST_CACHE: collections.OrderedDict[str, tuple[float, list[tuple[str, Path]]]] = collections.OrderedDict()
 _SCOUT_STOPWORDS = frozenset({
     "the", "and", "for", "with", "from", "that", "this", "into", "your", "have", "will", "should",
     "please", "check", "update", "change", "make", "file", "code", "function", "class", "const",
@@ -3171,6 +3208,9 @@ def build_surgical_scout_packet(
             if len(all_code_files) >= 900:
                 break
         _SCOUT_FILE_LIST_CACHE[root_key] = (now_mono, all_code_files)
+        _SCOUT_FILE_LIST_CACHE.move_to_end(root_key)
+        while len(_SCOUT_FILE_LIST_CACHE) > _SCOUT_FILE_LIST_MAX_REPOS:
+            _SCOUT_FILE_LIST_CACHE.popitem(last=False)
 
     scored: list[tuple[int, str, Path, list[tuple[int, str]], int, str]] = []
     monolith_files: list[str] = []
@@ -3687,7 +3727,7 @@ class StreamableMcpServer:
                 "instructions": (
                     "Pass explicit `repo` path on tool calls. Use `chimera_bootstrap` once per repo, "
                     "`chimera_surgical_bundle` for C#/Py/JS symbols, `chimera_xray_batch` for batched reads, "
-                    "`chimera_atomic_patch` for syntax-gated edits, `chimera_commit_verify` for cached tests."
+                    "`chimera_atomic_patch` for syntax-gated edits, `chimera_commit_verify` for cached tests or parallel `jobs` DAG (`smart_digest` + 150ms orphan-pipe detach)."
                 ),
             }
             return (None if is_notification else {"jsonrpc": "2.0", "id": req_id, "result": result}), sid
@@ -3866,8 +3906,25 @@ class StreamableMcpServer:
             isinstance(op, dict) and str(op.get("op") or "").strip().lower() == "file_slice"
             for op in ops
         )
-        if has_file_slice and dedup_cid:
-            bypass = True
+        # Only bypass singleflight for file_slice when Wave 7A Read-Dedup is enabled AND at least
+        # one target file is large enough (>= READ_DEDUP_MIN_BYTES) to actually trigger dedup.
+        if has_file_slice and dedup_cid and is_read_dedup_guard_enabled():
+            needs_dedup_bypass = False
+            for op in ops:
+                if not isinstance(op, dict) or str(op.get("op") or "").strip().lower() != "file_slice":
+                    continue
+                raw_p = str(op.get("path") or "").strip()
+                if not raw_p:
+                    continue
+                try:
+                    t_path, _ = _confine_path(repo, raw_p)
+                    if t_path.is_file() and t_path.stat().st_size >= READ_DEDUP_MIN_BYTES:
+                        needs_dedup_bypass = True
+                        break
+                except Exception:
+                    continue
+            if needs_dedup_bypass:
+                bypass = True
 
         # Collect explicitly referenced files so workspace fingerprint invalidates immediately on edits
         ref_files = [
@@ -4013,8 +4070,32 @@ class StreamableMcpServer:
                                 r_start,
                                 r_end,
                             )
+                            # S10A Diff-Delta Read snapshot + Markov prewarm touch
+                            if not row.get("delta_read"):
+                                try:
+                                    from .hyper_retrieval import get_hyper_retrieval_core
+                                    hc = get_hyper_retrieval_core()
+                                    hc.delta_engine.record_snapshot(
+                                        dedup_cid,
+                                        t_p,
+                                        text=content_s,
+                                        start_line=r_start,
+                                        end_line=r_end,
+                                        mtime_ns=st_f.st_mtime_ns,
+                                        size=st_f.st_size,
+                                    )
+                                    hc.prewarmer.record_touch(dedup_cid, repo, rel_p)
+                                except Exception:
+                                    pass
                 except Exception:
                     continue
+        # S10A Zero-JSON Sigil-Wire opt-in (`wire="sigil"` cuts 55-72% bytes losslessly)
+        if str(args.get("wire") or "").strip().lower() == "sigil":
+            try:
+                from .hyper_retrieval import format_sigil_wire
+                return format_sigil_wire(resp_batch)
+            except Exception:
+                pass
         return resp_batch
 
     def _run_xray_op(
@@ -4142,6 +4223,26 @@ class StreamableMcpServer:
             base, rel_base = _confine_path(repo, str(spec.get("path") or "."))
             pattern = str(spec.get("glob") or "*")
             max_files = max(1, min(500, int(spec.get("max_files") or 100)))
+            # S10B L0 VRAM Live Twin fast path (0 filesystem os.walk when mounted!)
+            try:
+                from ..platform.vram_live_twin import get_vram_live_twin
+                twin_lf = get_vram_live_twin()
+                if twin_lf.is_mounted_for(repo):
+                    l0_files = twin_lf.list_files(glob_pat=pattern, prefix="" if rel_base == "." else rel_base)
+                    if l0_files is not None:
+                        trunc_l0 = len(l0_files) > max_files
+                        return {
+                            "index": idx,
+                            "op": "list_files",
+                            "ok": True,
+                            "path": rel_base,
+                            "count": min(len(l0_files), max_files),
+                            "truncated": trunc_l0,
+                            "l0_backend": twin_lf._backend,
+                            "files": l0_files[:max_files],
+                        }
+            except Exception:
+                pass
             found: list[str] = []
             truncated = False
             if base.is_dir():
@@ -4172,19 +4273,56 @@ class StreamableMcpServer:
             if not pat_str:
                 raise ValueError("regex_search requires `pattern`")
             ignore_case = bool(spec.get("ignore_case", False))
-            base, _ = _confine_path(repo, str(spec.get("path") or "."))
+            base, rel_base_rx = _confine_path(repo, str(spec.get("path") or "."))
             glob_pat = str(spec.get("glob") or "*")
             max_hits = max(1, min(200, int(spec.get("max_hits") or 50)))
             _t_rx = time.perf_counter_ns()
-            from .native_xray import is_native_xray_disabled, regex_search_dir
-            out_rx = regex_search_dir(
-                repo,
-                base,
-                pat_str,
-                ignore_case=ignore_case,
-                glob_pat=glob_pat,
-                max_hits=max_hits,
-            )
+            out_rx: dict[str, Any] | None = None
+            twin_loader = None
+            # S10B L0 VRAM Live Twin fast path for plain literal repo searches (0 B SSD read!)
+            if glob_pat == "*" and len(pat_str) >= 3 and not any(ch in pat_str for ch in r"^$.*+?()[]{}|\\"):
+                try:
+                    from ..platform.vram_live_twin import get_vram_live_twin
+                    twin_rx = get_vram_live_twin()
+                    if twin_rx.is_mounted_for(repo):
+                        twin_loader = twin_rx.read_file_text
+                        out_rx = twin_rx.search_literal(
+                            pat_str,
+                            path_prefix="" if rel_base_rx == "." else rel_base_rx,
+                            ignore_case=ignore_case,
+                            max_hits=max_hits,
+                        )
+                except Exception:
+                    out_rx = None
+            if out_rx is None:
+                from .native_xray import is_native_xray_disabled, regex_search_dir
+                out_rx = regex_search_dir(
+                    repo,
+                    base,
+                    pat_str,
+                    ignore_case=ignore_case,
+                    glob_pat=glob_pat,
+                    max_hits=max_hits,
+                )
+            else:
+                def is_native_xray_disabled() -> bool:  # type: ignore[misc]
+                    return False
+            # S10A Speculative Grep-Slice Fusion: attach +/-context lines when hit_count <= 4 (opt-in/env default ON)
+            if (
+                bool(spec.get("fuse_context", False))
+                or (
+                    os.environ.get("CHIMERA_GREP_SLICE_FUSION", "1") != "0"
+                    and spec.get("fuse_context") is not False
+                    and 1 <= int(out_rx.get("hit_count") or 0) <= 4
+                    and bool(spec.get("context_lines"))
+                )
+            ):
+                try:
+                    from .hyper_retrieval import enrich_grep_slice_fusion
+                    ctx_n = max(1, min(10, int(spec.get("context_lines") or 4)))
+                    out_rx = enrich_grep_slice_fusion(repo, out_rx, max_fuse_hits=5, context_lines=ctx_n, text_loader=twin_loader)
+                except Exception:
+                    pass
             try:
                 from .hotspot_recorder import get_hotspot_recorder
                 get_hotspot_recorder().record(
@@ -4207,13 +4345,31 @@ class StreamableMcpServer:
             sliced: list[str] = []
             total_lines = 0
             slice_bytes = 0
-            with target.open("r", encoding="utf-8", errors="replace", newline=None) as fh:
-                for lno, raw_line in enumerate(fh, start=1):
-                    total_lines = lno
-                    if start <= lno <= end:
-                        clean_ln = raw_line.rstrip("\r\n")
-                        sliced.append(clean_ln)
-                        slice_bytes += len(raw_line.encode("utf-8", errors="replace"))
+            l0_used = ""
+            # S10B L0 VRAM Live Twin zero-SSD-read path when mounted
+            l0_txt: str | None = None
+            try:
+                from ..platform.vram_live_twin import get_vram_live_twin
+                twin_fs = get_vram_live_twin()
+                if twin_fs.is_mounted_for(repo):
+                    l0_txt = twin_fs.read_file_text(rel)
+                    if l0_txt is not None:
+                        l0_used = twin_fs._backend
+            except Exception:
+                l0_txt = None
+            if l0_txt is not None:
+                all_lns = l0_txt.splitlines()
+                total_lines = len(all_lns)
+                sliced = all_lns[start - 1 : end]
+                slice_bytes = sum(len(ln.encode("utf-8", errors="replace")) + 1 for ln in sliced)
+            else:
+                with target.open("r", encoding="utf-8", errors="replace", newline=None) as fh:
+                    for lno, raw_line in enumerate(fh, start=1):
+                        total_lines = lno
+                        if start <= lno <= end:
+                            clean_ln = raw_line.rstrip("\r\n")
+                            sliced.append(clean_ln)
+                            slice_bytes += len(raw_line.encode("utf-8", errors="replace"))
             end_clamped = min(total_lines, end)
             # Wave 7A Read-Dedup: return compact stub if unchanged & subsumed in same session (>= 1,500 B), unless force=true
             if (
@@ -4254,9 +4410,39 @@ class StreamableMcpServer:
                                 f"(L{subsumed[0]}-{subsumed[1]}); pass force=true to re-fetch."
                             ),
                         }
+                    # S10A Diff-Delta Read Engine: if file was edited slightly since last read, emit compact unified diff!
+                    if os.environ.get("CHIMERA_DIFF_DELTA_READ", "1") != "0":
+                        from .hyper_retrieval import get_hyper_retrieval_core
+                        delta = get_hyper_retrieval_core().delta_engine.compute_delta(
+                            dedup_cid,
+                            target,
+                            new_text="\n".join(sliced),
+                            start_line=start,
+                            end_line=end_clamped,
+                            rel_path=rel,
+                            mtime_ns=st_f.st_mtime_ns,
+                            size=st_f.st_size,
+                        )
+                        if delta is not None:
+                            return {
+                                "index": idx,
+                                "op": "file_slice",
+                                "ok": True,
+                                "path": rel,
+                                "start_line": start,
+                                "end_line": end_clamped,
+                                "total_lines": total_lines,
+                                "delta_read": True,
+                                "delta_mode": delta["delta_mode"],
+                                "raw_bytes": delta["raw_bytes"],
+                                "delta_bytes": delta["delta_bytes"],
+                                "saved_pct": delta["saved_pct"],
+                                "hunks": delta["hunks"],
+                                "content": delta["content"],
+                            }
                 except OSError:
                     pass
-            return {
+            res_fs: dict[str, Any] = {
                 "index": idx,
                 "op": "file_slice",
                 "ok": True,
@@ -4265,6 +4451,70 @@ class StreamableMcpServer:
                 "end_line": end_clamped,
                 "total_lines": total_lines,
                 "content": "\n".join(sliced),
+            }
+            if l0_used:
+                res_fs["l0_backend"] = l0_used
+            return res_fs
+
+        if op_name == "skeleton_focus":
+            target, rel = _confine_path(repo, str(spec.get("path") or ""))
+            if not target.is_file():
+                raise FileNotFoundError(f"File not found: {rel}")
+            from .hyper_retrieval import build_ast_skeleton_focus
+            l0_src = None
+            try:
+                from ..platform.vram_live_twin import get_vram_live_twin
+                twin_sk = get_vram_live_twin()
+                if twin_sk.is_mounted_for(repo):
+                    l0_src = twin_sk.read_file_text(rel)
+            except Exception:
+                pass
+            sk = build_ast_skeleton_focus(
+                target,
+                rel_path=rel,
+                focus_symbols=list(spec.get("focus_symbols") or spec.get("symbols") or []),
+                max_bytes=int(spec.get("max_bytes") or 7200),
+                source_text=l0_src,
+            )
+            return {"index": idx, "op": "skeleton_focus", **sk}
+
+        if op_name == "json_query":
+            target, rel = _confine_path(repo, str(spec.get("path") or ""))
+            if not target.is_file():
+                raise FileNotFoundError(f"File not found: {rel}")
+            from .hyper_retrieval import query_json_path
+            jq = query_json_path(target, str(spec.get("query") or ""), max_bytes=int(spec.get("max_bytes") or 2400))
+            jq["path"] = rel
+            return {"index": idx, "op": "json_query", **jq}
+
+        if op_name == "ast_diff":
+            from .hyper_retrieval import ast_git_diff
+            rp_d = str(spec.get("path") or "").strip() or None
+            return {"index": idx, "op": "ast_diff", **ast_git_diff(repo, rel_path=rp_d)}
+
+        if op_name == "semantic_search":
+            from ..platform.mesh_retrieval_fabric import get_mesh_retrieval_fabric
+            fab = get_mesh_retrieval_fabric()
+            if fab.l1._stats["chunks_indexed"] == 0:
+                fab.l1.index_repo(repo)
+            q_s = str(spec.get("query") or spec.get("pattern") or "")
+            return {
+                "index": idx,
+                "op": "semantic_search",
+                **fab.l1.search(q_s, top_k=int(spec.get("top_k") or 5), include_callgraph=bool(spec.get("include_callgraph", True))),
+            }
+
+        if op_name == "l2_recall":
+            from ..platform.mesh_retrieval_fabric import get_mesh_retrieval_fabric
+            q_l2 = str(spec.get("query") or spec.get("pattern") or "")
+            return {
+                "index": idx,
+                "op": "l2_recall",
+                **get_mesh_retrieval_fabric().l2_query_federated(
+                    q_l2,
+                    scope=str(spec.get("scope") or "all"),
+                    limit=int(spec.get("limit") or 6),
+                ),
             }
 
         if op_name == "git_status":
@@ -4511,6 +4761,59 @@ class StreamableMcpServer:
             clean_spec = {**spec, "path": clean_rel}
             res = get_default_agent_bus().probe._op_delta_slice(clean_spec, repo, confine_to_base=True)
             return {"index": idx, "op": op_name, **res}
+
+        if op_name in ("smart_digest", "digest"):
+            raw_p = str(spec.get("path") or "").strip()
+            if not raw_p:
+                raise ValueError("smart_digest requires `path`")
+            _, clean_rel = _confine_path(repo, raw_p)
+            from ..platform.spine_client import smart_digest_file
+
+            cap_b = max(1024, min(32768, int(spec.get("max_bytes") or 8800)))
+            res = smart_digest_file(repo, clean_rel, max_bytes=cap_b)
+            return {"index": idx, "op": "smart_digest", **res}
+
+        if op_name == "spine_batch":
+            sub_ops = spec.get("ops")
+            if not isinstance(sub_ops, list) or not sub_ops:
+                raise ValueError("spine_batch requires non-empty `ops` list")
+            _allowed_ro = {"stat", "list_files", "fd", "read_slice", "file_slice", "slice", "search", "rg", "grep", "outline", "smart_digest", "digest", "hash", "sha256"}
+            safe_ops = [o for o in sub_ops if isinstance(o, dict) and str(o.get("op") or "").lower() in _allowed_ro]
+            if len(safe_ops) != len(sub_ops):
+                return {"index": idx, "op": "spine_batch", "ok": False, "error": "readonly_spine_ops_only"}
+            from ..platform.spine_client import spine_batch as _run_spine_batch
+
+            cap_b = max(1024, min(65536, int(spec.get("max_bytes") or 8800)))
+            res = _run_spine_batch(repo, safe_ops, max_bytes=cap_b)
+            if not isinstance(res, dict):
+                return {"index": idx, "op": "spine_batch", "ok": False, "error": "native_spine_unavailable"}
+            return {"index": idx, "op": "spine_batch", **res}
+
+        if op_name in ("spine_savings", "spine_status"):
+            from ..platform.spine_client import spine_savings as _get_spine_savings
+
+            res = _get_spine_savings()
+            if not isinstance(res, dict):
+                return {"index": idx, "op": op_name, "ok": False, "error": "native_spine_unavailable"}
+            return {"index": idx, "op": op_name, **res}
+
+        if op_name in ("cas_query", "cas_teleport"):
+            from ..platform.cas_teleport import query_cas_artifact
+
+            res = query_cas_artifact(
+                ref=(str(spec["ref"]) if spec.get("ref") is not None else None),
+                path=(str(spec["path"]) if spec.get("path") is not None else None),
+                sha256=(str(spec["sha256"]) if spec.get("sha256") is not None else None),
+                query=(str(spec["query"]) if spec.get("query") is not None else None),
+                find=(str(spec["find"]) if spec.get("find") is not None else None),
+                start_line=(int(spec["start_line"]) if spec.get("start_line") is not None else None),
+                end_line=(int(spec["end_line"]) if spec.get("end_line") is not None else None),
+                max_bytes=int(spec.get("max_bytes") or 2400),
+                top_k=int(spec.get("top_k") or 5),
+                repo=repo,
+                runtime_ref=getattr(self, "_runtime_ref", None),
+            )
+            return {"index": idx, "op": "cas_query", **res}
 
         raise ValueError(f"Unsupported xray op: {op_name}")
 
@@ -5296,7 +5599,11 @@ class StreamableMcpServer:
                     overflow_store_fn=lambda fj: self._capture_overflow_raw(repo, cid, "chimera_atomic_patch", fj),
                 )
             return out_patch
-        elif os.environ.get("CHIMERA_CHRONO_PRECOG", "1") == "1" and not getattr(getattr(self, "_runtime_ref", None), "_ephemeral", False):
+        elif (
+            not bool(args.get("_skip_chrono_precog", False))
+            and os.environ.get("CHIMERA_CHRONO_PRECOG", "1") == "1"
+            and not getattr(getattr(self, "_runtime_ref", None), "_ephemeral", False)
+        ):
             # Leap I: Speculatively run impacted verify in background while LLM thinks!
             out_patch["chrono_precog"] = self._get_chrono().schedule_speculative_verify(
                 nrepo,
@@ -5307,11 +5614,43 @@ class StreamableMcpServer:
         out_patch["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
         return out_patch
 
+    def _get_exec_batch(self) -> Any:
+        eb = getattr(self, "_exec_batch_engine", None)
+        if eb is None:
+            from ..platform.agent_symbiont import DirectExecEngine
+            from ..platform.exec_batch import ExecBatchEngine
+
+            eb = ExecBatchEngine(DirectExecEngine())
+            self._exec_batch_engine = eb
+        return eb
+
     def _tool_commit_verify(self, args: dict[str, Any]) -> dict[str, Any]:
         t0 = time.perf_counter()
         repo = self._resolve_repo_for_call(args)
         nrepo = str(repo).replace("\\", "/")
         cid = str(args.get("conversation_id") or "mcp-verify")
+        raw_jobs = args.get("jobs")
+        if isinstance(raw_jobs, list) and raw_jobs:
+            res = self._get_exec_batch().run_batch(
+                raw_jobs,
+                cwd=repo,
+                fail_fast=bool(args.get("fail_fast", False)),
+                combined_budget_bytes=int(args.get("digest_budget") or 8800),
+                confine_root=repo,
+                use_cache=bool(args.get("use_cache", True)),
+                force=bool(args.get("force", False)),
+            )
+            res["repo"] = nrepo
+            res["runner"] = "exec_batch"
+            self.cortex.record_tool_outcome(
+                cid,
+                nrepo,
+                "chimera_commit_verify",
+                {"jobs": len(raw_jobs)},
+                bool(res.get("ok")),
+                error=(None if res.get("ok") else str(res.get("error") or "exec_batch_failed")),
+            )
+            return res
         force = bool(args.get("force", False))
         timeout_s = max(2.0, min(300.0, float(args.get("timeout_s") or 60.0)))
 
@@ -6251,6 +6590,211 @@ class StreamableMcpServer:
             cid_q = str(args.get("cid") or args.get("conversation_id") or "").strip() or None
             return qs.status(cid=cid_q)
 
+        if action == "quota_slayer_status":
+            from .agy_quota_slayer import get_agy_quota_slayer
+            return get_agy_quota_slayer().status()
+
+        if action == "ssd_status":
+            from ..platform.ssd_immortality import get_ssd_immortality_hub
+            inc_m = bool(args.get("include_mirage", True))
+            return get_ssd_immortality_hub().status(include_mirage=inc_m, apply_guillotine=False)
+
+        if action == "ssd_guillotine":
+            from ..platform.ssd_immortality import get_ssd_immortality_hub
+            return get_ssd_immortality_hub().guillotine.scan(apply=bool(args.get("apply", True)))
+
+        if action == "retrieval_status":
+            from ..platform.mesh_retrieval_fabric import get_mesh_retrieval_fabric
+            return get_mesh_retrieval_fabric().status()
+
+        if action == "vram_mount":
+            from ..platform.vram_live_twin import get_vram_live_twin
+            rp_m = str(args.get("repo") or "").strip()
+            return get_vram_live_twin().mount(rp_m, start_watcher=bool(args.get("start_watcher", True)))
+
+        if action == "semantic_search":
+            from ..platform.mesh_retrieval_fabric import get_mesh_retrieval_fabric
+            fab = get_mesh_retrieval_fabric()
+            if fab.l1._stats["chunks_indexed"] == 0 and args.get("repo"):
+                fab.l1.index_repo(str(args.get("repo")))
+            return fab.l1.search(
+                str(args.get("query") or ""),
+                top_k=int(args.get("top_k") or 5),
+                include_callgraph=bool(args.get("include_callgraph", True)),
+            )
+
+        if action == "l2_recall":
+            from ..platform.mesh_retrieval_fabric import get_mesh_retrieval_fabric
+            return get_mesh_retrieval_fabric().l2_query_federated(
+                str(args.get("query") or ""),
+                scope=str(args.get("scope") or "all"),
+                limit=int(args.get("limit") or 6),
+            )
+
+        if action == "autonomy_status":
+            from ..platform.autonomy_ladder import get_autonomy_ladder_hub
+            return get_autonomy_ladder_hub().status()
+
+        if action == "synthetic_scout":
+            from .reflex_autonomy import get_reflex_autonomy_hub
+            return get_reflex_autonomy_hub().scout.scout(
+                str(args.get("query") or ""),
+                repo=str(args.get("repo") or "."),
+                urls=list(args.get("urls") or []) or None,
+                max_bytes=int(args.get("max_bytes") or 2048),
+                include_l2=bool(args.get("include_l2", True)),
+            )
+
+        if action == "reflex_run":
+            from .reflex_autonomy import get_reflex_autonomy_hub
+            return get_reflex_autonomy_hub().reflex.run_macro(
+                str(args.get("name") or "repo_health_and_ssd_audit"),
+                repo=str(args.get("repo") or ""),
+                params=dict(args.get("params") or {}),
+            )
+
+        if action == "micro_doctor":
+            from .reflex_autonomy import get_reflex_autonomy_hub
+            if args.get("file_path"):
+                return get_reflex_autonomy_hub().doctor.heal_file(
+                    str(args.get("file_path")),
+                    str(args.get("error_text") or ""),
+                    dry_run=bool(args.get("dry_run", True)),
+                )
+            return get_reflex_autonomy_hub().doctor.diagnose_error(str(args.get("error_text") or ""))
+
+        if action == "tquota_lane":
+            from ..platform.autonomy_ladder import get_autonomy_ladder_hub
+            return get_autonomy_ladder_hub().switchboard.dispatch(
+                str(args.get("lane") or "scout"),
+                str(args.get("task") or args.get("payload") or ""),
+                frame_id=str(args.get("frame_id") or ""),
+                dry_run=bool(args.get("dry_run", True)),
+            )
+
+        if action == "cognitive_frame":
+            from ..platform.autonomy_ladder import get_autonomy_ladder_hub
+            hub_cf = get_autonomy_ladder_hub().frames
+            sub_op = str(args.get("op") or "create").strip().lower()
+            if sub_op == "sibling":
+                return hub_cf.post_sibling_note(
+                    str(args.get("frame_id") or ""),
+                    agent=str(args.get("agent") or "worker"),
+                    kind=str(args.get("kind") or "fact"),
+                    note=str(args.get("note") or ""),
+                )
+            if sub_op == "capsule":
+                return hub_cf.seal_mutation_capsule(
+                    str(args.get("frame_id") or ""),
+                    lane=str(args.get("lane") or "worker"),
+                    tier_used=str(args.get("tier_used") or "T0"),
+                    files_changed=list(args.get("files_changed") or []),
+                    tests_passed=bool(args.get("tests_passed", False)),
+                    findings=list(args.get("findings") or []),
+                )
+            if sub_op == "read":
+                return hub_cf.read_frame(str(args.get("frame_id") or ""))
+            return hub_cf.create_frame(
+                goal=str(args.get("goal") or ""),
+                repo=str(args.get("repo") or ""),
+                pinned_symbols=list(args.get("pinned_symbols") or []),
+            )
+
+        if action == "escalate":
+            from ..platform.autonomy_ladder import get_autonomy_ladder_hub
+            return get_autonomy_ladder_hub().escalate(
+                kind=str(args.get("kind") or "scout"),
+                query_or_error=str(args.get("query") or args.get("error_text") or ""),
+                repo=str(args.get("repo") or ""),
+                file_path=str(args.get("file_path") or ""),
+                macro_name=str(args.get("macro_name") or ""),
+                lane=str(args.get("lane") or "scout"),
+                allow_t2_live=bool(args.get("allow_t2_live", False)),
+            )
+
+        if action == "exoskeleton_status":
+            from ..platform.screensaver_darwin import get_screensaver_darwin
+            from ..platform.speculative_zygote import get_speculative_executor
+            from ..platform.time_travel_cow import get_time_travel_workspace
+            return {
+                "ok": True,
+                "schema": "chimera.exoskeleton.v1",
+                "speculative_zygote": get_speculative_executor().status(),
+                "time_travel": get_time_travel_workspace().status(),
+                "screensaver_darwin": get_screensaver_darwin().status(),
+            }
+
+        if action == "context_for_intent":
+            from .hyper_verbs import context_for_intent
+            return context_for_intent(
+                str(args.get("intent") or args.get("query") or ""),
+                repo=str(args.get("repo") or "."),
+                max_bytes=int(args.get("max_bytes") or 3200),
+            )
+
+        if action == "edit_and_prove":
+            from .hyper_verbs import edit_and_prove
+            return edit_and_prove(
+                str(args.get("repo") or "."),
+                list(args.get("edits") or []),
+                tests=list(args.get("tests") or []) or None,
+                auto_heal=bool(args.get("auto_heal", True)),
+                rollback_on_fail=bool(args.get("rollback_on_fail", True)),
+            )
+
+        if action == "verify_and_ship":
+            from .hyper_verbs import verify_and_ship
+            return verify_and_ship(
+                str(args.get("repo") or "."),
+                tests=list(args.get("tests") or []) or None,
+                epoch=args.get("epoch"),
+                stage=bool(args.get("stage", False)),
+            )
+
+        if action == "time_travel":
+            from ..platform.time_travel_cow import get_time_travel_workspace
+            tm = get_time_travel_workspace()
+            sub = str(args.get("op") or "status").strip().lower()
+            if sub == "snapshot":
+                return tm.snapshot(str(args.get("repo") or "."), list(args.get("files") or []), label=str(args.get("label") or "mcp"))
+            if sub == "rollback":
+                return tm.rollback(str(args.get("snapshot_id") or ""))
+            if sub == "diff":
+                return tm.diff(str(args.get("snapshot_id") or ""))
+            return tm.status()
+
+        if action == "zygote_test":
+            from ..platform.speculative_zygote import get_speculative_executor
+            return get_speculative_executor().zygote.run_tests(
+                str(args.get("repo") or "."),
+                list(args.get("pytest_args") or []),
+                edited_files=list(args.get("edited_files") or []) or None,
+                use_proof_cache=bool(args.get("use_proof_cache", True)),
+            )
+
+        if action == "darwin_audit":
+            from ..platform.screensaver_darwin import get_screensaver_darwin
+            return get_screensaver_darwin().run_idle_audit(force=bool(args.get("force", False)))
+
+        if action == "codex_hand":
+            from .agy_quota_slayer import get_agy_quota_slayer
+            return get_agy_quota_slayer().codex_hand.run_task(
+                task=str(args.get("task") or ""),
+                mode=str(args.get("mode") or "scout"),
+                repo=str(args.get("repo") or ""),
+                files=list(args.get("files") or []),
+                model=str(args.get("model") or "gpt-6.2-sol"),
+                timeout_s=float(args.get("timeout_s") or 45.0),
+            )
+
+        if action == "dom_distill":
+            from .agy_quota_slayer import distill_url_zero_vision
+            return distill_url_zero_vision(
+                str(args.get("url") or ""),
+                max_chars=int(args.get("max_chars") or 2400),
+                timeout_s=float(args.get("timeout_s") or 8.0),
+            )
+
         if action == "quota_pacer_check":
             qs = self._get_quota_shield()
             cid_q = str(args.get("cid") or args.get("conversation_id") or "").strip()
@@ -6993,6 +7537,26 @@ class StreamableMcpServer:
             tala_params = dict(args.get("tala_params") or {})
             return ChimeraFrontierEngine(repo_root=repo).dispatch(tala_act, **tala_params)
 
+        if action == "scientist_dispatch":
+            from ..platform.scientist_engine import ChimeraScientistEngine, SCIENTIST_ACTIONS
+
+            sci_act = str(args.get("scientist_action") or "status").strip().lower()
+            if sci_act not in SCIENTIST_ACTIONS:
+                return {"ok": False, "error": f"unknown_scientist_action:{sci_act}", "allowed": list(SCIENTIST_ACTIONS)}
+            repo = self._resolve_repo_for_call(args)
+            sci_params = dict(args.get("scientist_params") or {})
+            return ChimeraScientistEngine(repo_root=repo).dispatch(sci_act, **sci_params)
+
+        if action == "stability_dispatch":
+            from ..platform.stability_core import ChimeraStabilityCore, STABILITY_ACTIONS
+
+            stb_act = str(args.get("stability_action") or "status").strip().lower()
+            if stb_act not in STABILITY_ACTIONS:
+                return {"ok": False, "error": f"unknown_stability_action:{stb_act}", "allowed": list(STABILITY_ACTIONS)}
+            repo = self._resolve_repo_for_call(args)
+            stb_params = dict(args.get("stability_params") or {})
+            return ChimeraStabilityCore(repo_root=repo).dispatch(stb_act, **stb_params)
+
         if action == "akashic_detox_dryrun":
             repo = self._resolve_repo_for_call(args)
             from .akashic_cortex import _default_db_path, migrate_canonical_repos_and_detox
@@ -7010,6 +7574,78 @@ class StreamableMcpServer:
             db_path = Path(self._cortex.db_path) if self._cortex is not None else _default_db_path()
             return run_rem_cycle(beacon=None, egress_stats=None, trajectory_paths=(),
                                  akashic_db_path=db_path if db_path.is_file() else None, repo=str(repo))
+
+        if action == "terminal_commit":
+            from .terminal_commit import apply_terminal_commit
+
+            repo = self._resolve_repo_for_call(args)
+            cid = str(args.get("conversation_id") or args.get("cid") or "mcp-terminal-commit")
+            files = args.get("files")
+            # No caller-supplied verifier and no background verify/offload here.
+            return apply_terminal_commit(
+                repo, str(args.get("content") or ""), server=self,
+                allowlist=files if isinstance(files, list) else None,
+                dry_run=bool(args.get("dry_run", False)), rollback_on_verify_fail=False,
+                conversation_id=cid,
+            )
+
+        if action == "exec_batch":
+            repo = self._resolve_repo_for_call(args)
+            nrepo = str(repo).replace("\\", "/")
+            raw_jobs = args.get("jobs") if isinstance(args.get("jobs"), list) else args.get("steps")
+            res = self._get_exec_batch().run_batch(
+                list(raw_jobs or []),
+                cwd=repo,
+                fail_fast=bool(args.get("fail_fast", False)),
+                combined_budget_bytes=int(args.get("digest_budget") or args.get("max_result_bytes") or 8800),
+                confine_root=repo,
+                use_cache=bool(args.get("use_cache", True)),
+                force=bool(args.get("force", False)),
+            )
+            res["repo"] = nrepo
+            return res
+
+        if action == "prewarm_batch":
+            repo = self._resolve_repo_for_call(args)
+            nrepo = str(repo).replace("\\", "/")
+            raw_jobs = args.get("jobs") if isinstance(args.get("jobs"), list) else args.get("steps")
+            res = self._get_exec_batch().prewarm_batch(
+                list(raw_jobs or []),
+                cwd=repo,
+                fail_fast=bool(args.get("fail_fast", False)),
+                combined_budget_bytes=int(args.get("digest_budget") or args.get("max_result_bytes") or 8800),
+                confine_root=repo,
+            )
+            res["repo"] = nrepo
+            return res
+
+        if action == "exec_batch_stats":
+            return {"ok": True, **self._get_exec_batch().stats()}
+
+        if action == "web_digest":
+            from ..platform.web_distiller import web_digest as _run_web_digest
+
+            url_s = str(args.get("url") or "").strip()
+            if not url_s:
+                return {"ok": False, "error": "web_digest_requires_url"}
+            return _run_web_digest(
+                url_s,
+                query=(str(args["query"]) if args.get("query") else None),
+                find=(str(args["find"]) if args.get("find") else None),
+                max_bytes=int(args.get("digest_budget") or args.get("max_result_bytes") or 3600),
+                timeout_s=float(args.get("timeout_s") or 12.0),
+                bypass_cache=bool(args.get("bypass_cache", False)),
+            )
+
+        if action == "web_digest_stats":
+            from ..platform.web_distiller import get_web_distiller_stats
+
+            return {"ok": True, **get_web_distiller_stats()}
+
+        if action == "cas_teleport_stats":
+            from ..platform.cas_teleport import get_cas_teleport_stats
+
+            return {"ok": True, **get_cas_teleport_stats()}
 
         raise ValueError(f"Unsupported hive_cortex action: {action}")
 

@@ -1,0 +1,91 @@
+{
+  "ts": "2026-12-13T22:41:17+0700",
+  "before": {
+    "ts": "2026-12-13T22:36:09+0700",
+    "before_cold_ps_pytest_1test_ms": 1418.38,
+    "before_cold_pytest_rc": 0,
+    "before_http_loopback_avg_ms": 7.139
+  },
+  "pytest_zygote": {
+    "before_cold_ps_pytest_ms": 1418.38,
+    "warm_init_ms": 293.66,
+    "zygote_exec_ms": 855.89,
+    "proof_cache_hit_ms": 2.451,
+    "speedup_zygote_x": 1.7,
+    "speedup_proof_cache_x": 578.7,
+    "ok": true
+  },
+  "win32_named_pipe_ipc": {
+    "before_http_loopback_ms": 7.139,
+    "after_named_pipe_avg_ms": 0.02,
+    "min_ms": 0.0,
+    "speedup_vs_http_x": 356.9
+  },
+  "cuda_ptx_vram_grep": {
+    "backend": "cuda_ptx_sm30",
+    "device": "Quadro K4000",
+    "corpus_mb": 9.53,
+    "hits_count": 4,
+    "kernel_ms": 1.01,
+    "effective_gbps": 9.21,
+    "total_ms": 4.927
+  },
+  "time_travel_cow": {
+    "on_refs_v": true,
+    "files": 6,
+    "snapshot_ms": 45.24,
+    "rollback_ms": 5.75,
+    "restored_count": 6
+  },
+  "hyper_verbs_and_scalpel": {
+    "context_for_intent_bytes": 3139,
+    "context_for_intent_ms": 2833.23,
+    "turns_collapsed": 4,
+    "scalpel_before_bytes": 2707,
+    "scalpel_after_bytes": 175,
+    "scalpel_reduction_pct": 93.54
+  },
+  "screensaver_darwin": {
+    "choreography_phase": "SCREENSAVER_DARWIN",
+    "idle_seconds": 680.53,
+    "foreground_exe": "Antigravity.exe",
+    "transcripts_scanned": 6,
+    "top_hot_files": [
+      {
+        "file": "svhome.tail0e4032.ts",
+        "mentions": 64
+      },
+      {
+        "file": "phantom_silicon.py",
+        "mentions": 32
+      },
+      {
+        "file": "mycelium_mesh.py",
+        "mentions": 28
+      },
+      {
+        "file": "hook_router.py",
+        "mentions": 19
+      }
+    ],
+    "top_antibody_candidates": [
+      {
+        "error": "NameError",
+        "count": 5
+      },
+      {
+        "error": "ValueError",
+        "count": 4
+      },
+      {
+        "error": "TypeError",
+        "count": 2
+      },
+      {
+        "error": "SyntaxError",
+        "count": 2
+      }
+    ],
+    "elapsed_ms": 73.66
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "timestamp": "2026-12-13T21:15:33+0700",
+  "1_tquota_mesh_probe": {
+    "ok": true,
+    "probed": {
+      "local_tquota": {
+        "ok": true,
+        "ms": 46.26,
+        "models": 15,
+        "url": "http://127.0.0.1:12500"
+      },
+      "svhome_tquota": {
+        "ok": false,
+        "ms": 7.73,
+        "status": 400,
+        "url": "http://100.116.112.22:12500"
+      },
+      "svhome_chimera_conduit": {
+        "ok": false,
+        "ms": 2506.82,
+        "error": "timed out",
+        "url": "http://192.168.1.2:9780/v1/openai"
+      }
+    },
+    "ordered": [
+      "local_tquota",
+      "svhome_tquota",
+      "svhome_chimera_conduit"
+    ]
+  },
+  "2_tquota_outbound_diet": {
+    "before_payload_bytes": 113000,
+    "after_payload_bytes": 32567,
+    "compacted_tool_msgs": 3,
+    "total_payload_reduction_pct": 71.2,
+    "elapsed_ms": 3.0
+  },
+  "3_micro_memo": {
+    "hits": 10,
+    "avg_hit_ms": 0.0193,
+    "tquota_calls_saved": 10
+  },
+  "4_sovereign_deck": {
+    "ok": true,
+    "morph_mode": "IDLE_HARVEST",
+    "foreground_app": "chrome",
+    "commit_pct": 86.6,
+    "deck_elapsed_ms": 0.85
+  },
+  "5_darwin_4oracle_card": {
+    "proposal_id": "s6_tquota_outer_ring_v37",
+    "target_organ": "tquota_outer_ring+autopoiesis",
+    "pain_metric": "tquota_payload_bloat_and_failover",
+    "summary": "Outer-Ring Diet (-71.2% payload), Micro-Memo (0.0193ms), Mesh Failover & Silicon Morph.",
+    "oracles": {
+      "o1_tests_100pct": true,
+      "o2_law7_rss_lt80mb": true,
+      "o3_speedup_ge_10pct": true,
+      "o4_law2_zero_choke": true
+    },
+    "rss_mib": 38.7,
+    "speedup_pct": 95.4,
+    "all_4_oracles_passed": true,
+    "status": "awaiting_operator_approval",
+    "auto_activated": false,
+    "evaluated_at": "2026-12-13T21:15:36+0700"
+  }
+}

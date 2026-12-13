@@ -1280,8 +1280,16 @@ class HyperDeskEngine:
         self._watched_dirs: dict[str, dict[str, tuple[int, int]]] = {}
         self._warm_shell_history: deque[dict[str, Any]] = deque(maxlen=32)
 
-        # Autonomic Self-Living Reflex state (v23 CHIMERA-PHANTOM-SILICON — zero manual CLI needed!)
+        # Autonomic Self-Living Reflex state (v23 CHIMERA-PHANTOM-SILICON — hardware-derived Law-2 defaults)
         self._policy_path = (self.ops_dir / "autonomic_policy.json") if self.ops_dir else None
+        _total_ram_gb = 16.0
+        try:
+            from .infra_shield import _detect_total_ram_gb
+
+            _total_ram_gb = _detect_total_ram_gb()
+        except Exception:
+            pass
+        _hw_ram_pressure = round(min(2.5, max(1.25, _total_ram_gb * 0.12)), 2)
         self._autonomic_policy: dict[str, Any] = {
             "enabled": True,
             "interactive_profile": "aether",
@@ -1292,20 +1300,20 @@ class HyperDeskEngine:
             "pid_trim_cooldown_s": 300.0,
             "idle_release_s": 15.0,
             "sync_dam_release_s": 120.0,
-            "ram_pressure_free_gb": 4.5,
+            "ram_pressure_free_gb": _hw_ram_pressure,
             "cpu_wall_trigger_pct": 25.0,
-            "hard_cage_cap_pct": 35,
-            "cad_cage_cap_pct": 25,
+            "hard_cage_cap_pct": 100,
+            "cad_cage_cap_pct": 100,
             "runaway_cpu_core_thresh": 0.35,
             "runaway_io_mb_s_thresh": 15.0,
             "chrono_pulse_half_ms": True,
             "daemon_ram_guard_mb": 64.0,
-            "pwm_enabled": True,
+            "pwm_enabled": False,
             "pwm_period_ms": 50,
             "pwm_duty_pct": 25,
             "pwm_cad_duty_pct": 15,
             "pwm_idle_release_s": 5.0,
-            "stasis_enabled": True,
+            "stasis_enabled": False,
             "stasis_interval_s": 30.0,
             "stasis_min_ws_mb": 20.0,
             "mirage_auto_sync_idle_s": 60.0,
@@ -1317,12 +1325,21 @@ class HyperDeskEngine:
             self.thermostat._mode = "turbo_100" if self.aether_active else str(self._autonomic_policy.get("thermostat_mode") or "turbo_100")
         except Exception:
             pass
-        # Automatically migrate overly aggressive v21 trim threshold so active Chrome/CAD never re-faults with 8+ GB free RAM!
-        if float(self._autonomic_policy.get("ram_pressure_free_gb", 4.5)) >= 8.0:
-            self._autonomic_policy["ram_pressure_free_gb"] = 4.5
-            self._save_autonomic_policy()
+        # Automatically migrate legacy overly aggressive RAM trim/PWM/stasis settings (Law 2)
+        _migrated = False
+        if float(self._autonomic_policy.get("ram_pressure_free_gb", _hw_ram_pressure)) > max(_hw_ram_pressure + 0.5, _total_ram_gb * 0.22):
+            self._autonomic_policy["ram_pressure_free_gb"] = _hw_ram_pressure
+            _migrated = True
         if self.aether_active:
             self._autonomic_policy["thermostat_mode"] = "turbo_100"
+            if self._autonomic_policy.get("pwm_enabled") is True:
+                self._autonomic_policy["pwm_enabled"] = False
+                _migrated = True
+            if self._autonomic_policy.get("stasis_enabled") is True:
+                self._autonomic_policy["stasis_enabled"] = False
+                _migrated = True
+        if _migrated:
+            self._save_autonomic_policy()
         initial_cap = 100 if self.aether_active else int(self._autonomic_policy.get("hard_cage_cap_pct", 35))
         self._hard_cage = WinHardCpuCage(initial_cap_pct=initial_cap)
         self._pwm_started: bool = False

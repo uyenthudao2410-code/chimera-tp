@@ -1,0 +1,66 @@
+{
+  "epoch": "infra_hyper_retrieval_20261213_v41d",
+  "ts": "2026-12-13T22:22:28+0700",
+  "stage_daochienthang": {
+    "ok": true,
+    "tree_sha256": "90b1f9f9e1825dfe429ac3d19f7079689c886bb6b3edbff7c374267cf068e7db",
+    "py_files": 322,
+    "verify_ok": true
+  },
+  "replicate_svhome": {
+    "ok": true,
+    "ms": 8489.93,
+    "tree_sha256": "90b1f9f9e1825dfe429ac3d19f7079689c886bb6b3edbff7c374267cf068e7db",
+    "py_files": 322,
+    "sha_match": true
+  },
+  "replicate_win_desktop": {
+    "ok": false,
+    "tree_sha256": null,
+    "py_files": null,
+    "sha_match": false
+  },
+  "live_svhome": {
+    "pid": 1906142,
+    "rss_mib": 67.04,
+    "rss_ok": true,
+    "runtime_source_dir": "/home/svhome/.local/share/chimera/releases/infra_hyper_retrieval_20261213_v41d",
+    "epoch_ok": true,
+    "mcp_tools": 6,
+    "l2_in_ram_shm": true,
+    "l2_db_path": "/dev/shm/chimera_l2_bus.sqlite",
+    "l2_stubs": 186,
+    "l2_local_ingested": 80,
+    "deck_has_retrieval": true
+  },
+  "live_win_desktop": {
+    "ok": false,
+    "err": "Connection reset by 100.72.186.41 port 22\r\n"
+  },
+  "live_daochienthang": {
+    "pid": 12608,
+    "rss_mib": 63.3,
+    "rss_ok": true,
+    "runtime_source_dir": "C:/Users/daoth/AppData/Local/chimera/releases/infra_hyper_retrieval_20261213_v41d",
+    "epoch_ok": true,
+    "mcp_tools": 6,
+    "vram_status_http_200": true,
+    "l0_backend": "vram_cuda",
+    "l0_device": "Quadro K4000",
+    "l0_vram_mb": 8.14,
+    "l0_watcher_active": true,
+    "svhome_crystals_pushed": 15,
+    "after_mcp_wire": {
+      "regex_search_sigil_bytes": 5615,
+      "regex_search_sigil_ms": 13.84,
+      "substrate_skeleton_sigil_bytes": 10464,
+      "substrate_skeleton_sigil_ms": 174.84,
+      "federated_l2_recall_ms": 28.58,
+      "federated_l2_via": "svhome_lan_shm",
+      "federated_l2_in_ram_shm": true,
+      "federated_l2_hits": 3
+    },
+    "deck_has_retrieval": true
+  },
+  "all_3_nodes_v41_parity_ok": false
+}

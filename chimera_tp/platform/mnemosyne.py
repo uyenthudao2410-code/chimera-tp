@@ -693,13 +693,30 @@ class AkashicRawStore:
                     with tf.open("rb") as fh:
                         fh.seek(start_off)
                         if start_off > 0 and prev_off == 0:
-                            fh.readline()  # align to next JSONL line boundary
+                            # Align to next newline using bounded 64 KiB drain (avoid huge line spike)
+                            while True:
+                                skip_b = fh.readline(65_536)
+                                if not skip_b or skip_b.endswith(b"\n"):
+                                    break
                         cur_off = fh.tell()
-                        while True:
-                            raw_ln = fh.readline()
+                        bytes_budget = 2 * 1024 * 1024  # Cap each incremental pass to 2 MiB per file (Law 7)
+                        bytes_read = 0
+                        max_line_b = 524_288
+                        while bytes_read < bytes_budget:
+                            raw_ln = fh.readline(max_line_b + 1)
                             if not raw_ln:
                                 break
                             line_off = cur_off
+                            if len(raw_ln) > max_line_b and not raw_ln.endswith(b"\n"):
+                                bytes_read += len(raw_ln)
+                                while True:
+                                    disc = fh.readline(65_536)
+                                    bytes_read += len(disc)
+                                    if not disc or disc.endswith(b"\n"):
+                                        break
+                                cur_off = fh.tell()
+                                continue
+                            bytes_read += len(raw_ln)
                             cur_off = fh.tell()
                             try:
                                 obj = json.loads(raw_ln.decode("utf-8", errors="replace"))
@@ -721,7 +738,7 @@ class AkashicRawStore:
                                 ts=tf.stat().st_mtime,
                             )
                             counts["antigravity"] += int(r.get("inserted") or 0)
-                    self._set_bookmark(bkey, str(fsize))
+                    self._set_bookmark(bkey, str(cur_off))
                 except Exception:
                     continue
 

@@ -92,6 +92,49 @@ def _add_daemon_parser(sub) -> None:
     parser.add_argument("--ops-dir", default="", help="Override ops directory")
     parser.add_argument("--bind", default="", help="Override dashboard HOST:PORT")
     parser.add_argument("--no-seed", action="store_true", help="Skip startup baseline run when telemetry DB is empty")
+    parser.add_argument("--no-tray", action="store_true", help="Disable embedded Windows Win32 system tray icon")
+    parser.add_argument("--notify-ready", action="store_true", help="Show Windows balloon notification when tray starts")
+
+
+def _add_tray_parser(sub) -> None:
+    parser = sub.add_parser("tray", help="Run ultra-lightweight pure Win32 ctypes System Tray controller for CHIMERA-TP")
+    parser.add_argument("--url", default="http://127.0.0.1:9780", help="Target CHIMERA daemon HTTP anchor URL")
+    parser.add_argument("--ops-dir", default="", help="Override ops directory")
+    parser.add_argument("--notify-ready", action="store_true", help="Show Windows balloon notification on startup")
+    parser.add_argument("--poll-ms", type=int, default=4000, help="Status refresh interval in milliseconds")
+    parser.add_argument("--preview-png", default="", help="Render a PNG preview of the dark flyout + status icons and exit")
+
+
+def _run_tray(args: argparse.Namespace) -> int:
+    from .autopilot import default_ops_dir
+    from .platform.win_tray import ChimeraTrayController, render_preview_png
+
+    if args.preview_png:
+        res = render_preview_png(args.preview_png)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("ok") else 1
+
+    if os.name != "nt":
+        print("chimera-tp tray requires Windows (Win32 Shell_NotifyIconW).", file=sys.stderr)
+        return 1
+
+    ops_dir = Path(args.ops_dir) if args.ops_dir else default_ops_dir()
+    tray = ChimeraTrayController(
+        daemon=None,
+        anchor_url=str(args.url or "http://127.0.0.1:9780"),
+        ops_dir=ops_dir,
+        notify_ready=bool(args.notify_ready),
+        poll_interval_ms=int(args.poll_ms),
+    )
+
+    def _request_stop(_signum: int, _frame: object) -> None:
+        tray.stop()
+
+    signal.signal(signal.SIGINT, _request_stop)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _request_stop)
+    tray.start(blocking=True)
+    return 0
 
 
 def _run_daemon(args: argparse.Namespace) -> int:
@@ -109,7 +152,7 @@ def _run_daemon(args: argparse.Namespace) -> int:
         cfg.dashboard_bind = args.bind
     stop_requested = False
 
-    def request_stop(_signum: int, _frame: object) -> None:
+    def request_stop(_signum: int = 0, _frame: object = None) -> None:
         nonlocal stop_requested
         stop_requested = True
 
@@ -117,12 +160,36 @@ def _run_daemon(args: argparse.Namespace) -> int:
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, request_stop)
     daemon = ChimeraDaemon(config=cfg, ops_dir=ops_dir, auto_seed_on_empty=not args.no_seed).start()
+    tray = None
+    tray_disabled = bool(getattr(args, "no_tray", False)) or (
+        os.environ.get("CHIMERA_NO_TRAY", "").strip().lower() in ("1", "true", "yes")
+    )
+    if os.name == "nt" and not tray_disabled:
+        try:
+            from .platform.win_tray import ChimeraTrayController
+
+            tray = ChimeraTrayController(
+                daemon=daemon,
+                ops_dir=ops_dir,
+                on_stop_daemon=request_stop,
+                bind=str(args.bind or ""),
+                no_seed=bool(args.no_seed),
+                notify_ready=bool(getattr(args, "notify_ready", False)),
+            )
+            tray.start(blocking=False)
+        except Exception:
+            tray = None
     try:
         print(f"CHIMERA-HYPER v{__version__} Daemon listening at http://{daemon.http_addr[0]}:{daemon.http_addr[1]}",
               flush=True)
         while not stop_requested:
             time.sleep(0.5)
     finally:
+        if tray is not None:
+            try:
+                tray.stop()
+            except Exception:
+                pass
         daemon.close()
     return 0
 
@@ -139,6 +206,9 @@ def main(argv: list[str] | None = None) -> int:
         # The service runs for days. Keep unrelated CLI parsers and build workers out of its interpreter.
         _add_daemon_parser(sub)
         return _run_daemon(parser.parse_args(arguments))
+    if arguments and arguments[0] == "tray":
+        _add_tray_parser(sub)
+        return _run_tray(parser.parse_args(arguments))
     from .active_pipe import ActivePipeEngine, ComputePlan, remote_active_query
     from .autopilot import OpsConfig, TelemetryStore, default_ops_dir, run_daily_autopilot
     from .code_search import CodeSearchIndex
@@ -237,6 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     p_init.add_argument("--profile", default="auto-darwin", choices=("auto-darwin", "max-speed", "lossy-armor", "exotic-v05"))
 
     _add_daemon_parser(sub)
+    _add_tray_parser(sub)
 
     p_auto = sub.add_parser("autopilot", help="Run one daily health + Before-vs-After + Darwinian UCB1 cycle")
     p_auto.add_argument("--ops-dir", default="", help="Override ops directory")
@@ -555,11 +626,11 @@ def main(argv: list[str] | None = None) -> int:
 
     p_topo = sub.add_parser(
         "topology",
-        help="CHIMERA-MYCELIUM 3-node Sovereign Mesh (status, mode, register-peer, remove-peer, probe, solar, teleport, spore-pull, cold-vault)",
+        help="CHIMERA-MYCELIUM 3-node Sovereign Mesh (status, mode, register-peer, remove-peer, probe, solar, teleport, spore-pull, cold-vault, wake, hold-and-wake, necromancer)",
     )
     p_topo.add_argument(
         "action",
-        choices=("status", "mode", "register-peer", "remove-peer", "probe", "solar", "teleport", "spore-pull", "cold-vault"),
+        choices=("status", "mode", "register-peer", "remove-peer", "probe", "solar", "teleport", "spore-pull", "cold-vault", "wake", "hold-and-wake", "necromancer", "remote-power"),
     )
     p_topo.add_argument("--mode", default="", help="Sovereignty mode: federated | island | spore_only")
     p_topo.add_argument("--role", default="", help="Node role: workstation | hub | home_forge")
@@ -567,6 +638,18 @@ def main(argv: list[str] | None = None) -> int:
     p_topo.add_argument("--endpoints", default="", help="Comma-separated peer HTTP URLs")
     p_topo.add_argument("--lan-ip", default="", help="LAN IPv4 address")
     p_topo.add_argument("--tailscale-ip", default="", help="Tailscale IPv4 address")
+    p_topo.add_argument("--mac", default="", help="Peer MAC address for WOL")
+    p_topo.add_argument("--bursts", type=int, default=3, help="Triple-Strike WOL burst count (1..10)")
+    p_topo.add_argument("--verify-alive", action="store_true", help="Wait and verify peer daemon comes online after WOL")
+    p_topo.add_argument("--verify-timeout", type=float, default=45.0, help="Seconds to wait for peer boot verification")
+    p_topo.add_argument("--escalate", action="store_true", help="Escalate to configured Hardware Necromancer if WOL fails")
+    p_topo.add_argument("--hard-reset", action="store_true", help="Trigger 5s hard-reset pulse on serial necromancer")
+    p_topo.add_argument("--dry-run", action="store_true", help="Simulate wake/necromancer without transmitting packets or cutting power")
+    p_topo.add_argument("--kind", default="", help="Necromancer kind: smart_plug_lan | serial_pin")
+    p_topo.add_argument("--plug-url", default="", help="Private LAN http:// URL for smart_plug_lan necromancer")
+    p_topo.add_argument("--plug-driver", default="tasmota", help="Smart plug driver: tasmota | shelly | generic")
+    p_topo.add_argument("--serial-port", default="", help="USB serial device (/dev/ttyUSB0 or COM3) for serial_pin necromancer")
+    p_topo.add_argument("--auto-escalate", action="store_true", help="Allow automatic necromancer escalation on WOL timeout")
     p_topo.add_argument("--relay-via", default="", help="Hub peer name for PHANTOM-TRIANGLE relay")
     p_topo.add_argument("--cpu-threads", type=int, default=4, help="Peer logical CPU threads")
     p_topo.add_argument("--ram-gb", type=float, default=8.0, help="Peer total RAM GB")
@@ -575,6 +658,24 @@ def main(argv: list[str] | None = None) -> int:
     p_topo.add_argument("--source-url", default="", help="Source Chimera URL for one-way spore pull")
     p_topo.add_argument("--workload", default="heavy_test", help="Workload kind for solar placement")
     p_topo.add_argument("--label", default="cli", help="Snapshot label for cold-vault")
+    p_topo.add_argument("--power-op", default="status", choices=("status", "wake", "sleep", "lock", "idle_guard"), help="Remote power operation for remote-power")
+    p_topo.add_argument("--force", action="store_true", help="Override active session guard on remote-power sleep")
+    p_topo.add_argument("--auto-sleep", default="", choices=("", "on", "off"), help="Toggle elastic_auto_sleep for idle_guard")
+
+    p_wp = sub.add_parser(
+        "wake-proxy",
+        help="Run Zero-Click Hold-and-Wake L4 TCP Shadow Proxy on hub (e.g. svhome)",
+    )
+    p_wp.add_argument(
+        "--route",
+        action="append",
+        required=True,
+        help="Route spec: [name:]listen_host:listen_port->peer_name[:target_host]:target_port",
+    )
+    p_wp.add_argument("--wake-timeout", type=float, default=45.0)
+    p_wp.add_argument("--fast-timeout", type=float, default=0.45)
+    p_wp.add_argument("--poll-interval", type=float, default=0.35)
+    p_wp.add_argument("--idle-timeout", type=float, default=3600.0)
 
     p_hy = sub.add_parser(
         "hyperion",
@@ -638,6 +739,46 @@ def main(argv: list[str] | None = None) -> int:
     p_bios.add_argument("--html", action="store_true", help="Output raw Spore PWA HTML for `bios spore`")
     p_bios.add_argument("--peer-url", default="", help="Optional peer CHIMERA base URL override for `bios sync`")
     p_bios.add_argument("--blend", type=float, default=0.35, help="Hormone blend weight [0..1] for `bios sync`")
+
+    p_sci = sub.add_parser(
+        "scientist",
+        help="CHIMERA-SCIENTIST autonomous self-research engine (status, ablation, rebuttal, integrity, nocturnal, godel-hybrid, research-os, full-cycle, receipts)",
+    )
+    p_sci.add_argument(
+        "action",
+        choices=("status", "ablation", "rebuttal", "integrity", "nocturnal", "godel-hybrid", "research-os", "full-cycle", "receipts"),
+    )
+    p_sci.add_argument("--repo", default=".", help="Target repository root")
+    p_sci.add_argument("--subdir", default="chimera_tp/platform/frontier", help="Target subdir for ablation audit")
+    p_sci.add_argument("--probe-imports", action="store_true", help="Measure cold subprocess import latency & RSS delta during ablation")
+    p_sci.add_argument("--apply-hibernation", action="store_true", help="Apply metabolic hibernation to zero-ATP non-essential cartridges")
+    p_sci.add_argument("--file", action="append", default=[], help="Target relative Python file(s) for rebuttal gate")
+    p_sci.add_argument("--crystallize-scars", action="store_true", help="Record unresolved BLOCKER/MAJOR critiques as Auto-Scars")
+    p_sci.add_argument("--stage", default="subset_screen", help="Research-OS stage (literature, subset_screen, full_eval, ablation_matrix, rebuttal)")
+    p_sci.add_argument("--experiment-id", default="cli_exp", help="Experiment ID for research-os")
+    p_sci.add_argument("--ram-mb", type=float, default=256.0, help="Estimated RAM MB for research-os placement")
+    p_sci.add_argument("--cu-budget", type=float, default=0.0, help="Explicit Colab CU budget (required for COLAB-ARTILLERY)")
+    p_sci.add_argument("--subset-passed", action="store_true", help="Declare that Subset-First screening passed")
+    p_sci.add_argument("--rounds", type=int, default=4, help="Gödel rewrite search rounds (1..8)")
+    p_sci.add_argument("--trials", type=int, default=64, help="Gödel rewrite candidate evaluations (1..256)")
+    p_sci.add_argument("--force-lab", action="store_true", help="Bypass idle gate for isolated lab run")
+    p_sci.add_argument("--no-receipt", action="store_true", help="Do not write JSON/Markdown lab receipt files")
+    p_sci.add_argument("--chimera-home", default="", help="Override CHIMERA_HOME state directory")
+    p_sci.add_argument("--limit", type=int, default=20, help="Max receipts/nodes to list")
+
+    p_stb = sub.add_parser(
+        "stability",
+        help="CHIMERA-STABILITY Zero-Flap Core (status, damper-sim, hedge-probe, guillotine, outbox-status, process-audit, watchdog-unit)",
+    )
+    p_stb.add_argument(
+        "action",
+        choices=("status", "damper-sim", "hedge-probe", "guillotine", "outbox-status", "process-audit", "watchdog-unit"),
+    )
+    p_stb.add_argument("--repo", default=".", help="Target repository root")
+    p_stb.add_argument("--target", default="chimera_tp.platform.scientist_engine:run_godel_hybrid", help="module:callable for guillotine")
+    p_stb.add_argument("--mem-mb", type=int, default=128, help="Hard RSS ceiling in MiB for guillotine worker")
+    p_stb.add_argument("--rss-threshold", type=float, default=80.0, help="Offender RSS threshold in MiB for process-audit")
+    p_stb.add_argument("--chimera-home", default="", help="Override CHIMERA_HOME state directory")
 
     # ---- Legacy Research Subcommands (v0.5.0 Multi-Realm Exotic Lanes) ----
     p_probe = sub.add_parser("probe", help="Probe hardware capabilities & Windows network realms")
@@ -891,6 +1032,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "daemon":
         return _run_daemon(args)
+
+    if args.command == "tray":
+        return _run_tray(args)
 
     if args.command == "autopilot":
         ops_dir = Path(args.ops_dir) if args.ops_dir else default_ops_dir()
@@ -2357,10 +2501,61 @@ def main(argv: list[str] | None = None) -> int:
             res = mesh.teleport_sync(target_peer=args.name) if args.name else mesh.export_teleport_capsule()
         elif act == "spore-pull":
             res = mesh.pull_spore_oneway(source_url=args.source_url, hatch=True)
+        elif act == "wake":
+            res = mesh.wake_peer(
+                name=args.name,
+                mac=args.mac,
+                lan_ip=args.lan_ip,
+                burst_count=int(args.bursts),
+                verify_alive=bool(args.verify_alive),
+                verify_timeout_s=float(args.verify_timeout),
+                escalate_hardware=bool(args.escalate),
+                hard_reset=bool(args.hard_reset),
+                dry_run=bool(args.dry_run),
+            )
+        elif act == "hold-and-wake":
+            res = mesh.hold_and_wake_peer(
+                name=args.name,
+                verify_timeout_s=float(args.verify_timeout),
+                escalate_hardware=bool(args.escalate),
+                dry_run=bool(args.dry_run),
+            )
+        elif act == "necromancer":
+            res = mesh.configure_necromancer(
+                args.name,
+                kind=args.kind,
+                base_url=args.plug_url,
+                driver=args.plug_driver,
+                port=args.serial_port,
+                auto_escalate=bool(args.auto_escalate),
+            )
+        elif act == "remote-power":
+            auto_sleep_val = True if args.auto_sleep == "on" else (False if args.auto_sleep == "off" else None)
+            res = mesh.remote_power_control(
+                action=args.power_op,
+                target_peer=args.name,
+                force=bool(args.force),
+                verify_timeout_s=float(args.verify_timeout),
+                enable_auto_sleep=auto_sleep_val,
+                dry_run=bool(args.dry_run),
+            )
         else:
             res = mesh.snapshot_cold_vault(vault_dir=args.cold_vault, label=args.label)
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("ok") else 1
+
+    if args.command == "wake-proxy":
+        from .platform.phantom_wake_proxy import PhantomWakeProxy, parse_route_spec
+
+        routes = [parse_route_spec(r) for r in args.route]
+        proxy = PhantomWakeProxy(
+            routes,
+            fast_connect_timeout_s=float(args.fast_timeout),
+            wake_timeout_s=float(args.wake_timeout),
+            poll_interval_s=float(args.poll_interval),
+            idle_timeout_s=float(args.idle_timeout),
+        )
+        return proxy.serve_forever()
 
     if args.command == "hyperion":
         from .platform.hyperion_mesh import get_hyperion_engine
@@ -2396,6 +2591,75 @@ def main(argv: list[str] | None = None) -> int:
             res = hy.immune_pull_pack(source_url=args.url)
         else:
             res = hy.benchmark_all_six(repo_dir=args.repo)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("ok") else 1
+
+    if args.command == "scientist":
+        from .platform.scientist_engine import ChimeraScientistEngine
+
+        ch_arg = Path(args.chimera_home).expanduser() if args.chimera_home else None
+        eng = ChimeraScientistEngine(repo_root=Path(args.repo).resolve(), chimera_home=ch_arg)
+        act = args.action
+        if act == "status":
+            res = eng.status()
+        elif act == "ablation":
+            res = eng.dispatch(
+                "ablation_audit",
+                target_subdir=args.subdir,
+                probe_imports=bool(args.probe_imports),
+                apply_hibernation=bool(args.apply_hibernation),
+            )
+        elif act == "rebuttal":
+            res = eng.dispatch(
+                "rebuttal_gate",
+                target_files=list(args.file) or None,
+                crystallize_scars=bool(args.crystallize_scars),
+            )
+        elif act == "integrity":
+            res = eng.dispatch("integrity_audit")
+        elif act in ("nocturnal", "full-cycle"):
+            res = eng.dispatch(
+                "full_cycle" if act == "full-cycle" else "nocturnal_cycle",
+                target_subdir=args.subdir,
+                force_lab=bool(args.force_lab or act == "full-cycle"),
+                write_receipt=not bool(args.no_receipt),
+            )
+        elif act == "godel-hybrid":
+            res = eng.dispatch("godel_hybrid", rounds=int(args.rounds), trials=int(args.trials))
+        elif act == "research-os":
+            res = eng.dispatch(
+                "research_os_run",
+                experiment_id=args.experiment_id,
+                stage=args.stage,
+                estimated_ram_mb=float(args.ram_mb),
+                colab_cu_budget=float(args.cu_budget),
+                subset_passed=bool(args.subset_passed),
+            )
+        else:
+            res = eng.dispatch("list_receipts", limit=int(args.limit))
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("ok") else 1
+
+    if args.command == "stability":
+        from .platform.stability_core import ChimeraStabilityCore
+
+        ch_arg = Path(args.chimera_home).expanduser() if args.chimera_home else None
+        core = ChimeraStabilityCore(repo_root=Path(args.repo).resolve(), chimera_home=ch_arg)
+        act = args.action
+        if act == "status":
+            res = core.status()
+        elif act == "damper-sim":
+            res = core.dispatch("damper_simulate")
+        elif act == "hedge-probe":
+            res = core.dispatch("hedge_probe")
+        elif act == "guillotine":
+            res = core.dispatch("guillotine_run", target=args.target, memory_limit_mb=int(args.mem_mb))
+        elif act == "outbox-status":
+            res = core.dispatch("outbox_status")
+        elif act == "process-audit":
+            res = core.dispatch("process_audit", rss_offender_mb=float(args.rss_threshold))
+        else:
+            res = core.dispatch("watchdog_unit")
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("ok") else 1
 
