@@ -1,23 +1,15 @@
-"""CHIMERA S12 — Windows Pseudo-Fork Pytest Zygote & Think-Time Speculative Pre-Execution.
+"""Warm pytest runner with bounded, content-addressed local proofs.
 
-Eliminates the ~1,400-2,500 ms Windows cold `powershell -> python -> pytest` loop on standalone machines:
-1. `WindowsPytestZygote`: keeps ONE persistent warm Python worker with `pytest` + stdlib already
-   loaded (`0%` idle CPU). Evicts ONLY the edited repo module(s) from `sys.modules` and runs
-   targeted tests in-process in `~30-80 ms` (`20x-45x` speedup) with `ZeroFlushTempFile`-style clean capture.
-2. `TransitiveProofCache`: hashes `BLAKE2s(test_file + target_file + direct local imports)` so
-   re-running an unchanged test returns a verified `PASS` proof in `< 0.5 ms` (`0%` CPU).
-3. `ThinkTimeSpeculativeExecutor`: triggered in background during `PostToolUse` right after
-   `edit_file`/`write_file` (while cloud LLM spends 3-15s thinking). Pre-validates AST + impacted
-   tests so either (a) red errors surface immediately or (b) green `pytest` calls return in `< 2 ms`.
+A worker keeps pytest warm for one project and one environment at a time.
+Direct and indirect project modules must be imported anew on every run.
+ThinkTimeSpeculativeExecutor can start a check in the background after edits.
 """
 
 from __future__ import annotations
 
-import ast
 import collections
 import hashlib
 import json
-import os
 import subprocess
 import sys
 import threading
@@ -25,11 +17,15 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .verification_inputs import CACHE_TTL, capture, environment_id
+
 # Persistent worker script run inside `python -u -c <_ZYGOTE_WORKER_CODE>`
 _ZYGOTE_WORKER_CODE = r"""
 import contextlib, importlib, io, json, os, sys, time
 import pytest
 
+original_path = sys.path[:]
+original_env = dict(os.environ)
 for raw in sys.stdin:
     raw = raw.strip()
     if not raw:
@@ -48,28 +44,19 @@ for raw in sys.stdin:
         break
     repo = str(req.get("repo") or "")
     test_args = list(req.get("pytest_args") or [])
-    evict_prefixes = list(req.get("evict_prefixes") or [])
     t0 = time.perf_counter()
-    if repo and repo not in sys.path:
-        sys.path.insert(0, repo)
-    # Selective pseudo-fork eviction: drop edited modules + target test modules so fresh edits ALWAYS take effect!
-    test_stems = {os.path.splitext(os.path.basename(a.split("::")[0]))[0] for a in test_args if not a.startswith("-")}
-    repo_norm = os.path.normcase(os.path.abspath(repo)) if repo else ""
-    dead = []
-    for m_name, m_obj in list(sys.modules.items()):
-        if any(m_name == p or m_name.startswith(p + ".") for p in evict_prefixes):
-            dead.append(m_name)
-            continue
-        if m_name in test_stems or any(m_name.endswith("." + ts) for ts in test_stems if ts):
-            dead.append(m_name)
-            continue
-        if evict_prefixes and repo_norm:
-            mf = getattr(m_obj, "__file__", None)
-            if mf and os.path.normcase(os.path.abspath(mf)).startswith(repo_norm):
-                if "test_" in os.path.basename(mf) or any(os.path.splitext(os.path.basename(mf))[0] == p.split(".")[-1] for p in evict_prefixes):
-                    dead.append(m_name)
-    for m in dead:
-        sys.modules.pop(m, None)
+    sys.path[:] = [repo, *original_path]
+    os.environ.clear()
+    os.environ.update(original_env)
+    # -B alone still reads stale timestamp-based bytecode. Use a new,
+    # unpopulated location for both normal imports and pytest rewriting.
+    sys.dont_write_bytecode = True
+    sys.pycache_prefix = os.path.join(repo, ".chimera-pyc-" + os.urandom(12).hex())
+    repo_prefix = os.path.normcase(os.path.realpath(repo)) + os.sep
+    for name, module in list(sys.modules.items()):
+        origin = getattr(module, "__file__", None)
+        if origin and os.path.normcase(os.path.abspath(origin)).startswith(repo_prefix):
+            sys.modules.pop(name, None)
     importlib.invalidate_caches()
     old_cwd = os.getcwd()
     buf_out = io.StringIO()
@@ -79,7 +66,7 @@ for raw in sys.stdin:
         if repo and os.path.isdir(repo):
             os.chdir(repo)
         with contextlib.redirect_stdout(buf_out), contextlib.redirect_stderr(buf_err):
-            rc = int(pytest.main(["-q", "--tb=short", "--no-header", "-o", "cache_dir=.pytest_zygote_cache", *test_args]))
+            rc = int(pytest.main(["-q", "--tb=short", "--no-header", "-o", "cache_dir=.pytest_cache", *test_args]))
     except SystemExit as se:
         rc = int(se.code) if isinstance(se.code, int) else 1
     except Exception as exc:
@@ -98,39 +85,8 @@ for raw in sys.stdin:
 
 
 def compute_transitive_blake2s(repo: Path, files: list[Path]) -> str:
-    """Compute transitive BLAKE2s over target files + their direct local Python imports."""
-    h = hashlib.blake2s(digest_size=12)
-    seen: set[str] = set()
-    queue = list(files)
-    while queue and len(seen) < 24:
-        fp = queue.pop(0)
-        try:
-            res = fp.resolve()
-        except OSError:
-            continue
-        k = str(res).lower()
-        if k in seen or not res.is_file():
-            continue
-        seen.add(k)
-        try:
-            raw = res.read_bytes()
-        except OSError:
-            continue
-        h.update(k.encode("utf-8", errors="ignore"))
-        h.update(b"\0")
-        h.update(hashlib.blake2s(raw, digest_size=8).digest())
-        if res.suffix.lower() == ".py" and len(raw) < 250_000:
-            try:
-                tree = ast.parse(raw.decode("utf-8", errors="replace"))
-                for node in tree.body:
-                    if isinstance(node, ast.ImportFrom) and node.module:
-                        mod_rel = node.module.replace(".", "/") + ".py"
-                        cand = repo / mod_rel
-                        if cand.is_file():
-                            queue.append(cand)
-            except Exception:
-                pass
-    return h.hexdigest()
+    """Legacy interface. A partial input tree deliberately produces a nonce."""
+    return capture(repo, ["pytest", [str(p) for p in files]], executables=(sys.executable,)).key
 
 
 class WindowsPytestZygote:
@@ -139,7 +95,9 @@ class WindowsPytestZygote:
     def __init__(self, *, max_proof_entries: int = 128) -> None:
         self._lock = threading.Lock()
         self._proc: subprocess.Popen[str] | None = None
-        self._proof_cache: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
+        self._proof_cache: collections.OrderedDict[str, tuple[float, dict[str, Any]]] = collections.OrderedDict()
+        self._environment = ""
+        self._workspace: Path | None = None
         self._max_proof = max(16, int(max_proof_entries))
         self._stats = {
             "zygote_spawns": 0,
@@ -148,11 +106,19 @@ class WindowsPytestZygote:
             "last_run_ms": 0.0,
         }
 
-    def _ensure_worker_locked(self) -> subprocess.Popen[str]:
+    def _ensure_worker_locked(self, root: Path | None = None) -> subprocess.Popen[str]:
+        current = environment_id()
+        if current != self._environment or (
+            root is not None and self._workspace is not None and self._workspace != root
+        ):
+            self._close_locked()
+        self._environment = current
+        if root is not None:
+            self._workspace = root
         if self._proc is not None and self._proc.poll() is None:
             return self._proc
         self._proc = subprocess.Popen(
-            [sys.executable, "-u", "-c", _ZYGOTE_WORKER_CODE],
+            [sys.executable, "-B", "-u", "-c", _ZYGOTE_WORKER_CODE],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -185,53 +151,43 @@ class WindowsPytestZygote:
         edited_files: list[str] | None = None,
         use_proof_cache: bool = True,
     ) -> dict[str, Any]:
-        """Run pytest via Transitive Proof Cache (`< 0.5 ms`) or Warm Zygote (`~30-80 ms`)."""
+        """Reuse only successful checks on stable local inputs."""
+        from copy import deepcopy
+
         t0 = time.perf_counter()
         repo_p = Path(repo).resolve()
-        watched: list[Path] = []
-        evict_prefixes: list[str] = []
+        policy = ["pytest_zygote", list(pytest_args), list(edited_files or [])]
+        disabled = "" if use_proof_cache else "disabled"
+        targets = [arg.split("::")[0] for arg in pytest_args if not arg.startswith("-")]
+        if not targets or any(not (repo_p / t).resolve().is_relative_to(repo_p)
+                              for t in [*targets, *(edited_files or [])]):
+            disabled = "ambiguous_targets"
 
-        for arg in pytest_args:
-            if not arg.startswith("-"):
-                cand = (repo_p / arg.split("::")[0]) if not Path(arg).is_absolute() else Path(arg.split("::")[0])
-                if cand.is_file():
-                    watched.append(cand)
-        for ef in (edited_files or []):
-            fp = (repo_p / ef) if not Path(ef).is_absolute() else Path(ef)
-            if fp.is_file():
-                watched.append(fp)
-                try:
-                    rel = fp.resolve().relative_to(repo_p).with_suffix("")
-                    mod_q = ".".join(rel.parts)
-                    if mod_q:
-                        evict_prefixes.append(mod_q)
-                except ValueError:
-                    if fp.stem:
-                        evict_prefixes.append(fp.stem)
+        def snapshot():
+            return capture(repo_p, policy, executables=(sys.executable,), disabled=disabled)
 
-        proof_key = ""
-        if use_proof_cache and watched:
-            fp_hash = compute_transitive_blake2s(repo_p, watched)
-            proof_key = f"{str(repo_p).lower()}|{' '.join(pytest_args)}|{fp_hash}"
-            with self._lock:
-                cached = self._proof_cache.get(proof_key)
-                if cached is not None:
-                    self._proof_cache.move_to_end(proof_key)
-                    self._stats["proof_cache_hits"] += 1
-                    return {
-                        **cached,
-                        "proof_cache_hit": True,
-                        "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
-                    }
-
+        # Snapshot only after acquiring the worker. Another test may have
+        # changed the workspace while this request waited in the queue.
         with self._lock:
-            proc = self._ensure_worker_locked()
+            before = snapshot()
+            proof_key = before.key
+            cached = self._proof_cache.get(proof_key) if before.reusable else None
+            if cached and time.monotonic() - cached[0] <= CACHE_TTL:
+                self._proof_cache.move_to_end(proof_key)
+                self._stats["proof_cache_hits"] += 1
+                return {
+                    **deepcopy(cached[1]),
+                    "proof_cache_hit": True,
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+                }
+            self._proof_cache.pop(proof_key, None)
+
+            proc = self._ensure_worker_locked(repo_p)
             assert proc.stdin is not None and proc.stdout is not None
             payload = {
                 "cmd": "run",
                 "repo": str(repo_p),
                 "pytest_args": list(pytest_args),
-                "evict_prefixes": evict_prefixes,
             }
             proc.stdin.write(json.dumps(payload) + "\n")
             proc.stdin.flush()
@@ -239,7 +195,7 @@ class WindowsPytestZygote:
             if not line:
                 # Worker died unexpectedly — restart once
                 self._proc = None
-                proc = self._ensure_worker_locked()
+                proc = self._ensure_worker_locked(repo_p)
                 assert proc.stdin is not None and proc.stdout is not None
                 proc.stdin.write(json.dumps(payload) + "\n")
                 proc.stdin.flush()
@@ -247,6 +203,7 @@ class WindowsPytestZygote:
             res = json.loads(line) if line else {"ok": False, "rc": 2, "output": "zygote_empty_response"}
             self._stats["zygote_runs"] += 1
             self._stats["last_run_ms"] = float(res.get("elapsed_ms") or 0.0)
+            changed = before.reusable and before != snapshot()
 
         from ..omega_spine.hyper_verbs import scalpel_traceback
 
@@ -263,9 +220,13 @@ class WindowsPytestZygote:
             "scalpel": scalpel,
             "output": raw_out[:2400],
         }
-        if use_proof_cache and proof_key and final["ok"]:
+        if changed:
+            final.update(ok=False, rc=1, error="inputs_changed", retryable=True)
+        reason = "inputs_changed" if changed else ("" if final["ok"] else "failed")
+        final["receipt"] = before.receipt(reason=reason)
+        if before.reusable and final["ok"]:
             with self._lock:
-                self._proof_cache[proof_key] = dict(final)
+                self._proof_cache[proof_key] = (time.monotonic(), deepcopy(final))
                 self._proof_cache.move_to_end(proof_key)
                 while len(self._proof_cache) > self._max_proof:
                     self._proof_cache.popitem(last=False)
@@ -282,17 +243,20 @@ class WindowsPytestZygote:
                 **self._stats,
             }
 
+    def _close_locked(self) -> None:
+        proc, self._proc = self._proc, None
+        self._workspace = None
+        if proc is None:
+            return
+        try:
+            proc.communicate(json.dumps({"cmd": "quit"}) + "\n", timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            proc.kill()
+            proc.communicate()
+
     def close(self) -> None:
         with self._lock:
-            if self._proc is not None:
-                try:
-                    if self._proc.stdin:
-                        self._proc.stdin.write(json.dumps({"cmd": "quit"}) + "\n")
-                        self._proc.stdin.flush()
-                    self._proc.terminate()
-                except Exception:
-                    pass
-                self._proc = None
+            self._close_locked()
 
 
 class ThinkTimeSpeculativeExecutor:
@@ -301,8 +265,16 @@ class ThinkTimeSpeculativeExecutor:
     def __init__(self, zygote: WindowsPytestZygote | None = None) -> None:
         self.zygote = zygote or WindowsPytestZygote()
         self._lock = threading.Lock()
-        self._results: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
+        self._results: collections.OrderedDict[tuple[Path, str], tuple[str, dict]] = collections.OrderedDict()
         self._stats = {"speculations_launched": 0, "red_caught_early": 0, "green_prewarmed": 0, "instant_hits": 0}
+
+    def _save(self, repo: Path, path: str, identity: str, record: dict) -> None:
+        # Called with self._lock held, including syntax-only notifications.
+        key = (repo, path)
+        self._results[key] = (identity, record)
+        self._results.move_to_end(key)
+        while len(self._results) > 48:
+            self._results.popitem(last=False)
 
     @staticmethod
     def infer_impacted_test(repo: Path, rel_path: str) -> str | None:
@@ -323,19 +295,21 @@ class ThinkTimeSpeculativeExecutor:
         if not fp.is_file() or fp.suffix.lower() != ".py":
             return {"launched": False, "reason": "non_python"}
 
-        # Synchronous < 1 ms AST syntax check catches syntax errors BEFORE LLM even thinks!
-        try:
-            ast.parse(fp.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError as exc:
+        from ..omega_spine.contract_gate import python_syntax
+        raw = fp.read_bytes()
+        identity = hashlib.sha256(raw).hexdigest()
+        check = python_syntax(raw.decode("utf-8", errors="replace"), rel)
+        if not check.get("ok"):
+            diagnostic = (check.get("diagnostics") or [{}])[0]
             red = {
                 "ok": False,
                 "stage": "ast_syntax",
                 "file": rel,
-                "error": f"SyntaxError: {exc.msg} at {rel}:{exc.lineno}",
+                "error": f"SyntaxError: {diagnostic.get('message', 'syntax check failed')} at {rel}:{diagnostic.get('line', 1)}",
                 "ts": time.time(),
             }
             with self._lock:
-                self._results[rel] = red
+                self._save(repo_p, rel, identity, dict(red))
                 self._stats["red_caught_early"] += 1
             return {"launched": True, "immediate_red": red}
 
@@ -343,7 +317,7 @@ class ThinkTimeSpeculativeExecutor:
         if not run_pytest or not test_rel:
             ok_ast = {"ok": True, "stage": "ast_only", "file": rel, "ts": time.time()}
             with self._lock:
-                self._results[rel] = ok_ast
+                self._save(repo_p, rel, identity, ok_ast)
             return {"launched": True, "stage": "ast_only", "impacted_test": None}
 
         with self._lock:
@@ -354,10 +328,10 @@ class ThinkTimeSpeculativeExecutor:
                 r = self.zygote.run_tests(repo_p, [test_rel], edited_files=[rel], use_proof_cache=True)
                 rec = {"ok": r["ok"], "stage": "pytest_zygote", "file": rel, "test": test_rel, "result": r, "ts": time.time()}
                 with self._lock:
-                    self._results[rel] = rec
-                    self._results[test_rel] = rec
-                    while len(self._results) > 48:
-                        self._results.popitem(last=False)
+                    receipt = r.get("receipt", {})
+                    if receipt.get("sha256") and receipt.get("reason") in ("stable", "failed"):
+                        self._save(repo_p, rel, receipt["sha256"], rec)
+                        self._save(repo_p, test_rel, receipt["sha256"], rec)
                     if r["ok"]:
                         self._stats["green_prewarmed"] += 1
                     else:
@@ -368,14 +342,33 @@ class ThinkTimeSpeculativeExecutor:
         threading.Thread(target=_bg, daemon=True, name="chimera-s12-thinktime-spec").start()
         return {"launched": True, "stage": "bg_pytest_zygote", "impacted_test": test_rel}
 
-    def poll_result(self, rel_or_test: str, *, max_age_s: float = 120.0) -> dict[str, Any] | None:
+    def poll_result(self, rel_or_test: str, *, repo: str | Path | None = None,
+                    max_age_s: float = CACHE_TTL) -> dict[str, Any] | None:
+        from copy import deepcopy
         key = rel_or_test.replace("\\", "/")
+        root = Path(repo).resolve() if repo else None
         with self._lock:
-            rec = self._results.get(key)
-            if rec is None or (time.time() - float(rec.get("ts") or 0.0)) > max_age_s:
+            # Preserve legacy callers only for unambiguous matches.
+            matches = [(r, v) for (r, path), v in self._results.items()
+                       if path == key and (root is None or root == r)]
+            if len(matches) != 1:
                 return None
+            root, (identity, rec) = matches[0]
+            if time.time() - rec["ts"] > min(CACHE_TTL, max_age_s):
+                return None
+        if rec["stage"] == "pytest_zygote":
+            policy = ["pytest_zygote", [rec["test"]], [rec["file"]]]
+            current = capture(root, policy, executables=(sys.executable,)).sha256
+        else:
+            try:
+                current = hashlib.sha256((root / rec["file"]).read_bytes()).hexdigest()
+            except OSError:
+                return None
+        if current != identity:
+            return None
+        with self._lock:
             self._stats["instant_hits"] += 1
-            return dict(rec)
+        return deepcopy(rec)
 
     def status(self) -> dict[str, Any]:
         with self._lock:

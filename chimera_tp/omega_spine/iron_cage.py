@@ -15,10 +15,8 @@ import ctypes
 from ctypes import wintypes
 import hashlib
 import os
-import shlex
 import shutil
 import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
@@ -466,6 +464,7 @@ class SingleflightCommandCache:
         *,
         bypass_cache: bool = False,
         ttl_s: float | None = None,
+        retain_result: bool = True,
     ) -> tuple[Any, str]:
         """Execute `fn` once for `key`, coalescing concurrent callers and caching result.
 
@@ -512,7 +511,7 @@ class SingleflightCommandCache:
             is_timeout = isinstance(res, dict) and (
                 bool(res.get("timed_out")) or int(res.get("exit_code", 0) or 0) == 124
             )
-            if not is_timeout:
+            if retain_result and not is_timeout:
                 self.put(key, res, ttl_s=ttl_s)
             return copy.deepcopy(res), "executed"
         except BaseException as exc:
@@ -893,6 +892,7 @@ class IronCage:
         singleflight_cache: SingleflightCommandCache | None = None,
         fingerprint: str | None = None,
         bypass_cache: bool = False,
+        retain_result: bool = True,
     ) -> dict[str, Any]:
         """Spawn subprocess with 0 conhost (Windows) or nice/taskset (Linux) inside Iron Cage."""
         work_dir = Path(cwd) if cwd is not None else Path.cwd()
@@ -917,6 +917,7 @@ class IronCage:
                 ),
                 bypass_cache=bypass_cache,
                 ttl_s=eff_ttl,
+                retain_result=retain_result,
             )
             if mode != "executed":
                 res["singleflight_hit"] = True

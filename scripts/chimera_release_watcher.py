@@ -200,9 +200,11 @@ def _probe_health_once(
     rss_mib = _extract_rss_mib(wk)
     pid = wk.get("pid")
 
-    epoch_ok = (expected_epoch in rt_dir) if expected_epoch else bool(rt_dir)
+    # Epochs are directory names. A substring match accepts v4 for v44.
+    live_epoch = rt_dir.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+    epoch_ok = live_epoch == expected_epoch if expected_epoch else bool(live_epoch)
     mcp_tools_ok = tools_n == int(expected_mcp_tools)
-    rss_ok = True if rss_mib is None else (rss_mib < float(max_rss_mib))
+    rss_ok = rss_mib is not None and 0 < rss_mib < float(max_rss_mib)
 
     failures: list[str] = []
     if not epoch_ok:
@@ -210,7 +212,7 @@ def _probe_health_once(
     if not mcp_tools_ok:
         failures.append(f"mcp_tools_ne_{expected_mcp_tools}:{tools_n}")
     if not rss_ok:
-        failures.append(f"rss_mib_exceeds_budget:{rss_mib}>={max_rss_mib}")
+        failures.append("rss_unavailable" if not rss_mib else f"rss_mib_exceeds_budget:{rss_mib}>={max_rss_mib}")
 
     info: dict[str, Any] = {
         "pid": pid,
@@ -1174,6 +1176,45 @@ def audit_preflight(
     return result
 
 
+def _publish_current(releases_root: Path, target: Path, live: dict[str, Any]) -> dict[str, Any]:
+    """Repair the Linux runtime alias only after confirming the actual live directory."""
+    link = releases_root / "current"
+    root = releases_root.resolve()
+    destination = target.resolve()
+    if (destination.parent != root or target.is_symlink() or target.name == "current"
+            or not (destination / "chimera_tp").is_dir()
+            or Path(live.get("runtime_source_dir") or "").resolve() != destination):
+        return {"ok": False, "error": "live_directory_mismatch"}
+    if link.is_symlink():
+        previous = link.resolve()
+        if previous == destination:
+            return {"ok": True, "action": "unchanged", "epoch": target.name}
+        if previous.parent != root:
+            return {"ok": False, "error": "unmanaged_current_link"}
+    elif link.exists():
+        return {"ok": False, "error": "current_is_not_symlink"}
+    tmp = link.with_name(f".current.{os.getpid()}.{time.time_ns()}")
+    tmp.symlink_to(destination, target_is_directory=True)
+    try:
+        os.replace(tmp, link)
+    finally:
+        if tmp.is_symlink():
+            tmp.unlink()
+    return {"ok": True, "action": "updated", "epoch": target.name}
+
+
+def _record_current(result, releases_root, target, live):
+    if _is_windows() or os.name != "posix":
+        return
+    try:
+        alias = _publish_current(releases_root, target, live)
+    except (OSError, RuntimeError) as exc:
+        alias = {"ok": False, "error": str(exc)}
+    result["current_link"] = alias
+    if not alias["ok"]:
+        result.update(ok=False, error="current_link_not_converged")
+
+
 def converge(
     releases_root: Path,
     anchor_url: str = "http://127.0.0.1:9780",
@@ -1223,7 +1264,9 @@ def converge(
     already_ok, live_info = _probe_health(anchor_url, epoch, timeout_s=1.5)
     if already_ok:
         res: dict[str, Any] = {"ok": True, "action": "already_converged", "epoch": epoch, "live": live_info}
-        soak_info = _maybe_launch_soak()
+        if not dry_run:
+            _record_current(res, releases_root, target_dir, live_info)
+        soak_info = _maybe_launch_soak() if res["ok"] else None
         if soak_info is not None:
             res["soak"] = soak_info
         return res
@@ -1266,7 +1309,10 @@ def converge(
         "rollback_apply": rollback_apply_info,
         "live": info,
     }
-    if healthy and not rolled_back:
+    if healthy or rolled_back:
+        live_target = releases_root / rollback_epoch if rolled_back else target_dir
+        _record_current(receipt, releases_root, live_target, info)
+    if receipt["ok"] and not rolled_back:
         soak_info = _maybe_launch_soak()
         if soak_info is not None:
             receipt["soak"] = soak_info

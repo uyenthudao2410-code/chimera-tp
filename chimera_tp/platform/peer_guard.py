@@ -10,6 +10,7 @@ The module uses only the Python standard library and can travel with the job.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import http.client
 import ipaddress
 import json
@@ -421,6 +422,15 @@ def _slot(root):
         os.close(directory)
 
 
+_guest_slot = contextvars.ContextVar("chimera_guest_slot", default=None)
+
+
+def in_verified_slot() -> bool:
+    """True only in the active receiver context, never after just a preflight."""
+    slot = _guest_slot.get()
+    return bool(slot and slot["active"] and slot["pid"] == os.getpid())
+
+
 @contextlib.contextmanager
 def _acquire(root, request, require_limits):
     # ExitStack limits error conversion to admission itself. Exceptions from
@@ -443,8 +453,14 @@ def _acquire(root, request, require_limits):
         reason = _decision(cfg, health, require_limits)
         if reason:
             raise AdmissionDeferred(reason, health)
-        yield {"accepted": True, "decision": "accept", "reason": "capacity",
-               "limits_verified": require_limits, "health": health, "effective_policy": cfg}
+        slot = {"active": require_limits, "pid": os.getpid()}
+        token = _guest_slot.set(slot)
+        try:
+            yield {"accepted": True, "decision": "accept", "reason": "capacity",
+                   "limits_verified": require_limits, "health": health, "effective_policy": cfg}
+        finally:
+            slot["active"] = False
+            _guest_slot.reset(token)
 
 
 def reserve(root: Path, policy: dict | None = None):

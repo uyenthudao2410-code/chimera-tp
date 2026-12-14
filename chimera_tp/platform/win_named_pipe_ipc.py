@@ -219,7 +219,9 @@ def ensure_spine_named_pipe(handler: Callable[[dict[str, Any]], dict[str, Any]] 
                     return get_reflex_autonomy_hub().doctor.diagnose_shell_cmd(str(req.get("cmd") or ""))
                 if op == "speculative_poll":
                     from .speculative_zygote import get_speculative_executor
-                    hit = get_speculative_executor().poll_result(str(req.get("path") or ""))
+                    hit = get_speculative_executor().poll_result(
+                        str(req.get("path") or ""), repo=req.get("repo")
+                    )
                     return {"ok": True, "hit": hit is not None, "spec": hit}
                 return {"ok": True, "op": op}
             _GLOBAL_PIPE_SERVER = Win32NamedPipeServer(handler or _default_handler)

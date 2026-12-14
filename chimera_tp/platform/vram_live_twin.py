@@ -196,7 +196,9 @@ class VramLiveTwin:
 
     def __init__(self, vram_index: VramAgentIndex | None = None, *, max_overlay_files: int = 96) -> None:
         self._lock = threading.Lock()
-        self.vram = vram_index or get_vram_agent_index()
+        # Checking a mount or reading status must never initialize a CUDA
+        # context. Even a one-line X-Ray query used to load the driver.
+        self._vram = vram_index
         self._max_overlay_files = max(16, int(max_overlay_files))
         self._repo_root: str = ""
         self._repo_key: str = ""
@@ -218,6 +220,13 @@ class VramLiveTwin:
             "o1_overlay_updates": 0,
             "ssd_bytes_avoided": 0,
         }
+
+    @property
+    def vram(self) -> VramAgentIndex:
+        if self._vram is None:
+            # Singleton creation is serialized by the index module.
+            self._vram = get_vram_agent_index()
+        return self._vram
 
     @staticmethod
     def _norm_repo(repo: str | Path) -> str:
@@ -537,7 +546,11 @@ class VramLiveTwin:
             "watcher_events": int(self._watcher.events_seen) if self._watcher else 0,
             "dirty_overlay_files": ov_n,
             "ram_fallback_files": ram_n,
-            "vram": self.vram.status(),
+            "vram": (self._vram.status() if self._vram is not None else {
+                "ok": None, "state": "not_initialized", "slab_active": False,
+                "device": None, "error": None, "repo": "",
+                "free_vram_mb": None, "total_vram_mb": None,
+            }),
             **st,
         }
 

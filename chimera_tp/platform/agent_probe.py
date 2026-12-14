@@ -22,6 +22,7 @@ import ast
 import collections
 import concurrent.futures
 import fnmatch
+import copy
 import hashlib
 import json
 import os
@@ -39,7 +40,7 @@ import urllib.request
 from array import array
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 _BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000) if os.name == "nt" else 0
@@ -1772,12 +1773,17 @@ class _WarmUnittestWorker:
 
     _WORKER_CODE = (
         "import contextlib, importlib, io, json, linecache, os, sys, unittest\n"
+        "sys.dont_write_bytecode = True\n"
+        "sys.pycache_prefix = os.path.join(os.getcwd(), '.chimera-nocache-' + os.urandom(12).hex())\n"
+        "_BASE_ENV = dict(os.environ)\n"
         "_BASE_MODULES = frozenset(sys.modules.keys())\n"
         "_BASE_PATH = list(sys.path)\n"
         "def _reset_env(repo_path=None):\n"
         "    for mname in list(sys.modules.keys()):\n"
         "        if mname not in _BASE_MODULES:\n"
         "            sys.modules.pop(mname, None)\n"
+        "    os.environ.clear()\n"
+        "    os.environ.update(_BASE_ENV)\n"
         "    sys.path[:] = ([repo_path] + _BASE_PATH) if repo_path else list(_BASE_PATH)\n"
         "    importlib.invalidate_caches()\n"
         "    linecache.clearcache()\n"
@@ -1821,12 +1827,18 @@ class _WarmUnittestWorker:
         self._proc: subprocess.Popen[str] | None = None
         self._last_used = 0.0
         self._idle_ttl_s = idle_ttl_s
+        self._environment = None
         self.warm_runs = 0
         self.worker_boots = 0
 
     def _ensure_alive_locked(self) -> subprocess.Popen[str]:
+        from .verification_inputs import environment_id
+        env = environment_id()
         if self._proc is not None and self._proc.poll() is None:
-            return self._proc
+            if self._environment == env and time.monotonic() - self._last_used <= self._idle_ttl_s:
+                return self._proc
+            self._kill_locked()
+        self._environment = env
         self._proc = subprocess.Popen(
             [sys.executable, "-u", "-c", self._WORKER_CODE],
             stdin=subprocess.PIPE,
@@ -1971,29 +1983,29 @@ class AtomicCommitVerifyEngine:
     def _find_impacted_tests(self, repo: Path, rel_files: list[str], max_tests: int = 4) -> list[str]:
         return self._select_impacted_tests(repo, rel_files, max(1, min(10, int(max_tests))))
 
+    @staticmethod
+    def _inputs(repo: Path, rel_files: list[str], impacted_tests: list[str], run_tests: bool, compact: bool):
+        from .verification_inputs import capture
+        tools = [sys.executable]
+        if any(f.endswith((".js", ".mjs", ".cjs")) for f in rel_files):
+            tools.append("node")
+        return capture(repo, ["unittest", rel_files, impacted_tests, run_tests, compact],
+                       executables=tuple(tools))
+
     def _fingerprint(self, repo: Path, rel_files: list[str], impacted_tests: list[str], run_tests: bool = True) -> str:
-        h = hashlib.blake2s(digest_size=16)
-        h.update(str(repo).encode("utf-8"))
-        h.update(f"|tests={int(bool(run_tests))}|".encode("ascii"))
-        for rel in sorted(set(rel_files) | set(impacted_tests)):
-            fp = repo / rel
-            if fp.is_file():
-                h.update(rel.encode("utf-8"))
-                h.update(b":")
-                h.update(fp.read_bytes())
-        return h.hexdigest()
+        return self._inputs(repo, rel_files, impacted_tests, run_tests, True).key
 
     def has_fresh_cache(self, fingerprint: str) -> bool:
         with self._lock:
             hit = self._cache.get(fingerprint)
-            return bool(hit and (time.time() - hit[0]) <= 600.0)
+            return bool(hit and (time.time() - hit[0]) <= 60.0)
 
     def recent_receipts(self, limit: int = 4) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         now = time.time()
         with self._lock:
             for ts, rec in reversed(list(self._cache.values())):
-                if (now - ts) > 600.0:
+                if (now - ts) > 60.0:
                     continue
                 out.append({
                     "ok": bool(rec.get("ok")),
@@ -2038,18 +2050,19 @@ class AtomicCommitVerifyEngine:
         else:
             impacted_tests = []
 
-        # Build BLAKE2s fingerprint of checked files + impacted test files
-        fingerprint = self._fingerprint(repo, rel_files, impacted_tests, run_tests=run_tests)
+        inputs = self._inputs(repo, rel_files, impacted_tests, run_tests, compact)
+        fingerprint = inputs.key
+        use_cache = use_cache and inputs.reusable
         owner_ev: threading.Event | None = None
 
         if use_cache:
             def _try_cache() -> dict[str, Any] | None:
                 with self._lock:
                     hit = self._cache.get(fingerprint)
-                    if hit and (time.time() - hit[0]) <= 600.0:
+                    if hit and (time.time() - hit[0]) <= 60.0:
                         self._cache.move_to_end(fingerprint)
                         self._cache_hits += 1
-                        cached_out = dict(hit[1])
+                        cached_out = copy.deepcopy(hit[1])
                         cached_out["cache_hit"] = True
                         if cached_out.get("precog_computed"):
                             cached_out["precog_hit"] = True
@@ -2172,11 +2185,19 @@ class AtomicCommitVerifyEngine:
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
+            reason = "" if overall_ok else "failed"
+            if use_cache and not reason and self._inputs(repo, rel_files, impacted_tests, run_tests, compact) != inputs:
+                reason = "inputs_changed"
+                receipt.update(ok=False, error=reason, retryable=True)
+            receipt["receipt"] = inputs.receipt(reason=reason or ("" if use_cache else inputs.reason or "disabled"))
             with self._lock:
                 self._runs += 1
-                while len(self._cache) >= 24:
-                    self._cache.popitem(last=False)
-                self._cache[fingerprint] = (time.time(), dict(receipt))
+                if use_cache and not reason:
+                    while len(self._cache) >= 24:
+                        self._cache.popitem(last=False)
+                    self._cache[fingerprint] = (time.time(), copy.deepcopy(receipt))
+                else:
+                    self._cache.pop(fingerprint, None)
 
             return receipt
         finally:

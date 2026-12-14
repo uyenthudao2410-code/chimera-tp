@@ -6,7 +6,7 @@ Collapses multi-step shell/build/test workflows into ONE MCP / HTTP call with:
   - `after` (require upstream ok) and `after_any` (run regardless of upstream failure)
   - `OUT_<id>` and `FILE_<id>` environment propagation to downstream DAG jobs
   - Zero-stall `DirectExecEngine` execution (WarmWorkerPool + 50ms probe + 30s circuit + 150ms pipe-detach)
-  - BLAKE2s workspace-fingerprinted Time-Travel Result Cache + background `prewarm_batch` (< 1 ms hit)
+  - Bounded content and environment receipts with opt-in background prewarming
   - Birth-time 7-kind `smart_digest`, BM25 `query`, or breadcrumb `find` distillation (<= 8.8 KB wire summary)
 """
 
@@ -26,13 +26,11 @@ from pathlib import Path
 from typing import Any
 
 from .smart_digest import (
-    extract_find_with_breadcrumbs,
-    extract_query_chunks,
     get_smart_digest_stats,
-    smart_digest,
     truncate_utf8_fence_safe,
 )
 from .spine_client import DEFAULT_PIPE_DETACH_MS, spine_circuit_status
+from .verification_inputs import Inputs, capture, literal_probe
 
 _JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
 _MAX_JOBS = 16
@@ -41,10 +39,7 @@ _MAX_OUT_ENV_CHARS = 4096
 _DEFAULT_COMBINED_BUDGET = 8800
 _BATCH_CACHE_MAX = 32
 _BATCH_CACHE_TTL_S = 60.0
-_FP_SKIP_DIRS = frozenset({
-    ".git", "node_modules", "__pycache__", ".venv", "venv", "target",
-    "dist", "build", ".next", ".pytest_cache", ".mypy_cache", ".ruff_cache",
-})
+
 _MUTATING_BINS = frozenset({
     "rm", "rmdir", "del", "erase", "mv", "move", "cp", "copy", "xcopy", "robocopy",
     "mkdir", "md", "touch", "chmod", "chown", "kill", "taskkill", "pkill",
@@ -60,71 +55,24 @@ _MUTATING_CODE_RE = re.compile(
 )
 
 
-def compute_workspace_fingerprint(root: Path, *, max_entries: int = 1200) -> str:
-    """Fast (<1-2 ms) BLAKE2s workspace fingerprint covering git state + shallow/source mtimes."""
-    h = hashlib.blake2s(digest_size=16)
-    try:
-        root_resolved = root.resolve()
-        h.update(str(root_resolved).encode("utf-8", errors="replace"))
-    except OSError:
-        return "fp_err"
+def compute_workspace_fingerprint(root: Path, *, max_entries: int = 4096) -> str:
+    """An incomplete manifest returns a unique, uncacheable key."""
+    return capture(root, "batch", max_entries=max_entries).key
 
-    # 1. Track .git HEAD + ref + index mtimes/sizes (instant commit/stage invalidation)
-    git_dir = root_resolved / ".git"
-    if git_dir.is_dir():
-        for rel in ("HEAD", "index", "FETCH_HEAD"):
-            p = git_dir / rel
-            try:
-                st = p.stat()
-                h.update(f"g:{rel}:{st.st_mtime_ns}:{st.st_size};".encode("utf-8"))
-                if rel == "HEAD" and st.st_size <= 256:
-                    head_txt = p.read_text(encoding="utf-8", errors="ignore").strip()
-                    h.update(head_txt.encode("utf-8"))
-                    if head_txt.startswith("ref: "):
-                        ref_p = git_dir / head_txt[5:].strip()
-                        try:
-                            rst = ref_p.stat()
-                            h.update(f"r:{rst.st_mtime_ns}:{rst.st_size};".encode("utf-8"))
-                        except OSError:
-                            pass
-            except OSError:
-                pass
 
-    # 2. Bounded BFS over workspace files (mtime_ns + size)
-    scanned = 0
-    queue_dirs: collections.deque[tuple[Path, int]] = collections.deque([(root_resolved, 0)])
-    while queue_dirs and scanned < max_entries:
-        cur_dir, depth = queue_dirs.popleft()
-        try:
-            with os.scandir(cur_dir) as it:
-                entries = sorted(it, key=lambda e: e.name)
-        except OSError:
-            continue
-        for ent in entries:
-            if scanned >= max_entries:
-                break
-            name = ent.name
-            if name in _FP_SKIP_DIRS:
-                continue
-            try:
-                if ent.is_dir(follow_symlinks=False):
-                    if depth < 3:
-                        queue_dirs.append((Path(ent.path), depth + 1))
-                elif ent.is_file(follow_symlinks=False):
-                    st = ent.stat(follow_symlinks=False)
-                    h.update(f"{depth}:{name}:{st.st_mtime_ns}:{st.st_size};".encode("utf-8", errors="replace"))
-                    scanned += 1
-            except OSError:
-                continue
-    return h.hexdigest()
+def _batch_inputs(root: Path, jobs: list[dict[str, Any]], confine_root: str | Path | None) -> Inputs:
+    confine = Path(confine_root).resolve() if confine_root else None
+    for job in jobs:
+        cwd = (root / (job.get("cwd") or ".")).resolve()
+        if not cwd.is_relative_to(root) or (confine and not cwd.is_relative_to(confine)):
+            return capture(root, None, disabled="external_cwd")
+    return capture(root, ["batch", str(confine)], executables=tuple(j["argv"][0] for j in jobs))
 
 
 def _is_job_cacheable(spec: dict[str, Any]) -> bool:
     """Return True if a DAG job appears side-effect-free for Time-Travel caching."""
     if spec.get("cacheable") is False:
         return False
-    if spec.get("cacheable") is True:
-        return True
     argv = spec.get("argv") or []
     if not argv:
         return False
@@ -143,7 +91,7 @@ def _is_job_cacheable(spec: dict[str, Any]) -> bool:
     joined = " ".join(argv)
     if any(tok in joined for tok in (" > ", " >> ", "Remove-Item", "Set-Content", "Out-File")):
         return False
-    return True
+    return spec.get("cacheable") is True or literal_probe(argv)
 
 
 def _normalize_argv(raw_job: dict[str, Any]) -> list[str]:
@@ -357,7 +305,10 @@ class ExecBatchEngine:
             return {"ok": True, "scheduled": False, "reason": "non_cacheable_mutating_job"}
 
         cap_total = max(512, min(32768, int(combined_budget_bytes or _DEFAULT_COMBINED_BUDGET)))
-        fp = compute_workspace_fingerprint(base_cwd)
+        inputs = _batch_inputs(base_cwd, plan["jobs"], confine_root)
+        if not inputs.reusable:
+            return {"ok": True, "scheduled": False, "reason": inputs.reason}
+        fp = inputs.key
         cache_key = self._make_cache_key(fp, plan["jobs"], base_cwd, fail_fast, cap_total)
 
         if self._lookup_cache(cache_key) is not None:
@@ -425,10 +376,15 @@ class ExecBatchEngine:
         batch_cacheable = use_cache and all(_is_job_cacheable(j) for j in plan["jobs"])
         workspace_fp: str | None = None
         cache_key: str | None = None
-        if batch_cacheable:
-            workspace_fp = compute_workspace_fingerprint(base_cwd)
+        inputs = (_batch_inputs(base_cwd, plan["jobs"], confine_root) if batch_cacheable
+                  else capture(base_cwd, None, disabled="dynamic_job" if use_cache else "disabled"))
+        if inputs.reusable:
+            workspace_fp = inputs.key
             cache_key = self._make_cache_key(workspace_fp, plan["jobs"], base_cwd, fail_fast, cap_total)
-            if not force:
+            if force:
+                with self._lock:
+                    self._batch_cache.pop(cache_key, None)
+            else:
                 hit = self._lookup_cache(cache_key)
                 if hit is not None:
                     cached = hit["result"]
@@ -494,7 +450,7 @@ class ExecBatchEngine:
                 query=spec["query"],
                 find=spec["find"],
                 hint_kind=spec["hint_kind"],
-                use_warm_pool=spec["use_warm_pool"],
+                use_warm_pool=spec["use_warm_pool"] and not force and spec["cacheable"] is not True,
             )
             return {
                 "id": jid,
@@ -638,8 +594,19 @@ class ExecBatchEngine:
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
-        if batch_cacheable and cache_key is not None and not any(r.get("timed_out") for r in ordered_results):
+        reason = ""
+        if not out["ok"] or n_detached or any(r.get("timed_out") for r in ordered_results):
+            reason = "incomplete_execution"
+        elif inputs.reusable and _batch_inputs(base_cwd, plan["jobs"], confine_root) != inputs:
+            reason = "inputs_changed"
+            out.update(ok=False, error=reason, retryable=True)
+        out["receipt"] = inputs.receipt(reason=reason)
+        out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        if cache_key and not reason:
             self._store_cache(cache_key, out, prewarmed=_is_prewarm)
+        elif cache_key:
+            with self._lock:
+                self._batch_cache.pop(cache_key, None)
 
         return out
 

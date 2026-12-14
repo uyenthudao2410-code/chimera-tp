@@ -1,0 +1,287 @@
+"""Behavioral checks for the public MCP workflow, including its failure paths."""
+import os
+import sys
+
+import pytest
+
+from chimera_tp.omega_spine.hook_router import OmegaSpineRuntime
+from chimera_tp.omega_spine.python_impact import impact
+from chimera_tp.platform import peer_guard
+
+
+@pytest.fixture
+def app(tmp_path):
+    root = tmp_path / "fixture"
+    (root / "tests").mkdir(parents=True)
+    (root / "pkg").mkdir()
+    (root / "pkg/__init__.py").touch()
+    (root / "pkg/core.py").write_text("def calc(x):\n    return x-1\n")
+    (root / "pkg/api.py").write_text("from .core import (\n    calc as compute,\n)\n")
+    (root / "tests/test_z.py").write_text(
+        "from pkg.api import compute\ndef test_calc():\n    assert compute(2) == 3\n"
+    )
+    for i in range(7):
+        (root / f"tests/test_a{i}.py").write_text("def test_unrelated():\n    pass\n")
+    rt = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True, enable_dotnet_build=False)
+    try:
+        yield root, rt.mcp
+    finally:
+        rt.close()
+
+
+def cycle(app, goal="inspect", **kwargs):
+    root, mcp = app
+    options = dict(repo=str(root), action="agent_cycle", conversation_id="case",
+                   goal=goal, changed_files=["pkg/core.py"])
+    options.update(kwargs)
+    return mcp.call_tool("chimera_hive_cortex", options)
+
+
+def test_agent_recovers_hidden_failure_and_reuses_only_fresh_evidence(app):
+    if sys.platform.startswith("linux") and not peer_guard.in_verified_slot():
+        assert cycle(app, "verify")["error"] == "guarded_build_required"
+        return
+    root, mcp = app
+    cold = cycle(app, "verify", hypothesis="wrong sign")
+    assert not cold["ok"] and cold["verify"]["exit_code"] == 1
+    assert cold["plan"]["tests"] == ["tests/test_z.py"]
+    assert cold["plan"]["evidence"][0]["path"] == ["pkg/core.py", "pkg/api.py", "tests/test_z.py"]
+    assert cold["files_read"] == 3
+    source = root / "pkg/core.py"
+    metadata = source.stat()
+    source.write_text("def calc(x):\n    return x+1\n")
+    os.utime(source, ns=(metadata.st_atime_ns, metadata.st_mtime_ns))
+    fixed = cycle(app, "verify", previous=cold["context_id"])
+    assert fixed["ok"], fixed
+    assert fixed["evidence"]["prior_hypothesis"] == "wrong sign"
+    assert fixed["evidence"]["verified_after_change"]
+    assert fixed["evidence"]["invalidated"] == ["pkg/core.py"]
+    assert fixed["files_read"] == 1
+    hot = cycle(app, "verify", previous=fixed["context_id"])
+    assert hot["verify"]["cache_hit"] and hot["files_read"] == 0
+    assert not hot["context"]
+    review = cycle(app, "review")
+    assert not review["promoted"]
+    assert review["samples"] >= 3 and review["recent"][-1]["cache_hit"]
+
+
+def test_session_boundaries_self_invalidation_and_missing_tests(app, monkeypatch):
+    root, _ = app
+    a = cycle(app)
+    assert a["ok"] and not a["verify"]
+    other = cycle(app, previous=a["context_id"], conversation_id="other")
+    assert not other["resumed"] and other["files_read"] == a["files_read"]
+    monkeypatch.setenv("CHIMERA_LOCAL_FIXTURE_MODE", "modified")
+    b = cycle(app, previous=a["context_id"])
+    assert b["evidence"]["environment_changed"]
+    assert b["files_read"] == 0
+    assert not cycle(app, changed_files=["../elsewhere.py"])["ok"]
+    assert not cycle(app, goal="unknown")["ok"]
+    (root / "tests").rename(root / ".held")
+    result = cycle(app, goal="verify")
+    assert not result["ok"] and result["error"] in ("no_tests_selected", "guarded_build_required")
+
+
+def test_cycle_detection_relative_imports_selection_limit_and_deletion(app):
+    root, _ = app
+    (root / "pkg/core.py").write_text("from . import api\n")
+    (root / "tests/test_b.py").write_text("import pkg.core as core\n")
+    plan = impact(root, ["pkg/core.py"], limit=1)
+    assert plan["matched"] == 2 and plan["tests"] == ["tests/test_b.py"]
+    assert "test_limit" in plan["warnings"]
+    plan = impact(root, ["pkg/core.py"], previous_failures=["tests/test_z.py"], limit=1)
+    assert plan["tests"] == ["tests/test_z.py"]
+    (root / "pkg/core.py").unlink()
+    assert impact(root, ["pkg/core.py"])["matched"] == 2
+    (root / "pkg/api.py").write_text("class Other: pass\n")
+    plan = impact(root, ["pkg/core.py"])
+    assert plan["tests"] == ["tests/test_b.py"]
+
+
+def test_actual_fallback_no_longer_stops_at_first_six_tests(app):
+    root, mcp = app
+    result = mcp.call_tool("chimera_commit_verify", {
+        "repo": str(root), "changed_files": ["pkg/core.py"], "offload": "local",
+    })
+    assert result["selection"]["tests"] == ["tests/test_z.py"]
+    assert not result["ok"] and result["exit_code"] == 1
+
+
+def trial_setup(app):
+    root, _ = app
+    (root / "pkg/core.py").write_text("def calc(x):\n    return x+1\n")
+    (root / "oracle.py").write_text(
+        "import json,sys\nfrom pkg.core import calc\n"
+        "x=int(sys.argv[1])\nv=calc(x)\n"
+        "print(json.dumps(dict(value=v, assertion=True, **{'pass': v==3 if x==2 else True})))\n"
+    )
+
+    def variant(name, new):
+        return dict(name=name, edits=[dict(path="pkg/core.py", old="x+1", new=new)])
+
+    return dict(oracle_cmd=[sys.executable, "-B", "-S", "oracle.py", "2"],
+                holdout_cmd=[sys.executable, "-B", "-S", "oracle.py", "5"],
+                candidates=[variant("equivalent", "1+x"), variant("overfit", "3")],
+                mutations=[variant("wrong", "x-1")])
+
+
+def test_isolated_trials_reject_overfit_and_never_promote(app):
+    opts = trial_setup(app)
+    result = cycle(app, "trial", **opts)
+    if sys.platform.startswith("linux") and not peer_guard.in_verified_slot():
+        assert result["error"] == "guarded_build_required"
+        return
+    assert result["ok"], result
+    assert not result["promoted"] and result["review"] == []
+    assert result["mutation"]["killed"] == ["wrong"]
+    rows = {r["name"]: r for r in result["results"]}
+    assert rows["equivalent"]["equivalent"]
+    assert rows["overfit"]["reason"] == "output_mismatch"
+    assert "x+1" in (app[0] / "pkg/core.py").read_text()
+    assert "tournament_id" not in result
+
+
+def test_mutation_and_baseline_must_be_meaningful(app):
+    opts = trial_setup(app)
+    if sys.platform.startswith("linux") and not peer_guard.in_verified_slot():
+        assert not cycle(app, "trial", **opts)["ok"]
+        return
+    opts["mutations"][0]["edits"][0]["new"] = "1+x"
+    assert cycle(app, "trial", **opts)["error"] == "mutation_gate_failed"
+    opts["mutations"][0]["edits"][0]["new"] = "x+"
+    assert cycle(app, "trial", **opts)["error"] == "mutation_gate_failed"
+    (app[0] / "oracle.py").write_text(
+        "print('{\"pass\":true,\"value\":7}')\nraise SystemExit(1)\n")
+    assert cycle(app, "trial", **opts)["error"] == "baseline_failed"
+
+
+def test_budget_or_changed_overlay_never_silently_passes_contracts(app, monkeypatch):
+    import subprocess
+    from chimera_tp.omega_spine import contract_gate as gate
+
+    root, mcp = app
+    (root / "lib.py").write_text("# note\n" * 6000 + "def f(n): pass\n")
+    caller = "from lib import f\nf(number=1)\n"
+    r = gate.check_python_contracts(root, {"caller.py": caller})
+    assert r["isolated"] and r["errors"][0]["code"] == "INVALID_KWARG"
+    good = gate.check_python_contracts(root, {"caller.py": caller, "lib.py": "def f(number): pass\n"})
+    assert good["ok"] and not good.get("isolated")
+    assert not gate.python_syntax("return 1\n", "a.py")["ok"]
+
+    def timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired("worker", 1)
+
+    monkeypatch.setattr(gate.subprocess, "run", timeout)
+    result = mcp.call_tool("chimera_atomic_patch", dict(
+        repo=str(root), contract_gate="strict", edits=[dict(path="caller.py", content=caller)]))
+    assert not result["ok"] and result["stage"] == "contract_gate"
+    assert not (root / "caller.py").exists()
+
+
+def test_contract_rebinding_does_not_leak_between_branches_or_functions(tmp_path):
+    from chimera_tp.omega_spine.contract_gate import check_python_contracts
+
+    src = """
+class Reader:
+    def read(self): pass
+class Writer:
+    def write(self): pass
+
+def produce(flag):
+    if flag:
+        return external_source()
+    return {"data": 0}
+
+def run(flag):
+    if flag:
+        engine = Reader()
+        engine.read()
+    else:
+        engine = Writer()
+        engine.write()
+    engine = Reader()
+    engine = unknown()
+    engine.write()
+    data = produce(flag)
+    data.get("extra")
+    engine = Reader()
+    def nested(engine):
+        engine.write()
+    engine.missing()
+"""
+    expected = ["Reader.missing"]
+    for text in (src, src + "# comment\n" * 3000):
+        result = check_python_contracts(tmp_path, {"example.py": text})
+        assert [x["symbol"] for x in result["diagnostics"]] == expected
+
+
+def test_review_history_is_bounded_and_never_contains_code(app):
+    root, mcp = app
+    secret = "fixture-not-for-telemetry"
+    (root / "pkg/core.py").write_text("# " + secret)
+    for _ in range(36):
+        cycle(app, hypothesis=secret)
+    report = cycle(app, "review")
+    assert len(mcp._cycle_contexts) == 32
+    assert len(mcp._operation_samples) <= 96
+    assert secret not in str(report)
+
+
+def test_review_uses_both_middle_values_and_rejects_invalid_options(app):
+    _, mcp = app
+    for elapsed in [9, 3, 1, 5]:
+        mcp._operation_samples.append(dict(tool="fixture", ok=True, cache_hit=False,
+                                           peak_before=0, peak_after=0, ms=elapsed))
+    proposal = cycle(app, "review")["proposals"][0]
+    assert proposal["median_ms"] == 4 and proposal["p95_ms"] == 9
+    assert cycle(app, test_limit="bad")["error"] == "invalid_test_limit_or_timeout"
+    assert not cycle(app, timeout_s=float("inf"))["ok"]
+
+
+def test_xray_reads_and_status_do_not_open_cuda_but_mount_does(app, monkeypatch):
+    from chimera_tp.platform import vram_live_twin as live
+
+    root, mcp = app
+    attempts = []
+
+    class Offline:
+        def index_repo(self, *args, **kwargs):
+            return {"ok": False}
+
+        def status(self):
+            return {"ok": False, "device": "fake"}
+
+    def open_driver():
+        attempts.append("init")
+        return Offline()
+
+    monkeypatch.setattr(live, "get_vram_agent_index", open_driver)
+    twin = live.VramLiveTwin()
+    monkeypatch.setattr(live, "_GLOBAL_LIVE_TWIN", twin)
+    assert twin.status()["vram"]["state"] == "not_initialized"
+    response = mcp.call_tool("chimera_xray_batch", dict(repo=str(root), ops=[
+        dict(op="file_slice", path="pkg/api.py", start_line=1, end_line=2),
+        dict(op="list_files", path="."),
+        dict(op="regex_search", pattern="compute"),
+    ]))
+    assert all(r["ok"] for r in response["results"])
+    assert not attempts
+    assert twin.mount(root, start_watcher=False)["ok"]
+    assert twin.status()["vram"]["device"] == "fake"
+    assert attempts == ["init"]
+    assert "def calc" in twin.read_file_text("pkg/core.py")
+    twin.close()
+
+
+def test_private_bytecode_prefix_prevents_same_metadata_stale_python_import(app):
+    import py_compile
+    root, mcp = app
+    source = root / "pkg/core.py"
+    before = source.stat()
+    py_compile.compile(str(source), doraise=True)
+    source.write_text("def calc(x):\n    return x+1\n")
+    os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns))
+    result = mcp.call_tool("chimera_commit_verify", dict(
+        repo=str(root), changed_files=["pkg/core.py"], offload="local", auto_harvest=False))
+    assert result["ok"], result
+    assert not list(root.glob(".chimera-pyc-*"))

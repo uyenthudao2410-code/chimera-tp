@@ -3,8 +3,8 @@
 1. `PrecogVerifier`: Asynchronous (max 2 concurrent daemon workers inside Iron Cage)
    speculative verification triggered immediately on `PostToolUse(edit_file|write_file)`.
    - `.cs`: `< 5 ms` in-RAM `syntax_gate_csharp` + optional debounced `dotnet build --no-restore`
-     extracting `CS####` compiler diagnostics keyed by `(repo, rel_path, mtime_ns)`.
-   - `.py`: instant `ast.parse` gate + optional impacted `pytest`.
+     extracting `CS####` compiler diagnostics. Syntax reuse is keyed by content.
+   - `.py`: bounded Python compile gate + optional impacted `pytest`.
    - `.js`/`.mjs`/`.cjs`: instant `node --check` gate (inside Iron Cage).
    - `.json`/`.toml`: instant stdlib parser gate.
    Feeds `PreInvocation` (`consume_diagnostics`) and `Stop` sentinel (`has_blocking_errors`).
@@ -18,8 +18,8 @@
 
 from __future__ import annotations
 
-import ast
 import collections
+import hashlib
 import json
 import os
 import re
@@ -337,22 +337,8 @@ def syntax_gate_content(
         return {"ok": bool(res.get("ok")) and not diags, "diagnostics": diags, "lang": "csharp"}
 
     if ext == ".py":
-        try:
-            ast.parse(content, filename=path or "<memory>")
-            return {"ok": True, "diagnostics": [], "lang": "python"}
-        except SyntaxError as exc:
-            return {
-                "ok": False,
-                "diagnostics": [{
-                    "file": path,
-                    "line": int(exc.lineno or 1),
-                    "col": int(exc.offset or 0),
-                    "severity": "error",
-                    "code": "PY_SYNTAX",
-                    "message": str(exc.msg or exc),
-                }],
-                "lang": "python",
-            }
+        from .contract_gate import python_syntax
+        return python_syntax(content, path)
 
     if ext == ".json":
         if not content.strip():
@@ -528,8 +514,8 @@ class PrecogVerifier:
         self._lock = threading.Lock()
         # (conversation_id, norm_repo, rel_path) -> entry dict
         self._entries: dict[tuple[str, str, str], dict[str, Any]] = {}
-        # (norm_repo, rel_path, mtime_ns) -> cached result dict
-        self._mtime_cache: collections.OrderedDict[tuple[str, str, int], dict[str, Any]] = collections.OrderedDict()
+        # Only syntax checks can be reused by source alone.
+        self._mtime_cache: collections.OrderedDict[tuple[str, str, str], dict[str, Any]] = collections.OrderedDict()
         self._recent: collections.deque[dict[str, Any]] = collections.deque(maxlen=40)
         self._inflight = 0
         self._idle_cv = threading.Condition(self._lock)
@@ -646,25 +632,26 @@ class PrecogVerifier:
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
-        cache_key = (nrepo, rel_path, mtime_ns)
+        ext = abs_path.suffix.lower()
+        use_dotnet = self.enable_dotnet_build if enable_dotnet_build is None else bool(enable_dotnet_build)
+        if os.environ.get("CHIMERA_PRECOG_DOTNET_BUILD") == "0":
+            use_dotnet = False
+        use_pytest = self.enable_pytest if enable_pytest is None else bool(enable_pytest)
+        syntax_only = not ((ext == ".cs" and use_dotnet) or (ext == ".py" and use_pytest))
+        content_id = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        cache_key = (nrepo, rel_path, content_id)
         with self._lock:
-            cached = self._mtime_cache.get(cache_key)
+            cached = self._mtime_cache.get(cache_key) if syntax_only else None
             if cached is not None:
                 self._mtime_cache.move_to_end(cache_key)
                 self._stats["cache_hits"] += 1
-                entry = dict(cached, conversation_id=cid, seen=False if cached.get("diagnostics") else True)
+                entry = dict(cached, conversation_id=cid, mtime_ns=mtime_ns, seen=not cached.get("diagnostics"))
                 self._entries[(cid, nrepo, rel_path)] = entry
                 return entry
 
         gate = syntax_gate_content(content, rel_path, iron_cage=self.iron_cage)
         diags: list[dict[str, Any]] = list(gate.get("diagnostics") or [])
         stage = "syntax_gate"
-        ext = abs_path.suffix.lower()
-
-        use_dotnet = self.enable_dotnet_build if enable_dotnet_build is None else bool(enable_dotnet_build)
-        if os.environ.get("CHIMERA_PRECOG_DOTNET_BUILD") == "0":
-            use_dotnet = False
-        use_pytest = self.enable_pytest if enable_pytest is None else bool(enable_pytest)
 
         if not diags and ext == ".cs" and use_dotnet and shutil.which("dotnet"):
             proj = _find_nearest_dotnet_project(abs_path, repo_p)
@@ -684,7 +671,7 @@ class PrecogVerifier:
                     cmd,
                     cwd=proj.parent,
                     timeout_s=45.0,
-                    use_singleflight=True,
+                    use_singleflight=False,
                 )
                 with self._lock:
                     self._stats["dotnet_builds"] += 1
@@ -712,7 +699,7 @@ class PrecogVerifier:
                     [sys.executable, "-m", "pytest", "-q", str(test_cand)],
                     cwd=repo_p,
                     timeout_s=25.0,
-                    use_singleflight=True,
+                    use_singleflight=False,
                 )
                 with self._lock:
                     self._stats["pytest_runs"] += 1
@@ -733,6 +720,7 @@ class PrecogVerifier:
             "repo": nrepo,
             "file": rel_path,
             "mtime_ns": mtime_ns,
+            "content_id": content_id,
             "ok": not blocking,
             "blocking": blocking,
             "diagnostics": diags,
@@ -747,10 +735,11 @@ class PrecogVerifier:
             if blocking:
                 self._stats["syntax_catches"] += 1
             self._entries[(cid, nrepo, rel_path)] = entry
-            self._mtime_cache[cache_key] = dict(entry)
-            self._mtime_cache.move_to_end(cache_key)
-            while len(self._mtime_cache) > 128:
-                self._mtime_cache.popitem(last=False)
+            if syntax_only and not any(d.get("code") == "PY_WORKER" for d in diags):
+                self._mtime_cache[cache_key] = dict(entry)
+                self._mtime_cache.move_to_end(cache_key)
+                while len(self._mtime_cache) > 128:
+                    self._mtime_cache.popitem(last=False)
             self._recent.append({
                 "conversation_id": cid,
                 "file": rel_path,
@@ -773,9 +762,11 @@ class PrecogVerifier:
             return entry
         try:
             st = fp.stat()
-            if int(st.st_mtime_ns) == int(entry.get("mtime_ns") or 0):
-                return entry
             content = fp.read_text(encoding="utf-8", errors="replace")
+            content_id = hashlib.sha256(content.encode("utf-8")).hexdigest()
+            if content_id == entry.get("content_id"):
+                return entry
+            entry["content_id"] = content_id
             gate = syntax_gate_content(content, entry["file"], iron_cage=self.iron_cage)
             diags = list(gate.get("diagnostics") or [])
             blocking = any(str(d.get("severity") or "error").lower() == "error" for d in diags)
@@ -943,11 +934,15 @@ def _parse_oracle_metric(stdout: str, exit_code: int) -> dict[str, Any]:
                     continue
 
     if parsed is not None:
-        passed = bool(parsed.get("pass", exit_code == 0))
+        # A tool printing a green metric before crashing is still a failure.
+        passed = exit_code == 0 and parsed.get("pass", True) is True
         try:
             score = float(parsed.get("score", 1.0 if passed else 0.0))
         except (TypeError, ValueError):
             score = 1.0 if passed else 0.0
+        import math
+        if not math.isfinite(score):
+            return {"pass": False, "score": 0.0, "raw_metric": None}
         return {"pass": passed, "score": score, "raw_metric": parsed}
 
     passed = exit_code == 0
@@ -955,23 +950,26 @@ def _parse_oracle_metric(stdout: str, exit_code: int) -> dict[str, Any]:
 
 
 def _copy_filtered_sandbox(src_repo: Path, dst_dir: Path) -> None:
-    """Fast filtered copy/hardlink sandbox skipping build/vendor/git dirs."""
+    """Use private copies and fail when a selected source cannot be copied."""
     dst_dir.mkdir(parents=True, exist_ok=True)
     for root, dirs, files in os.walk(src_repo):
         dirs[:] = [d for d in dirs if d not in _SKIP_SANDBOX_DIRS]
+        for directory in dirs:
+            folder = Path(root) / directory
+            if folder.is_symlink() or (getattr(folder.lstat(), "st_file_attributes", 0) & 0x400):
+                raise ValueError(f"linked_sandbox_directory:{directory}")
         rel_root = Path(root).relative_to(src_repo)
         target_root = dst_dir / rel_root
         target_root.mkdir(parents=True, exist_ok=True)
         for fn in files:
             sp = Path(root) / fn
             dp = target_root / fn
+            if sp.is_symlink():
+                raise ValueError(f"linked_sandbox_input:{sp.name}")
             try:
                 shutil.copy2(sp, dp)
             except OSError:
-                try:
-                    shutil.copyfile(sp, dp)
-                except OSError:
-                    pass
+                shutil.copyfile(sp, dp)
 
 
 class ShadowTournament:
@@ -1022,6 +1020,7 @@ class ShadowTournament:
         isolation: str = "auto",
         holdout_spec: dict[str, Any] | None = None,
         aa_gate_spec: dict[str, Any] | None = None,
+        record_history: bool = True,
     ) -> dict[str, Any]:
         """Execute 2-3+ competing candidates in isolated sandboxes and rank by oracle metrics."""
         repo_path = Path(repo).resolve()
@@ -1065,6 +1064,8 @@ class ShadowTournament:
                 })
                 continue
 
+            if cname in cand_specs:
+                return {"ok": False, "error": "duplicate_candidate_name"}
             cand_specs[cname] = {
                 "files": cand.get("files") if isinstance(cand.get("files"), dict) else None,
                 "edits": cand.get("edits") if isinstance(cand.get("edits"), list) else None,
@@ -1078,7 +1079,7 @@ class ShadowTournament:
                 touched = _apply_candidate_edits(sandbox_dir, cand)
                 run_res = self.iron_cage.spawn_caged(cmd, cwd=sandbox_dir, timeout_s=timeout_s)
                 metric = _parse_oracle_metric(run_res.get("stdout", ""), int(run_res.get("exit_code", -1)))
-                cand_pass = bool(metric["pass"])
+                cand_pass = bool(metric["pass"] and run_res.get("ok") and not run_res.get("timed_out"))
                 holdout_report: dict[str, Any] | None = None
                 aa_report: dict[str, Any] | None = None
                 disqual_reason: str | None = None
@@ -1107,7 +1108,7 @@ class ShadowTournament:
                         h_run = self.iron_cage.spawn_caged(holdout_spec["holdout_cmd"], cwd=sandbox_dir, timeout_s=timeout_s)
                         h_metric = _parse_oracle_metric(h_run.get("stdout", ""), int(h_run.get("exit_code", -1)))
                         holdout_report = {
-                            "ok": bool(h_metric["pass"]),
+                            "ok": bool(h_metric["pass"] and h_run.get("ok") and not h_run.get("timed_out")),
                             "exit_code": int(h_run.get("exit_code", -1)),
                             "raw_metric": h_metric["raw_metric"],
                         }
@@ -1138,9 +1139,9 @@ class ShadowTournament:
                     "oracle_pass": bool(metric["pass"]),
                     "score": float(metric["score"]),
                     "raw_metric": metric["raw_metric"],
-                    "holdout_verified": (holdout_report is None) or bool(holdout_report.get("ok")),
+                    "holdout_verified": bool(holdout_report and holdout_report.get("ok")),
                     "holdout_report": holdout_report,
-                    "aa_cleared": (aa_report is None) or bool(aa_report.get("cleared_noise_band")),
+                    "aa_cleared": bool(aa_report and aa_report.get("cleared_noise_band")),
                     "aa_report": aa_report,
                     "disqualified_reason": disqual_reason,
                     "exit_code": int(run_res.get("exit_code", -1)),
@@ -1195,6 +1196,8 @@ class ShadowTournament:
             "created_at": round(time.time(), 3),
             "_specs": cand_specs,
         }
+        if not record_history:
+            return {k: v for k, v in record.items() if not k.startswith("_")}
         with self._lock:
             self._total += 1
             self._tournaments[tid] = record

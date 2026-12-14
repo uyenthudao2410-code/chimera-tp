@@ -281,6 +281,7 @@ class _PersistentWorker:
         self._q: queue.Queue[str | None] = queue.Queue()
         self._reader: threading.Thread | None = None
         self.jobs_run = 0
+        self._environment = None
         self.last_used = 0.0
         self.spawns = 0
         self.recycles = 0
@@ -366,12 +367,15 @@ class _PersistentWorker:
         env_overrides: dict[str, str] | None,
         timeout_s: float,
     ) -> dict[str, Any] | None:
+        from .verification_inputs import environment_id
         with self._lock:
-            if (not self.is_alive()) or self.jobs_run >= _MAX_JOBS_PER_WORKER:
-                if self.jobs_run >= _MAX_JOBS_PER_WORKER and self.is_alive():
+            current = environment_id()
+            if not self.is_alive() or self.jobs_run >= _MAX_JOBS_PER_WORKER or current != self._environment:
+                if self.is_alive():
                     self.recycles += 1
                 if not self._start_locked():
                     return None
+                self._environment = current
             assert self._proc is not None and self._proc.stdin is not None
             rid = uuid.uuid4().hex
             req = {
@@ -491,14 +495,19 @@ class WarmWorkerPool:
         if not isinstance(code, str) or not code or len(code) > _MAX_CODE_CHARS:
             return None
         if stem == "node" and flag in ("-e", "--eval"):
-            if _NODE_FALLBACK_RE.search(code):
+            if _NODE_FALLBACK_RE.search(code) or re.search(r"\brequire\b|\bprocess\.env\b", code):
                 return None
             resolved = shutil.which(exe_raw) if not Path(exe_raw).is_file() else exe_raw
             if not resolved:
                 return None
             return ("node", resolved, code)
         if stem in ("python", "python3") and flag == "-c":
-            if _PY_FALLBACK_RE.search(code):
+            # Imported project modules and inherited environment are runtime
+            # state. Give such jobs a fresh interpreter instead of reusing
+            # sys.modules or a worker's private environment.
+            if _PY_FALLBACK_RE.search(code) or re.search(
+                r"\b(?:import|from|__import__|exec|eval|globals|environ)\b", code
+            ):
                 return None
             if Path(exe_raw).is_file():
                 resolved = exe_raw

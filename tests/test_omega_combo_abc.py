@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from unittest import mock
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -94,6 +95,9 @@ class TestOmegaComboABC(unittest.TestCase):
             finally:
                 rt.close()
 
+    # This case exercises the legacy inline hint. The default deferred path
+    # is covered by test_hook_zero_scan_accel and the Wave 3B hygiene suite.
+    @mock.patch.dict("os.environ", {"CHIMERA_STRICT_PREINVOCATION_HYGIENE": "0"})
     def test_02_cerebellar_efference_copy_and_repo_scoped_session_start(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

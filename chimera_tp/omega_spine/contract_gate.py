@@ -1,6 +1,7 @@
-"""CHIMERA Omega-Spine Cross-File Static Contract Gate (Pure Stdlib AST, < 25 ms).
+"""Cross-file contracts and bounded Python AST analysis.
 
-Runs in-RAM inside `chimera_atomic_patch` BEFORE disk write (0 subprocesses, 0 B boot RSS).
+Small checks run in the caller. Large checks run in one isolated, short-lived
+stdlib interpreter, including when a small caller imports a large module.
 Catches the 4 most common multi-turn LLM coding failures statically before pytest ever runs:
   1. `MISSING_SUBMODULE_IMPORT`: e.g. calling `urllib.parse.quote` when only `import urllib.request` exists.
   2. `INVALID_KWARG`: passing an unknown keyword argument to a local repo function/dataclass/class
@@ -15,6 +16,10 @@ from __future__ import annotations
 
 import ast
 import difflib
+import json
+import subprocess
+import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -82,10 +87,74 @@ def _resolve_module_file(repo: Path, caller_rel: str, module: str | None, level:
     return None
 
 
+# Count the whole parse, including indirect imports. Python ASTs can cost
+# over 100 bytes per source byte. Limit concurrent large checks to one.
+_INLINE_LIMIT = 24 * 1024
+_WORKER_SLOT = threading.BoundedSemaphore(1)
+
+
+class _NeedsWorker(Exception):
+    pass
+
+
+class _ParseBudget(dict):
+    def __init__(self, isolated: bool):
+        super().__init__()
+        self.remaining = None if isolated else _INLINE_LIMIT
+
+    def charge(self, size: int) -> None:
+        if self.remaining is not None:
+            self.remaining -= size
+            if self.remaining < 0:
+                raise _NeedsWorker
+
+
+def _failure(path: str, message: str, code: str = "PY_WORKER", line: int = 1, col: int = 0):
+    diagnostic = dict(file=path, line=line, col=col, severity="error", code=code, message=message)
+    return dict(ok=False, lang="python", diagnostics=[diagnostic], errors=[diagnostic],
+                warnings=[], error_count=1, warning_count=0)
+
+
+def _isolated(request: dict[str, Any]) -> dict[str, Any]:
+    """Only exchange source and diagnostics. Never import the target project."""
+    started = time.perf_counter()
+    try:
+        with _WORKER_SLOT:
+            proc = subprocess.run(
+                [sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve())],
+                input=json.dumps(request, ensure_ascii=False).encode("utf-8"),
+                capture_output=True, timeout=45, check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        result = json.loads(proc.stdout)
+        if not isinstance(result, dict) or "ok" not in result:
+            raise ValueError("invalid worker response")
+    except (OSError, subprocess.SubprocessError, ValueError, UnicodeError) as exc:
+        path = request.get("path") or next(iter(request.get("files", {})), "<memory>")
+        result = _failure(path, f"Python analysis failed ({type(exc).__name__})")
+    result["isolated"] = True
+    result["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 2)
+    return result
+
+
+def python_syntax(content: str, path: str, *, isolated: bool = False) -> dict[str, Any]:
+    if not isolated and len(content) > _INLINE_LIMIT:
+        return _isolated(dict(kind="syntax", content=content, path=path))
+    try:
+        # Compile directly to bytecode without materializing a Python AST.
+        # Also catches illegal return/break/nonlocal outside their scopes.
+        compile(content, path or "<memory>", "exec", dont_inherit=True)
+        return {"ok": True, "diagnostics": [], "lang": "python"}
+    except SyntaxError as exc:
+        return _failure(path, str(exc.msg or exc), "PY_SYNTAX", exc.lineno or 1, exc.offset or 0)
+    except (RecursionError, ValueError, OverflowError) as exc:
+        return _failure(path, str(exc), "PY_SYNTAX")
+
+
 def _parse_module_source(
     fp: Path,
     staged_text_by_abs: dict[Path, str],
-    ast_cache: dict[Path, ast.Module | None],
+    ast_cache: _ParseBudget,
 ) -> ast.Module | None:
     res = fp.resolve()
     if res in ast_cache:
@@ -97,11 +166,33 @@ def _parse_module_source(
                 ast_cache[res] = None
                 return None
             src = res.read_text(encoding="utf-8", errors="replace")
+        ast_cache.charge(len(src))
         tree = ast.parse(src, filename=str(res))
-    except Exception:
+    except _NeedsWorker:
+        raise
+    except (OSError, SyntaxError, RecursionError, ValueError):
         tree = None
     ast_cache[res] = tree
     return tree
+
+
+def _expression_nodes(statement):
+    """Visit each expression once. Nested statement bodies have their own bindings."""
+    stack = [statement]
+    while stack:
+        node = stack.pop()
+        yield node
+        stack.extend(child for child in ast.iter_child_nodes(node) if not isinstance(child, ast.stmt))
+
+
+def _function_nodes(function):
+    stack = list(function.body)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        yield node
+        stack.extend(ast.iter_child_nodes(node))
 
 
 def _extract_return_dict_keys(fn_node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str] | None:
@@ -127,7 +218,10 @@ def _extract_return_dict_keys(fn_node: ast.FunctionDef | ast.AsyncFunctionDef) -
     # Collect local list-append literal dict patterns (e.g. `scored.append({"path": ..., "strength": ...})`)
     list_item_keys: dict[str, set[str]] = {}
     list_dynamic: set[str] = set()
-    for node in ast.walk(fn_node):
+    returns = []
+    for node in _function_nodes(fn_node):
+        if isinstance(node, ast.Return) and node.value is not None:
+            returns.append(node.value)
         if (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
@@ -142,22 +236,18 @@ def _extract_return_dict_keys(fn_node: ast.FunctionDef | ast.AsyncFunctionDef) -
             else:
                 list_dynamic.add(lname)
 
-    for node in ast.walk(fn_node):
-        if isinstance(node, ast.Return) and node.value is not None:
-            val = node.value
-            if isinstance(val, ast.Dict):
-                if not _collect_dict(val):
-                    return None
-            elif isinstance(val, ast.Subscript) and isinstance(val.value, ast.Name):
-                lname = val.value.id
-                if lname in list_item_keys and lname not in list_dynamic:
-                    keys.update(list_item_keys[lname])
-                    found_dict = True
-            elif isinstance(val, ast.Name):
-                lname = val.id
-                if lname in list_item_keys and lname not in list_dynamic:
-                    keys.update(list_item_keys[lname])
-                    found_dict = True
+    for val in returns:
+        if isinstance(val, ast.Dict):
+            if not _collect_dict(val):
+                return None
+        elif isinstance(val, ast.Constant) and val.value is None:
+            continue
+        else:
+            source = val.value if isinstance(val, ast.Subscript) else val
+            if not isinstance(source, ast.Name) or source.id not in list_item_keys or source.id in list_dynamic:
+                return None  # a dynamic return prevents an exhaustive key set
+            keys.update(list_item_keys[source.id])
+            found_dict = True
     return keys if (found_dict and keys) else None
 
 
@@ -294,7 +384,17 @@ def check_python_contracts(
     *,
     max_diagnostics: int = 12,
 ) -> dict[str, Any]:
-    """Run fast cross-file AST contract checks on staged Python files in RAM."""
+    """Check the exact staged overlay, with a cumulative inline parse limit."""
+    files = {str(k): v for k, v in staged_files.items() if str(k).lower().endswith(".py")}
+    try:
+        return _check_contracts(repo, files, max_diagnostics, isolated=False)
+    except _NeedsWorker:
+        pass  # Release the traceback and any partial ASTs before launching.
+    return _isolated(dict(kind="contracts", repo=str(Path(repo).resolve()),
+                          files=files, limit=max_diagnostics))
+
+
+def _check_contracts(repo, staged_files, max_diagnostics, *, isolated):
     t0 = time.perf_counter()
     repo_p = Path(repo).resolve()
     staged_by_abs: dict[Path, str] = {}
@@ -302,13 +402,15 @@ def check_python_contracts(
         if str(rel).lower().endswith(".py"):
             staged_by_abs[(repo_p / rel).resolve()] = content
 
-    ast_cache: dict[Path, ast.Module | None] = {}
+    ast_cache = _ParseBudget(isolated)
+    contracts: dict[tuple[Path, str], dict[str, Any] | None] = {}
     diagnostics: list[dict[str, Any]] = []
 
     for rel, content in staged_files.items():
         if not str(rel).lower().endswith(".py"):
             continue
         abs_p = (repo_p / rel).resolve()
+        ast_cache.clear()
         tree = _parse_module_source(abs_p, staged_by_abs, ast_cache)
         if tree is None:
             continue
@@ -344,23 +446,36 @@ def check_python_contracts(
 
         # Also index local classes/functions defined in the same file
         local_contracts: dict[str, dict[str, Any]] = {}
-        for top_n in tree.body:
-            if isinstance(top_n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-                c = _extract_callable_contract(tree, top_n.name)
-                if c is not None:
-                    local_contracts[top_n.name] = c
+        local_names = {node.name for node in tree.body
+                       if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))}
 
         def _get_contract(sym_name: str) -> dict[str, Any] | None:
             if sym_name in local_contracts:
                 return local_contracts[sym_name]
+            if sym_name in local_names:
+                c = _extract_callable_contract(tree, sym_name)
+                if c is not None:
+                    local_contracts[sym_name] = c
+                return c
             ref = imported_symbols.get(sym_name)
             if ref is None:
                 return None
             mod_fp, orig_nm = ref
+            key = (mod_fp, orig_nm)
+            if key in contracts:
+                return contracts[key]
+            # Retain compact contracts across lookups, not the entire AST of
+            # every imported file. Resolve siblings from the same parse.
+            ast_cache.clear()
             mod_tree = _parse_module_source(mod_fp, staged_by_abs, ast_cache)
             if mod_tree is None:
                 return None
-            c = _extract_callable_contract(mod_tree, orig_nm)
+            for sibling, name in imported_symbols.values():
+                if sibling == mod_fp and (sibling, name) not in contracts:
+                    found = _extract_callable_contract(mod_tree, name)
+                    if found is not None or mod_fp.name != "__init__.py":
+                        contracts[sibling, name] = found
+            c = contracts.get(key)
             # Handle re-exports via package __init__.py if needed (1 hop)
             if c is None and mod_fp.name == "__init__.py":
                 for st in mod_tree.body:
@@ -378,6 +493,8 @@ def check_python_contracts(
                                     if sub_tree is not None:
                                         c = _extract_callable_contract(sub_tree, al.name)
                                         break
+            contracts[key] = c
+            ast_cache.clear()
             if c is not None:
                 local_contracts[sym_name] = c
             return c
@@ -406,7 +523,7 @@ def check_python_contracts(
         # 3) Walk each scope (module + functions/methods) for INVALID_KWARG, MISSING_METHOD, SUSPECT_DICT_KEY
         scopes: list[ast.AST] = [tree]
         for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 scopes.append(node)
 
         for scope in scopes:
@@ -416,12 +533,14 @@ def check_python_contracts(
             var_dict_keys: dict[str, tuple[str, set[str]]] = {}
             body_stmts = getattr(scope, "body", [])
 
-            def _scan_stmts(stmts: list[ast.stmt]) -> None:
+            def _scan_stmts(stmts, var_types, var_dict_keys) -> None:
                 for st in stmts:
                     # Simple assignments: `x = Class(...)`, `x = Class(...).start()`, `x = fn(...)`
                     if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
                         vname = st.targets[0].id
                         val = st.value
+                        prior_type = var_types.pop(vname, None)
+                        var_dict_keys.pop(vname, None)
                         if isinstance(val, ast.Call):
                             if isinstance(val.func, ast.Name):
                                 c = _get_contract(val.func.id)
@@ -438,7 +557,8 @@ def check_python_contracts(
                                     if mc and mc.get("returns_self"):
                                         var_types[vname] = cls_nm
                             elif isinstance(val.func, ast.Attribute) and isinstance(val.func.value, ast.Name):
-                                owner_cls = var_types.get(val.func.value.id)
+                                owner_cls = (prior_type if val.func.value.id == vname
+                                             else var_types.get(val.func.value.id))
                                 if owner_cls:
                                     oc = _get_contract(owner_cls)
                                     if oc and oc["kind"] == "class":
@@ -451,10 +571,7 @@ def check_python_contracts(
                     if isinstance(st, ast.For) and isinstance(st.target, ast.Name):
                         if isinstance(st.iter, ast.Name) and st.iter.id in var_dict_keys:
                             var_dict_keys[st.target.id] = var_dict_keys[st.iter.id]
-                    # Check expressions inside this statement (non-recursing into nested defs)
-                    for sub in ast.walk(st):
-                        if sub is not st and isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                            continue
+                    for sub in _expression_nodes(st):
                         if isinstance(sub, ast.Call):
                             # Check INVALID_KWARG on direct function/class calls
                             if isinstance(sub.func, ast.Name) and sub.keywords:
@@ -524,16 +641,28 @@ def check_python_contracts(
                                                 "message": f"Key `{a0.value!r}` not in static return keys {sorted(valid_keys)} of `{src_fn}`.",
                                                 "fix_hint": f"Did you mean `{sugg[0]!r}`?" if sugg else "",
                                             })
-                    # Recurse into control-flow bodies (with/try/if/for) sharing the same function scope
-                    for child_list_attr in ("body", "orelse", "finalbody"):
-                        sub_list = getattr(st, child_list_attr, None)
-                        if isinstance(sub_list, list) and not isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                            _scan_stmts(sub_list)
-                    if isinstance(st, ast.Try):
-                        for h in st.handlers:
-                            _scan_stmts(h.body)
+                    if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                        continue
+                    # An assignment on one conditional path must never be
+                    # treated as an established type on a sibling path.
+                    blocks = [getattr(st, attr, None) for attr in ("body", "orelse", "finalbody")]
+                    blocks.extend(h.body for h in getattr(st, "handlers", []))
+                    blocks.extend(c.body for c in getattr(st, "cases", []))
+                    branches = []
+                    for block in blocks:
+                        if isinstance(block, list) and block:
+                            branch = (var_types.copy(), var_dict_keys.copy())
+                            _scan_stmts(block, *branch)
+                            branches.append(branch)
+                    for types, keys in branches:
+                        for key in tuple(var_types):
+                            if types.get(key) != var_types[key]:
+                                var_types.pop(key)
+                        for key in tuple(var_dict_keys):
+                            if keys.get(key) != var_dict_keys[key]:
+                                var_dict_keys.pop(key)
 
-            _scan_stmts(body_stmts)
+            _scan_stmts(body_stmts, var_types, var_dict_keys)
 
     # Deduplicate diagnostics by (file, line, code, message)
     deduped: list[dict[str, Any]] = []
@@ -557,3 +686,27 @@ def check_python_contracts(
         "diagnostics": deduped,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
     }
+
+
+def _worker_main() -> None:
+    start = time.perf_counter()
+    req = json.load(sys.stdin.buffer)
+    if req["kind"] == "syntax":
+        result = python_syntax(req["content"], req["path"], isolated=True)
+    else:
+        result = _check_contracts(req["repo"], req["files"], req["limit"], isolated=True)
+    from time import process_time
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from chimera_tp.platform.zygote_worker import current_peak_rss_mib, current_private_mib
+
+    result["worker"] = {
+        "peak_rss_mib": current_peak_rss_mib(),
+        "private_mib": current_private_mib(),
+        "cpu_ms": round(process_time() * 1000, 2),
+        "work_ms": round((time.perf_counter() - start) * 1000, 2),
+    }
+    sys.stdout.buffer.write(json.dumps(result).encode("utf-8"))
+
+
+if __name__ == "__main__":
+    _worker_main()

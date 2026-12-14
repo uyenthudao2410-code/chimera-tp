@@ -1123,8 +1123,8 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "Repository root or session default."},
-                "conversation_id": {"type": "string", "description": "Antigravity workspace ID."},
+                "repo": {"type": "string", "description": "Repo or session root."},
+                "conversation_id": {"type": "string"},
                 "agent_id": {"type": "string"},
                 "max_entries": {"type": "integer", "default": 40},
             },
@@ -1139,7 +1139,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "Repository root or session default."},
+                "repo": {"type": "string", "description": "Repo or session root."},
                 "ops": {
                     "type": "array",
                     "description": "{id?, op: outline|ui_map|list_files|regex_search|file_slice|slice_hits|related_tests|outline_from|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|raw_recall|doc_page|cas_query, from?, ...}.",
@@ -1162,8 +1162,8 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "Repository root path."},
-                "symbol": {"type": "string", "description": "Class, method, struct, or function name."},
+                "repo": {"type": "string", "description": "Repo root."},
+                "symbol": {"type": "string", "description": "Type or function name."},
                 "hops": {"type": "integer", "default": 2},
                 "max_bytes": {"type": "integer", "default": 7600},
                 "conversation_id": {"type": "string"},
@@ -1179,7 +1179,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "Repository root path."},
+                "repo": {"type": "string", "description": "Repo root."},
                 "edits": {
                     "type": "array",
                     "description": (
@@ -1217,9 +1217,11 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "Repository root path."},
+                "repo": {"type": "string", "description": "Repo root."},
                 "changed_files": {"type": "array", "items": {"type": "string"}},
-                "cmd": {"type": "string", "description": "Verification command."},
+                "cmd": {"type": "string"},
+                "cacheable": {"type": "boolean", "description": "Opt in only for deterministic local commands."},
+                "use_cache": {"type": "boolean", "default": True},
                 "jobs": {
                     "type": "array",
                     "items": {"type": "object"},
@@ -1243,7 +1245,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
     {
         "name": "chimera_hive_cortex",
         "description": (
-            "Manage leases, capsules, antibodies, tournaments, workers and releases."
+            "Run agent_cycle or manage leases, capsules, workers and releases."
         ),
         "inputSchema": {
             "type": "object",
@@ -1288,6 +1290,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                         "vsa_status",
                         "cla_worker",
                         "turn_transaction",
+                        "agent_cycle",
                         "quota_radar_status",
                         "quota_pacer_check",
                         "stream_continuation",
@@ -1421,6 +1424,13 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "on_fail": {"type": "string"},
                 "max_result_bytes": {"type": "integer"},
                 "task": {"type": "string"},
+                "goal": {"enum": ["inspect", "verify", "trial", "review"], "description": "agent_cycle"},
+                "previous": {"type": "string", "description": "Prior context_id."},
+                "hypothesis": {"type": "string"},
+                "test_limit": {"type": "integer"},
+                "holdout_cmd": {"type": "string"},
+                "mutations": {"type": "array", "items": {"type": "object"}},
+                "rounds": {"type": "integer"},
                 "symbols": {"type": "array", "items": {"type": "string"}},
                 "relay_url": {"type": "string"},
                 "target_model": {"type": "string"},
@@ -3379,9 +3389,11 @@ class StreamableMcpServer:
         self.read_dedup = read_dedup if read_dedup is not None else SessionReadDedupCache()
         self._lock = threading.Lock()
         self._mcp_sessions: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
-        self._verify_cache: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
+        self._verify_cache: collections.OrderedDict[str, tuple[float, dict[str, Any]]] = collections.OrderedDict()
         self._patch_drafts: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._patch_drafts_bytes: int = 0
+        self._operation_samples: collections.deque = collections.deque(maxlen=96)
+        self._cycle_contexts: collections.OrderedDict = collections.OrderedDict()
         self._stats = {
             "requests": 0,
             "tool_calls": 0,
@@ -3797,6 +3809,10 @@ class StreamableMcpServer:
         fn = dispatch.get(name)
         if fn is None:
             raise ValueError(f"Unknown tool: {name}")
+        if name in ("chimera_atomic_patch", "chimera_commit_verify", "chimera_surgical_bundle",
+                    "chimera_xray_batch") or (args or {}).get("action") == "agent_cycle":
+            from .agent_cycle import observe
+            return observe(self, name, fn, dict(args or {}))
         return fn(dict(args or {}))
 
     def _tool_bootstrap(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -5389,8 +5405,11 @@ class StreamableMcpServer:
                             "rolled_back": False,
                             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                         }
-                except Exception:
-                    contract_res = None
+                except Exception as exc:
+                    if contract_mode == "strict":
+                        return {"ok": False, "stage": "contract_gate", "written": [],
+                                "error": f"Contract check unavailable ({type(exc).__name__})"}
+                    contract_res = {"ok": False, "error": "contract_check_unavailable"}
 
         # Phase 1c: Pre-Edit Pain-Reflex Veto (Constitutional Invariants + Kioxia Negative VSA Repellers)
         pain_advisory: dict[str, Any] | None = None
@@ -5571,6 +5590,8 @@ class StreamableMcpServer:
             out_patch["line_range_edits"] = line_range_count
         if pain_advisory is not None:
             out_patch["pain_reflex_advisory"] = pain_advisory
+        if isinstance(contract_res, dict) and contract_res.get("worker"):
+            out_patch["worker_peak_mib"] = contract_res["worker"]["peak_rss_mib"]
         if isinstance(contract_res, dict) and contract_res.get("diagnostics"):
             out_patch["contract_diagnostics"] = contract_res["diagnostics"][:8]
         if isinstance(tm_rec, dict) and tm_rec.get("recorded"):
@@ -5679,80 +5700,7 @@ class StreamableMcpServer:
 
         custom_cmd = args.get("cmd") or args.get("command")
 
-        # Compute deterministic BLAKE2s digest across git HEAD + changed file bytes + matching test bytes + cmd
-        # (intentionally excludes root dir mtime so test runners creating .pytest_cache/TestResults don't poison cache)
-        git_head = _fast_git_summary(repo, self.iron_cage, include_status=False)
-        hash_targets: set[str] = set(changed_files)
-        for rel in list(changed_files):
-            stem = Path(rel).stem
-            cand_test = repo / "tests" / f"test_{stem}.py"
-            if cand_test.is_file():
-                hash_targets.add(cand_test.relative_to(repo).as_posix())
-
-        from .native_xray import blake2s_batch, blake2s_bytes
-        sorted_targets = sorted(hash_targets)
-        batch_b2 = blake2s_batch([repo / rel for rel in sorted_targets], digest_size=16)
-        parts = [
-            nrepo.lower().encode("utf-8", errors="replace"),
-            f"|head:{git_head.get('branch', '')}:{git_head.get('head_sha', '')}|cmd:{custom_cmd or ''}|".encode("utf-8", errors="replace"),
-        ]
-        for rel, (fhex, fsz) in zip(sorted_targets, batch_b2):
-            parts.append(f"|{rel}:".encode("utf-8", errors="replace"))
-            if fsz >= 0 and fhex:
-                parts.append(f"{fsz}:{fhex}".encode("ascii"))
-            else:
-                parts.append(b"<deleted>")
-        digest = blake2s_bytes(b"".join(parts), digest_size=16).hex()
-
-        if not force:
-            with self._lock:
-                cached = self._verify_cache.get(digest)
-                if cached is not None:
-                    cached_timed_out = bool(cached.get("timed_out")) or int(cached.get("exit_code", 0) or 0) == 124
-                    cached_shorter_fail = (
-                        not bool(cached.get("ok"))
-                        and float(cached.get("timeout_s") or 0.0) > 0.0
-                        and float(cached.get("timeout_s") or 0.0) < float(timeout_s)
-                    )
-                    if cached_timed_out or cached_shorter_fail:
-                        self._verify_cache.pop(digest, None)
-                    else:
-                        self._verify_cache.move_to_end(digest)
-                        self._stats["verify_cache_hits"] += 1
-                        res = dict(cached)
-                        res["cache_hit"] = True
-                        if res.get("speculative_chrono"):
-                            res["chrono_time_travel_hit"] = True
-                            self._get_chrono().record_time_travel_hit()
-                        res["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
-                        return res
-
-        # Fast in-RAM syntax gate first
-        syntax_errors: list[dict[str, Any]] = []
-        for rel in changed_files:
-            fp = repo / rel
-            if fp.suffix.lower() in {".cs", ".py", ".json", ".toml", ".js", ".mjs", ".cjs"} and fp.is_file():
-                gate = syntax_gate_content(fp.read_text(encoding="utf-8", errors="replace"), rel, iron_cage=self.iron_cage)
-                if not gate["ok"]:
-                    syntax_errors.extend(gate["diagnostics"])
-
-        if syntax_errors:
-            out = {
-                "ok": False,
-                "repo": nrepo,
-                "blake2s": digest,
-                "cache_hit": False,
-                "stage": "syntax_gate",
-                "changed_files": changed_files,
-                "syntax_errors": syntax_errors,
-                "exit_code": 1,
-                "stdout": "",
-                "stderr": syntax_errors[0].get("message", "syntax error"),
-                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-            }
-            self.cortex.record_tool_outcome(cid, nrepo, "chimera_commit_verify", {"changed_files": changed_files}, False, error=out["stderr"])
-            return out
-
+        selection = None
         # Choose verification command
         exec_cmd: str | list[str] | None = None
         runner = "syntax_only"
@@ -5780,25 +5728,34 @@ class StreamableMcpServer:
                         exec_cmd = ["dotnet", "build", str(slns[0]), "--no-restore", "--nologo", "-v:q"]
                         runner = "dotnet_build"
             elif has_py:
-                py_tests: list[str] = []
-                for rel in changed_files:
-                    stem = Path(rel).stem
-                    if stem.startswith("test_") and (repo / rel).is_file():
-                        py_tests.append(rel)
-                    else:
-                        cand = repo / "tests" / f"test_{stem}.py"
-                        if cand.is_file():
-                            py_tests.append(cand.relative_to(repo).as_posix())
-                if not py_tests and (repo / "tests").is_dir():
-                    py_tests = [p.relative_to(repo).as_posix() for p in sorted((repo / "tests").glob("test_*.py"))[:6]]
+                selected = args.get("_selected_tests")
+                if isinstance(selected, list) and selected:
+                    py_tests = [_confine_path(repo, str(p))[1] for p in selected]
+                    if not all(p.endswith(".py") and (repo / p).is_file() for p in py_tests):
+                        return {"ok": False, "error": "selected_test_missing", "cache_hit": False}
+                else:
+                    py_tests = []
+                    for rel in changed_files:
+                        stem = Path(rel).stem
+                        if stem.startswith("test_") and (repo / rel).is_file():
+                            py_tests.append(rel)
+                        else:
+                            cand = repo / "tests" / f"test_{stem}.py"
+                            if cand.is_file():
+                                py_tests.append(cand.relative_to(repo).as_posix())
+                    if not py_tests and (repo / "tests").is_dir():
+                        from .python_impact import impact
+                        selection = impact(repo, changed_files, limit=6)
+                        py_tests = selection["tests"]
                 if py_tests:
                     import importlib.util as _ilu
                     py_exe = resolve_console_python(sys.executable)
+                    test_paths = [f"./{p}" for p in dict.fromkeys(py_tests)]
                     if _ilu.find_spec("pytest") is not None:
-                        exec_cmd = [py_exe, "-m", "pytest", "-q", *sorted(set(py_tests))]
+                        exec_cmd = [py_exe, "-m", "pytest", "-q", *test_paths]
                         runner = "pytest"
                     else:
-                        exec_cmd = [py_exe, "-m", "unittest", *sorted(set(py_tests))]
+                        exec_cmd = [py_exe, "-m", "unittest", *test_paths]
                         runner = "unittest"
             elif has_js and shutil.which("node"):
                 js_tests = [
@@ -5809,6 +5766,93 @@ class StreamableMcpServer:
                 if js_tests:
                     exec_cmd = ["node", "--test", *js_tests]
                     runner = "node_test"
+
+        from copy import deepcopy
+        from ..platform.verification_inputs import CACHE_TTL, capture, literal_probe
+
+        offload_mode = str(args.get("offload") or "auto").strip().lower()
+        remote_repo_arg = str(args.get("remote_repo") or "").strip()
+        win_commit_pct = _current_win_commit_pct()
+        may_exile = (os.name == "nt" and exec_cmd and (
+            offload_mode == "svhome" or (offload_mode == "auto" and win_commit_pct >= 71.0
+                                        and runner in ("pytest", "unittest", "node_test"))))
+        # Pressure alone cannot move a job without a matching mirror.
+        # Resolve the target once for both proof eligibility and dispatch.
+        mirror_dir = _resolve_svhome_mirror(repo, remote_repo_arg) if may_exile else None
+        disabled = ""
+        if not args.get("use_cache", True) or args.get("cacheable") is False:
+            disabled = "disabled"
+        elif args.get("_preserve_full_verify_output"):
+            disabled = "full_output"
+        elif mirror_dir or offload_mode == "svhome":
+            disabled = "remote_inputs"
+        elif custom_cmd and not (args.get("cacheable") is True or literal_probe(custom_cmd, repo)):
+            disabled = "dynamic_command"
+        elif runner in ("dotnet_build", "dotnet_test", "node_test") and args.get("cacheable") is not True:
+            disabled = "external_toolchain"
+        import shlex
+        argv = exec_cmd if isinstance(exec_cmd, list) else []
+        if isinstance(exec_cmd, str) and not disabled:
+            try:
+                argv = shlex.split(exec_cmd, posix=os.name != "nt")
+            except ValueError:
+                disabled = "ambiguous_command"
+        executable = (str(argv[0]).strip('"'),) if argv else (sys.executable,)
+
+        def snapshot():
+            git = _fast_git_summary(repo, self.iron_cage, include_status=False)
+            return capture(repo, [
+                git.get("branch"), git.get("head_sha"), runner, exec_cmd, changed_files,
+                offload_mode, remote_repo_arg, timeout_s, bool(args.get("strict_svg_gate")),
+                bool(args.get("auto_harvest", True)),
+            ], executables=executable, disabled=disabled)
+
+        before = snapshot()
+        digest = before.key
+        if before.reusable:
+            with self._lock:
+                cached = self._verify_cache.get(digest)
+                if cached and (force or time.monotonic() - cached[0] > CACHE_TTL):
+                    self._verify_cache.pop(digest, None)
+                    cached = None
+                if cached:
+                    self._verify_cache.move_to_end(digest)
+                    self._stats["verify_cache_hits"] += 1
+                    res = deepcopy(cached[1])
+                    res["cache_hit"] = True
+                    if res.get("speculative_chrono"):
+                        res["chrono_time_travel_hit"] = True
+                        self._get_chrono().record_time_travel_hit()
+                    res["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+                    return res
+
+        # Fast in-RAM syntax gate first
+        syntax_errors: list[dict[str, Any]] = []
+        for rel in changed_files:
+            fp = repo / rel
+            if fp.suffix.lower() in {".cs", ".py", ".json", ".toml", ".js", ".mjs", ".cjs"} and fp.is_file():
+                gate = syntax_gate_content(fp.read_text(encoding="utf-8", errors="replace"), rel, iron_cage=self.iron_cage)
+                if not gate["ok"]:
+                    syntax_errors.extend(gate["diagnostics"])
+
+        if syntax_errors:
+            out = {
+                "ok": False,
+                "repo": nrepo,
+                "blake2s": digest,
+                "cache_hit": False,
+                "stage": "syntax_gate",
+                "receipt": before.receipt(reason="syntax_error"),
+                "changed_files": changed_files,
+                "syntax_errors": syntax_errors,
+                "exit_code": 1,
+                "stdout": "",
+                "stderr": syntax_errors[0].get("message", "syntax error"),
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+            self.cortex.record_tool_outcome(cid, nrepo, "chimera_commit_verify", {"changed_files": changed_files}, False, error=out["stderr"])
+            return out
+
 
         if exec_cmd is None:
             out = {
@@ -5828,40 +5872,46 @@ class StreamableMcpServer:
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
         else:
-            offload_mode = str(args.get("offload") or "auto").strip().lower()
-            remote_repo_arg = str(args.get("remote_repo") or "").strip()
-            win_commit_pct = _current_win_commit_pct()
             execution_node = "local"
             offload_reason = "local_iron_cage"
             run_res: dict[str, Any] | None = None
 
-            if os.name == "nt" and offload_mode in ("svhome", "auto"):
-                mirror_dir = _resolve_svhome_mirror(repo, remote_repo_arg)
-                commit_trigger = win_commit_pct >= 71.0 and runner in ("pytest", "unittest", "node_test")
-                if mirror_dir and (offload_mode == "svhome" or commit_trigger):
-                    exile_res = _run_svhome_exile_verify(
-                        mirror_dir,
-                        exec_cmd,
-                        runner,
-                        timeout_s,
-                        local_repo=Path(repo),
-                        changed_files=changed_files,
-                    )
-                    if exile_res is not None:
-                        run_res = exile_res
-                        execution_node = "svhome"
-                        offload_reason = "explicit_svhome" if offload_mode == "svhome" else f"auto_win_commit_{win_commit_pct:.1f}pct"
-                    else:
-                        offload_reason = "svhome_unavailable_fallback_local"
+            if mirror_dir:
+                exile_res = _run_svhome_exile_verify(
+                    mirror_dir,
+                    exec_cmd,
+                    runner,
+                    timeout_s,
+                    local_repo=Path(repo),
+                    changed_files=changed_files,
+                )
+                if exile_res is not None:
+                    run_res = exile_res
+                    execution_node = "svhome"
+                    offload_reason = "explicit_svhome" if offload_mode == "svhome" else f"auto_win_commit_{win_commit_pct:.1f}pct"
+                else:
+                    offload_reason = "svhome_unavailable_fallback_local"
 
             if run_res is None:
+                local_cmd = exec_cmd
+                if runner in ("pytest", "unittest"):
+                    # Never import timestamp-only stale bytecode after an equal-size edit.
+                    flags = ["-B"]
+                    if before.has_bytecode or not before.reusable:
+                        # A private cache prefix is necessary only when stale
+                        # project bytecode could exist. Never create it.
+                        prefix = str(repo / (".chimera-pyc-" + os.urandom(12).hex()))
+                        flags.extend(["-X", "pycache_prefix=" + prefix])
+                    local_cmd = [exec_cmd[0], *flags, *exec_cmd[1:]]
                 run_res = self.iron_cage.spawn_caged(
-                    exec_cmd,
+                    local_cmd,
                     cwd=repo,
                     timeout_s=timeout_s,
-                    use_singleflight=True,
+                    # Coalesce in-flight work only. The outer receipt owns reuse.
+                    use_singleflight=before.reusable and not force,
                     fingerprint=digest,
-                    bypass_cache=force,
+                    bypass_cache=True,
+                    retain_result=False,
                 )
             raw_out = str(run_res.get("stdout") or "")
             raw_err = str(run_res.get("stderr") or "")
@@ -5958,40 +6008,6 @@ class StreamableMcpServer:
                         except Exception:
                             pass
 
-        # OMEGA-FABRIC Phase 3A: Auto-harvest verified passing episodes into Cerebellum JSONL (0 LLM, PII-scrubbed)
-        if (
-            out.get("ok")
-            and not out.get("cache_hit")
-            and runner != "syntax_only"
-            and changed_files
-            and bool(args.get("auto_harvest", True))
-        ):
-            try:
-                rt = getattr(self, "_runtime_ref", None)
-                pz = getattr(rt, "prometheus_zero", None) if rt is not None else None
-                if pz is None:
-                    pz = getattr(self, "_prometheus_zero_local", None)
-                    if pz is None:
-                        from .prometheus_zero import PrometheusZeroEngine
-                        pz = PrometheusZeroEngine(mcp_server=self, runtime_ref=rt)
-                        self._prometheus_zero_local = pz
-                note = str(args.get("task_note") or f"commit_verify:{runner}:{','.join(changed_files[:4])}")
-                hv = pz.harvest_verified_trajectory(
-                    repo,
-                    prompt_or_error=note,
-                    winning_action={
-                        "type": "commit_verify_pass",
-                        "runner": runner,
-                        "execution_node": out.get("execution_node", "local"),
-                        "changed_files": changed_files[:16],
-                        "blake2s": digest,
-                    },
-                    verify_cmd=str(exec_cmd or ""),
-                    passed=True,
-                )
-                out["cerebellum_harvested"] = bool(hv.get("stored") or hv.get("duplicate"))
-            except Exception:
-                pass
 
         # MITOSIS v4.2 CPU-Oracle Micro-Slice & SVG Geometry Gate (0 LLM tokens, < 3 ms)
         try:
@@ -6033,6 +6049,58 @@ class StreamableMcpServer:
         except Exception:
             pass
 
+        if runner == "unittest" and re.search(r"(?m)^Ran 0 tests? in ", raw_err):
+            # On some Python versions unittest returns zero for a pytest-only
+            # suite. An empty run must never be cached or harvested as proof.
+            out.update(ok=False, error="no_tests_run",
+                       stderr=(out["stderr"] + "\nunittest discovered no tests.").strip())
+
+        reason = ""
+        if not out["ok"] or out.get("timed_out") or out.get("exit_code") != 0:
+            reason = "failed"
+        elif before.reusable and snapshot() != before:
+            reason = "inputs_changed"
+            out.update(ok=False, error=reason, retryable=True,
+                       stderr="Verification inputs changed during execution. Run again.")
+        if selection:
+            out["selection"] = {k: selection[k] for k in ("tests", "matched", "scope", "warnings")}
+        out["receipt"] = before.receipt(reason=reason)
+
+        # OMEGA-FABRIC Phase 3A: Auto-harvest verified passing episodes into Cerebellum JSONL (0 LLM, PII-scrubbed)
+        if (
+            out.get("ok")
+            and not out.get("cache_hit")
+            and runner != "syntax_only"
+            and changed_files
+            and bool(args.get("auto_harvest", True))
+        ):
+            try:
+                rt = getattr(self, "_runtime_ref", None)
+                pz = getattr(rt, "prometheus_zero", None) if rt is not None else None
+                if pz is None:
+                    pz = getattr(self, "_prometheus_zero_local", None)
+                    if pz is None:
+                        from .prometheus_zero import PrometheusZeroEngine
+                        pz = PrometheusZeroEngine(mcp_server=self, runtime_ref=rt)
+                        self._prometheus_zero_local = pz
+                note = str(args.get("task_note") or f"commit_verify:{runner}:{','.join(changed_files[:4])}")
+                hv = pz.harvest_verified_trajectory(
+                    repo,
+                    prompt_or_error=note,
+                    winning_action={
+                        "type": "commit_verify_pass",
+                        "runner": runner,
+                        "execution_node": out.get("execution_node", "local"),
+                        "changed_files": changed_files[:16],
+                        "blake2s": digest,
+                    },
+                    verify_cmd=str(exec_cmd or ""),
+                    passed=True,
+                )
+                out["cerebellum_harvested"] = bool(hv.get("stored") or hv.get("duplicate"))
+            except Exception:
+                pass
+
         self.cortex.record_tool_outcome(
             cid,
             nrepo,
@@ -6041,18 +6109,16 @@ class StreamableMcpServer:
             bool(out["ok"]),
             error="" if out["ok"] else (out.get("stderr") or out.get("stdout") or "verify_failed")[:240],
         )
-
-        # Never poison verify cache with timed-out runs (exit_code=124 / timed_out=True)
-        is_timed_out = bool(out.get("timed_out")) or int(out.get("exit_code", 0) or 0) == 124
-        if not is_timed_out:
+        out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        if before.reusable:
             with self._lock:
-                self._verify_cache[digest] = dict(out)
-                self._verify_cache.move_to_end(digest)
-                while len(self._verify_cache) > 64:
-                    self._verify_cache.popitem(last=False)
-        else:
-            with self._lock:
-                self._verify_cache.pop(digest, None)
+                if reason:
+                    self._verify_cache.pop(digest, None)
+                else:
+                    self._verify_cache[digest] = (time.monotonic(), deepcopy(out))
+                    self._verify_cache.move_to_end(digest)
+                    while len(self._verify_cache) > 64:
+                        self._verify_cache.popitem(last=False)
         if bool(args.get("_preserve_full_verify_output", False)) and exec_cmd is not None:
             if len(raw_out) > 4000:
                 out["_full_raw_stdout"] = raw_out[:262_144]
@@ -6062,6 +6128,10 @@ class StreamableMcpServer:
 
     def _tool_hive_cortex(self, args: dict[str, Any]) -> dict[str, Any]:
         action = str(args.get("action") or "status").strip().lower()
+
+        if action == "agent_cycle":
+            from .agent_cycle import run_cycle
+            return run_cycle(self, self._resolve_repo_for_call(args), args)
 
         if action == "lease":
             repo = self._resolve_repo_for_call(args)
@@ -7827,7 +7897,10 @@ class StreamableMcpServer:
             }
             if isinstance(verify_spec, dict):
                 if verify_spec.get("cmd"):
-                    v_args["cmd"] = str(verify_spec["cmd"])
+                    v_args["cmd"] = verify_spec["cmd"]
+                for key in ("_selected_tests", "offload", "auto_harvest", "use_cache", "cacheable"):
+                    if key in verify_spec:
+                        v_args[key] = verify_spec[key]
                 if verify_spec.get("changed_files"):
                     v_args["changed_files"] = list(verify_spec["changed_files"])
                 elif written_files:

@@ -12,7 +12,6 @@
 from __future__ import annotations
 
 import base64
-from collections import OrderedDict
 import hashlib
 import http.client
 import json
@@ -62,11 +61,15 @@ class ChronoPrecogEngine:
         offload: str = "auto",
         on_red_callback: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
-        clean_files = [str(f).replace("\\", "/").lstrip("./") for f in (changed_files or []) if f]
+        clean_files = [str(f).replace("\\", "/").removeprefix("./") for f in (changed_files or []) if f]
         if not clean_files:
             return {"scheduled": False, "reason": "no_changed_files"}
         nrepo = str(Path(repo).resolve()).replace("\\", "/")
-        dedup_key = f"{nrepo}|{'|'.join(sorted(clean_files))}"
+        from ..platform.verification_inputs import capture
+        inputs = capture(Path(nrepo), ["chrono", sorted(clean_files), offload])
+        if not inputs.reusable:
+            return {"scheduled": False, "reason": inputs.reason}
+        dedup_key = inputs.key
         with self._lock:
             if dedup_key in self._inflight_keys:
                 return {"scheduled": False, "reason": "already_inflight", "key": dedup_key}

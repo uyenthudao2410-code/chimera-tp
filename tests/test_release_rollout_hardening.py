@@ -641,6 +641,46 @@ class TestReleaseRolloutHardening(unittest.TestCase):
         self.assertTrue(after["compact_index_cache_configured"])
         self.assertEqual(after["effective_working_directory"], rel_dir.as_posix())
 
+    def test_exact_epoch_and_missing_rss_fail_the_health_gate(self) -> None:
+        watcher = _load_watcher_module()
+        state = {"well_known": {"pid": os.getpid(), "runtime_source_dir": "/releases/v44",
+                                "zero_weight": {"daemon_ram_mb": 44.0}}, "mcp_tools_count": 6}
+        with _MockDaemonServer(state) as srv:
+            self.assertFalse(watcher._probe_health_once(srv.url, "v4")[0])
+            state["well_known"].pop("zero_weight")
+            self.assertFalse(watcher._probe_health_once(srv.url, "v44")[0])
+
+    @unittest.skipUnless(os.name == "posix", "Linux release symlink")
+    def test_current_link_tracks_verified_epoch_repair_and_rollback(self) -> None:
+        watcher = _load_watcher_module()
+        root = self.tmp_path / "releases"
+        for name in ("old", "live", "next"):
+            (root / name / "chimera_tp").mkdir(parents=True)
+        link = root / "current"
+        link.symlink_to(root / "old")
+        manifest = root / "DESIRED_RELEASE.json"
+        manifest.write_text(json.dumps({"epoch": "live", "rollback_epoch": "old"}))
+        healthy = (True, {"runtime_source_dir": str(root / "live")})
+        with patch.object(watcher, "_probe_health", return_value=healthy):
+            watcher.converge(root, dry_run=True)
+            self.assertEqual(link.resolve(), root / "old")
+            self.assertTrue(watcher.converge(root)["ok"])
+            self.assertEqual(link.resolve(), root / "live")
+            self.assertEqual(watcher.converge(root)["current_link"]["action"], "unchanged")
+        manifest.write_text(json.dumps({"epoch": "next", "rollback_epoch": "old"}))
+        rollback = (True, {"runtime_source_dir": str(root / "old")})
+        with patch.object(watcher, "_probe_health", side_effect=[(False, {}), (False, {}), rollback]), \
+                patch.object(watcher, "_apply_linux_systemd", return_value={"ok": True}):
+            receipt = watcher.converge(root)
+            self.assertTrue(receipt["rolled_back"])
+            self.assertFalse(receipt["ok"])
+            self.assertEqual(link.resolve(), root / "old")
+        link.unlink()
+        link.write_text("operator-owned")
+        result = watcher._publish_current(root, root / "live", healthy[1])
+        self.assertFalse(result["ok"])
+        self.assertEqual(link.read_text(), "operator-owned")
+
     def test_watcher_converge_records_superseded_dropins_in_receipt(self) -> None:
         watcher = _load_watcher_module()
         rel_root = self.tmp_path / "releases"
