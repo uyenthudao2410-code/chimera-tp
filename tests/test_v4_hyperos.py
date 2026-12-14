@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from chimera_tp import __version__
 from chimera_tp.autopilot import OpsConfig
 from chimera_tp.code_search import CodeSearchIndex, sanitize_fts_query
 from chimera_tp.dashboard import ChimeraDaemon
@@ -402,7 +403,7 @@ class TestV4HyperOS(unittest.TestCase):
             try:
                 with urllib.request.urlopen(f"{base}/api/health", timeout=4.0) as r:
                     h = json.loads(r.read().decode("utf-8"))
-                self.assertIn(h["version"], ("4.0.0", "5.0.0", "6.0.0", "7.0.0", "8.0.0", "9.0.0", "10.0.0", "11.0.0", "12.0.0"))
+                self.assertEqual(h["version"], __version__)
 
                 # Reindex & search via daemon HTTP
                 req_idx = urllib.request.Request(
@@ -421,6 +422,21 @@ class TestV4HyperOS(unittest.TestCase):
                 with urllib.request.urlopen(req_s, timeout=5.0) as r:
                     s_res = json.loads(r.read().decode("utf-8"))
                 self.assertEqual(s_res["total_hits"], 1)
+
+                # An unavailable source tree must not empty the public index.
+                # Exercise the same request with the original search root offline.
+                offline = docs_dir.with_name(docs_dir.name + "_offline")
+                docs_dir.rename(offline)
+                try:
+                    with urllib.request.urlopen(req_idx, timeout=5.0) as r:
+                        deferred = json.loads(r.read().decode("utf-8"))
+                    self.assertFalse(deferred["ok"])
+                    self.assertEqual(deferred["error"], "incomplete_scan")
+                    self.assertEqual(deferred["total_files"], 1)
+                    with urllib.request.urlopen(req_s, timeout=5.0) as r:
+                        self.assertEqual(json.loads(r.read().decode("utf-8"))["total_hits"], 1)
+                finally:
+                    offline.rename(docs_dir)
 
                 # Sentinel scan
                 req_sent = urllib.request.Request(

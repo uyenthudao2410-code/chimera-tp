@@ -3990,6 +3990,13 @@ class ChimeraDaemon:
                         else:
                             roots = [Path(p) for p in daemon_ref.config.allowed_query_roots] or [daemon_ref.ops_dir]
                         rep = daemon_ref.code_search.incremental_index(roots)
+                        if not rep["ok"]:
+                            daemon_ref.store.log_event(
+                                "WARN", "CODE_SEARCH",
+                                f"Reindex deferred ({rep['error']}). Retained {rep['total_files']} files.",
+                            )
+                            self._send_json(200, rep)
+                            return
                         daemon_ref.store.log_event(
                             "INFO",
                             "CODE_SEARCH",
@@ -5518,10 +5525,15 @@ class ChimeraDaemon:
             if is_persistent and (self.config.role == "server" or self.config.search_roots):
                 try:
                     if self.config.search_roots:
-                        self.code_search.index_in_worker(
+                        indexed = self.code_search.index_in_worker(
                             [Path(p) for p in self.config.search_roots],
                             min_interval_s=(3600.0 if self.config.role == "server" else 0.0),
                         )
+                        if not indexed["ok"]:
+                            self.store.log_event(
+                                "WARN", "CODE_SEARCH",
+                                f"Startup reindex deferred ({indexed['error']}). Retained {indexed['total_files']} files.",
+                            )
                     if self.config.role == "server":
                         self.sentinel.scan(self.config, on_spike_callback=self._handle_sentinel_spike)
                         last_sentinel = time.monotonic()

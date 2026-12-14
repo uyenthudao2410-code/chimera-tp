@@ -1118,14 +1118,13 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
     {
         "name": "chimera_bootstrap",
         "description": (
-            "Orient in one call: returns repo tree, git branch/dirty state, active Hive leases, "
-            "fresh Akashic symbol capsules, matching Immune Antibodies, and runtime_source_dir."
+            "Inspect tree, Git state, leases, capsules, antibodies and runtime_source_dir."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "Explicit repository root path (auto-resolved from session if omitted)."},
-                "conversation_id": {"type": "string", "description": "Optional Antigravity conversationId for workspace lookup."},
+                "repo": {"type": "string", "description": "Repository root or session default."},
+                "conversation_id": {"type": "string", "description": "Antigravity workspace ID."},
                 "agent_id": {"type": "string"},
                 "max_entries": {"type": "integer", "default": 40},
             },
@@ -1135,23 +1134,20 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
     {
         "name": "chimera_xray_batch",
         "description": (
-            "Execute up to 40 zero-spawn read-only probes (outline, list_files, regex_search, file_slice, "
-            "slice_hits, related_tests, outline_from, git_status, surgical_bundle, file_hash, win_probe, "
-            "watch_until, remote_xray, raw_recall, doc_page, cas_query) with server-side $op dataflow piping "
-            "in one singleflight-coalesced call strictly confined to `repo`."
+            "Run up to 40 read-only probes inside repo. Pipe results via $op."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "Repository root path (required unless session workspace registered)."},
+                "repo": {"type": "string", "description": "Repository root or session default."},
                 "ops": {
                     "type": "array",
-                    "description": "List of probe objects: {id?, op: outline|ui_map|list_files|regex_search|file_slice|slice_hits|related_tests|outline_from|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|raw_recall|doc_page|cas_query, from?, ...}.",
+                    "description": "{id?, op: outline|ui_map|list_files|regex_search|file_slice|slice_hits|related_tests|outline_from|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|raw_recall|doc_page|cas_query, from?, ...}.",
                     "items": {"type": "object"},
                 },
                 "conversation_id": {"type": "string"},
-                "max_bytes": {"type": "integer", "description": "Optional anti-spill response byte ceiling (default 7600)."},
-                "max_response_bytes": {"type": "integer", "description": "Alias for max_bytes anti-spill ceiling."},
+                "max_bytes": {"type": "integer", "description": "Reply cap in bytes (7600)."},
+                "max_response_bytes": {"type": "integer", "description": "Alias of max_bytes."},
                 "bypass_cache": {"type": "boolean", "default": False},
                 "include_psychic_trailer": {"type": "boolean", "default": False},
             },
@@ -1161,8 +1157,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
     {
         "name": "chimera_surgical_bundle",
         "description": (
-            "Extract one byte-budgeted C#/Python/JS surgical packet for `symbol`: target definition, "
-            "2-hop callers/callees, related types, matching tests, and fresh Akashic capsules."
+            "Find C#/Python/JS definitions, callers, callees, types and tests."
         ),
         "inputSchema": {
             "type": "object",
@@ -1179,8 +1174,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
     {
         "name": "chimera_atomic_patch",
         "description": (
-            "Transactional multi-file edit with in-RAM C#/Python/JSON/TOML/JS syntax gate BEFORE "
-            "disk write and automatic byte-exact rollback on failure."
+            "Edit files atomically with pre-write syntax checks and rollback."
         ),
         "inputSchema": {
             "type": "object",
@@ -1194,22 +1188,22 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                     ),
                     "items": {"type": "object"},
                 },
-                "resume_draft_id": {"type": "string", "description": "Resume staged draft ID with override_edits."},
-                "override_edits": {"type": "array", "items": {"type": "object"}, "description": "Override edits merged by path on resume."},
+                "resume_draft_id": {"type": "string", "description": "Draft ID to resume."},
+                "override_edits": {"type": "array", "items": {"type": "object"}, "description": "Merge by path on resume."},
                 "agent_id": {"type": "string"},
                 "conversation_id": {"type": "string"},
                 "dry_run": {"type": "boolean", "default": False},
                 "auto_verify": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Immediately run chimera_commit_verify on patched files and return patch + verification in one MCP turn.",
+                    "description": "Verify patched files immediately.",
                 },
-                "verify_cmd": {"type": "string", "description": "Optional custom verification command when auto_verify=true."},
+                "verify_cmd": {"type": "string", "description": "Command for auto_verify."},
                 "verify_timeout_s": {"type": "number", "default": 60},
                 "contract_gate": {
                     "type": "string",
                     "default": "advisory",
-                    "description": "Cross-file AST contract gate mode: off | advisory (default) | strict (blocks write on error).",
+                    "description": "AST checks: off | advisory | strict (blocks errors).",
                 },
             },
             "required": [],
@@ -1218,21 +1212,18 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
     {
         "name": "chimera_commit_verify",
         "description": (
-            "Run BLAKE2s-cached impacted verification (syntax gate + targeted dotnet test / pytest / "
-            "node --test or custom `cmd`) inside the Kernel Iron Cage, OR run a parallel DAG batch "
-            "(`jobs`: [{id, argv/cmd, after, after_any, query, find}]) with 7-kind birth-time smart_digest "
-            "and 150ms orphan-pipe detach."
+            "Check syntax and affected tests, run cmd, or execute a parallel jobs DAG."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "repo": {"type": "string", "description": "Repository root path."},
                 "changed_files": {"type": "array", "items": {"type": "string"}},
-                "cmd": {"type": "string", "description": "Optional explicit verification command."},
+                "cmd": {"type": "string", "description": "Verification command."},
                 "jobs": {
                     "type": "array",
                     "items": {"type": "object"},
-                    "description": "Optional parallel DAG batch [{id, argv|cmd, after?, after_any?, query?, find?, timeout_s?, digest_budget?}].",
+                    "description": "[{id, argv|cmd, after?, after_any?, query?, find?, timeout_s?, digest_budget?}]",
                 },
                 "fail_fast": {"type": "boolean", "default": False},
                 "digest_budget": {"type": "integer", "default": 8800},
@@ -1242,7 +1233,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "strict_svg_gate": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Fail verification on any svg_geometry_gate violation (collapsed 0-px SVG lines fail by default).",
+                    "description": "Fail on any SVG geometry violation.",
                 },
                 "conversation_id": {"type": "string"},
             },
@@ -1252,8 +1243,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
     {
         "name": "chimera_hive_cortex",
         "description": (
-            "Swarm coordination & cognitive memory hub: manage Hive leases, store/recall Akashic "
-            "symbol capsules, query Immune Antibodies, run Shadow Tournaments, or inspect Iron Cage."
+            "Manage leases, capsules, antibodies, tournaments, workers and releases."
         ),
         "inputSchema": {
             "type": "object",
@@ -1462,29 +1452,29 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "csrf_token": {"type": "string"},
                 "runtime_shape": {
                     "type": "string",
-                    "description": "Compact runtime data shape snapshot (<= 220 chars) for put_capsule.",
+                    "description": "put_capsule shape (<=220 chars).",
                 },
                 "output_tokens": {
                     "type": "integer",
-                    "description": "Total output tokens for stream_continuation 64K-cliff tracking.",
+                    "description": "stream_continuation token count.",
                 },
                 "stream_calls": {
                     "type": "integer",
-                    "description": "Observed stream calls for stream_continuation tracking.",
+                    "description": "stream_continuation call count.",
                 },
                 "turns": {
                     "type": "integer",
-                    "description": "Logical turns for stream_continuation tracking.",
+                    "description": "stream_continuation turn count.",
                 },
                 "jobs": {
                     "type": "array",
                     "items": {"type": "object"},
-                    "description": "Parallel DAG jobs for action=exec_batch [{id, argv|cmd, after?, after_any?, query?, find?}].",
+                    "description": "exec_batch jobs as in chimera_commit_verify.",
                 },
                 "fail_fast": {"type": "boolean"},
                 "digest_budget": {"type": "integer"},
-                "url": {"type": "string", "description": "Public http(s) URL for action=web_digest (SSRF-validated)."},
-                "find": {"type": "string", "description": "Optional regex/literal filter for web_digest/cas_query."},
+                "url": {"type": "string", "description": "Public HTTP(S) URL for web_digest."},
+                "find": {"type": "string", "description": "Regex/text for web_digest or cas_query."},
                 "bypass_cache": {"type": "boolean"},
                 "use_cache": {"type": "boolean"},
                 "force": {"type": "boolean"},
@@ -3933,6 +3923,13 @@ class StreamableMcpServer:
             if isinstance(op, dict) and op.get("path")
         ]
         fp = compute_workspace_fingerprint(repo, extra_files=ref_files)
+        if any(
+            isinstance(op, dict) and str(op.get("op", "")).strip().lower() == "surgical_bundle"
+            for op in ops
+        ):
+            from .csharp_xray import code_tree_fingerprint
+
+            fp += ":" + code_tree_fingerprint(repo)
         canon = json.dumps(ops, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         sf_suffix = f":cid={dedup_cid}" if (has_file_slice and dedup_cid) else ""
         sf_key = self.iron_cage.singleflight.make_key(repo, f"xray_batch:{canon}{sf_suffix}", fp)
@@ -4835,13 +4832,28 @@ class StreamableMcpServer:
             explicit_sb_cap is not None or is_xray_antispill_enabled()
         )
 
-        # SINGULARITY Pha 2.1: Speculative Cache sub-1ms fast-path for EAGLE pre-warmed symbols
+        # The Git index and repository directory alone miss nested editor
+        # writes. Speculation and singleflight must agree on the source tree.
+        from .csharp_xray import code_tree_fingerprint
+
+        source_fp = code_tree_fingerprint(repo)
         rt = getattr(self, "_runtime_ref", None)
         spec_cache = getattr(rt, "speculative_cache", None) if rt is not None else None
-        if spec_cache is not None and hops <= 2:
+        if spec_cache is not None and hops == 2:
             try:
                 cached = spec_cache.get(spec_cache.make_symbol_key(repo, symbol))
-                if isinstance(cached, dict) and isinstance(cached.get("bundle"), dict) and cached["bundle"].get("ok"):
+                if (
+                    isinstance(cached, dict)
+                    and cached.get("source_fp") == source_fp
+                    and isinstance(cached.get("bundle"), dict)
+                    and cached["bundle"].get("ok")
+                    and not cached["bundle"].get("truncated")
+                    and cached["bundle"].get("bytes", 0) <= max_bytes
+                    and not any(
+                        d.get("body", "").endswith("// ... (truncated)")
+                        for d in cached["bundle"].get("definitions", ())
+                    )
+                ):
                     out_spec = dict(cached["bundle"])
                     out_spec["repo"] = str(repo).replace("\\", "/")
                     out_spec["speculative_hit"] = True
@@ -4861,7 +4873,7 @@ class StreamableMcpServer:
             except Exception:
                 pass
 
-        fp = compute_workspace_fingerprint(repo)
+        fp = compute_workspace_fingerprint(repo) + ":" + source_fp
         sf_key = self.iron_cage.singleflight.make_key(repo, f"surgical_bundle:{symbol}:{hops}:{max_bytes}", fp)
         bundle, mode = self.iron_cage.singleflight.run_or_join(
             sf_key,

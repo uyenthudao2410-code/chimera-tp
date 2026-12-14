@@ -72,11 +72,14 @@ class Extent(NamedTuple):
 
 
 class BlockSource:
-    __slots__ = ("size", "blocks")
+    # A later snapshot can retain an immutable block list without retaining
+    # the entire earlier file inventory. Last reader releases the backing file.
+    __slots__ = ("size", "blocks", "owner")
 
-    def __init__(self, size: int, blocks: tuple[Extent, ...]) -> None:
+    def __init__(self, size: int, blocks: tuple[Extent, ...], owner: SourceBlocks) -> None:
         self.size = size
         self.blocks = blocks
+        self.owner = owner
 
 
 class SourceBlocks:
@@ -102,7 +105,7 @@ class SourceBlocks:
                 self._extents[digest] = extent
             blocks.append(extent)
             size += len(chunk)
-        return BlockSource(size, tuple(blocks))
+        return BlockSource(size, tuple(blocks), self)
 
     def finish(self) -> None:
         self._file.flush()

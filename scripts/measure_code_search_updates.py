@@ -103,6 +103,10 @@ def prepare(source, seed, work):
             if len(roots) != 1:
                 raise ValueError("fixture expects one indexed root")
             root = work / "tree" / Path(roots[0][0]).name
+            # This copy is a relocation of the same tree, not a switch to a
+            # different search root. Keep both versions on the same fixture.
+            with dest:
+                dest.execute("UPDATE files SET root_path = ?", (str(root.resolve()),))
             rows = dest.execute("SELECT rel_path, size, mtime_ns FROM files ORDER BY rel_path")
             selected = []
             count = 0

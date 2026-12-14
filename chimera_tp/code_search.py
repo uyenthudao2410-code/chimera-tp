@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import Counter
+import hashlib
 import os
 import re
 import sqlite3
@@ -93,6 +95,39 @@ def _read_indexable_text(path: Path, max_file_bytes: int) -> str | None:
     return raw.decode("utf-8", errors="replace")
 
 
+def _old_document_ids(cur: sqlite3.Cursor, paths: dict[str, list[int]]) -> None:
+    """Look up sparse edits by indexed path; never assume files.rowid == code_fts.rowid."""
+    if not paths:
+        return
+    sql = "SELECT rowid, rel_path FROM code_fts"
+    # rel_path is indexed by unicode61. Every eligible filename has an ASCII
+    # extension, so its quoted phrase has at least one token. Verify the exact
+    # path as well: FTS folds case, punctuation and diacritics. Keep ALL old
+    # rowids, including duplicates produced by older writers.
+    if len(paths) <= 64 and all(
+        len(key) <= 1024 and "\x00" not in key and re.search(r"[a-zA-Z0-9]", key)
+        for key in paths
+    ):
+        # Reuse one prepared statement rather than holding many posting
+        # lists open at once on the resident daemon. Different exact paths
+        # can tokenize identically, so compare against this specific key.
+        try:
+            for path, ids in paths.items():
+                phrase = '"' + path.replace('"', '""') + '"'
+                for rowid, key in cur.execute(sql + " WHERE rel_path MATCH ?", (phrase,)):
+                    if key == path:
+                        ids.append(rowid)
+            return
+        except sqlite3.OperationalError:
+            # A legacy tokenizer may reject the expression. Discard partial
+            # results before falling back to one scan for the entire batch.
+            for ids in paths.values():
+                ids.clear()
+    for rowid, key in cur.execute(sql):
+        if key in paths:
+            paths[key].append(rowid)
+
+
 class CodeSearchIndex:
     """Incremental SQLite FTS5 + stat-cache BM25 code and log search index."""
 
@@ -136,6 +171,21 @@ class CodeSearchIndex:
             )
             self._conn.commit()
 
+    def _incomplete_scan(self, started: float, reason: str) -> dict[str, Any]:
+        with self._lock:
+            count = self._conn.execute("SELECT COUNT(*) FROM files").fetchone()[0]
+        return {
+            "ok": False,
+            "error": "incomplete_scan",
+            "reason": reason,
+            "total_files": count,
+            "updated": 0,
+            "removed": 0,
+            "skipped_unchanged": 0,
+            "skipped_binary_or_large": 0,
+            "elapsed_ms": round((time.perf_counter() - started) * 1000.0, 2),
+        }
+
     def incremental_index(
         self,
         roots: list[Path],
@@ -146,14 +196,27 @@ class CodeSearchIndex:
         t0 = time.perf_counter()
         now_local = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
         disk_entries: dict[str, tuple[Path, str, str, int, int]] = {}
-        repo_counts: dict[str, int] = {}
         seen_count = 0
+        try:
+            roots = list(dict.fromkeys(Path(r).resolve() for r in roots))
+        except OSError as exc:
+            return self._incomplete_scan(t0, str(exc))
+        if not roots or any(not root.is_dir() for root in roots):
+            return self._incomplete_scan(t0, "search root unavailable")
 
-        for r_raw in roots:
-            root = Path(r_raw).resolve()
-            if not root.exists():
-                continue
-            for dirpath, dirnames, filenames in os.walk(root):
+        # A failed directory enumeration is not evidence of a deletion. Keep
+        # the last committed snapshot intact until we have a complete walk.
+        errors: list[OSError] = []
+        names = Counter(os.path.normcase(root.name) for root in roots)
+        for root in roots:
+            repo_counts: dict[str, int] = {}
+            label = root.name
+            if names[os.path.normcase(label)] > 1:
+                root_id = hashlib.sha256(os.fsencode(os.path.normcase(str(root)))).hexdigest()
+                label = f"{label}@{root_id[:16]}"
+            for dirpath, dirnames, filenames in os.walk(root, onerror=errors.append):
+                if errors:
+                    return self._incomplete_scan(t0, str(errors[0]))
                 directory = Path(dirpath)
                 relative_dir = directory.relative_to(root)
                 repo = relative_dir.parts[0] if relative_dir.parts else root.name
@@ -172,10 +235,12 @@ class CodeSearchIndex:
                         continue
                     try:
                         st = fp.stat()
-                    except OSError:
-                        continue
+                    except OSError as exc:
+                        return self._incomplete_scan(t0, str(exc))
                     rel = prefix + fn
-                    disk_key = f"{root.name}/{rel}" if len(roots) > 1 else rel
+                    disk_key = f"{label}/{rel}" if len(roots) > 1 else rel
+                    if disk_key in disk_entries:
+                        return self._incomplete_scan(t0, "ambiguous search path")
                     disk_entries[disk_key] = (root, rel, repo, st.st_size, st.st_mtime_ns)
                     repo_counts[repo] = repo_counts.get(repo, 0) + 1
                     seen_count += 1
@@ -185,6 +250,9 @@ class CodeSearchIndex:
                     break
             if seen_count >= max_files:
                 break
+
+        if errors:
+            return self._incomplete_scan(t0, str(errors[0]))
 
         updated = 0
         skipped_unchanged = 0
@@ -197,21 +265,21 @@ class CodeSearchIndex:
                 # Keep FTS rowids stable even when another connection writes this index.
                 cur.execute("BEGIN IMMEDIATE")
                 old_rows: dict[str, list[int]] = {}
-                for key, size, mtime_ns in cur.execute("SELECT rel_path, size, mtime_ns FROM files"):
+                changed_roots: set[str] = set()
+                for key, previous_root, size, mtime_ns in cur.execute(
+                    "SELECT rel_path, root_path, size, mtime_ns FROM files"
+                ):
                     entry = disk_entries.get(key)
-                    if entry is not None and entry[3] == size and entry[4] == mtime_ns:
-                        del disk_entries[key]
-                        skipped_unchanged += 1
-                    else:
-                        old_rows[key] = []
+                    if entry is not None:
+                        if str(entry[0]) != previous_root:
+                            changed_roots.add(key)
+                        elif entry[3] == size and entry[4] == mtime_ns:
+                            del disk_entries[key]
+                            skipped_unchanged += 1
+                            continue
+                    old_rows[key] = []
 
-                # An existing database may have different metadata/FTS rowids or duplicate
-                # documents. Read the virtual table once for the entire batch of paths.
-                if old_rows:
-                    for rowid, key in cur.execute("SELECT rowid, rel_path FROM code_fts"):
-                        rowids = old_rows.get(key)
-                        if rowids is not None:
-                            rowids.append(rowid)
+                _old_document_ids(cur, old_rows)
                 delete_document = "DELETE FROM code_fts WHERE rowid = ?"
                 for key, rowids in old_rows.items():
                     if key not in disk_entries:
@@ -223,6 +291,12 @@ class CodeSearchIndex:
                     text = _read_indexable_text(root / rel, max_file_bytes=max_file_bytes)
                     if text is None:
                         skipped_binary_or_large += 1
+                        # Keep last good text for an unreadable file only if it
+                        # belongs to the same source tree.
+                        if key in changed_roots:
+                            cur.executemany(delete_document, ((rowid,) for rowid in old_rows[key]))
+                            cur.execute("DELETE FROM files WHERE rel_path = ?", (key,))
+                            removed += 1
                         continue
                     cur.executemany(delete_document, ((rowid,) for rowid in old_rows.get(key, ())))
                     cur.execute(
@@ -359,7 +433,11 @@ class CodeSearchIndex:
             try:
                 st = self.db_path.stat()
                 if st.st_size > 4096 and (time.time() - st.st_mtime) < min_interval_s:
-                    return {"ok": True, "skipped": "fresh_index", "age_s": round(time.time() - st.st_mtime, 1)}
+                    requested = {str(root.resolve()) for root in roots if root.is_dir()}
+                    with self._lock:
+                        indexed = {row[0] for row in self._conn.execute("SELECT DISTINCT root_path FROM files")}
+                    if requested and len(requested) == len(roots) and requested == indexed:
+                        return {"ok": True, "skipped": "fresh_index", "age_s": round(time.time() - st.st_mtime, 1)}
             except OSError:
                 pass
 

@@ -360,7 +360,10 @@ class _CachedOutline(NamedTuple):
 # Retain small outlines directly. Pack larger source buffers between requests.
 # Law 7 (< 80 MiB RSS) tight resident caps prevent concurrent multi-repo bursts from spiking RAM.
 _OUTLINE_CACHE_LOCK = threading.Lock()
-_OUTLINE_CACHE: OrderedDict[tuple[str, int, int], _CachedOutline] = OrderedDict()
+_SourceVersion = tuple[int, int, int]
+_OutlineKey = tuple[str, _SourceVersion | bytes]
+_OUTLINE_CACHE: OrderedDict[_OutlineKey, _CachedOutline] = OrderedDict()
+_OUTLINE_LOADING: dict[_OutlineKey, Future[_CachedOutline]] = {}
 _OUTLINE_CACHE_MAX = 96
 _OUTLINE_TEXT_BUDGET = 1536 * 1024
 _outline_text_bytes = 0
@@ -373,9 +376,9 @@ _REPO_CACHE_MAX = 1
 _REPO_CACHE_TTL_S = 12.0
 _REPO_CACHE_MIN_FILES = 150
 
-# Bounded LRU surgical bundle cache validated by file mtime_ns/size of all referenced files
+# Bounded LRU surgical bundles, valid only for the same repository revision.
 _BUNDLE_CACHE_LOCK = threading.Lock()
-_BUNDLE_CACHE: OrderedDict[tuple[str, str, int, int], tuple[float, list[tuple[Path, int, int]], dict[str, Any]]] = OrderedDict()
+_BUNDLE_CACHE: OrderedDict[tuple[str, str, int, int], tuple[object, dict[str, Any]]] = OrderedDict()
 _BUNDLE_CACHE_MAX = 24
 
 
@@ -1779,6 +1782,10 @@ def _pack_outline_text(text: str) -> bytes | PackedOutlineText:
     return PackedOutlineText(text)
 
 
+def _source_version(st: os.stat_result) -> _SourceVersion:
+    return st.st_mtime_ns, st.st_size, st.st_ctime_ns
+
+
 def _outline_entry(
     path: Path, raw_bytes: bytes | None = None, *, snapshot: Mapping[Path, bytes] | None = None
 ) -> _CachedOutline:
@@ -1788,8 +1795,21 @@ def _outline_entry(
     ext = p.suffix.lower()
     lang = _LANG_BY_EXT.get(ext, "unknown")
 
+    # A historical buffer must never be cached under today's disk stat.
+    # Explicit byte buffers have their own namespace, distinct from file stats.
     try:
-        st = p.stat()
+        version: _SourceVersion | bytes
+        if raw_bytes is not None:
+            version = hashlib.sha256(raw_bytes).digest()
+            snapshot = None
+        elif isinstance(snapshot, _SnapshotSources) and p in snapshot:
+            version = snapshot.version(p)
+        elif snapshot is not None and p in snapshot:
+            raw_bytes = snapshot[p]
+            version = hashlib.sha256(raw_bytes).digest()
+            snapshot = None
+        else:
+            version = _source_version(p.stat())
     except OSError as exc:
         return _CachedOutline(
             {
@@ -1806,14 +1826,41 @@ def _outline_entry(
             [],
         )
 
-    cache_key = (str(p.resolve()), int(st.st_mtime_ns), int(st.st_size))
+    cache_key = (str(p.absolute()), version)
     with _OUTLINE_CACHE_LOCK:
         cached = _OUTLINE_CACHE.get(cache_key)
         if cached is not None:
             _OUTLINE_CACHE.move_to_end(cache_key)
-    if cached is not None:
-        return cached
+            return cached
+        loading = _OUTLINE_LOADING.get(cache_key)
+        owner = loading is None
+        if owner:
+            loading = Future()
+            _OUTLINE_LOADING[cache_key] = loading
 
+    if not owner:
+        return loading.result()
+    try:
+        entry = _parse_outline(p, lang, raw_bytes, snapshot, cache_key, t0)
+        loading.set_result(entry)
+        return entry
+    except BaseException as exc:
+        loading.set_exception(exc)
+        raise
+    finally:
+        with _OUTLINE_CACHE_LOCK:
+            del _OUTLINE_LOADING[cache_key]
+
+
+def _parse_outline(
+    p: Path,
+    lang: str,
+    raw_bytes: bytes | None,
+    snapshot: Mapping[Path, bytes] | None,
+    cache_key: _OutlineKey,
+    t0: float,
+) -> _CachedOutline:
+    """One parser per path and version. No file or lexer work under the LRU lock."""
     if snapshot is not None:
         raw_bytes = snapshot.get(p)
     if raw_bytes is not None:
@@ -1971,9 +2018,8 @@ def resolve_safe_repo(repo: str | None, fallback_cwd: str | None = None) -> Path
     return resolved
 
 
-def _iter_code_files(repo: Path) -> list[Path]:
-    """Fast os.scandir recursive walk over supported code files, skipping build/vendor dirs."""
-    files: list[Path] = []
+def _iter_code_entries(repo: Path) -> Iterator[os.DirEntry[str]]:
+    """Use the same traversal and exclusions for capture and change detection."""
     stack: list[str] = [str(repo)]
     skip = _SKIP_DIRS
     exts = _SUPPORTED_EXTS
@@ -1990,12 +2036,33 @@ def _iter_code_files(repo: Path) -> list[Path]:
                         elif entry.is_file(follow_symlinks=False):
                             dot = name.rfind(".")
                             if dot != -1 and name[dot:].lower() in exts:
-                                files.append(Path(entry.path))
+                                yield entry
                     except OSError:
                         continue
         except OSError:
             continue
-    return files
+
+
+def _iter_code_files(repo: Path) -> list[Path]:
+    return [Path(entry.path) for entry in _iter_code_entries(repo)]
+
+
+def _code_versions(repo: Path) -> Iterator[tuple[str, _SourceVersion]]:
+    for entry in _iter_code_entries(repo):
+        try:
+            yield entry.path, _source_version(entry.stat(follow_symlinks=False))
+        except OSError:
+            continue
+
+
+def code_tree_fingerprint(repo: Path) -> str:
+    """Version outer MCP caches on nested source edits, additions and removals."""
+    digest = hashlib.blake2s(digest_size=16)
+    for path, version in _code_versions(repo):
+        digest.update(os.fsencode(path))
+        digest.update(b"\0")
+        digest.update(str(version).encode("ascii"))
+    return digest.hexdigest()
 
 
 def _is_test_file(path: Path) -> bool:
@@ -2028,9 +2095,7 @@ def _get_repo_snapshot(repo_path: Path) -> dict[str, Any]:
         for stale_key in tuple(_REPO_CACHE):
             if now - _REPO_CACHE[stale_key]["ts"] > _REPO_CACHE_TTL_S:
                 del _REPO_CACHE[stale_key]
-        if key in _REPO_CACHE:
-            _REPO_CACHE.move_to_end(key)
-            return _REPO_CACHE[key]
+        previous = _REPO_CACHE.get(key)
         loading = _REPO_LOADING.get(key)
         owner = loading is None
         if owner:
@@ -2041,8 +2106,9 @@ def _get_repo_snapshot(repo_path: Path) -> dict[str, Any]:
         return loading.result()
 
     try:
-        snap = _read_repo_snapshot(repo_path, now)
+        snap = _read_repo_snapshot(repo_path, now, previous)
         with _REPO_CACHE_LOCK:
+            _REPO_CACHE.pop(key, None)
             if len(snap["files"]) >= _REPO_CACHE_MIN_FILES:
                 _REPO_CACHE[key] = snap
                 while len(_REPO_CACHE) > _REPO_CACHE_MAX:
@@ -2063,20 +2129,56 @@ class _SnapshotSources(Mapping[Path, bytes]):
     _INLINE_FILE = 128 * 1024
     _INLINE_BUDGET = 1 * 1024 * 1024
 
-    def __init__(self, files: list[Path]):
+    _MAX_GENERATIONS = 8
+
+    def __init__(
+        self,
+        files: list[Path],
+        previous: _SnapshotSources | None = None,
+        versions: dict[str, _SourceVersion] | None = None,
+    ):
         from .source_blocks import BlockSource, SourceBlocks
 
         self._entries: dict[Path, bytes | tuple[int, bytes] | BlockSource] = {}
-        self._blocks: SourceBlocks | None = None
+        self._versions: dict[str, _SourceVersion] = {}
+        # Bound open spill files and reclaim dead extents periodically. Entries
+        # hold their own pool, never a chain of old snapshot dictionaries.
+        blocks: SourceBlocks | None = None
+        pools: set[SourceBlocks] = set()
         remaining = self._INLINE_BUDGET
         compress = len(files) >= _REPO_CACHE_MIN_FILES
+        reused: set[Path] = set()
+        if previous is not None and versions is not None:
+            for path in files:
+                key = str(path)
+                if previous._versions.get(key) == versions[key]:
+                    reused.add(path)
+                    entry = previous._entries[path]
+                    if isinstance(entry, bytes):
+                        remaining -= len(entry)
+                    elif isinstance(entry, tuple):
+                        remaining -= len(entry[1])
+                    else:
+                        pools.add(entry.owner)
+            # Small edits and replacing a file's sole backing pool do not
+            # consume another generation. Compact only at the handle limit.
+            if len(pools) >= self._MAX_GENERATIONS:
+                reused.clear()
+                remaining = self._INLINE_BUDGET
+
         for path in files:
+            if path in reused:
+                self._entries[path] = previous._entries[path]
+                self._versions[str(path)] = versions[str(path)]
+                continue
             try:
                 stream = path.open("rb")
             except OSError:
                 continue
             with stream:
-                if os.fstat(stream.fileno()).st_size <= self._INLINE_FILE and remaining:
+                st = os.fstat(stream.fileno())
+                self._versions[str(path)] = _source_version(st)
+                if st.st_size <= self._INLINE_FILE and remaining:
                     raw = stream.read(self._INLINE_FILE + 1)
                     if len(raw) <= self._INLINE_FILE:
                         entry = raw
@@ -2090,11 +2192,14 @@ class _SnapshotSources(Mapping[Path, bytes]):
                             remaining -= cost
                             continue
                     stream.seek(0)
-                if self._blocks is None:
-                    self._blocks = SourceBlocks()
-                self._entries[path] = self._blocks.capture(stream)
-        if self._blocks is not None:
-            self._blocks.finish()
+                if blocks is None:
+                    blocks = SourceBlocks()
+                self._entries[path] = blocks.capture(stream)
+        if blocks is not None:
+            blocks.finish()
+
+    def version(self, path: Path) -> _SourceVersion:
+        return self._versions[str(path)]
 
     def __getitem__(self, path: Path) -> bytes:
         entry = self._entries[path]
@@ -2102,7 +2207,7 @@ class _SnapshotSources(Mapping[Path, bytes]):
             return entry
         if isinstance(entry, tuple):
             return zlib.decompress(entry[1])
-        return b"".join(self._blocks.chunks(entry))
+        return b"".join(entry.owner.chunks(entry))
 
     def __len__(self) -> int:
         return len(self._entries)
@@ -2124,11 +2229,20 @@ class _SnapshotSources(Mapping[Path, bytes]):
         if isinstance(entry, (bytes, tuple)):
             raw = self[path]
             return any(term in raw for term in terms)
-        return self._blocks.contains_any(entry, tuple(terms))
+        return entry.owner.contains_any(entry, tuple(terms))
 
 
-def _read_repo_snapshot(repo_path: Path, started: float) -> dict[str, Any]:
-    raw_map = _SnapshotSources(_iter_code_files(repo_path))
+def _read_repo_snapshot(
+    repo_path: Path, started: float, previous: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    if previous is None:
+        raw_map = _SnapshotSources(_iter_code_files(repo_path))
+    else:
+        prior = previous["raw"]
+        versions = dict(_code_versions(repo_path))
+        if versions == prior._versions:
+            return previous
+        raw_map = _SnapshotSources([Path(path) for path in versions], prior, versions)
     rel_map: dict[Path, str] = {}
     test_flags: dict[Path, bool] = {}
     repo_prefix = str(repo_path).replace("\\", "/").rstrip("/") + "/"
@@ -2140,6 +2254,7 @@ def _read_repo_snapshot(repo_path: Path, started: float) -> dict[str, Any]:
 
     return {
         "ts": started,
+        "revision": object(),
         "files": list(raw_map),
         "raw": raw_map,
         "rel": rel_map,
@@ -2848,30 +2963,20 @@ def surgical_bundle(
     repo_path = Path(repo).resolve()
     snap = _get_repo_snapshot(repo_path)
 
-    # Fast stat-validated bundle cache for large repos (guarantees < 5 ms warm while invalidating on any file edit)
+    # Every candidate file, including previously unrelated callers, was checked
+    # before this revision was returned. Never retag old data with a live stat.
     hops = max(1, min(3, int(hops)))
     bkey = (str(repo_path), str(symbol or "").strip(), max_bytes, hops)
     if len(snap["files"]) >= _REPO_CACHE_MIN_FILES:
         with _BUNDLE_CACHE_LOCK:
             bcached = _BUNDLE_CACHE.get(bkey)
-            if bcached is not None and bcached[0] == snap["ts"]:
-                st_ok = True
-                for ref_p, exp_mtime, exp_sz in bcached[1]:
-                    try:
-                        st = ref_p.stat()
-                        if int(st.st_mtime_ns) != exp_mtime or int(st.st_size) != exp_sz:
-                            st_ok = False
-                            break
-                    except OSError:
-                        st_ok = False
-                        break
-                if st_ok:
-                    _BUNDLE_CACHE.move_to_end(bkey)
-                    hit_pkt = json.loads(json.dumps(bcached[2], ensure_ascii=False))
-                    hit_pkt["ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
-                    _set_packet_bytes(hit_pkt)
-                    if hit_pkt["bytes"] <= max_bytes:
-                        return hit_pkt
+            if bcached is not None and bcached[0] is snap["revision"]:
+                _BUNDLE_CACHE.move_to_end(bkey)
+                hit_pkt = json.loads(json.dumps(bcached[1], ensure_ascii=False))
+                hit_pkt["ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
+                _set_packet_bytes(hit_pkt)
+                if hit_pkt["bytes"] <= max_bytes:
+                    return hit_pkt
 
     cg, parsed_cache = _callgraph_slice_with_snapshot(repo_path, symbol, hops=hops, max_files=24, snap=snap)
     if not cg.get("ok"):
@@ -3032,27 +3137,8 @@ def surgical_bundle(
             return {"ok": False, "truncated": True, "error": "symbol metadata exceeds byte budget"}
 
     if len(snap["files"]) >= _REPO_CACHE_MIN_FILES:
-        ref_rels: set[str] = set()
-        for d in packet.get("definitions", []):
-            ref_rels.add(d["file"])
-        for c in packet.get("callers", []):
-            ref_rels.add(c["file"])
-        for c in packet.get("callees", []):
-            ref_rels.add(c["file"])
-        for rt in packet.get("related_types", []):
-            ref_rels.add(rt["file"])
-        for t in packet.get("tests", []):
-            ref_rels.add(t["file"])
-        stat_fp: list[tuple[Path, int, int]] = []
-        for rel in sorted(ref_rels):
-            rp = repo_path / rel
-            try:
-                st = rp.stat()
-                stat_fp.append((rp, int(st.st_mtime_ns), int(st.st_size)))
-            except OSError:
-                continue
         with _BUNDLE_CACHE_LOCK:
-            _BUNDLE_CACHE[bkey] = (snap["ts"], stat_fp, json.loads(json.dumps(packet, ensure_ascii=False)))
+            _BUNDLE_CACHE[bkey] = (snap["revision"], json.loads(json.dumps(packet, ensure_ascii=False)))
             _BUNDLE_CACHE.move_to_end(bkey)
             while len(_BUNDLE_CACHE) > _BUNDLE_CACHE_MAX:
                 _BUNDLE_CACHE.popitem(last=False)

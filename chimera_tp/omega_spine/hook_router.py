@@ -3085,6 +3085,10 @@ class HookRouter:
                     self._stats["speculative_prefetches"] += 1
                 warmed_files += 1
 
+            if clean_syms:
+                from .csharp_xray import code_tree_fingerprint
+
+                source_fp = code_tree_fingerprint(repo_resolved)
             for sym in clean_syms:
                 try:
                     bundle = _call_surgical_bundle(repo_p, sym, hops=2, max_bytes=4096)
@@ -3101,6 +3105,7 @@ class HookRouter:
                     skey,
                     {
                         "symbol": sym,
+                        "source_fp": source_fp,
                         "bundle": bundle,
                         "whisper": whisper_s,
                         "warmed_at": round(time.time(), 3),
