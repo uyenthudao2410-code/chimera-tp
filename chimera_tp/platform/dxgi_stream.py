@@ -1,12 +1,7 @@
-"""CHIMERA Phantom-Stream Engine — Pure-ctypes DXGI Desktop Duplication + Dirty-Tile Differential Codec.
+"""DXGI and GDI streaming with exact BGRX tile comparisons and JPEG encoding.
 
-Zero external binary dependencies (pure Python stdlib + Win32 DXGI/D3D11 ctypes + Pillow + optional numpy).
-Achieves 30-60 FPS razor-sharp 1:1 4:4:4 desktop streaming by:
-1. Capturing directly from Windows DWM via IDXGIOutputDuplication (~5-8 ms vs 50 ms GDI BitBlt).
-2. Extracting hardware DWM dirty rectangles (or 1.5 ms numpy 8x6 tile diffs for GDI fallback / multi-monitor).
-3. Encoding ONLY changed bounding rectangles as 4:4:4 JPEG (3-35 KB typical) with automatic
-   motion-adaptive quality + crisp 1:1 4:4:4 settlement pass.
-4. Releasing all COM / GDI handles cleanly on exit so idle daemon RSS stays strictly < 80 MiB.
+Keep one immutable previous buffer per stream. Skip RGB conversion when only
+the pointer moved and retain a decoded image only for a pending sharp pass.
 """
 
 from __future__ import annotations
@@ -160,43 +155,71 @@ def _merge_dirty_rects(
     return [(m[0], m[1], m[2] - m[0], m[3] - m[1]) for m in merged]
 
 
-def _numpy_tile_dirty_rects(
-    curr_u32: Any,
-    prev_u32: Any,
+def _tile_dirty_rects(
+    current: bytes,
+    previous: bytes,
     full_w: int,
     full_h: int,
+    pitch: int,
     *,
     cols: int = 16,
     rows: int = 9,
 ) -> list[tuple[int, int, int, int]]:
-    """Ultra-fast (~1.5 ms) 16x9 (120x120 px) exact pixel-diff using strided uint32 numpy comparison."""
-    h_sub = (full_h // 2) // rows * rows
-    w_sub = (full_w // 2) // cols * cols
-    if h_sub < rows or w_sub < cols:
-        return [(0, 0, full_w, full_h)]
-    c_s = curr_u32[: h_sub * 2 : 2, : w_sub * 2 : 2]
-    p_s = prev_u32[: h_sub * 2 : 2, : w_sub * 2 : 2]
-    mask = (c_s != p_s).reshape(rows, h_sub // rows, cols, w_sub // cols).any(axis=(1, 3))
-    if not mask.any():
+    """Compare immutable BGRX buffers exactly, including odd and trailing pixels.
+
+    bytes equality and startswith use native comparisons. Scan only changed
+    bands and stop inspecting a tile after its first difference. Ignore padding
+    at the end of a DXGI scanline, which may change between identical frames.
+    """
+    width = 4 * full_w
+    if pitch < width or min(full_w, full_h, cols, rows) <= 0:
+        raise ValueError("invalid frame geometry")
+    if len(current) != pitch * full_h or len(previous) != len(current):
+        raise ValueError("invalid frame length")
+    if current == previous:
         return []
+
     tw = (full_w + cols - 1) // cols
     th = (full_h + rows - 1) // rows
-    raw_rects: list[tuple[int, int, int, int]] = []
-    # Row-coalesce contiguous dirty tiles into crisp horizontal strips
-    for r in range(rows):
-        c = 0
-        while c < cols:
-            if not mask[r, c]:
-                c += 1
-                continue
-            c0 = c
-            while c < cols and mask[r, c]:
-                c += 1
-            x1 = c0 * tw
-            y1 = r * th
-            x2 = min(full_w, c * tw)
-            y2 = min(full_h, (r + 1) * th)
-            raw_rects.append((x1, y1, x2, y2))
+    count = (full_w + tw - 1) // tw
+    raw_rects = []
+    step = 4 * tw
+    for top in range(0, full_h, th):
+        bottom = min(top + th, full_h)
+        dirty = [False] * count
+        # Compare whole runs of still-clean tiles, splitting a run only on a hit.
+        clean = [(0, count)]
+        for offset in range(top * pitch, bottom * pitch, pitch):
+            next_clean = None
+            for a, b in clean:
+                start = offset + a * step
+                if current.startswith(previous[start:offset + min(width, b * step)], start):
+                    continue
+                if next_clean is None:
+                    next_clean = clean.copy()
+                next_clean.remove((a, b))
+                first = a
+                for i in range(a, b):
+                    start = offset + i * step
+                    end = min(start + step, offset + width)
+                    if not current.startswith(previous[start:end], start):
+                        dirty[i] = True
+                        if first < i:
+                            next_clean.append((first, i))
+                        first = i + 1
+                if first < b:
+                    next_clean.append((first, b))
+            if next_clean is not None:
+                clean = next_clean
+                if not clean:
+                    break
+        begin = None
+        for i, changed in enumerate(dirty + [False]):
+            if changed and begin is None:
+                begin = i * tw
+            elif not changed and begin is not None:
+                raw_rects.append((begin, top, min(i * tw, full_w), bottom))
+                begin = None
     return _merge_dirty_rects(raw_rects, full_w, full_h, pad=0, max_rects=10)
 
 
@@ -532,18 +555,10 @@ def stream_phantom_frames(
 
     from PIL import Image  # type: ignore
 
-    try:
-        import numpy as np  # type: ignore
-
-        has_np = True
-    except Exception:
-        np = None
-        has_np = False
-
     dxgi: _DxgiCapturer | None = None
     gdi: _GdiDibCapturer | None = None
-    active_key: tuple[int, int] | None = None
-    prev_arr: Any = None
+    active_key: tuple[int, ...] | None = None
+    previous: bytes | None = None
     last_img: Any = None
     seq = 0
     last_cur = (-99999, -99999)
@@ -553,15 +568,16 @@ def stream_phantom_frames(
     dxgi_retry_after = 0.0
 
     def _cleanup_cap() -> None:
-        nonlocal dxgi, gdi, prev_arr, last_img
+        nonlocal dxgi, gdi, previous, last_img, needs_sharp_refine
         if dxgi is not None:
             dxgi.close()
             dxgi = None
         if gdi is not None:
             gdi.close()
             gdi = None
-        prev_arr = None
+        previous = None
         last_img = None
+        needs_sharp_refine = False
 
     try:
         while not stop_event.is_set():
@@ -570,7 +586,6 @@ def stream_phantom_frames(
             base_q = max(35, min(94, int(cfg_box.get("quality", 86))))
             target_fps = max(5.0, min(60.0, float(cfg_box.get("fps", 35.0))))
             draw_cur = bool(cfg_box.get("cursor", False))
-            force_full = bool(cfg_box.pop("force_full", False))
 
             # Backpressure guard: never let > 2 unacked frames pile up in TCP buffer
             if seq > 0 and ((seq - int(ack_state.get("ack_seq", 0))) & 0xFFFF) > 2:
@@ -581,7 +596,8 @@ def stream_phantom_frames(
             left, top, mon_w, mon_h, mon_count = rc._resolve_monitor_rect(mon_i)
             out_w = min(mon_w, max_w) if mon_i == 0 else (mon_w if max_w >= mon_w else max_w)
             out_h = max(1, int(round(mon_h * (out_w / max(1, mon_w)))))
-            want_key = (mon_i, out_w)
+            want_key = (mon_i, left, top, mon_w, mon_h, out_w, out_h)
+            force_full = bool(cfg_box.pop("force_full", False))
 
             if active_key != want_key or (dxgi is None and gdi is None):
                 _cleanup_cap()
@@ -601,11 +617,9 @@ def stream_phantom_frames(
             t_loop = time.monotonic()
             raw: bytes | None = None
             row_pitch = out_w * 4
-            hw_rects: list[tuple[int, int, int, int]] | None = None
-
             if dxgi is not None:
                 try:
-                    raw, row_pitch, hw_rects = dxgi.grab(timeout_ms=22)
+                    raw, row_pitch, _ = dxgi.grab(timeout_ms=22)
                 except Exception:
                     # DXGI_ERROR_ACCESS_LOST (UAC / lock screen / mode change) -> seamless GDI fallback
                     _cleanup_cap()
@@ -623,7 +637,7 @@ def stream_phantom_frames(
 
             # Nothing changed on screen: either grab initial keyframe on static desktop, emit sharp pass, or tiny cursor sync
             if raw is None:
-                if prev_arr is None and (now - last_sent_ts) >= 0.06:
+                if force_full or (previous is None and (now - last_sent_ts) >= 0.06):
                     # Static desktop right at connect: grab 1 immediate GDI keyframe so screen appears instantly!
                     try:
                         tmp_gdi = _GdiDibCapturer(left, top, mon_w, mon_h, out_w, out_h)
@@ -640,6 +654,7 @@ def stream_phantom_frames(
                         needs_sharp_refine = False
                         bio = io.BytesIO()
                         last_img.save(bio, format="JPEG", quality=min(92, max(84, base_q)), subsampling=0)
+                        last_img = None
                         seq = (seq + 1) & 0xFFFF
                         last_sent_ts = now
                         yield encode_tile_packet(
@@ -653,40 +668,20 @@ def stream_phantom_frames(
                         yield encode_cursor_packet(cur_x, cur_y, mon_count)
                     continue
 
-            # Convert raw BGRA (respecting RowPitch) into PIL RGB image + determine dirty rectangles
-            if row_pitch == out_w * 4:
-                img = Image.frombuffer("RGB", (out_w, out_h), raw, "raw", "BGRX", 0, 1)
-            else:
-                img = Image.frombuffer("RGB", (out_w, out_h), raw, "raw", "BGRX", row_pitch, 1)
-
-            dirty_rects: list[tuple[int, int, int, int]] = []
-            if force_full or prev_arr is None:
+            if previous is None or len(previous) != len(raw):
+                force_full = True
+            if force_full:
                 dirty_rects = [(0, 0, out_w, out_h)]
-                if has_np and row_pitch == out_w * 4:
-                    prev_arr = np.frombuffer(raw, dtype=np.uint32).reshape(out_h, out_w).copy()
-                else:
-                    prev_arr = True
-            elif has_np and row_pitch == out_w * 4:
-                # Always run 1.5ms 16x9 exact pixel-diff! Windows DWM GetFrameDirtyRects frequently
-                # over-reports full-screen (0,0,1920,1080) even when only 1% of pixels changed.
-                curr_u32 = np.frombuffer(raw, dtype=np.uint32).reshape(out_h, out_w)
-                if isinstance(prev_arr, np.ndarray) and prev_arr.shape == curr_u32.shape:
-                    dirty_rects = _numpy_tile_dirty_rects(curr_u32, prev_arr, out_w, out_h)
-                    if dirty_rects:
-                        np.copyto(prev_arr, curr_u32)
-                else:
-                    prev_arr = curr_u32.copy()
-                    dirty_rects = [(0, 0, out_w, out_h)]
-            elif hw_rects is not None and len(hw_rects) > 0:
-                dirty_rects = _merge_dirty_rects(hw_rects, out_w, out_h, pad=8, max_rects=10)
             else:
-                dirty_rects = [(0, 0, out_w, out_h)]
+                dirty_rects = _tile_dirty_rects(raw, previous, out_w, out_h, row_pitch)
+            previous = raw
 
             if not dirty_rects:
                 if needs_sharp_refine and last_img is not None and (now - last_motion_ts) >= 0.22:
                     needs_sharp_refine = False
                     bio = io.BytesIO()
                     last_img.save(bio, format="JPEG", quality=min(92, max(84, base_q)), subsampling=0)
+                    last_img = None
                     seq = (seq + 1) & 0xFFFF
                     last_sent_ts = now
                     yield encode_tile_packet(
@@ -702,8 +697,11 @@ def stream_phantom_frames(
                     time.sleep(max(0.008, (1.0 / target_fps) - (time.monotonic() - t_loop)))
                 continue
 
+            # BGRX -> RGB creates a writable image. Drop the previous decoded
+            # buffer before conversion so two RGB frames never overlap.
+            last_img = None
+            img = Image.frombytes("RGB", (out_w, out_h), raw, "raw", "BGRX", row_pitch, 1)
             if draw_cur and (left <= cur_x < left + mon_w) and (top <= cur_y < top + mon_h):
-                img = img.copy()
                 rc._draw_cursor_on_pil(
                     img,
                     int((cur_x - left) * out_w / max(1, mon_w)),
@@ -719,12 +717,12 @@ def stream_phantom_frames(
                 sub_use = 1  # 4:2:2 fast motion (~55-80 KB -> 20-35 FPS scrolling!)
                 needs_sharp_refine = True
                 last_motion_ts = now
-                last_img = img
             else:
                 q_use = min(base_q, 80) if force_full else base_q
                 sub_use = 0 if q_use >= 72 else 1  # 4:4:4 razor-sharp text!
                 if force_full or area_ratio >= 0.85:
                     needs_sharp_refine = False
+            if needs_sharp_refine:
                 last_img = img
 
             tiles_out: list[tuple[int, int, int, int, bytes]] = []
@@ -733,6 +731,8 @@ def stream_phantom_frames(
                 bio = io.BytesIO()
                 crop.save(bio, format="JPEG", quality=q_use, subsampling=sub_use)
                 tiles_out.append((rx, ry, rw, rh, bio.getvalue()))
+                del crop
+            del img
 
             seq = (seq + 1) & 0xFFFF
             last_cur = (cur_x, cur_y)

@@ -12,14 +12,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-
-def _configure_utf8() -> None:
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            try:
-                stream.reconfigure(encoding="utf-8", errors="replace")
-            except OSError:
-                pass
+from .daemon_entry import _configure_utf8, run_daemon
 
 
 def _parse_host_port(spec: str) -> tuple[str, int]:
@@ -138,60 +131,10 @@ def _run_tray(args: argparse.Namespace) -> int:
 
 
 def _run_daemon(args: argparse.Namespace) -> int:
-    from . import __version__
-    from .autopilot import OpsConfig, default_ops_dir
-    from .dashboard import ChimeraDaemon
-
-    if os.name == "nt":
-        from .platform.nvcuda_ptx import isolate_daemon_cuda
-        isolate_daemon_cuda()
-
-    ops_dir = Path(args.ops_dir) if args.ops_dir else default_ops_dir()
-    cfg = OpsConfig.load(ops_dir)
-    if args.bind:
-        cfg.dashboard_bind = args.bind
-    stop_requested = False
-
-    def request_stop(_signum: int = 0, _frame: object = None) -> None:
-        nonlocal stop_requested
-        stop_requested = True
-
-    signal.signal(signal.SIGINT, request_stop)
-    if hasattr(signal, "SIGTERM"):
-        signal.signal(signal.SIGTERM, request_stop)
-    daemon = ChimeraDaemon(config=cfg, ops_dir=ops_dir, auto_seed_on_empty=not args.no_seed).start()
-    tray = None
-    tray_disabled = bool(getattr(args, "no_tray", False)) or (
-        os.environ.get("CHIMERA_NO_TRAY", "").strip().lower() in ("1", "true", "yes")
+    return run_daemon(
+        ops_dir=args.ops_dir, bind=args.bind, no_seed=args.no_seed,
+        no_tray=args.no_tray, notify_ready=args.notify_ready,
     )
-    if os.name == "nt" and not tray_disabled:
-        try:
-            from .platform.win_tray import ChimeraTrayController
-
-            tray = ChimeraTrayController(
-                daemon=daemon,
-                ops_dir=ops_dir,
-                on_stop_daemon=request_stop,
-                bind=str(args.bind or ""),
-                no_seed=bool(args.no_seed),
-                notify_ready=bool(getattr(args, "notify_ready", False)),
-            )
-            tray.start(blocking=False)
-        except Exception:
-            tray = None
-    try:
-        print(f"CHIMERA-HYPER v{__version__} Daemon listening at http://{daemon.http_addr[0]}:{daemon.http_addr[1]}",
-              flush=True)
-        while not stop_requested:
-            time.sleep(0.5)
-    finally:
-        if tray is not None:
-            try:
-                tray.stop()
-            except Exception:
-                pass
-        daemon.close()
-    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

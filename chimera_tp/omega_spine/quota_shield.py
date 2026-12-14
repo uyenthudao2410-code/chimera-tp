@@ -28,7 +28,7 @@ import datetime
 import hashlib
 import json
 import os
-import platform
+import socket
 import re
 import threading
 import time
@@ -747,7 +747,15 @@ class QuotaShieldEngine:
         self.serial_nudge_cooldown_s = max(0.0, float(serial_nudge_cooldown_s))
         self.enable_bios_coupling = bool(enable_bios_coupling)
         self.ephemeral_bios = bool(ephemeral_bios)
-        self.node_name = str(node_name or os.environ.get("CHIMERA_NODE_NAME") or platform.node() or "local").strip()
+        # platform.node() also probes the Windows version via a subprocess
+        # on Python 3.11. The quota ledger needs just the local hostname.
+        node = node_name or os.environ.get("CHIMERA_NODE_NAME")
+        if not node:
+            try:
+                node = socket.gethostname()
+            except OSError:
+                node = None
+        self.node_name = str(node or "local").strip()
         self._blackboard_snapshot_path = blackboard_snapshot_path
         self._clock = clock or time.time
         self._mono = mono_clock or time.monotonic
@@ -1794,10 +1802,20 @@ class QuotaShieldEngine:
             "bios": bios_res,
         }
 
-    def record_turn_transaction(self, *, ops_collapsed: int) -> None:
+    def record_turn_transaction(self, *, ops_collapsed: int) -> dict[str, Any]:
+        """Return the five wire fields without sorting sessions or copying history."""
         with self._lock:
             self._stats["turn_transactions"] += 1
             self._stats["turn_ops_collapsed"] += max(1, int(ops_collapsed))
+            self._prune_locked(self._mono())
+            posture, ratio, workers = self._posture_locked()
+            return {
+                "posture": posture,
+                "used_5h": round(self._used_weight, 2),
+                "cliff_budget": round(self.cliff_budget, 2),
+                "pct_of_cliff": round(ratio * 100.0, 2),
+                "recommended_max_workers": workers,
+            }
 
     # --- 3-Way Stigmergic Blackboard (Zero-OAuth Cross-Agent & Cross-Host Memory) ---
 

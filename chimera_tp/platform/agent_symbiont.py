@@ -24,7 +24,6 @@ from __future__ import annotations
 import ast
 import collections
 import ctypes
-import difflib
 import fnmatch
 import hashlib
 import json
@@ -37,7 +36,6 @@ import sys
 import tempfile
 import threading
 import time
-import tomllib
 import uuid
 from pathlib import Path
 from typing import Any
@@ -509,6 +507,8 @@ class PrecogRunnerEngine:
             except SyntaxError as exc:
                 return f"SyntaxError L{exc.lineno}: {exc.msg}"
         elif ext == ".toml":
+            import tomllib
+
             try:
                 tomllib.loads(raw)
             except Exception as exc:
@@ -964,6 +964,8 @@ class SurgeonAtomicPatchEngine:
             except SyntaxError as exc:
                 return f"py_syntax_error L{exc.lineno}:{exc.offset}: {exc.msg}"
         elif ext == ".toml":
+            import tomllib
+
             try:
                 tomllib.loads(text)
             except Exception as exc:
@@ -1218,12 +1220,14 @@ class SurgeonAtomicPatchEngine:
         lines = file_text.splitlines()
         best_score = 0.0
         best_idx = -1
+        from difflib import SequenceMatcher
+
         a_low = anchor.lower()
         for i, ln in enumerate(lines):
             s = ln.strip()
             if not s:
                 continue
-            sc = difflib.SequenceMatcher(None, a_low, s.lower()).ratio()
+            sc = SequenceMatcher(None, a_low, s.lower()).ratio()
             if sc > best_score:
                 best_score = sc
                 best_idx = i
@@ -2819,6 +2823,8 @@ class ReleasePromoteEngine:
             except Exception as exc:
                 return f"JSONDecodeError:{exc}"
         elif ext == ".toml":
+            import tomllib
+
             try:
                 tomllib.loads(raw)
             except Exception as exc:

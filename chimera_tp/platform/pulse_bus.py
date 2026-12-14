@@ -11,6 +11,7 @@ import urllib.request
 from datetime import datetime
 from typing import Any, Callable
 
+from ..http_transport import direct_opener
 
 class PulseBus:
     """Bounded in-memory Pub/Sub event stream + TTL KV store with async cross-host relay."""
@@ -132,7 +133,7 @@ class PulseBus:
             ensure_ascii=False,
         ).encode("utf-8")
         expected = json.loads(body)
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener = direct_opener()
         for peer_base in candidates:
             try:
                 req = urllib.request.Request(

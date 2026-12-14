@@ -27,6 +27,8 @@ try:
         repo=str(repo), action="agent_cycle", goal="inspect", changed_files=["test_one.py"]))
     assert r["ok"] and r["files_read"] == 1, r
     assert rt._hooks is None and rt._cortex is None
+    assert api.resolve_safe_repo(str(repo)) == repo.resolve()
+    assert 'chimera_tp.omega_spine.csharp_xray' not in sys.modules
     assert 'chimera_tp.omega_spine.hook_router' not in sys.modules
     assert not (root / "ops/omega_akashic.sqlite").exists()
 finally:
@@ -40,6 +42,62 @@ assert api.OmegaSpineRuntime is OmegaSpineRuntime
     base = Path(chimera_tp.__file__).resolve().parents[1]
     subprocess.run([sys.executable, "-I", "-B", "-S", "-c", source, str(base), str(tmp_path)],
                    cwd=tmp_path, check=True, timeout=15)
+
+
+def test_daemon_uses_same_defaults_without_loading_full_cli(tmp_path):
+    source = r"""
+import inspect
+import sys
+sys.path.insert(0, sys.argv[1])
+from chimera_tp import __main__, daemon_entry
+params = inspect.signature(daemon_entry.run_daemon)
+calls = []
+def capture(**kwargs):
+    bound = params.bind(**kwargs)
+    bound.apply_defaults()
+    calls.append(bound.arguments)
+    return 42
+daemon_entry.run_daemon = capture
+assert __main__.main(["daemon"]) == 42
+assert "chimera_tp.cli" not in sys.modules
+assert __main__.main(["daemon", "--ops-dir", "custom", "--no-seed", "--notify-ready"]) == 42
+assert calls[1] == dict(ops_dir="custom", bind="", no_seed=True, no_tray=False, notify_ready=True)
+from chimera_tp import cli
+assert cli.main(["daemon"]) == 42
+assert calls[0] == calls[2]
+"""
+    base = Path(chimera_tp.__file__).resolve().parents[1]
+    subprocess.run([sys.executable, "-I", "-B", "-S", "-c", source, str(base)],
+                   cwd=tmp_path, check=True, timeout=15)
+
+
+def test_windows_pressure_uses_only_loaded_hooks(monkeypatch):
+    from types import SimpleNamespace
+    from chimera_tp.platform import substrate, zygote_worker
+
+    calls = []
+
+    class ColdRuntime:
+        _hooks = None
+
+        @property
+        def hooks(self):
+            calls.append("constructed")
+            raise AssertionError("pressure must not trigger lazy imports")
+
+    runtime = ColdRuntime()
+    host = SimpleNamespace(
+        daemon=SimpleNamespace(_omega_spine=runtime),
+        _trim_tick=2, _frontier=None, _high_rss_streak=0, ephemeral=True,
+    )
+    monkeypatch.setattr(substrate, "os", SimpleNamespace(name="nt", environ={}))
+    monkeypatch.setattr(zygote_worker, "purge_process_memory", lambda **kw: dict(after_mib=47))
+    substrate.PlatformSubstrate._trim_memory_if_needed(host, 75)
+    assert not calls
+    host._trim_tick = 5
+    runtime._hooks = SimpleNamespace(trim_ephemeral_caches=lambda: calls.append("trimmed"))
+    substrate.PlatformSubstrate._trim_memory_if_needed(host, 75)
+    assert calls == ["trimmed"]
 
 
 def test_one_owner_for_sessions_hooks_and_cortex(tmp_path, monkeypatch):

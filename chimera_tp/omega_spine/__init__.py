@@ -10,8 +10,9 @@ _MODULES = {
     "akashic_cortex": ("AkashicCortex", "get_akashic_cortex"),
     "csharp_xray": (
         "outline_file", "callgraph_slice", "surgical_bundle", "syntax_gate_csharp",
-        "impacted_dotnet_tests", "resolve_safe_repo",
+        "impacted_dotnet_tests",
     ),
+    "workspace_paths": ("resolve_safe_repo",),
     "iron_cage": (
         "apply_royal_ui_tier", "cage_worker_pid", "spawn_caged", "SingleflightCommandCache",
         "cage_sweep_agent_children",

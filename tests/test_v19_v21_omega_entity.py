@@ -393,10 +393,14 @@ class TestV19ToV21OmegaEntity(unittest.TestCase):
             for name in ("_win_set_eco_qos", "_win_set_memory_priority", "_win_set_affinity", "_win_set_priority"):
                 stack.enter_context(patch.object(hyper_desk, name))
             trim = stack.enter_context(patch.object(hyper_desk, "_win_trim_working_set", return_value=True))
+            threshold = float(hd._autonomic_policy["ram_pressure_free_gb"])
+            self.assertGreaterEqual(threshold, 1.25)
+            self.assertLessEqual(threshold, 2.5)
             for metrics, expected in (
                 ({"free_ram_gb": 9.0}, False),
-                ({"free_ram_gb": 4.5}, False),
-                ({"free_ram_gb": 4.49}, True),
+                ({"free_ram_gb": 4.49}, False),
+                ({"free_ram_gb": threshold}, False),
+                ({"free_ram_gb": threshold - 0.01}, True),
                 ({"free_ram_gb": 0.0}, True),
                 ({"free_ram_gb": 1.0, "ram_measured": False}, False),
                 ({}, False),

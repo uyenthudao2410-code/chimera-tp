@@ -20,14 +20,13 @@ import json
 import math
 import os
 import platform
-import subprocess
-import sys
 import threading
 import time
-import urllib.request
+import urllib.request  # noqa: F401 - exposed for existing network-free fixtures
 from pathlib import Path
 from typing import Any, Callable
 
+from ..http_transport import direct_opener
 from ..native import (
     has_native_pwm,
     lz4_compress,
@@ -1787,7 +1786,7 @@ class HyperDeskEngine:
 
         # Probe any active local CDP endpoints for idle tab discovery
         cdp_targets: list[dict[str, Any]] = []
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener = direct_opener()
         for port in cdp_ports:
             try:
                 with opener.open(f"http://127.0.0.1:{port}/json/list", timeout=0.35) as r:

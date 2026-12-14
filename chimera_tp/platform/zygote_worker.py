@@ -72,6 +72,17 @@ def _process_memory_mib() -> tuple[float, float]:
     return rss, private
 
 
+def trim_loaded_hooks(spine: Any) -> None:
+    """Reclaim existing hook caches without hydrating a lazy runtime."""
+    if spine is None:
+        return
+    # Older owners store the router directly as hooks. Do not evaluate
+    # that property as a default argument on newer runtimes.
+    hooks = spine._hooks if hasattr(spine, "_hooks") else getattr(spine, "hooks", None)
+    if hooks is not None and hasattr(hooks, "trim_ephemeral_caches"):
+        hooks.trim_ephemeral_caches()
+
+
 def purge_process_memory(*, aggressive: bool = False, maintenance: bool = False) -> dict[str, Any]:
     """Reclaim caches and heap pages. Explicit purges retain full collection."""
     t0 = time.perf_counter()

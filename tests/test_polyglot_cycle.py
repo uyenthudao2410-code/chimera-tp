@@ -104,6 +104,80 @@ def test_aliases_workspace_extension_mapping_and_dynamic_fallback(repo):
     assert len(impact(repo, ["tsconfig.json"])["tests"]) == 4
 
 
+def test_template_expressions_are_code_and_literal_portions_are_not(repo):
+    write(repo, "core.cjs", "module.exports = 1;")
+    write(repo, "direct.test.cjs", "require('./core.cjs');")
+    write(repo, "nested.test.js", """
+        const text = `data ${ {n: `${require('./core.cjs')}`}.n } tail`;
+    """)
+    write(repo, "multiple.test.mjs", """
+        const text = `data ${42} tail ${(await import('./core.cjs')).default}`;
+    """)
+    write(repo, "decoy.test.js", r"""
+        const text = `require('./core.cjs') \` \${require('./core.cjs')} ${'literal'}`;
+    """)
+    plan = impact(repo, ["core.cjs"])
+    assert plan["complete"] and not plan["warnings"]
+    assert plan["tests"] == ["direct.test.cjs", "multiple.test.mjs", "nested.test.js"]
+    write(repo, "computed.test.mjs", "await import(`./${name}.cjs`);")
+    broad = impact(repo, ["core.cjs"])
+    assert broad["complete"] and len(broad["tests"]) == 5
+    assert "dynamic_or_alias" in broad["warnings"]
+    write(repo, "deep.js", "`x${" * 129 + "0" + "}`" * 129)
+    assert not impact(repo, ["core.cjs"])["complete"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="requires Node")
+def test_batched_js_gate_and_real_template_dependency(mcp, repo, monkeypatch):
+    if not guarded():
+        pytest.skip("requires receiver admission")
+    core = write(repo, "core.cjs", "module.exports = 2;")
+    write(repo, "direct.test.cjs", """
+        const test = require('node:test');
+        const n = require('./core.cjs');
+        test('direct', () => require('node:assert').ok(n > 0));
+    """)
+    write(repo, "indirect.test.cjs", """
+        const test = require('node:test');
+        const value = `value: ${require('./core.cjs')}`;
+        test('value', () => require('node:assert').strictEqual(value, 'value: 3'));
+    """)
+    write(repo, "package.json", '{"type":"module"}')
+    write(repo, "unused file.js", "export const n = 1; throw Error('never run');")
+    write(repo, "entry.mjs", "#!/usr/bin/env node\nexport const n = 1;")
+    write(repo, "strict/package.json", '{"type":"commonjs"}')
+    write(repo, "strict/file.js", "const n = 1; module.exports = n;")
+    changed = ["core.cjs", "unused file.js", "entry.mjs", "strict/file.js"]
+    commands = []
+    spawn = mcp.iron_cage.spawn_caged
+
+    def counted(argv, **kwargs):
+        commands.append(argv)
+        return spawn(argv, **kwargs)
+
+    monkeypatch.setattr(mcp.iron_cage, "spawn_caged", counted)
+    metadata = core.stat()
+    for value in (2, 3, 2):
+        core.write_text(f"module.exports = {value};")
+        os.utime(core, ns=(metadata.st_atime_ns, metadata.st_mtime_ns))
+        commands.clear()
+        result = verify(mcp, repo, changed)
+        assert result["ok"] is (value == 3), result
+        assert result["selection"]["tests"] == ["direct.test.cjs", "indirect.test.cjs"]
+        assert len(commands) == 3 and "--eval" in commands[0]
+        assert all("--test" in argv for argv in commands[1:])
+        assert result["suites"][1]["ok"] is (value == 3)
+    for file, invalid in [("unused file.js", "return 1;"), ("entry.mjs", "const x = ;"),
+                          ("strict/file.js", "export const n = 1;"), ("core.cjs", "import x from 'x';")]:
+        commands.clear()
+        valid = (repo / file).read_bytes()
+        write(repo, file, invalid)
+        row = verify(mcp, repo, changed)
+        assert row["error"] == "syntax_error" and not row["ok"] and not row["suites"], row
+        assert len(commands) == 1
+        (repo / file).write_bytes(valid)
+
+
 def test_mixed_languages_and_budgets(mcp, repo):
     write(repo, "a.py", "n = 1")
     write(repo, "test_a.py", "import a")
@@ -179,6 +253,64 @@ test('value',()=>assert.equal(v,2))
     suite.unlink()
     no_retry = cycle(mcp, repo, ["a.mjs"], "verify", previous=before["context_id"])
     assert no_retry["error"] == "prior_tests_not_verified"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="requires Node")
+def test_typed_commonjs_and_esm_are_parsed_without_executing_sources(mcp, repo, monkeypatch):
+    if not guarded():
+        pytest.skip("requires receiver admission")
+    import subprocess
+
+    available = subprocess.run(
+        [shutil.which("node"), "-p", "typeof require('node:module').stripTypeScriptTypes"],
+        capture_output=True, timeout=8, text=True,
+    )
+    if available.stdout.strip() != "function":
+        pytest.skip("requires native TypeScript stripping")
+    write(repo, "entry.cts", "const x: number = 1; module.exports = {x};")
+    write(repo, "script.mts", "const count: number = 1;")
+    write(repo, "loose.ts", "const count: number = 1;")
+    write(repo, "strict/package.json", '{"type":"commonjs"}')
+    write(repo, "strict/API one.ts", "const count: number = 1; module.exports = count;")
+    write(repo, "strict/sub/package.json", '{"type":"module"}')
+    write(repo, "strict/sub/lib.ts", "export const counter: number = 1;")
+    write(repo, "unused.cts", "require('node:fs').writeFileSync('executed', 'bad');")
+    changed = ["entry.cts", "script.mts", "loose.ts", "strict/API one.ts",
+               "strict/sub/lib.ts", "unused.cts"]
+    write(repo, "real.test.cjs", """
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {x} = require('./entry.cts');
+if (false) require('./unused.cts');
+test('typed export', () => assert.equal(x, 1));
+""")
+    commands = []
+    spawn = mcp.iron_cage.spawn_caged
+
+    def counted(argv, **kwargs):
+        commands.append(argv)
+        return spawn(argv, **kwargs)
+
+    monkeypatch.setattr(mcp.iron_cage, "spawn_caged", counted)
+    result = verify(mcp, repo, changed)
+    assert result["ok"], result
+    assert result["suites"][0]["passed"] == 1
+    assert not (repo / "executed").exists()
+    assert len(commands) == 2 and "--test" in commands[1]
+    for path, invalid in [
+        ("strict/API one.ts", "export const x: number = 1;"),
+        ("unused.cts", "export const x: number = 1;"),
+        ("script.mts", "const n: number = ;"),
+        ("strict/sub/lib.ts", "return 3;"),
+    ]:
+        before = (repo / path).read_bytes()
+        write(repo, path, invalid)
+        commands.clear()
+        failure = verify(mcp, repo, changed)
+        assert not failure["ok"] and failure["error"] == "syntax_error", failure
+        assert failure["stage"] == "syntax_gate" and not failure["suites"]
+        assert len(commands) == 1
+        (repo / path).write_bytes(before)
 
 
 def test_inputs_changed_during_execution(mcp, repo, monkeypatch):

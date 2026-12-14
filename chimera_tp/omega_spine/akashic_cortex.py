@@ -8,7 +8,8 @@ Backed by lightweight SQLite WAL (`~/.chimera/omega_akashic.sqlite` default or c
 
 from __future__ import annotations
 
-from collections import deque
+from collections import OrderedDict
+import hashlib
 from contextlib import closing
 import fnmatch
 import json
@@ -24,6 +25,7 @@ from typing import Any
 _MAX_CAPSULE_BYTES = 1023
 _DEFAULT_ANTIBODY_TTL_S = 7.0 * 86400.0
 _MAX_DISTILL_WINDOW_STEPS = 5
+_MAX_PENDING_CONVERSATIONS = 128
 
 _CS_ERROR_RE = re.compile(r"\b(CS\d{4}|MSB\d{4}|NU\d{4})\b")
 _PY_ERROR_RE = re.compile(
@@ -141,20 +143,30 @@ def _extract_command_str(args: dict[str, Any]) -> str:
     return ""
 
 
+def _pending_label(value: str, limit: int = 256) -> str:
+    """Bound identifiers without conflating commands that share a long prefix."""
+    if len(value) <= limit:
+        return value
+    return "sha256-" + _command_digest(value).hex()
+
+
 def _command_family(cmd: str) -> str:
-    s = cmd.strip()
-    if not s:
-        return ""
-    # Handle leading env assignments or quotes
-    parts = re.split(r"[\s;&|]+", s)
-    tokens = [p.strip("\"'") for p in parts if p.strip("\"'")]
+    # Only the first two tokens can influence the family. Never split entire
+    # multiline scripts into a list or keep a long executable as a label.
+    tokens = []
+    for match in re.finditer(r"[^\s;&|]+", cmd):
+        word = match.group().strip("\"'")
+        if word:
+            tokens.append(word)
+            if len(tokens) == 2:
+                break
     if not tokens:
         return ""
-    exe = Path(tokens[0]).stem.lower()
+    exe = _pending_label(Path(tokens[0]).stem.lower())
     if exe in ("dotnet", "git", "npm", "pnpm", "yarn", "cargo", "go", "pip", "uv") and len(tokens) >= 2:
         sub = tokens[1].lower()
         if not sub.startswith("-"):
-            return f"{exe}:{sub}"
+            return f"{exe}:{_pending_label(sub)}"
     return exe
 
 
@@ -198,6 +210,10 @@ def _normalize_error_signature(error: str, cmd: str = "") -> str:
     return ""
 
 
+def _command_digest(command: str) -> bytes:
+    return hashlib.sha256(command.encode("utf-8", "surrogatepass")).digest() if command else b""
+
+
 def _synthesize_fix_hint(
     fail_rec: dict[str, Any],
     ok_tool: str,
@@ -210,13 +226,13 @@ def _synthesize_fix_hint(
     if hint:
         return hint[:320]
 
-    fail_cmd = fail_rec.get("cmd_str", "")
+    fail_cmd = fail_rec["cmd_digest"]
     error_sig = fail_rec.get("error_sig", "")
 
     if fail_cmd and ok_cmd:
-        if "&&" in fail_cmd and "&&" not in ok_cmd and ";" in ok_cmd:
+        if fail_rec["uses_chain"] and "&&" not in ok_cmd and ";" in ok_cmd:
             return f"Use ';' instead of '&&' in PowerShell 5.1; working command: {ok_cmd[:160]}"
-        if fail_cmd != ok_cmd:
+        if fail_cmd != _command_digest(ok_cmd):
             return f"Resolved '{error_sig[:60]}' by running: {ok_cmd[:180]}"
 
     if ok_file:
@@ -262,72 +278,100 @@ def _families_match(fail_rec: dict[str, Any], ok_tool: str, ok_file: str, ok_cmd
 class AkashicCortex:
     """SQLite WAL-backed symbol capsule store with SHA-256 invalidation and Self-Evolving Immune Antibodies."""
 
-    def __init__(self, db_path: Path | str | None = None) -> None:
+    def __init__(self, db_path: Path | str | None = None, *, defer_open: bool = False) -> None:
         self.db_path = Path(db_path) if db_path is not None else _default_db_path()
-
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        self._conn = sqlite3.connect(str(self.db_path), timeout=5.0, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.create_function("akashic_repo_key", 1, _norm_repo, deterministic=True)
-        self._init_schema()
+        self._database: sqlite3.Connection | None = None
+        self._closed = False
+        if not defer_open:
+            self._open_store()
 
-        # Per-(conversation_id, repo) step counter & recent failures ring buffer
-        self._step_counters: dict[tuple[str, str], int] = {}
-        self._recent_failures: dict[tuple[str, str], deque[dict[str, Any]]] = {}
+        # Store only pending matches, never successful-only sessions or raw logs.
+        self._recent_failures: OrderedDict[
+            tuple[str, str], tuple[int, list[dict[str, Any]]]
+        ] = OrderedDict()
 
-    def _init_schema(self) -> None:
+    @property
+    def _conn(self) -> sqlite3.Connection:
         with self._lock:
-            self._conn.executescript(
-                """
-                PRAGMA journal_mode=WAL;
-                PRAGMA synchronous=NORMAL;
-                PRAGMA busy_timeout=3000;
+            if self._closed:
+                raise sqlite3.ProgrammingError("Cannot operate on a closed database.")
+            if self._database is None:
+                self._open_store()
+            assert self._database is not None
+            return self._database
 
-                CREATE TABLE IF NOT EXISTS symbol_capsules (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    repo TEXT NOT NULL,
-                    rel_path TEXT NOT NULL,
-                    symbol TEXT NOT NULL,
-                    file_sha256 TEXT NOT NULL,
-                    summary TEXT NOT NULL,
-                    invariants_json TEXT NOT NULL,
-                    line_range TEXT NOT NULL DEFAULT '',
-                    author TEXT NOT NULL DEFAULT '',
-                    stale INTEGER NOT NULL DEFAULT 0,
-                    byte_size INTEGER NOT NULL DEFAULT 0,
-                    updated_at REAL NOT NULL,
-                    UNIQUE(repo, rel_path, symbol)
-                );
-                CREATE INDEX IF NOT EXISTS idx_capsules_repo_path ON symbol_capsules(repo, rel_path);
-                CREATE INDEX IF NOT EXISTS idx_capsules_stale ON symbol_capsules(stale);
+    def prepare_store(self) -> None:
+        """Warm the database only when a pending read will write a capsule."""
+        _ = self._conn
 
-                CREATE TABLE IF NOT EXISTS immune_antibodies (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    error_sig TEXT NOT NULL,
-                    fix_hint TEXT NOT NULL,
-                    file_pattern TEXT NOT NULL,
-                    tool_family TEXT NOT NULL DEFAULT '',
-                    repo TEXT NOT NULL DEFAULT '',
-                    confidence REAL NOT NULL DEFAULT 0.75,
-                    hit_count INTEGER NOT NULL DEFAULT 0,
-                    ttl REAL NOT NULL DEFAULT 604800.0,
-                    created_at REAL NOT NULL,
-                    updated_at REAL NOT NULL,
-                    expires_at REAL NOT NULL,
-                    UNIQUE(error_sig, file_pattern)
-                );
-                CREATE INDEX IF NOT EXISTS idx_antibodies_expires ON immune_antibodies(expires_at);
-                """
-            )
-            self._conn.commit()
+    def _open_store(self) -> None:
+        # The runtime tracks isolated failures entirely in memory. SQLite is
+        # first needed for a learned repair, capsule access or an explicit query.
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self.db_path), timeout=5.0, check_same_thread=False)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.create_function("akashic_repo_key", 1, _norm_repo, deterministic=True)
+            self._init_schema(conn)
+        except BaseException:
+            conn.close()
+            raise
+        self._database = conn
+
+    @staticmethod
+    def _init_schema(conn: sqlite3.Connection) -> None:
+        conn.executescript(
+            """
+            PRAGMA journal_mode=WAL;
+            PRAGMA synchronous=NORMAL;
+            PRAGMA busy_timeout=3000;
+            BEGIN;
+
+            CREATE TABLE IF NOT EXISTS symbol_capsules (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                repo TEXT NOT NULL,
+                rel_path TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                file_sha256 TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                invariants_json TEXT NOT NULL,
+                line_range TEXT NOT NULL DEFAULT '',
+                author TEXT NOT NULL DEFAULT '',
+                stale INTEGER NOT NULL DEFAULT 0,
+                byte_size INTEGER NOT NULL DEFAULT 0,
+                updated_at REAL NOT NULL,
+                UNIQUE(repo, rel_path, symbol)
+            );
+            CREATE INDEX IF NOT EXISTS idx_capsules_repo_path ON symbol_capsules(repo, rel_path);
+            CREATE INDEX IF NOT EXISTS idx_capsules_stale ON symbol_capsules(stale);
+
+            CREATE TABLE IF NOT EXISTS immune_antibodies (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                error_sig TEXT NOT NULL,
+                fix_hint TEXT NOT NULL,
+                file_pattern TEXT NOT NULL,
+                tool_family TEXT NOT NULL DEFAULT '',
+                repo TEXT NOT NULL DEFAULT '',
+                confidence REAL NOT NULL DEFAULT 0.75,
+                hit_count INTEGER NOT NULL DEFAULT 0,
+                ttl REAL NOT NULL DEFAULT 604800.0,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL,
+                expires_at REAL NOT NULL,
+                UNIQUE(error_sig, file_pattern)
+            );
+            CREATE INDEX IF NOT EXISTS idx_antibodies_expires ON immune_antibodies(expires_at);
+            COMMIT;
+            """
+        )
 
     def close(self) -> None:
         with self._lock:
-            try:
-                self._conn.close()
-            except Exception:
-                pass
+            self._closed = True
+            if self._database is not None:
+                self._database.close()
+                self._database = None
 
     @staticmethod
     def _bound_capsule_fields(
@@ -543,53 +587,50 @@ class AkashicCortex:
         """
         conv = str(conversation_id or "default").strip()
         n_repo = _norm_repo(repo)
-        key = (conv, n_repo)
-        t_name = str(tool_name or "").strip()
+        key = (_pending_label(conv), _pending_label(n_repo, 1024))
+        if ok:
+            with self._lock:
+                if key not in self._recent_failures:
+                    return None
+        t_name = _pending_label(str(tool_name or "").strip())
         safe_args = args if isinstance(args, dict) else {}
-        file_target = _extract_file_target(safe_args)
+        file_target = _pending_label(_extract_file_target(safe_args), 4096)
         cmd_str = _extract_command_str(safe_args)
         cmd_fam = _command_family(cmd_str)
         now = time.time()
 
         with self._lock:
-            step = self._step_counters.get(key, 0) + 1
-            self._step_counters[key] = step
-            q = self._recent_failures.setdefault(key, deque(maxlen=16))
-
+            if ok and key not in self._recent_failures:
+                return None
+            # Advance even on uninformative errors. A success exactly five
+            # steps later can still match, then that record expires.
+            step, pending = self._recent_failures.pop(key, (0, []))
+            step += 1
+            fail_rec = None
+            if ok:
+                for index in range(len(pending) - 1, -1, -1):
+                    if _families_match(pending[index], t_name, file_target, cmd_fam):
+                        fail_rec = pending.pop(index)
+                        break
+            pending = [r for r in pending if step - r["step"] < _MAX_DISTILL_WINDOW_STEPS]
             if not ok:
                 err_sig = _normalize_error_signature(error, cmd_str)
-                if not _has_signal(err_sig):
-                    return None
-                q.append(
-                    {
+                if _has_signal(err_sig):
+                    pending.append({
                         "step": step,
                         "tool_name": t_name,
                         "file_target": file_target,
-                        "cmd_str": cmd_str,
+                        "cmd_digest": _command_digest(cmd_str),
+                        "uses_chain": "&&" in cmd_str,
                         "cmd_family": cmd_fam,
-                        "error": str(error or ""),
                         "error_sig": err_sig,
-                        "ts": now,
-                    }
-                )
+                    })
+            if pending:
+                self._recent_failures[key] = (step, pending)
+                if len(self._recent_failures) > _MAX_PENDING_CONVERSATIONS:
+                    self._recent_failures.popitem(last=False)
+            if fail_rec is None:
                 return None
-
-            # ok == True: look for a matching recent failure within 5 steps
-            matched_idx = -1
-            for idx in range(len(q) - 1, -1, -1):
-                rec = q[idx]
-                delta = step - int(rec["step"])
-                if delta > _MAX_DISTILL_WINDOW_STEPS:
-                    continue
-                if _families_match(rec, t_name, file_target, cmd_fam):
-                    matched_idx = idx
-                    break
-
-            if matched_idx < 0:
-                return None
-
-            fail_rec = q[matched_idx]
-            del q[matched_idx]
 
             error_sig = fail_rec["error_sig"]
             file_pattern = _derive_file_pattern(
@@ -887,5 +928,5 @@ def get_akashic_cortex(db_path: Path | str | None = None) -> AkashicCortex:
         return AkashicCortex(db_path=db_path)
     with _CORTEX_LOCK:
         if _CORTEX_SINGLETON is None:
-            _CORTEX_SINGLETON = AkashicCortex()
+            _CORTEX_SINGLETON = AkashicCortex(defer_open=True)
         return _CORTEX_SINGLETON

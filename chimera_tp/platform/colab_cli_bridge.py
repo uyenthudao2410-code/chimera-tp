@@ -7,7 +7,6 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -17,6 +16,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
+from ..http_transport import direct_opener
 
 ALLOWED_PROFILES: tuple[str, ...] = ("CPU", "CPU_HIGH_MEM", "T4", "L4", "A100", "G4", "H100")
 
@@ -633,7 +633,7 @@ class ColabCliBridge:
                 pbase = (self.peer_base_resolver() or "").rstrip("/")
                 if pbase:
                     q = "?refresh=1" if refresh else ""
-                    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                    opener = direct_opener()
                     with opener.open(f"{pbase}/v1/vgpu/colab/status{q}", timeout=8.0) as r:
                         rem = json.loads(r.read().decode("utf-8"))
                     if isinstance(rem, dict) and rem.get("local_cli_found"):
@@ -693,7 +693,7 @@ class ColabCliBridge:
             if self.peer_base_resolver is not None:
                 pbase = (self.peer_base_resolver() or "").rstrip("/")
                 if pbase:
-                    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                    opener = direct_opener()
                     req = urllib.request.Request(
                         f"{pbase}/v1/vgpu/colab/stop",
                         data=json.dumps({"session": session_name}).encode("utf-8"),
@@ -729,7 +729,7 @@ class ColabCliBridge:
             if self.peer_base_resolver is not None:
                 pbase = (self.peer_base_resolver() or "").rstrip("/")
                 if pbase:
-                    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                    opener = direct_opener()
                     req = urllib.request.Request(
                         f"{pbase}/v1/vgpu/colab/exec",
                         data=json.dumps(
@@ -812,7 +812,7 @@ class ColabCliBridge:
             if self.peer_base_resolver is not None:
                 pbase = (self.peer_base_resolver() or "").rstrip("/")
                 if pbase:
-                    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                    opener = direct_opener()
                     req = urllib.request.Request(
                         f"{pbase}/v1/vgpu/colab/auto-exec",
                         data=json.dumps(

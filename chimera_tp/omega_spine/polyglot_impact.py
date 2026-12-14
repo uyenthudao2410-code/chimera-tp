@@ -68,11 +68,15 @@ def _sources(repo, groups, warnings):
 
 
 _TOKEN = re.compile(r"""//|/\*|['"\x60]|[\w$]+|[^\s]""")
+_TEMPLATE_DELIMITER = re.compile(r"\\[\s\S]|\x60|\$\{")
 
 
 def _tokens(source):
-    """Consume strings and comments without regex backtracking on long bundles."""
+    """Visit the code inside interpolations, skipping literal text and comments."""
     pos = 0
+    # Each entry holds the brace depth of one active template expression.
+    # Scan forwards even when literals, object expressions and templates nest.
+    expressions = []
     while match := _TOKEN.search(source, pos):
         token = match[0]
         pos = match.end()
@@ -82,7 +86,30 @@ def _tokens(source):
             if stop < 0:
                 return
             pos = stop + len(end)
-        elif token in ("'", '"', "\x60"):
+        elif token == "\x60" or (token == "}" and expressions and expressions[-1] == 0):
+            literal = token == "\x60"
+            if not literal:
+                expressions.pop()
+            start = pos
+            while delimiter := _TEMPLATE_DELIMITER.search(source, pos):
+                pos = delimiter.end()
+                if delimiter[0].startswith("\\"):
+                    continue
+                if delimiter[0] == "\x60":
+                    if literal:
+                        yield None, source[start:delimiter.start()]
+                    else:
+                        yield "}", ""
+                else:
+                    if len(expressions) >= 128:
+                        raise ValueError("nested template limit")
+                    expressions.append(0)
+                    # A computed import specifier requires conservative selection.
+                    yield "{", ""
+                break
+            else:
+                raise ValueError("unterminated template")
+        elif token in ("'", '"'):
             start = pos
             while pos < len(source):
                 ch = source[pos]
@@ -90,11 +117,18 @@ def _tokens(source):
                     yield None, source[start:pos]
                     pos += 1
                     break
-                if ch in "\r\n" and token != "\x60":
+                if ch in "\r\n":
                     break
                 pos += 2 if ch == "\\" else 1
         else:
+            if expressions:
+                if token == "{":
+                    expressions[-1] += 1
+                elif token == "}":
+                    expressions[-1] -= 1
             yield token, ""
+    if expressions:
+        raise ValueError("unterminated interpolation")
 
 
 def _imports(source):

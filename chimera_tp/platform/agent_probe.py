@@ -26,7 +26,6 @@ import copy
 import hashlib
 import json
 import os
-import py_compile
 import re
 import shutil
 import sqlite3
@@ -42,6 +41,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any, Callable
 
+from ..http_transport import direct_opener
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 _BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000) if os.name == "nt" else 0
 _BATCH_FLAGS = _NO_WINDOW | _BELOW_NORMAL
@@ -791,7 +791,7 @@ class OmniProbeBatchEngine:
         timeout_s = max(0.5, min(15.0, float(spec.get("timeout_s") or 4.0)))
 
         def _fetch() -> tuple[int, float, str, Any, bool]:
-            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}) if is_loopback else urllib.request.ProxyHandler())
+            opener = direct_opener() if is_loopback else urllib.request.build_opener(urllib.request.ProxyHandler())
             req = urllib.request.Request(url, headers={"Accept": "application/json, text/plain"})
             t0 = time.perf_counter()
             with opener.open(req, timeout=timeout_s) as resp:
@@ -1103,7 +1103,7 @@ class OmniProbeBatchEngine:
                 try:
                     u = str(spec["url"])
                     if u.startswith(("http://127.0.0.1", "http://localhost")):
-                        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                        opener = direct_opener()
                         with opener.open(u, timeout=0.6) as r:
                             matched = int(r.status) == 200
                             detail = int(r.status)
@@ -1139,7 +1139,7 @@ class OmniProbeBatchEngine:
                 self._peer_auth_fn(req)
             except Exception:
                 pass
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener = direct_opener()
         with opener.open(req, timeout=float(spec.get("timeout_s") or 5.0)) as resp:
             data = json.loads(resp.read(262144).decode("utf-8", errors="replace"))
         return {"ok": bool(data.get("ok")), "peer_base": peer_base, "remote": data}
@@ -2109,6 +2109,8 @@ class AtomicCommitVerifyEngine:
                     continue
                 ext = fp.suffix.lower()
                 if ext == ".py":
+                    import py_compile
+
                     py_checked.append(rel)
                     try:
                         py_compile.compile(str(fp), doraise=True)

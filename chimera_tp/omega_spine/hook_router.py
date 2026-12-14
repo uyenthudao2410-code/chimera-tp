@@ -3076,7 +3076,9 @@ class HookRouter:
                     # A post-read hit also records a capsule and a passive read.
                     # Prepare their sinks once on the existing speculation worker.
                     try:
-                        _ = self.cortex
+                        prepare = getattr(self.cortex, "prepare_store", None)
+                        if prepare is not None:
+                            prepare()
                     except Exception:
                         pass  # Optional sink. A usable outline still has value.
                     self._get_prometheus()

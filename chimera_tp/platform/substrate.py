@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import collections
-import ctypes
 import gc
 import hashlib
 import http.client
@@ -13,7 +12,6 @@ import json
 import os
 import platform
 import re
-import select
 import socket
 import sys
 import threading
@@ -25,6 +23,7 @@ from typing import Any
 
 from .. import __version__
 from ..autopilot import get_zero_weight_status
+from ..http_transport import direct_opener
 from .autoload import autoload_status
 from .colab_cli_bridge import ColabCliBridge
 from .discovery import (
@@ -778,7 +777,9 @@ class PlatformSubstrate:
             spine = getattr(getattr(self, "daemon", None), "_omega_spine", None)
             if spine is not None:
                 try:
-                    spine.hooks.trim_ephemeral_caches()
+                    from .zygote_worker import trim_loaded_hooks
+
+                    trim_loaded_hooks(spine)
                 except Exception:
                     pass
         try:
@@ -1055,11 +1056,9 @@ class PlatformSubstrate:
             stale = (now - self._peer_apps_ts) >= 10.0
         if stale:
             try:
-                import urllib.request as _ur
-
                 pbase = self.daemon.active_edge_peer_base().rstrip("/")
                 if pbase:
-                    opener = _ur.build_opener(_ur.ProxyHandler({}))
+                    opener = direct_opener()
                     with opener.open(f"{pbase}/v1/apps/list", timeout=1.5) as r:
                         rem = json.loads(r.read().decode("utf-8"))
                     cached = list(rem.get("apps") or [])
@@ -1435,9 +1434,7 @@ class PlatformSubstrate:
         if not self.ephemeral and (now_m - float(getattr(self, "_prism_pulse_ts", 0.0))) >= 4.0:
             self._prism_pulse_ts = now_m
             try:
-                import urllib.request as _ur
-
-                opener = _ur.build_opener(_ur.ProxyHandler({}))
+                opener = direct_opener()
                 with opener.open("http://127.0.0.1:12500/api/gemini/prism", timeout=0.28) as r:
                     pr = json.loads(r.read(65536).decode("utf-8", errors="replace"))
                 if isinstance(pr, dict) and pr.get("ok"):
@@ -1803,7 +1800,7 @@ class PlatformSubstrate:
                 gateways = self._discover_openai_gateways(hdr_snap)
                 import urllib.request as _ur
 
-                opener = _ur.build_opener(_ur.ProxyHandler({}))
+                opener = direct_opener()
                 seen = {m["id"] for m in models_out}
                 for base_url, extra_hdrs in gateways:
                     murl = f"{base_url}/v1/models" if not base_url.endswith("/v1") else f"{base_url}/models"
@@ -3344,7 +3341,7 @@ class PlatformSubstrate:
             import urllib.error as _ue
             import urllib.request as _ur
 
-            opener = _ur.build_opener(_ur.ProxyHandler({}))
+            opener = direct_opener()
             base_hdrs = {"Content-Type": "application/json"}
             if headers.get("Authorization"):
                 base_hdrs["Authorization"] = str(headers.get("Authorization"))
@@ -5805,7 +5802,7 @@ class PlatformSubstrate:
         import urllib.error
         import urllib.request
 
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener = direct_opener()
         fwd_headers = {
             k: v for k, v in headers.items()
             if k.lower() not in ("host", "connection", "content-length", "transfer-encoding",

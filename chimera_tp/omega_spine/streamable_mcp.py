@@ -29,6 +29,8 @@ from typing import Any, Callable
 from .. import __version__
 from .iron_cage import IronCage, compute_workspace_fingerprint, get_iron_cage, resolve_console_python
 from .precog_tournament import PrecogVerifier, ShadowTournament, syntax_gate_content
+from .workspace_paths import _is_chimera_release_dir as _is_chimera_release_dir
+from .workspace_paths import resolve_safe_repo as _resolve_safe_repo
 
 MCP_PROTOCOL_VERSION = "2025-03-26"
 _RUNTIME_SOURCE_DIR = str(Path(__file__).resolve().parents[1]).replace("\\", "/")
@@ -59,53 +61,9 @@ _TEXT_EXTS = frozenset({
     ".css", ".razor", ".xaml",
 })
 
-_RELEASE_DIR_MARKERS = (
-    "/appdata/local/chimera/releases",
-    "/.local/share/chimera/releases",
-)
-
-
-# ---------------------------------------------------------------------------
-# Lazy Bridges to Sibling `csharp-xray` Modules (with Resilient Fallbacks)
-# ---------------------------------------------------------------------------
-
-def _is_chimera_release_dir(path: Path) -> bool:
-    low = str(path).replace("\\", "/").lower()
-    return any(m in low for m in _RELEASE_DIR_MARKERS)
-
-
-def _fallback_resolve_safe_repo(repo: str | None, fallback_cwd: str | None = None) -> Path:
-    explicit = str(repo or "").strip()
-    if explicit:
-        p = Path(explicit).expanduser().resolve()
-        if not p.exists():
-            raise ValueError(f"Repository path does not exist: {p}")
-        if p.is_file():
-            p = p.parent
-        return p
-
-    cand_raw = str(fallback_cwd or "").strip() or os.getcwd()
-    cand = Path(cand_raw).expanduser().resolve()
-    if _is_chimera_release_dir(cand):
-        raise ValueError(
-            f"Refusing to resolve workspace to Chimera's own release directory ({cand}). "
-            "Pass an explicit `repo` path or register your workspace via SessionStart hook."
-        )
-    if not cand.exists():
-        raise ValueError(f"Fallback workspace path does not exist: {cand}")
-    return cand
-
-
-def _resolve_safe_repo(repo: str | None, fallback_cwd: str | None = None) -> Path:
-    try:
-        from .csharp_xray import resolve_safe_repo as _ext_resolve
-        resolved = _ext_resolve(repo, fallback_cwd=fallback_cwd)
-        p = Path(resolved).resolve()
-        if not p.exists():
-            raise ValueError(f"Repository path does not exist: {p}")
-        return p
-    except ImportError:
-        return _fallback_resolve_safe_repo(repo, fallback_cwd=fallback_cwd)
+# Older hook clients import this alias. Both paths now enforce the same
+# release-directory and relative-root checks without loading C# parsers.
+_fallback_resolve_safe_repo = _resolve_safe_repo
 
 
 _SVHOME_REPO_MIRRORS: tuple[tuple[str, str], ...] = (
@@ -690,7 +648,7 @@ def resolve_akashic_cortex(db_path: Path | None = None) -> Any:
     try:
         from .akashic_cortex import AkashicCortex, get_akashic_cortex
         if db_path is not None:
-            return AkashicCortex(db_path=db_path)
+            return AkashicCortex(db_path=db_path, defer_open=True)
         return get_akashic_cortex()
     except ImportError:
         return _FallbackAkashicCortex()
@@ -7951,8 +7909,9 @@ class StreamableMcpServer:
             )
 
         qs = self._get_quota_shield()
-        qs.record_turn_transaction(ops_collapsed=max(1, collapsed_ops))
-        qst = qs.status(cid=cid or None)
+        qst = qs.record_turn_transaction(ops_collapsed=max(1, collapsed_ops))
+        if qst is None:  # Compatible with an owner still running the pre-reload API.
+            qst = qs.status(cid=cid or None)
 
         out: dict[str, Any] = {
             "ok": overall_ok,

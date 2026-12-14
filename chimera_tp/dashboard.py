@@ -127,6 +127,7 @@ for _lname, (_lmod, _lattr) in _LAZY_EXPORTS.items():
 from .edge_proxy import EdgeGateway, LocalEdgeProxy, edge_fetch_remote as edge_fetch_remote
 from .fabric import BeamServer, beam_send
 from .ghost_fs import GhostFsEngine
+from .http_transport import direct_opener
 from .ghost_pty import GhostPtyManager
 from .host_governor import HostYieldGovernor
 from .overmind_cortex import OvermindCortex
@@ -911,6 +912,31 @@ class ChimeraDaemon:
             and bool(self.config.peer_ipv4)
         )
 
+    def search_stats(self, *, local_only: bool = False) -> dict[str, Any]:
+        """Report the current index, with at most one hop to an indexing peer."""
+        stats = self.code_search.stats()
+        if local_only or stats.get("indexed_files") or not self.config.peer_ipv4:
+            return stats
+        # Two fresh peers with empty indexes must not relay back to each other.
+        url = f"{self.peer_http_base()}/api/search/stats?local=1"
+        deadline = time.monotonic() + 4.0
+        for attempt in range(2):
+            try:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                return _http_get_json(url, timeout_s=remaining)
+            except urllib.error.HTTPError:
+                break
+            except (OSError, http.client.HTTPException):
+                if attempt == 0 and time.monotonic() + 0.25 < deadline:
+                    time.sleep(0.25)
+                    continue
+                break
+            except ValueError:
+                break
+        return {**stats, "source": "local", "fallback": "peer_unavailable"}
+
     def authenticate_peer_request(self, req: urllib.request.Request) -> None:
         """Attach the node credential only to an exact configured peer origin."""
         if self.config.peer_ipv4:
@@ -938,7 +964,7 @@ class ChimeraDaemon:
             self.authenticate_peer_request(req)
             t0 = time.perf_counter()
             try:
-                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                opener = direct_opener()
                 with opener.open(req, timeout=timeout_s) as r:
                     rb = r.read()
                     sc = int(r.status)
@@ -1146,20 +1172,39 @@ class ChimeraDaemon:
                     pass
                 super().setup()
 
+            def _accepts_gzip(self) -> bool:
+                encodings = (self.headers.get("Accept-Encoding") or "").lower()
+                for part in encodings.split(","):
+                    name, *params = part.split(";")
+                    if name.strip() != "gzip":
+                        continue
+                    for param in params:
+                        key, _, value = param.partition("=")
+                        if key.strip() == "q":
+                            try:
+                                return 0 < float(value) <= 1
+                            except ValueError:
+                                return False
+                    return True
+                return False
+
             def _send_bytes(
                 self,
                 code: int,
                 ctype: str,
                 raw: bytes,
                 extra_headers: dict[str, str] | None = None,
+                *,
+                gzip_encoded: bool = False,
             ) -> None:
-                accept_enc = (self.headers.get("Accept-Encoding") or "").lower()
                 ct_low = (ctype or "").lower()
                 already_compressed = ct_low.startswith(
                     ("image/", "video/", "audio/", "multipart/", "application/octet-stream")
                 )
-                use_gzip = (not already_compressed) and len(raw) >= 512 and "gzip" in accept_enc
-                body = gzip.compress(raw, compresslevel=5) if use_gzip else raw
+                use_gzip = gzip_encoded or (
+                    not already_compressed and len(raw) >= 512 and self._accepts_gzip()
+                )
+                body = gzip.compress(raw, compresslevel=5) if use_gzip and not gzip_encoded else raw
                 self.send_response(code)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Vary", "Accept-Encoding")
@@ -1514,7 +1559,7 @@ class ChimeraDaemon:
                         self._send_json(plat_res[0], plat_res[1])
                         return
                 if parsed.path in ("/remote", "/remote/"):
-                    from .platform.remote_mobile_ui import render_remote_html
+                    from .platform.remote_assets import remote_page
 
                     mm = daemon_ref.platform.mycelium
                     st_m = mm.status()
@@ -1543,7 +1588,9 @@ class ChimeraDaemon:
                     if local_nm:
                         local_ts = str(st_m.get("tailscale_ip") or ts_ip).strip()
                         rdp_map.setdefault(local_nm, f"{local_ts}:3389")
-                    html_bytes = render_remote_html(
+                    compressed = self._accepts_gzip()
+                    html_bytes = remote_page(
+                        compressed=compressed,
                         default_peer=default_peer,
                         rdp_target=rdp_map.get(default_peer, f"{ts_ip}:33890"),
                         rdp_targets=rdp_map,
@@ -1556,10 +1603,11 @@ class ChimeraDaemon:
                         "text/html; charset=utf-8",
                         html_bytes,
                         extra_headers={"Cache-Control": "no-cache"},
+                        gzip_encoded=compressed,
                     )
                     return
                 if parsed.path == "/remote/manifest.webmanifest":
-                    from .platform.remote_mobile_ui import render_manifest_json
+                    from .platform.remote_assets import render_manifest_json
 
                     self._send_bytes(
                         200,
@@ -1569,17 +1617,17 @@ class ChimeraDaemon:
                     )
                     return
                 if parsed.path == "/remote/apple-touch-icon.png":
-                    from .platform.remote_mobile_ui import render_apple_touch_icon_png
+                    from .platform.remote_assets import render_apple_touch_icon_png
 
                     self._send_bytes(
                         200,
                         "image/png",
-                        render_apple_touch_icon_png(180),
+                        render_apple_touch_icon_png(),
                         extra_headers={"Cache-Control": "public, max-age=86400"},
                     )
                     return
                 if parsed.path == "/remote/icon.svg":
-                    from .platform.remote_mobile_ui import render_icon_svg
+                    from .platform.remote_assets import render_icon_svg
 
                     self._send_bytes(
                         200,
@@ -1809,7 +1857,7 @@ class ChimeraDaemon:
                             return
 
                         # Streaming pass-through for /remote/stream (multipart MJPEG)
-                        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                        opener = direct_opener()
                         for ep in eps:
                             target_url = f"{str(ep).rstrip('/')}/remote/stream?{fwd_q}"
                             req = urllib.request.Request(
@@ -2409,18 +2457,8 @@ class ChimeraDaemon:
                     self._send_json(200, daemon_ref.sentinel.latest_status())
                     return
                 if parsed.path == "/api/search/stats":
-                    if (
-                        daemon_ref.code_search.stats().get("indexed_files", 0) == 0
-                        and daemon_ref.config.peer_ipv4
-                        and "local=1" not in parsed.query
-                    ):
-                        try:
-                            rem = _http_get_json(f"{daemon_ref.peer_http_base()}/api/search/stats", timeout_s=4.0)
-                            self._send_json(200, rem)
-                            return
-                        except Exception:
-                            pass
-                    self._send_json(200, daemon_ref.code_search.stats())
+                    local_only = "1" in urllib.parse.parse_qs(parsed.query).get("local", [])
+                    self._send_json(200, daemon_ref.search_stats(local_only=local_only))
                     return
                 if parsed.path == "/api/backup/list":
                     self._send_json(200, {"backups": list_holo_backups(daemon_ref.backup_root)})
@@ -4106,9 +4144,9 @@ class ChimeraDaemon:
                     try:
                         body = json.loads(self._read_body().decode("utf-8") or "{}")
                         if (
-                            daemon_ref.code_search.stats().get("indexed_files", 0) == 0
-                            and daemon_ref.config.peer_ipv4
+                            daemon_ref.config.peer_ipv4
                             and not bool(body.get("local_only", False))
+                            and not daemon_ref.code_search.has_files()
                         ):
                             rem = _http_post_json(
                                 f"{daemon_ref.peer_http_base()}/api/search",
@@ -5701,7 +5739,7 @@ class ChimeraDaemon:
                                     try:
                                         _pq = urllib.request.Request(f"{peer_base}/api/vsa/stats", method="GET")
                                         self.authenticate_peer_request(_pq)
-                                        _popener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                                        _popener = direct_opener()
                                         with _popener.open(_pq, timeout=1.5) as _pr:
                                             _pst = json.loads(_pr.read(65536).decode("utf-8", errors="replace"))
                                         if isinstance(_pst, dict) and _pst.get("latest_updated_at"):
@@ -5806,13 +5844,9 @@ class ChimeraDaemon:
         # Law 2 + Law 7: Trim X-Ray/hook caches + GC + jemalloc MADV_DONTNEED / glibc / Win32 HeapCompact.
         if aggressive and omega_spine is not None:
             try:
-                # Reclaim only existing caches. Accessing the lazy property here
-                # would construct the entire hook runtime under memory pressure.
-                hooks = getattr(omega_spine, "_hooks", None)
-                if not hasattr(omega_spine, "_hooks"):
-                    hooks = getattr(omega_spine, "hooks", None)
-                if hooks is not None and hasattr(hooks, "trim_ephemeral_caches"):
-                    hooks.trim_ephemeral_caches()
+                from .platform.zygote_worker import trim_loaded_hooks
+
+                trim_loaded_hooks(omega_spine)
             except Exception:
                 pass
         try:

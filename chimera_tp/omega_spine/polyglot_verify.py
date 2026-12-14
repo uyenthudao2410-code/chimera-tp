@@ -12,6 +12,92 @@ from ..platform.verification_inputs import capture, environment_id
 from .polyglot_impact import impact, language
 
 
+# Node --check can parse typed CommonJS as ordinary JS, even when the
+# same file loads correctly under node --test. Compile the stripped source
+# in its real module format. Never invoke the functions or link the modules.
+_NODE_CHECK = r"""
+const fs = require('node:fs');
+const {dirname, extname, join, resolve} = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {stripTypeScriptTypes} = require('node:module');
+const vm = require('node:vm');
+
+const typed = /\.(?:ts|cts|mts)$/i;
+if (typeof vm.SourceTextModule !== 'function' ||
+    (process.argv.slice(1).some(name => typed.test(name)) &&
+     typeof stripTypeScriptTypes !== 'function')) {
+    console.error('Native syntax checking is unavailable');
+    process.exit(78);
+}
+
+function format(file) {
+    const extension = extname(file).toLowerCase();
+    if (extension === '.cts' || extension === '.cjs') return 'commonjs';
+    if (extension === '.mts' || extension === '.mjs') return 'module';
+    // Only manifests inside the captured workspace can select a format.
+    for (let dir = dirname(file); ; dir = dirname(dir)) {
+        const pkg = join(dir, 'package.json');
+        if (fs.existsSync(pkg)) {
+            const manifest = fs.readFileSync(pkg, 'utf8').replace(/^\uFEFF/, '');
+            return JSON.parse(manifest).type || 'auto';
+        }
+        if (dir === process.cwd() || dirname(dir) === dir) return 'auto';
+    }
+}
+
+function parse(file) {
+    const kind = format(file);
+    const source = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+    const code = typed.test(file) ? stripTypeScriptTypes(source, {mode: 'strip'}) : source;
+    if (kind !== 'module') {
+        try {
+            vm.compileFunction(code, ['exports', 'require', 'module', '__filename', '__dirname'],
+                               {filename: file});
+            return;
+        } catch (error) {
+            if (kind === 'commonjs' || !(error instanceof SyntaxError)) throw error;
+        }
+    }
+    new vm.SourceTextModule(code, {identifier: pathToFileURL(file).href});
+}
+
+for (const name of process.argv.slice(1)) {
+    try {
+        parse(resolve(name));
+    } catch (error) {
+        console.error(name, error.stack || error.message);
+        process.exitCode = 1;
+        break;
+    }
+}
+"""
+
+
+def _node_checks(exe, repo, changed):
+    # Keep the inexpensive native --check path for one plain JavaScript
+    # file. Larger changes share a compiler process, never a lexical scope.
+    paths = ["./" + path for path in changed
+             if path.lower().endswith((".ts", ".mts", ".cts", ".js", ".mjs", ".cjs"))
+             and (repo / path).is_file()]
+    if len(paths) == 1 and paths[0].lower().endswith((".js", ".mjs", ".cjs")):
+        yield [exe, "--check", paths[0]]
+        return
+    prefix = [exe, "--experimental-vm-modules", "--input-type=commonjs", "--eval", _NODE_CHECK, "--"]
+    # Leave room for quoting, the executable and compiler source on Windows.
+    batch = []
+    units = 0
+    for path in paths:
+        cost = len(path.encode("utf-16-le")) // 2 + 4
+        if batch and units + cost > 24000:
+            yield [*prefix, *batch]
+            batch = []
+            units = 0
+        batch.append(path)
+        units += cost
+    if batch:
+        yield [*prefix, *batch]
+
+
 def _node_count(text, path):
     # Node reports an empty file as a single passing subtest named after
     # the file. Require the final TAP summary and an actual named test.
@@ -164,14 +250,13 @@ def verify(server, repo, changed, args, timeout):
         )
 
     # Check the changed source too, even for tests with conditional imports.
-    for path in changed:
-        if not (repo / path).is_file():
-            continue
-        if path.lower().endswith((".js", ".mjs", ".cjs", ".ts", ".mts", ".cts")):
-            gate = spawn([tools["node"], "--check", "./" + path])
-            if not gate.get("ok"):
+    if "node" in kinds:
+        for argv in _node_checks(tools["node"], repo, changed):
+            gate = spawn(argv)
+            if not gate.get("ok") or gate.get("exit_code") != 0 or gate.get("timed_out"):
                 result.update(stage="syntax_gate", timed_out=bool(gate.get("timed_out")))
-                return finish("syntax_error", gate.get("stderr") or path)
+                error = "runner_unavailable" if gate.get("exit_code") == 78 else "syntax_error"
+                return finish("timeout" if result["timed_out"] else error, gate.get("stderr") or argv[-1])
 
     failed = []
     batches = [[t] for t in tests if not t.endswith(".py")]

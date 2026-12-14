@@ -47,6 +47,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
+from ..http_transport import direct_opener
 
 def _chimera_home() -> Path:
     return Path(os.environ.get("CHIMERA_HOME") or (Path.home() / ".chimera"))
@@ -76,7 +77,7 @@ def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
 
 def _safe_http_json(url: str, timeout: float = 0.65) -> dict[str, Any] | None:
     try:
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener = direct_opener()
         with opener.open(url, timeout=timeout) as resp:
             raw = resp.read(262_144)
         obj = json.loads(raw.decode("utf-8", errors="replace"))
@@ -1254,7 +1255,7 @@ class NoosphereOrganismCore:
                     self._peer_auth_fn(req)
                 except Exception:
                     pass
-            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            opener = direct_opener()
             with opener.open(req, timeout=timeout) as resp:
                 peer_reply = json.loads(resp.read(524_288).decode("utf-8", errors="replace"))
         except Exception as exc:

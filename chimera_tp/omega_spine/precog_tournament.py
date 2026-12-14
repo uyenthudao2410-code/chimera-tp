@@ -28,7 +28,6 @@ import sys
 import tempfile
 import threading
 import time
-import tomllib
 import uuid
 from pathlib import Path
 from typing import Any
@@ -354,6 +353,8 @@ def syntax_gate_content(
             }
 
     if ext == ".toml":
+        import tomllib
+
         try:
             tomllib.loads(content)
             return {"ok": True, "diagnostics": [], "lang": "toml"}

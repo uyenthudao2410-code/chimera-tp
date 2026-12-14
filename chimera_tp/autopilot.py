@@ -29,6 +29,7 @@ from .active_pipe import (
     remote_active_query,
 )
 from .dna_vault import DnaVault
+from .http_transport import direct_opener
 from .fabric import beam_send
 from .gf256 import RLNCDecoder, RLNCEncoder, coeff_vector
 from .hyper_wire import (
@@ -976,7 +977,7 @@ def _open_peer_http(request: urllib.request.Request, timeout_s: float):
 
         origin = f"http://{site.peer_ipv4}:{site.peer_dashboard_port}"
         if authenticate_peer_request(request, origin):
-            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            opener = direct_opener()
             return opener.open(request, timeout=timeout_s)
     return urllib.request.urlopen(request, timeout=timeout_s)
 

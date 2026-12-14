@@ -137,6 +137,7 @@ class CodeSearchIndex:
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        self._stats_cache = None
         # Only this connection is affected. Other SQLite users in the daemon
         # keep their own page budgets and the database header is unchanged.
         if os.environ.get("CHIMERA_COMPACT_INDEX_CACHE") == "1":
@@ -394,23 +395,38 @@ class CodeSearchIndex:
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
-    def stats(self) -> dict[str, Any]:
+    def has_files(self) -> bool:
+        """Route a search without computing counts or sorting all repositories."""
         with self._lock:
-            total = int(self._conn.execute("SELECT COUNT(*) FROM files").fetchone()[0])
-            repos_count = int(self._conn.execute("SELECT COUNT(DISTINCT repo) FROM files").fetchone()[0])
-            repo_rows = self._conn.execute(
-                "SELECT repo, COUNT(*) AS cnt FROM files GROUP BY repo ORDER BY cnt DESC, repo ASC LIMIT 30"
-            ).fetchall()
-            last_row = self._conn.execute(
-                "SELECT v FROM meta WHERE k = 'last_indexed_at'"
-            ).fetchone()
+            return self._conn.execute("SELECT 1 FROM files LIMIT 1").fetchone() is not None
+
+    def stats(self) -> dict[str, Any]:
+        # A worker commits on a different connection, while local refreshes
+        # affect total_changes only. Check both on the same locked connection.
+        with self._lock:
+            revision = (self._conn.total_changes, self._conn.execute("PRAGMA data_version").fetchone()[0])
+            if self._stats_cache is None or self._stats_cache[0] != revision:
+                rows = self._conn.execute(
+                    "SELECT repo, COUNT(*) AS cnt, COUNT(*) OVER () AS nrepos, "
+                    "SUM(COUNT(*)) OVER () AS nfiles FROM files "
+                    "GROUP BY repo ORDER BY cnt DESC, repo ASC LIMIT 30"
+                ).fetchall()
+                last_row = self._conn.execute("SELECT v FROM meta WHERE k = 'last_indexed_at'").fetchone()
+                self._stats_cache = (
+                    revision,
+                    int(rows[0]["nfiles"]) if rows else 0,
+                    int(rows[0]["nrepos"]) if rows else 0,
+                    tuple((str(row["repo"]), int(row["cnt"])) for row in rows),
+                    str(last_row["v"]) if last_row is not None else "",
+                )
+            _, total, repos_count, repos, last_indexed_at = self._stats_cache
         db_size_kb = round(self.db_path.stat().st_size / 1024.0, 2) if self.db_path.exists() else 0.0
         return {
             "indexed_files": total,
             "repos_count": repos_count,
-            "repos": [{"repo": str(r["repo"]), "files": int(r["cnt"])} for r in repo_rows],
+            "repos": [{"repo": name, "files": count} for name, count in repos],
             "db_size_kb": db_size_kb,
-            "last_indexed_at": str(last_row["v"]) if last_row is not None else "",
+            "last_indexed_at": last_indexed_at,
         }
 
     def close(self) -> None:
