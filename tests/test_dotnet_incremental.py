@@ -66,7 +66,7 @@ def emit(folder, current, compiled, *, public="api", omit=None):
         ref = put(reference(current.repo, name), api)
         assets = put(obj / "project.assets.json", "{}")
         generated = put(obj / "Generated.cs", "generated")
-        rows = [project.path, "10.0.102", target, intermediate, refint, ref, assets]
+        rows = [project.path, "10.0.102", target, intermediate, refint, ref, assets, "P=none"]
         if name in compiled:
             put(folder / (name + ".compiled"), project.path)
         for dep in project.dependencies:
@@ -145,11 +145,63 @@ def test_contradictory_receipts(checkout, tmp_path, pattern, replacement, messag
         artifacts.collect(checkout, tmp_path, set(checkout.projects), None, "10.0.102")
 
 
+@pytest.mark.parametrize("problem", ["match", "no_digest", "same_timestamp", "not_compiled"])
+def test_only_store_matching_compiler_arguments(checkout, tmp_path, problem):
+    emit(tmp_path, checkout, checkout.projects)
+    response = put(tmp_path / "Core.args", "/noconfig\n/define:DEBUG")
+    digest = hashlib.sha256(response.read_bytes()).hexdigest()
+    receipt = tmp_path / "Core.outputs"
+    if problem != "no_digest":
+        put(receipt, receipt.read_text() + "\nA=" + digest.upper())
+    if problem == "same_timestamp":
+        info = response.stat()
+        response.write_bytes(response.read_bytes().replace(b"DEBUG", b"TRACE"))
+        os.utime(response, ns=(info.st_atime_ns, info.st_mtime_ns))
+    if problem == "not_compiled":
+        (tmp_path / "Core.compiled").rename(tmp_path / "saved")
+    if problem in ("same_timestamp", "not_compiled"):
+        with pytest.raises(graph.InvalidBuild, match="compiler arguments"):
+            artifacts.collect(checkout, tmp_path, set(checkout.projects), None, "10.0.102")
+    else:
+        proof, _ = artifacts.collect(checkout, tmp_path, set(checkout.projects), None, "10.0.102")
+        assert proof.commands == ({"Core": ("/noconfig", "/define:DEBUG")} if problem == "match" else {})
+
+
+@pytest.mark.parametrize("problem", ["format", "missing", "stale", "consumer", "invalid"])
+def test_reject_incomplete_msbuild_symbols(checkout, tmp_path, problem):
+    emit(tmp_path, checkout, checkout.projects)
+    receipt = tmp_path / "Core.outputs"
+    put(receipt, receipt.read_text().replace("P=none", "" if problem == "format" else "P=portable"))
+    if problem != "missing":
+        put(checkout.repo / "Core/obj/Core.pdb", "invalid")
+        put(checkout.repo / "Core/bin/Core.pdb", "old" if problem == "stale" else "invalid")
+        for name in ("Api", "Suite.Tests"):
+            put(checkout.repo / name / "bin/Core.pdb", "old" if problem == "consumer" else "invalid")
+    with pytest.raises((graph.InvalidBuild, FileNotFoundError)):
+        artifacts.collect(checkout, tmp_path, set(checkout.projects), None, "10.0.102")
+
+
 def test_stale_copy_is_never_a_proof(checkout, tmp_path):
     emit(tmp_path, checkout, checkout.projects)
     put(checkout.repo / "Suite.Tests/bin/Core.dll", "old")
     with pytest.raises(graph.InvalidBuild, match="stale dependency"):
         artifacts.collect(checkout, tmp_path, set(checkout.projects), None, "10.0.102")
+
+
+def test_declared_external_module_is_still_part_of_the_artifact_proof(checkout, tmp_path):
+    script = put(checkout.repo / "web/config.ts", "2")
+    current = plan(checkout.repo)
+    emit(tmp_path, current, current.projects)
+    receipt = tmp_path / "Core.outputs"
+    put(receipt, receipt.read_text() + f"\nD={script}")
+    proof, _ = artifacts.collect(current, tmp_path, set(current.projects), None, "10.0.102")
+    assert proof.unchanged(current)
+    stamp = script.stat()
+    put(script, "3")
+    os.utime(script, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    changed = plan(checkout.repo)
+    assert changed.metadata == current.metadata
+    assert not proof.unchanged(changed)
 
 
 def test_reuse_skips_only_msbuild_and_corruption_rebuilds(checkout, tmp_path):

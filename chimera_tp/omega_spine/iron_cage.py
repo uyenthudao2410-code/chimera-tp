@@ -191,6 +191,8 @@ def _load_kernel32() -> Any:
     handle = wintypes.HANDLE
     dword = wintypes.DWORD
     sigs = (
+        ("GetCurrentProcess", handle, []),
+        ("IsProcessInJob", wintypes.BOOL, [handle, handle, ctypes.POINTER(wintypes.BOOL)]),
         ("OpenProcess", handle, [dword, wintypes.BOOL, dword]),
         ("CloseHandle", wintypes.BOOL, [handle]),
         ("SetPriorityClass", wintypes.BOOL, [handle, dword]),
@@ -290,6 +292,59 @@ def _foreground_pid_set() -> set[int]:
     except Exception:
         pass
     return out
+
+
+def _creation_ticks(handle: Any) -> int | None:
+    created, exited, kernel, user = _FileTime(), _FileTime(), _FileTime(), _FileTime()
+    if not _KERNEL32.GetProcessTimes(
+        handle, ctypes.byref(created), ctypes.byref(exited), ctypes.byref(kernel), ctypes.byref(user)
+    ):
+        return None
+    return (int(created.dwHighDateTime) << 32) | int(created.dwLowDateTime)
+
+
+def _sweep_candidate(pid: int, ppid: int, exe: str, targets: set[str]) -> bool:
+    """An executable name by itself is never evidence of ownership."""
+    return (pid > 4 and pid != os.getpid() and ppid == os.getpid()
+            and exe in targets and exe not in _ROYAL_UI_NAMES)
+
+
+def _unmanaged_child(handle: Any, snapshot_ticks: int) -> bool:
+    # We hold the same handle for the checks and for applying policy. Reject
+    # PIDs recycled since the snapshot, children of a previous parent with
+    # our PID, and workers still being attached to a per-launch job.
+    child = _creation_ticks(handle)
+    parent = _creation_ticks(_KERNEL32.GetCurrentProcess())
+    if child is None or parent is None or not parent <= child < snapshot_ticks - 10_000_000:
+        return False
+    assigned = wintypes.BOOL()
+    return bool(_KERNEL32.IsProcessInJob(handle, None, ctypes.byref(assigned)) and not assigned.value)
+
+
+def _linux_children(proc: Path = Path("/proc")) -> set[int]:
+    """Use the kernel's per-thread child lists instead of scanning every process."""
+    result = set()
+    try:
+        for task in (proc / "self/task").iterdir():
+            try:
+                children = (task / "children").read_text(encoding="ascii")
+                result.update(int(s) for s in children.split() if s.isdigit())
+            except (OSError, ValueError):
+                continue
+    except OSError:
+        pass
+    return result
+
+
+def _linux_child_name(pid: int, proc: Path = Path("/proc")) -> str:
+    try:
+        fields = (proc / str(pid) / "status").read_text(encoding="utf-8", errors="replace").splitlines()
+        info = dict(line.split(":", 1) for line in fields if ":" in line)
+        if int(info["PPid"]) == os.getpid():
+            return info["Name"].strip().lower()
+    except (OSError, KeyError, ValueError):
+        pass
+    return ""
 
 
 def _proc_cpu_ticks(handle: Any) -> int | None:
@@ -776,7 +831,9 @@ class IronCage:
         job_handle: Any = None,
         attach_job: bool = True,
         apply_affinity: bool = True,
+        apply_eco_qos: bool = True,
         work_conserving: bool = False,
+        sweep_ticks: int | None = None,
     ) -> dict[str, Any]:
         """Cage a worker PID: Below-Normal priority, optional affinity, EcoQoS & Work-Conserving/Rate Job."""
         pid = int(pid)
@@ -802,6 +859,7 @@ class IronCage:
             "fallback_noop": False,
         }
 
+        created_ticks = None
         if _IS_WIN and _KERNEL32 is not None:
             access = (
                 _PROCESS_SET_INFORMATION
@@ -817,22 +875,27 @@ class IronCage:
                 res["error"] = f"open_process_denied:{ctypes.get_last_error()}"
                 return res
             try:
+                if sweep_ticks is not None and not _unmanaged_child(h, sweep_ticks):
+                    res["fallback_noop"] = True
+                    return res
                 res["priority_applied"] = bool(_KERNEL32.SetPriorityClass(h, _BELOW_NORMAL_PRIORITY_CLASS))
                 if apply_affinity and mask is not None and mask > 0:
                     res["affinity_applied"] = bool(_KERNEL32.SetProcessAffinityMask(h, ctypes.c_size_t(mask)))
-                eco = _ProcessPowerThrottlingState(
-                    Version=_PROCESS_POWER_THROTTLING_CURRENT_VERSION,
-                    ControlMask=_PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
-                    StateMask=_PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
-                )
-                res["eco_qos_applied"] = bool(
-                    _KERNEL32.SetProcessInformation(
-                        h,
-                        _PROCESS_INFORMATION_POWER_THROTTLING,
-                        ctypes.byref(eco),
-                        ctypes.sizeof(eco),
+                if apply_eco_qos:
+                    eco = _ProcessPowerThrottlingState(
+                        Version=_PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+                        ControlMask=_PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+                        StateMask=_PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
                     )
-                )
+                    res["eco_qos_applied"] = bool(
+                        _KERNEL32.SetProcessInformation(
+                            h,
+                            _PROCESS_INFORMATION_POWER_THROTTLING,
+                            ctypes.byref(eco),
+                            ctypes.sizeof(eco),
+                        )
+                    )
+                created_ticks = _creation_ticks(h)
                 if attach_job:
                     jh = job_handle if job_handle else self._get_shared_job(cpu_rate_pct, work_conserving=work_conserving)
                     if jh:
@@ -872,6 +935,7 @@ class IronCage:
                     "affinity_mask": mask,
                     "cpu_rate_pct": int(cpu_rate_pct),
                     "job_attached": res["job_attached"],
+                    "created_ticks": created_ticks,
                     "caged_at": round(time.time(), 3),
                 }
                 self._caged_total += 1
@@ -895,6 +959,7 @@ class IronCage:
         fingerprint: str | None = None,
         bypass_cache: bool = False,
         retain_result: bool = True,
+        work_conserving: bool = False,
     ) -> dict[str, Any]:
         """Spawn subprocess with 0 conhost (Windows) or nice/taskset (Linux) inside Iron Cage."""
         work_dir = Path(cwd) if cwd is not None else Path.cwd()
@@ -916,6 +981,7 @@ class IronCage:
                     env=env,
                     cpu_rate_pct=cpu_rate_pct,
                     max_cores_mask=max_cores_mask,
+                    work_conserving=work_conserving,
                 ),
                 bypass_cache=bypass_cache,
                 ttl_s=eff_ttl,
@@ -937,6 +1003,7 @@ class IronCage:
             env=env,
             cpu_rate_pct=cpu_rate_pct,
             max_cores_mask=max_cores_mask,
+            work_conserving=work_conserving,
         )
 
     def _spawn_caged_direct(
@@ -948,6 +1015,7 @@ class IronCage:
         env: dict[str, str] | None = None,
         cpu_rate_pct: int = 75,
         max_cores_mask: int | None = None,
+        work_conserving: bool = False,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         use_shell = isinstance(cmd, str)
@@ -976,7 +1044,10 @@ class IronCage:
         if _IS_WIN:
             kwargs["creationflags"] = _CREATE_NO_WINDOW
             conhost_avoided = True
-            per_spawn_job = _create_cpu_rate_job(cpu_rate_pct, kill_on_close=True)
+            # Interactive verification keeps below-normal priority and the
+            # kill-on-close boundary. Let Windows place work on available cores.
+            per_spawn_job = _create_cpu_rate_job(cpu_rate_pct, kill_on_close=True,
+                                                  work_conserving=work_conserving)
         else:
             # On Linux (e.g. svhome), apply nice + taskset where available
             if not use_shell and isinstance(popen_cmd, list):
@@ -1015,6 +1086,9 @@ class IronCage:
                 cpu_rate_pct=cpu_rate_pct,
                 job_handle=per_spawn_job,
                 attach_job=True,
+                work_conserving=work_conserving,
+                apply_affinity=not (_IS_WIN and work_conserving and max_cores_mask is None),
+                apply_eco_qos=not work_conserving,
             )
             try:
                 stdout_b, stderr_b = proc.communicate(timeout=max(0.1, float(timeout_s)))
@@ -1076,8 +1150,8 @@ class IronCage:
         mem_threshold_pct: float = 75.0,
     ) -> dict[str, Any]:
         """Zero-spawn sweep finding heavy compiler/test children and caging them work-conservingly."""
-        targets = {str(x).lower() for x in (target_names or _DEFAULT_WORKER_TARGETS)}
-        self_pid = os.getpid()
+        names = _DEFAULT_WORKER_TARGETS if target_names is None else target_names
+        targets = {str(x).lower() for x in names if x}
         scanned = 0
         caged_now: list[dict[str, Any]] = []
         already_caged = 0
@@ -1085,6 +1159,7 @@ class IronCage:
         reaped = False
 
         if _IS_WIN and _KERNEL32 is not None:
+            snapshot_ticks = time.time_ns() // 100 + 116_444_736_000_000_000
             snap = _KERNEL32.CreateToolhelp32Snapshot(_TH32CS_SNAPPROCESS, 0)
             if snap and snap != _INVALID_HANDLE_VALUE:
                 try:
@@ -1096,9 +1171,9 @@ class IronCage:
                         pid = int(entry.th32ProcessID)
                         ppid = int(entry.th32ParentProcessID)
                         exe = str(entry.szExeFile or "").lower()
-                        if pid <= 4 or pid == self_pid or exe in _ROYAL_UI_NAMES:
+                        if not _sweep_candidate(pid, ppid, exe, targets):
                             skipped += 1
-                        elif exe in targets or ppid == self_pid:
+                        else:
                             with self._lock:
                                 is_known = pid in self._caged
                             if is_known:
@@ -1109,6 +1184,7 @@ class IronCage:
                                     cpu_rate_pct=cpu_rate_pct,
                                     apply_affinity=apply_affinity,
                                     work_conserving=work_conserving,
+                                    sweep_ticks=snapshot_ticks,
                                 )
                                 if cr.get("ok"):
                                     caged_now.append({"pid": pid, "exe": exe, "ppid": ppid})
@@ -1143,33 +1219,23 @@ class IronCage:
                         name="chimera-cryo-sculptor",
                     ).start()
         else:
-            proc_root = Path("/proc")
-            if proc_root.is_dir():
-                for child in proc_root.iterdir():
-                    if not child.name.isdigit():
-                        continue
-                    scanned += 1
-                    pid = int(child.name)
-                    if pid == self_pid:
+            for pid in _linux_children():
+                scanned += 1
+                comm = _linux_child_name(pid)
+                exe = comm if comm in targets else f"{comm}.exe"
+                if not comm or not _sweep_candidate(pid, os.getpid(), exe, targets):
+                    skipped += 1
+                    continue
+                with self._lock:
+                    is_known = pid in self._caged
+                if is_known:
+                    already_caged += 1
+                elif _linux_child_name(pid) == comm:
+                    cr = self.cage_worker_pid(pid, cpu_rate_pct=cpu_rate_pct, apply_affinity=apply_affinity)
+                    if cr.get("ok"):
+                        caged_now.append({"pid": pid, "exe": comm})
+                    else:
                         skipped += 1
-                        continue
-                    try:
-                        comm = (child / "comm").read_text(encoding="utf-8", errors="ignore").strip().lower()
-                    except OSError:
-                        continue
-                    if comm in targets or f"{comm}.exe" in targets:
-                        with self._lock:
-                            is_known = pid in self._caged
-                        if is_known:
-                            already_caged += 1
-                        else:
-                            cr = self.cage_worker_pid(
-                                pid,
-                                cpu_rate_pct=cpu_rate_pct,
-                                apply_affinity=apply_affinity,
-                            )
-                            if cr.get("ok"):
-                                caged_now.append({"pid": pid, "exe": comm})
 
         with self._lock:
             self._last_sweep_at = round(time.time(), 3)
@@ -1410,9 +1476,15 @@ class IronCage:
         protected_pids = fg_pids | fg_parents | {self_pid}
         min_bytes = int(max(16.0, float(min_ws_mb)) * 1024 * 1024)
 
-        # Pass 1: record initial CPU ticks on candidate leaf renderers
+        # Only our own explicitly caged renderers may be trimmed. Revalidate
+        # the creation time on both handles so a recycled PID is never used.
+        with self._lock:
+            owned = {pid: row["created_ticks"] for pid, row in self._caged.items()
+                     if row.get("created_ticks") and row.get("job_attached")}
         candidates: list[tuple[int, str, int, int]] = []
         for pid, ppid, exe in all_procs:
+            if ppid != self_pid or pid not in owned:
+                continue
             if pid <= 4 or pid in protected_pids or ppid in fg_pids:
                 continue
             if exe in _CRYO_NEVER_TOUCH or exe not in _CRYO_RENDERER_FAMILIES:
@@ -1424,6 +1496,8 @@ class IronCage:
             if not h:
                 continue
             try:
+                if _creation_ticks(h) != owned[pid]:
+                    continue
                 ws_b = _proc_working_set_bytes(h)
                 if ws_b < min_bytes:
                     continue
@@ -1461,6 +1535,8 @@ class IronCage:
             if not h:
                 continue
             try:
+                if _creation_ticks(h) != owned[pid]:
+                    continue
                 t2 = _proc_cpu_ticks(h)
                 # Strictly require 0 CPU execution during probe window (dormant background renderer)
                 if t2 is None or (t2 - t1) != 0:

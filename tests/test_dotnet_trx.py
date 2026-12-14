@@ -28,7 +28,16 @@ def report(folder, outcomes=("Passed", "Passed"), ids=("A", "B")):
 
 def read(folder, assemblies, tree, rc=0):
     xml.ElementTree(tree).write(folder / "batch.trx", encoding="utf-8")
-    return read_suites(folder, assemblies, rc)
+    names = {d.get("id"): d.get("storage") for d in tree.findall("TestDefinitions/UnitTest")}
+    lines = []
+    for path in assemblies.values():
+        results = [r.get("outcome") for r in tree.findall("Results/UnitTestResult")
+                   if names.get(r.get("testId")) == str(path)]
+        if results:
+            lines.append(f"Summary - Failed: {results.count('Failed')}, Passed: {results.count('Passed')}, "
+                         f"Skipped: {results.count('NotExecuted')}, Total: {len(results)}, "
+                         f"Duration: 12 ms - {path.name} (net10.0)")
+    return read_suites(folder, assemblies, rc, "\n".join(lines))
 
 
 def test_failure_preserves_other_project_and_partial_pass(tmp_path):
@@ -94,7 +103,12 @@ def test_consistent_but_partial_run_contradicts_console(tmp_path):
     read(tmp_path, assemblies, root)
     summary = ("Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, "
                "Duration: 12 ms - A.dll (net10.0)")
-    assert read_suites(tmp_path, assemblies, 0, summary)["A"]["passed"] == 1
+    other = summary.replace("A.dll", "B.dll")
+    complete = summary + "\n" + other
+    assert read_suites(tmp_path, assemblies, 0, complete)["A"]["passed"] == 1
+    for truncated in ("", summary, other, complete[:-5], complete + "\n" + other):
+        with pytest.raises(EvidenceError, match="console"):
+            read_suites(tmp_path, assemblies, 0, truncated)
     # A deleted row, definition and entry could leave a self-consistent TRX.
     with pytest.raises(EvidenceError, match="console"):
         read_suites(tmp_path, assemblies, 0, summary.replace("     1,", "     2,"))

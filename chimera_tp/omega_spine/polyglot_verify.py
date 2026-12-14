@@ -1,6 +1,7 @@
 """Run every impacted suite, with per-suite evidence and no external proof reuse."""
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import sys
@@ -250,13 +251,20 @@ def _verify(server, repo, changed, args, timeout, stack):
     if not plan["complete"]:
         return finish("incomplete_selection", ", ".join(plan["warnings"]))
 
-    def spawn(argv):
+    def spawn(argv, *, cwd=repo):
         remaining = timeout - (time.perf_counter() - started)
         if remaining <= 0:
             return dict(ok=False, timed_out=True, exit_code=-1, stdout="", stderr="verification timeout")
+        scheduling = {}
+        if sys.platform == "win32" and argv[0] == tools.get("dotnet"):
+            scheduling.update(cpu_rate_pct=100, work_conserving=True)
+            if len(argv) > 1 and Path(argv[1]).name == "vstest.console.dll":
+                # The independent per-assembly counters are part of the proof.
+                # Scope the console language to this child, never the daemon.
+                scheduling["env"] = dict(os.environ, DOTNET_CLI_UI_LANGUAGE="en-US")
         return server.iron_cage.spawn_caged(
-            argv, cwd=repo, timeout_s=remaining, bypass_cache=True,
-            use_singleflight=False, retain_result=False,
+            argv, cwd=cwd, timeout_s=remaining, bypass_cache=True,
+            use_singleflight=False, retain_result=False, **scheduling,
         )
 
     # Check the changed source too, even for tests with conditional imports.

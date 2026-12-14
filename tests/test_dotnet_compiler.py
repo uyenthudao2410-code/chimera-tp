@@ -128,3 +128,103 @@ def test_real_job_reaps_only_its_private_worker(tmp_path):
     finally:
         for cage in cages:
             cage.close()
+
+
+def test_sdk_hint_requires_live_verified_idle_lease():
+    session = CompilerSession(None, factory=Worker)
+    try:
+        assert session.verified_key() is None
+        with session.borrow("one", None) as lease:
+            lease.verified_build = "proof"
+            assert session.verified_key() is None
+        assert session.verified_key() == "one"
+        with session.borrow("one", None) as lease:
+            assert lease.reused and session.verified_key() is None
+            lease.verified_build = "replacement"
+        session._worker.close()
+        assert session.verified_key() is None
+        with session.borrow("one", None) as retry:
+            assert not retry.reused
+        assert session.verified_key() is None
+    finally:
+        session.close()
+
+
+@pytest.mark.parametrize("name,relative,eligible", [
+    ("dotnet.exe", True, True), ("vbcscompiler.exe", True, True),
+    ("dotnet.exe", False, False), ("vbcscompiler.exe", False, False),
+    ("other.exe", True, False), ("code.exe", True, False),
+])
+def test_sweep_needs_both_name_and_parent(name, relative, eligible):
+    from chimera_tp.omega_spine import iron_cage as ic
+
+    targets = set(ic._DEFAULT_WORKER_TARGETS) | {"code.exe"}
+    owner = os.getpid()
+    assert ic._sweep_candidate(owner + 99, owner if relative else owner + 1, name, targets) is eligible
+    assert not ic._sweep_candidate(owner, owner, name, targets)
+    assert not ic._sweep_candidate(owner + 99, owner, name, set())
+
+
+def test_linux_children_filters_stale_and_unrelated_pids(tmp_path):
+    from chimera_tp.omega_spine import iron_cage as ic
+
+    for thread, children in [("20", "23 24 26"), ("21", "24 25"), ("22", "")]:
+        task = tmp_path / "self/task" / thread
+        task.mkdir(parents=True)
+        (task / "children").write_text(children, encoding="ascii")
+    for child, ppid in [(23, os.getpid()), (24, os.getpid() + 1), (25, "malformed")]:
+        folder = tmp_path / str(child)
+        folder.mkdir()
+        (folder / "status").write_text(f"Name:\tDotnet\nPPid:\t{ppid}\n", encoding="ascii")
+    assert ic._linux_children(tmp_path) == {23, 24, 25, 26}
+    assert ic._linux_child_name(23, tmp_path) == "dotnet"
+    assert all(not ic._linux_child_name(pid, tmp_path) for pid in (24, 25, 26))
+    assert ic._linux_children(tmp_path / "absent") == set()
+
+
+def test_linux_sweep_checks_parent_again_and_skips_other_workers(monkeypatch):
+    from chimera_tp.omega_spine import iron_cage as ic
+
+    cage = IronCage()
+    names = {101: ["dotnet", "dotnet"], 102: ["dotnet", ""], 103: ["other"], 104: [""]}
+    calls = []
+    monkeypatch.setattr(ic, "_IS_WIN", False)
+    monkeypatch.setattr(ic, "_linux_children", lambda: list(names))
+    monkeypatch.setattr(ic, "_linux_child_name", lambda pid: names[pid].pop(0))
+    monkeypatch.setattr(cage, "cage_worker_pid", lambda pid, **kw: calls.append(pid) or {"ok": True})
+    monkeypatch.setattr(ic.os, "getpid", lambda: 50)
+    try:
+        result = cage.cage_sweep_agent_children()
+        assert result["scanned"] == 4 and result["caged_now_count"] == 1 and calls == [101]
+    finally:
+        cage.close()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Win32 Job Object")
+def test_another_cage_cannot_reclassify_a_private_job(tmp_path):
+    import sys
+    import time
+    import psutil
+    from chimera_tp.omega_spine import iron_cage as ic
+
+    job = ic._create_cpu_rate_job(100, kill_on_close=True)
+    assert job
+    cage = IronCage()
+    try:
+        with subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], cwd=tmp_path,
+                              stdin=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW) as owned:
+            try:
+                handle = int(owned._handle)
+                assert ic._KERNEL32.AssignProcessToJobObject(job, handle)
+                cutoff = time.time_ns() // 100 + 116_444_736_000_000_000 + 30_000_000
+                assert not ic._unmanaged_child(handle, cutoff)
+                before = psutil.Process(owned.pid).nice()
+                response = cage.cage_worker_pid(owned.pid, sweep_ticks=cutoff)
+                assert response["fallback_noop"] and not response["ok"]
+                assert psutil.Process(owned.pid).nice() == before
+                assert not ic._unmanaged_child(handle, ic._creation_ticks(handle))
+            finally:
+                owned.stdin.close()
+    finally:
+        ic._KERNEL32.CloseHandle(job)
+        cage.close()

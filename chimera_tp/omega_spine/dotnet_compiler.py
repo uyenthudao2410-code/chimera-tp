@@ -27,8 +27,10 @@ class _Worker:
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
             self.pid = self.process.pid
-            status = cage.cage_worker_pid(self.pid, apply_affinity=False, work_conserving=True,
-                                          cpu_rate_pct=100, job_handle=self.job)
+            status = cage.cage_worker_pid(
+                self.pid, apply_affinity=False, apply_eco_qos=False, work_conserving=True,
+                cpu_rate_pct=100, job_handle=self.job,
+            )
             self.attached = bool(status.get("job_attached"))
             if not self.attached or not self.alive():
                 raise OSError("could not attach private compiler")
@@ -97,6 +99,14 @@ class CompilerSession:
                 return False
             self._drop()
             return True
+
+    def verified_key(self):
+        """A hint only. A borrower must still check the actual lease."""
+        with self._lock:
+            if (self._closed or self._busy or self._receipt is None or self._worker is None
+                    or time.monotonic() - self._last_use >= self._idle_s or not self._worker.alive()):
+                return None
+            return self._key
 
     def _acquire(self, key, executable):
         with self._lock:

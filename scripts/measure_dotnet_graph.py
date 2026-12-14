@@ -57,8 +57,12 @@ def measure(release, route, arm, edits):
     def trace(argv, **kwargs):
         t0 = time.perf_counter()
         result = spawn(argv, **kwargs)
+        status = result.get("caged") or {}
         commands.append(dict(command=Path(argv[1]).name.lower(), ms=millis(t0),
-                             exit_code=result["exit_code"], timed_out=result["timed_out"]))
+                             exit_code=result["exit_code"], timed_out=result["timed_out"],
+                             job=status.get("job_attached"), work_conserving=status.get("work_conserving"),
+                             priority=status.get("priority_applied"),
+                             affinity=status.get("affinity_applied"), eco=status.get("eco_qos_applied")))
         return result
 
     with tempfile.TemporaryDirectory(prefix="chimera-dotnet-ab-") as directory:
@@ -112,7 +116,8 @@ def measure(release, route, arm, edits):
                     assert pid, (row, str(proof.get("stderr", ""))[-320:])
                     worker = psutil.Process(pid)
                     row.update(compiler_rss_mib=round(worker.memory_info().rss / (1 << 20), 3),
-                               compiler_cpu_s=round(sum(worker.cpu_times()[:2]), 4))
+                               compiler_cpu_s=round(sum(worker.cpu_times()[:2]), 4),
+                               compiler_priority=int(worker.nice()))
                 assert [s["tests"][0] for s in suites] == row["tests"]
                 rows.append(row)
         finally:
@@ -155,9 +160,17 @@ def check_session(session, edits):
                 ["Api", "Core", "Direct.Tests", "Indirect.Tests"] if not i else [] if i > edits else ["Core"])
             assert info["compiled_count"] == len(info["compiled"]) == 4 - info["reused_count"]
             assert info["forced"] == info["compiled"] and row["compiler_rss_mib"] > 0
-            builds = [] if i > edits else ["msbuild.dll"]
-            assert [c["command"] for c in commands] == ["--version", *builds, "vstest.console.dll"]
-            assert [c["exit_code"] for c in commands] == [0] * (1 + len(builds)) + [int(not expected)]
+            assert all(c["job"] and c["work_conserving"] and not c["affinity"] and not c["eco"]
+                       for c in commands)
+            assert (info.get("replay") == "verified") == (phase == "edit")
+            builds = [] if i > edits else ["csc.dll"] if i else ["msbuild.dll"]
+            source = info.get("sdk_source", "cli")
+            if "sdk_source" in info:
+                assert row["compiler_priority"] == 0x4000 and all(c["priority"] for c in commands)
+            assert source == "cli" or (source == "verified_layout" and i and info["compiler_reused"])
+            probe = ["--version"] if source == "cli" else []
+            assert [c["command"] for c in commands] == [*probe, *builds, "vstest.console.dll"]
+            assert [c["exit_code"] for c in commands] == [0] * (len(probe) + len(builds)) + [int(not expected)]
         else:
             assert [c["command"] for c in commands] == ["--version", "build", "test", "test"]
             assert [c["exit_code"] for c in commands] == [

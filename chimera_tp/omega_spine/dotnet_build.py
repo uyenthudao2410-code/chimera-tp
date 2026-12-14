@@ -46,11 +46,12 @@ def _command(exe, sdk, folder, lease, rebuild):
     return [exe, str(sdk / "MSBuild.dll"), str(folder / "Selected.slnx"),
             "-nologo", "-v:q", "-nodeReuse:false",
             "-m:1", "-target:Rebuild" if rebuild else "-target:Build", "-p:SkipCompilerExecution=false",
+            "-p:ProvideCommandLineArgs=true",
             "-p:ChimeraProof=" + str(folder), "-p:CustomAfterMicrosoftCommonTargets=" + str(_TARGETS),
             *flags]
 
 
-def _build(spawn, exe, sdk, graph, lease, info):
+def _build(spawn, exe, sdk, graph, lease, info, stable=None):
     previous = lease.previous
     rebuild = previous is not None and not previous.unchanged(graph)
     if rebuild:
@@ -60,6 +61,16 @@ def _build(spawn, exe, sdk, graph, lease, info):
     if not dirty and previous is not None:
         # Reuse verified products only. VSTest still runs below.
         return previous, set(), dirty
+    if (previous is not None and len(dirty) == 1 and stable is not None
+            and os.environ.get("CHIMERA_DOTNET_REPLAY") != "0"):
+        from .dotnet_replay import replay
+
+        try:
+            proof = replay(spawn, exe, sdk, graph, lease, next(iter(dirty)), stable, info)
+        except (OSError, graph_api.InvalidBuild) as exc:
+            raise VerificationError("unverified_build", "build", str(exc)) from exc
+        if proof is not None:
+            return proof, dirty, dirty
     for attempt in range(2):
         with tempfile.TemporaryDirectory(prefix="chimera-build-") as path:
             folder = Path(path)
@@ -110,6 +121,34 @@ def _names(items):
     return [name[:80] for name in sorted(items)[:16]]
 
 
+def _probe_sdk(spawn, exe):
+    check = spawn([exe, "--version"])
+    if check.get("timed_out"):
+        raise VerificationError("timeout", "sdk")
+    if not check.get("ok") or check.get("exit_code") != 0:
+        raise graph_api.Unsupported("SDK selection failed")
+    return check.get("stdout", "").strip()
+
+
+def _warm_sdk(session, graph, exe, env):
+    """Reuse only the selection proven by a completed verification."""
+    previous = session.verified_key()
+    if previous is None:
+        return None
+    hint = graph_api.single_sdk(graph.repo, exe)
+    if hint is None:
+        return None
+    try:
+        compiler = graph_api.toolchain(exe, hint[0])
+        key = graph_api.configuration(graph, exe, compiler, env)
+        if key == previous and graph_api.single_sdk(graph.repo, exe) == hint:
+            return compiler, key
+    except (OSError, ValueError, RuntimeError):
+        # A missing restore or changed SDK must go through the cold checks.
+        pass
+    return None
+
+
 def run(stack, cage, spawn, repo, exe, tests, manifest, env, stable, result):
     """Return None only before starting an unsupported plan. Never hide failures."""
     _acquire(stack, repo)
@@ -119,27 +158,43 @@ def run(stack, cage, spawn, repo, exe, tests, manifest, env, stable, result):
     started = time.perf_counter()
     try:
         graph = graph_api.discover(repo, tests, manifest)
-        check = spawn([exe, "--version"])
-        if check.get("timed_out"):
-            raise VerificationError("timeout", "sdk")
-        if not check.get("ok") or check.get("exit_code") != 0:
-            return None
-        version = check.get("stdout", "").strip()
-        compiler = graph_api.toolchain(exe, version)
+        session = cage.dotnet_session()
+        warm = _warm_sdk(session, graph, exe, env)
+        if warm is None:
+            compiler = graph_api.toolchain(exe, _probe_sdk(spawn, exe))
+            key = None
+        else:
+            compiler, key = warm
         sdk = compiler.parents[2]
+        version = sdk.name
     except graph_api.Unsupported:
         return None
 
     result["build_mode"] = "content_graph"
-    info = result["build"] = dict(sdk=version, projects=len(graph.projects))
+    info = result["build"] = dict(sdk=version, sdk_source="cli", projects=len(graph.projects))
     try:
         try:
-            key = graph_api.configuration(graph, exe, compiler, env)
+            if key is None:
+                key = graph_api.configuration(graph, exe, compiler, env)
         except graph_api.RestoreRequired as exc:
             raise VerificationError("restore_required", "restore", str(exc)) from exc
-        lease = stack.enter_context(cage.dotnet_session().borrow(key, compiler))
+        lease = stack.enter_context(session.borrow(key, compiler))
+        if warm is not None:
+            if lease.reused:
+                info["sdk_source"] = "verified_layout"
+            else:
+                # Idle expiry or a concurrent borrower can invalidate the hint.
+                try:
+                    if _probe_sdk(spawn, exe) != version:
+                        raise VerificationError("inputs_changed", "sdk")
+                except graph_api.Unsupported as exc:
+                    raise VerificationError("inputs_changed", "sdk") from exc
         info.update(compiler_pid=lease.pid, compiler_reused=lease.reused)
-        proof, compiled, dirty = _build(spawn, exe, sdk, graph, lease, info)
+
+        def current():
+            return stable() and key == graph_api.configuration(graph, exe, compiler, env)
+
+        proof, compiled, dirty = _build(spawn, exe, sdk, graph, lease, info, current)
     finally:
         info["build_ms"] = _elapsed(started)
     info.update(forced=_names(dirty), compiled=_names(compiled), compiled_count=len(compiled),

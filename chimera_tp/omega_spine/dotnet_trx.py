@@ -101,20 +101,24 @@ _SUMMARY = re.compile(
 
 def _check_console(stdout, assemblies, counts):
     # VSTest's independent per-DLL summary catches a missing row even if
-    # entries, definitions AND counters were all shortened together. Localized
-    # or truncated console output never replaces the mandatory TRX join.
+    # entries, definitions AND counters were all shortened together. Never
+    # certify an executed suite whose independent summary was cut off.
     owners = {dll.name.casefold(): test for test, dll in assemblies.items()}
-    if len(owners) != len(assemblies):
-        return
+    _require(len(owners) == len(assemblies), "ambiguous console suite")
+    observed = set()
     for line in stdout.splitlines():
         match = _SUMMARY.fullmatch(line)
         if not match:
             continue
         test = owners.get(match[5].casefold())
-        _require(test is not None, "unexpected console suite")
+        _require(test is not None and test not in observed, "unexpected or duplicate console suite")
+        observed.add(test)
         row = counts[test]
         expected = (row["Failed"], row["Passed"], row["NotExecuted"], sum(row.values()))
         _require(tuple(map(int, match.groups()[:4])) == expected, "console and TRX counts disagree")
+    for test, row in counts.items():
+        if row["Passed"] or row["Failed"]:
+            _require(test in observed, "missing VSTest console summary")
 
 
 def read_suites(directory: Path, assemblies: dict[str, Path], exit_code: int, stdout=""):

@@ -84,6 +84,34 @@ def test_linked_inputs_and_configuration(tmp_path):
     assert snapshot(tmp_path, tests).metadata != configured.metadata
 
 
+@pytest.mark.parametrize("extension", ("js", "mjs", "cjs", "ts", "mts", "cts"))
+def test_external_module_only_changes_transaction_not_sdk_key(tmp_path, extension):
+    project(tmp_path, "Core")
+    tests = [project(tmp_path, "Suite.Tests", "Core")]
+    external = write(tmp_path / "frontend" / ("feature." + extension), "2")
+    initial = snapshot(tmp_path, tests)
+    before = capture(tmp_path, [])
+    replace_same_time(external)
+    assert capture(tmp_path, []) != before
+    assert snapshot(tmp_path, tests) == initial
+    external.rename(tmp_path / ("moved." + extension))
+    assert snapshot(tmp_path, tests).metadata != initial.metadata
+    for folder in ("Core", "Suite.Tests"):
+        inside = write(tmp_path / folder / "subdir" / ("feature." + extension), "2")
+        prior = snapshot(tmp_path, tests)
+        replace_same_time(inside)
+        assert snapshot(tmp_path, tests).metadata != prior.metadata
+
+
+@pytest.mark.parametrize("name", ["tsconfig.json", "package.json", ".editorconfig", "settings.xml", "build.txt"])
+def test_external_non_module_keeps_its_content_in_sdk_key(tmp_path, name):
+    tests = [project(tmp_path, "Suite.Tests")]
+    path = write(tmp_path / "frontend" / name, "2")
+    first = snapshot(tmp_path, tests)
+    replace_same_time(path)
+    assert snapshot(tmp_path, tests).metadata != first.metadata
+
+
 def test_partial_capture_never_exports_hashes(tmp_path):
     hashes = {"stale": "stale"}
     write(tmp_path / "a.cs", "2")
@@ -223,3 +251,96 @@ def test_busy_checkout_lease_fails_then_releases(tmp_path):
 def test_unvalidated_sdk_goes_to_compatibility_path(tmp_path, version):
     with pytest.raises(graph.Unsupported):
         graph.toolchain(str(tmp_path / "dotnet"), version)
+
+
+def local_sdk(tmp_path):
+    exe = write(tmp_path / "dotnet/dotnet.exe", "host")
+    home = exe.parent / "sdk/10.0.102"
+    for name in ("dotnet.dll", "dotnet.runtimeconfig.json", "dotnet.deps.json",
+                 "MSBuild.dll", "Microsoft.Build.dll", "vstest.console.dll",
+                 "Microsoft.Common.CurrentVersion.targets", "Roslyn/Microsoft.CSharp.Core.targets",
+                 "Roslyn/bincore/VBCSCompiler.exe", "Roslyn/bincore/VBCSCompiler.dll",
+                 "Roslyn/bincore/Microsoft.CodeAnalysis.dll", "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll",
+                 "Roslyn/bincore/csc.dll", "Roslyn/bincore/csc.runtimeconfig.json"):
+        write(home / name, "original")
+    write(exe.parent / "host/fxr/10.0.2/hostfxr.dll", "original")
+    repo = tmp_path / "checkout/src"
+    repo.mkdir(parents=True)
+    return repo, exe, home
+
+
+@pytest.mark.parametrize("fault", ["global", "ancestor", "other_sdk", "missing", "driver", "preview", "host"])
+def test_ambiguous_sdk_layout_needs_cli(tmp_path, fault):
+    repo, exe, sdk = local_sdk(tmp_path)
+    assert graph.single_sdk(repo, exe)[0] == "10.0.102"
+    if fault == "global":
+        write(repo / "global.json", "{}")
+    elif fault == "ancestor":
+        write(repo.parent / "global.json", "{}")
+    elif fault == "other_sdk":
+        write(sdk.parent / "11.0.100/dotnet.dll")
+    elif fault == "missing":
+        (sdk / "dotnet.dll").rename(tmp_path / "moved.dll")
+    elif fault == "driver":
+        exe = write(exe.parent / "wrapper.exe")
+    elif fault == "preview":
+        sdk.rename(sdk.with_name("10.0.102-preview.2"))
+    else:
+        write(exe.parent / "host/fxr/custom/hostfxr.dll")
+    assert graph.single_sdk(repo, exe) is None
+
+
+@pytest.mark.parametrize("path", [
+    "host/fxr/10.0.2/hostfxr.dll", "sdk/10.0.102/dotnet.dll", "sdk/10.0.102/dotnet.deps.json",
+    "sdk/10.0.102/dotnet.runtimeconfig.json", "sdk/10.0.102/Roslyn/bincore/csc.dll",
+])
+def test_same_time_sdk_change_invalidates_receipt(tmp_path, path):
+    from types import SimpleNamespace
+
+    repo, exe, sdk = local_sdk(tmp_path)
+    plan = SimpleNamespace(repo=repo, projects={}, metadata="configuration", tests=("suite",))
+    compiler = graph.toolchain(exe, sdk.name)
+    key = graph.configuration(plan, exe, compiler, "env")
+    session = SimpleNamespace(verified_key=lambda: key)
+    assert build._warm_sdk(session, plan, exe, "env") == (compiler, key)
+    assert build._warm_sdk(session, plan, exe, "changed") is None
+    file = exe.parent / path
+    before = file.stat()
+    file.write_bytes(b"replaced")
+    os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert file.stat().st_size == before.st_size and file.stat().st_mtime_ns == before.st_mtime_ns
+    assert build._warm_sdk(session, plan, exe, "env") is None
+
+
+def test_layout_changed_during_validation_does_not_authorize_reuse(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    repo, exe, sdk = local_sdk(tmp_path)
+    plan = SimpleNamespace(repo=repo)
+    session = SimpleNamespace(verified_key=lambda: "old")
+
+    def race(*args):
+        write(sdk.parent / "10.0.200/dotnet.dll")
+        return "old"
+
+    monkeypatch.setattr(graph, "configuration", race)
+    assert build._warm_sdk(session, plan, exe, "env") is None
+
+
+def test_artifact_handle_must_match_requested_path(tmp_path):
+    path = write(tmp_path / "payload.dll", "payload")
+    folder = tmp_path / "subfolder"
+    folder.mkdir()
+    with pytest.raises(graph.InvalidBuild, match="redirected"):
+        graph.FileHashes()(folder / ".." / path.name)
+    assert graph.FileHashes()(path) == hashlib.sha256(b"payload").hexdigest()
+
+
+@pytest.mark.parametrize("timeout,exit_code", [(True, 124), (False, 1)])
+def test_failed_version_probe_never_returns_a_version(timeout, exit_code):
+    def spawn(argv):
+        assert argv == ["dotnet", "--version"]
+        return dict(ok=False, timed_out=timeout, exit_code=exit_code, stdout="10.0.102")
+
+    with pytest.raises(build.VerificationError if timeout else graph.Unsupported):
+        build._probe_sdk(spawn, "dotnet")

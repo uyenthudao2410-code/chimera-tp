@@ -25,10 +25,20 @@
                      Condition="'%(ReferencePathWithRefAssemblies.ReferenceSourceTarget)' != 'ProjectReference'" />
       <_ChimeraInput Include="@(Analyzer);@(EditorConfigFiles);@(AdditionalFiles)" />
     </ItemGroup>
+    <!-- Supply the actual Roslyn arguments only to the current transaction.
+         A compatible leaf can use them on the next body edit. -->
+    <WriteLinesToFile File="$(_ChimeraBase).args" Lines="@(CscCommandLineArgs)"
+                      Condition="Exists('$(_ChimeraBase).compiled')"
+                      Overwrite="true" Encoding="UTF-8" />
+    <GetFileHash Files="$(_ChimeraBase).args" Algorithm="SHA256"
+                 Condition="Exists('$(_ChimeraBase).args')">
+      <Output TaskParameter="Items" ItemName="_ChimeraArgs" />
+    </GetFileHash>
     <WriteLinesToFile File="$(_ChimeraBase).outputs" Overwrite="true" Encoding="UTF-8"
         Lines="$(MSBuildProjectFullPath);$(NETCoreSdkVersion);$(TargetPath);
                @(IntermediateAssembly->'%(FullPath)');@(IntermediateRefAssembly->'%(FullPath)');
-               $(TargetRefPath);$(ProjectAssetsFile);@(_ChimeraRef->'R=%(FullPath)');
-               @(_ChimeraInput->'D=%(FullPath)');@(_ChimeraSource->'C=%(FileHash)|%(FullPath)')" />
+               $(TargetRefPath);$(ProjectAssetsFile);P=$(DebugType);@(_ChimeraRef->'R=%(FullPath)');
+               @(_ChimeraInput->'D=%(FullPath)');@(_ChimeraSource->'C=%(FileHash)|%(FullPath)');
+               @(_ChimeraArgs->'A=%(FileHash)')" />
   </Target>
 </Project>

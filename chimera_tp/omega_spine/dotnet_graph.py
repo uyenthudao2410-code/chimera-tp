@@ -42,6 +42,34 @@ def require(condition, message):
         raise InvalidBuild(message)
 
 
+if os.name == "nt":
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    _final_path = ctypes.WinDLL("kernel32", use_last_error=True).GetFinalPathNameByHandleW
+    _final_path.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
+    _final_path.restype = wintypes.DWORD
+
+
+def _check_path(path: Path, stream):
+    if os.name != "nt":
+        require(path.resolve(strict=True) == path, "redirected artifact")
+        return
+    # Check the actual handle we hash, including junctions in parent folders.
+    # Reopening the same pathname with Path.resolve() both races the open and
+    # performs two extra path lookups per file on Windows.
+    buffer = ctypes.create_unicode_buffer(len(str(path)) + 16)
+    size = _final_path(msvcrt.get_osfhandle(stream.fileno()), buffer, len(buffer), 0)
+    require(0 < size < len(buffer), "unknown artifact path")
+    actual = buffer.value
+    if actual.startswith("\\\\?\\UNC\\"):
+        actual = "\\\\" + actual[8:]
+    elif actual.startswith("\\\\?\\"):
+        actual = actual[4:]
+    require(Path(actual) == path, "redirected artifact")
+
+
 class FileHashes:
     """One bounded pass over real files, including generated and restore inputs."""
 
@@ -51,12 +79,13 @@ class FileHashes:
 
     def __call__(self, path: Path):
         if path not in self.values:
-            require(path.is_absolute() and path.resolve(strict=True) == path, "redirected artifact")
+            require(path.is_absolute(), "redirected artifact")
             info = path.stat()
             require(stat.S_ISREG(info.st_mode) and info.st_size <= self.remaining
                     and len(self.values) < 4096, "artifact limit")
             h = hashlib.sha256()
             with path.open("rb") as stream:
+                _check_path(path, stream)
                 while chunk := stream.read(131072):
                     self.remaining -= len(chunk)
                     require(self.remaining >= 0, "artifact limit")
@@ -208,9 +237,61 @@ def discover(repo: Path, tests, manifest: dict[str, str]):
         for leaf in ("bin", "obj"):
             path = folder / leaf
             require(path.resolve() == path, "redirected output tree")
-    metadata = digest([(name, manifest[name]) for name in sorted(manifest)
-                       if not name.lower().endswith(".cs")])
+    # The workspace transaction still hashes every byte, including JavaScript
+    # and TypeScript. An edit outside *all* selected SDK project trees cannot
+    # change Csc inputs in the supported project subset. Keep path membership
+    # in the build key, and still hash any MSBuild-declared supplementary input
+    # in the product proof. Any additions, moves or config edits remain cold.
+    roots = set(parents)
+    metadata_rows = []
+    for name in sorted(manifest):
+        if name.lower().endswith(".cs"):
+            continue
+        value = manifest[name]
+        if name.lower().endswith((".js", ".mjs", ".cjs", ".ts", ".mts", ".cts")):
+            if roots.isdisjoint((repo / name).parents):
+                value = None
+        metadata_rows.append((name, value))
+    metadata = digest(metadata_rows)
     return Graph(repo, projects, tuple(sorted(tests)), frameworks.pop(), metadata)
+
+
+def single_sdk(repo: Path, exe: str):
+    """Allow a proven SDK to skip a repeat CLI probe only for one local SDK.
+
+    A global.json anywhere above the working directory may change the search
+    paths or roll-forward policy. Treat unreadable or unusual layouts as
+    ambiguous and leave selection to the host.
+    """
+    try:
+        driver = Path(exe)
+        if driver.name.lower() != "dotnet.exe" or driver.resolve(strict=True) != driver:
+            return None
+        for folder in (repo, *repo.parents):
+            try:
+                (folder / "global.json").lstat()
+                return None
+            except FileNotFoundError:
+                pass
+        root = driver.parent
+        sdk, = (root / "sdk").iterdir()
+        if sdk.resolve(strict=True) != sdk or not re.fullmatch(r"\d+\.\d+\.\d+", sdk.name):
+            return None
+        host = root / "host" / "fxr"
+        resolver = []
+        for version in host.iterdir():
+            if len(resolver) >= 16 or not re.fullmatch(r"\d+\.\d+\.\d+", version.name):
+                return None
+            resolver.append(version / "hostfxr.dll")
+        if not resolver:
+            return None
+        files = (sdk / "dotnet.dll", sdk / "dotnet.deps.json", sdk / "dotnet.runtimeconfig.json",
+                 *sorted(resolver))
+        if all(p.is_file() for p in files):
+            return sdk.name, files
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return None
 
 
 def toolchain(exe: str, version: str):
@@ -250,6 +331,7 @@ def configuration(graph, exe, compiler, env):
     sdk = compiler.parents[2]
     paths = [Path(exe).resolve(), Path(__file__).with_name("dotnet_receipt.targets"),
              compiler, compiler.with_suffix(".dll"), sdk / "MSBuild.dll", sdk / "Microsoft.Build.dll",
+             compiler.parent / "csc.dll", compiler.parent / "csc.runtimeconfig.json",
              sdk / "vstest.console.dll",
              sdk / "Roslyn" / "Microsoft.CSharp.Core.targets", sdk / "Microsoft.Common.CurrentVersion.targets",
              compiler.parent / "Microsoft.CodeAnalysis.dll", compiler.parent / "Microsoft.CodeAnalysis.CSharp.dll"]
@@ -259,6 +341,10 @@ def configuration(graph, exe, compiler, env):
         restore[name] = _restore_assets(project, graph.framework)
         paths.extend([obj / (project.path.name + ".nuget.g.props"),
                       obj / (project.path.name + ".nuget.g.targets")])
+    single = single_sdk(graph.repo, exe)
+    if single is not None:
+        paths.extend(single[1])
     hashes = FileHashes()
-    return digest(["sdk-graph-v1", env, str(graph.repo), graph.metadata, graph.tests, restore,
+    return digest(["sdk-graph-v4", env, str(graph.repo), graph.metadata, graph.tests, restore,
+                   single[0] if single else None,
                    [(str(p), hashes(p)) for p in paths]])
