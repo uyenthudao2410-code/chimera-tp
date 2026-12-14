@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 from ..platform.verification_inputs import capture, environment_id
@@ -168,6 +169,11 @@ def _run_dotnet(spawn, exe, test):
 
 
 def verify(server, repo, changed, args, timeout):
+    with ExitStack() as stack:
+        return _verify(server, repo, changed, args, timeout, stack)
+
+
+def _verify(server, repo, changed, args, timeout, stack):
     started = time.perf_counter()
     if sys.platform.startswith("linux"):
         from ..platform.peer_guard import guarded_build_required, in_verified_slot
@@ -186,12 +192,16 @@ def verify(server, repo, changed, args, timeout):
     if "dotnet" in kinds:
         generated.update(("obj", "bin", "TestResults"))
 
-    def snapshot():
+    def snapshot(manifest=None):
         return capture(repo, policy, executables=tuple(p for p in tools.values() if p),
-                       generated_dirs=frozenset(generated))
+                       generated_dirs=frozenset(generated), content_hashes=manifest)
+
+    def stable():
+        return environment_id() == env and snapshot() == before
 
     env = environment_id()
-    before = snapshot()
+    manifest = {} if "dotnet" in kinds else None
+    before = snapshot(manifest)
     result["blake2s"] = before.key
 
     def finish(error="", detail=""):
@@ -264,17 +274,38 @@ def verify(server, repo, changed, args, timeout):
     if py:
         batches.append(py)
     projects = [path for path in tests if language(path) == "dotnet"]
+    dotnet = None
     if projects:
-        build, result["build_mode"] = _build_dotnet(spawn, tools["dotnet"], repo, projects)
-        if not build.get("ok") or build.get("exit_code") != 0:
-            result.update(stage="build", timed_out=bool(build.get("timed_out")))
-            return finish("build_failed", str(build.get("stdout", "")) + str(build.get("stderr", "")))
+        from . import dotnet_build
+        try:
+            dotnet = dotnet_build.run(stack, server.iron_cage, spawn, repo, tools["dotnet"], projects,
+                                      manifest, env, stable, result)
+        except dotnet_build.VerificationError as exc:
+            result.update(stage=exc.stage, timed_out=exc.error == "timeout")
+            if exc.error in ("inputs_changed", "build_busy"):
+                result["retryable"] = True
+            return finish(exc.error, str(exc))
+        except (OSError, ValueError, RuntimeError) as exc:
+            result.update(stage="build")
+            return finish("unverified_build", str(exc))
+        if dotnet is None:
+            build, result["build_mode"] = _build_dotnet(spawn, tools["dotnet"], repo, projects)
+            if not build.get("ok") or build.get("exit_code") != 0 or build.get("timed_out"):
+                result.update(stage="build", timed_out=bool(build.get("timed_out")))
+                return finish("timeout" if result["timed_out"] else "build_failed",
+                              str(build.get("stdout", "")) + str(build.get("stderr", "")))
     for batch in batches:
         test = batch[0]
         kind = language(test)
         if time.perf_counter() - started >= timeout:
             result["timed_out"] = True
             return finish("timeout")
+        if kind == "dotnet" and dotnet is not None:
+            suite = dotnet.suites[test]
+            result["suites"].append(suite)
+            if suite["error"]:
+                failed.append(suite["error"])
+            continue
         count = None
         if kind == "dotnet":
             run, count = _run_dotnet(spawn, tools["dotnet"], test)
@@ -306,8 +337,7 @@ def verify(server, repo, changed, args, timeout):
 
     # A complete content snapshot covers the source files and graph metadata.
     # Comparing it also covers non-source inputs such as test fixtures.
-    after = snapshot()
-    if environment_id() != env or after != before:
+    if not stable() or (dotnet is not None and not dotnet.publish(env)):
         result["retryable"] = True
         return finish("inputs_changed")
     return finish(failed[0] if failed else "")

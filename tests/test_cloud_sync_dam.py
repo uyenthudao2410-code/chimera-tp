@@ -142,6 +142,33 @@ class CloudSyncDamTests(TestCase):
             self.assertEqual(cloud_sync.endpoint_scope(self.root / "planned" / "dir"), "local")
 
     @skipUnless(os.name == "nt", "Windows Aether governor")
+    def test_aether_never_manages_sync_processes_even_on_release(self):
+        governor = Mock()
+        engine = HyperDeskEngine(ops_dir=self.root / "aether", host_governor=governor)
+        self.addCleanup(engine.close)
+        self.assertTrue(engine.aether_active)
+        # No pending copies. An active sync client alone must never engage the dam.
+        with patch("chimera_tp.platform.hyper_desk._snapshot_processes",
+                   side_effect=AssertionError("Aether must only inspect Mirage")):
+            for idle, held in ((None, True), (0.0, True), (119.9, True), (120.0, False), (500.0, False)):
+                with self.subTest(idle=idle):
+                    governor.get_idle_seconds.return_value = idle
+                    status = engine.apply_sync_dam(suspend=True)
+                    self.assertEqual(status["interactive_hold"], held)
+                    self.assertEqual((status["throttled"], status["suspended"]), (0, 0))
+                    self.assertFalse(engine.get_autonomic_status()["dam_engaged"])
+                    self.assertIsNone(engine._cloud_retry)
+            governor.get_idle_seconds.return_value = 0.0
+            with patch.object(engine.mirage, "cloud_sync_status", return_value={"pending_count": 1}):
+                engine.apply_sync_dam()
+                self.assertTrue(engine.get_autonomic_status()["dam_engaged"])
+                engine.apply_sync_dam(release=True, dry_run=True)
+                self.assertTrue(engine.get_autonomic_status()["dam_engaged"])
+                self.assertFalse(engine.apply_sync_dam(release=True)["interactive_hold"])
+                self.assertFalse(engine.get_autonomic_status()["dam_engaged"])
+                self.assertIsNone(engine._cloud_retry)
+
+    @skipUnless(os.name == "nt", "Windows Aether governor")
     def test_autonomic_tick_releases_only_requested_copies_after_idle(self):
         governor = Mock()
         governor.get_idle_seconds.return_value = 0.0

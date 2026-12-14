@@ -79,8 +79,13 @@ def capture(
     root: Path, policy: Any, *, executables: tuple[str, ...] = (),
     disabled: str = "", max_entries: int = _MAX_FILES, max_bytes: int = _MAX_BYTES,
     generated_dirs: frozenset[str] = frozenset(),
+    content_hashes: dict[str, str] | None = None,
 ) -> Inputs:
-    """Hash the full bounded tree by content, never an arbitrary prefix."""
+    """Hash the full bounded tree and optionally export a complete file manifest."""
+    manifest = None
+    if content_hashes is not None:
+        content_hashes.clear()
+        manifest = {}
     if disabled:
         return Inputs(os.urandom(32).hex(), 0, 0, disabled)
     files = size = entries = 0
@@ -132,10 +137,15 @@ def capture(
                         h.update(chunk)
                     if opened != _version(os.fstat(src.fileno())):
                         raise _Incomplete("unstable_read")
-                digest.update(_encode(["file", rel, info.st_mode, info.st_size, h.hexdigest()]))
+                file_hash = h.hexdigest()
+                if manifest is not None:
+                    manifest[rel] = file_hash
+                digest.update(_encode(["file", rel, info.st_mode, info.st_size, file_hash]))
                 files += 1
         if env != environment_id():
             raise _Incomplete("unstable_environment")
+        if content_hashes is not None:
+            content_hashes.update(manifest)
         return Inputs(digest.hexdigest(), files, size, has_bytecode=has_bytecode)
     except _Incomplete as exc:
         reason = str(exc)

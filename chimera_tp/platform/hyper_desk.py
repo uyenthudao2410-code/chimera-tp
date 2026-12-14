@@ -1954,32 +1954,14 @@ class HyperDeskEngine:
         enabled = os.name == "nt" and bool(self._autonomic_policy["enabled"])
         holding = enabled and self._hold_cloud_io()
         info = self.mirage.cloud_sync_status() if os.name == "nt" else {"endpoints": {}, "pending_count": 0}
-        throttled = 0
-        if enabled and os.name == "nt":
-            procs = _snapshot_processes()
-            _, industrial, full_mask = self._compute_core_masks()
-            sync_targets = [p for p in procs if p["name"] in _SYNC_DAM_PROCS]
-            if not dry_run:
-                for p in sync_targets:
-                    pid = int(p["pid"])
-                    if release:
-                        _win_set_eco_qos(pid, False)
-                        _win_set_priority(pid, _NORMAL_PRIORITY_CLASS)
-                        _win_set_io_priority(pid, _IO_PRIORITY_NORMAL)
-                        _win_set_affinity(pid, full_mask)
-                    elif holding:
-                        _win_set_affinity(pid, industrial)
-                        _win_set_priority(pid, _IDLE_PRIORITY_CLASS)
-                        _win_set_eco_qos(pid, True)
-                        _win_set_io_priority(pid, _IO_PRIORITY_VERY_LOW)
-                        _win_set_memory_priority(pid, _MEMORY_PRIORITY_VERY_LOW)
-                        throttled += 1
-        result = {"ok": True, "profile": "aether", "scope": "mirage_plus_onedrive_burst_dam",
-                  "enabled": enabled, "interactive_hold": holding, "dry_run": dry_run,
-                  "throttled": throttled, "suspended": 0, **info}
+        # Aether owns only Mirage's pending writes. Windows schedules the sync
+        # client, including when we release our own hold or close the daemon.
+        result = {"ok": True, "profile": "aether", "scope": "mirage_writeback",
+                  "enabled": enabled, "interactive_hold": holding and not release, "dry_run": dry_run,
+                  "throttled": 0, "suspended": 0, **info}
         if not dry_run:
             with self._lock:
-                self._dam_engaged = (not release) and ((holding and info["pending_count"] > 0) or throttled > 0)
+                self._dam_engaged = not release and holding and info["pending_count"] > 0
                 self._stats["sync_dam_passes"] += 1
                 self._stats["sync_dam_active"] = self._dam_engaged
                 if (enabled and not release and not holding and info["pending_count"]
@@ -1994,7 +1976,7 @@ class HyperDeskEngine:
         return result
 
     def apply_sync_dam(self, *, suspend: bool = False, release: bool = False, dry_run: bool = False) -> dict[str, Any]:
-        """Throttle or pause OneDrive/Indexer I/O storms during active work; guaranteed release on idle/close."""
+        """Defer our own cloud writes in Aether. Legacy mode manages sync clients directly."""
         t0 = time.perf_counter()
         if self.aether_active:
             return self._aether_sync_dam(release=release, dry_run=dry_run)

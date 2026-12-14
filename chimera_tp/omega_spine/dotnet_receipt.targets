@@ -1,0 +1,34 @@
+<!-- A missing additional output forces CoreCompile without touching source timestamps.
+     TargetsTriggeredByCompilation records only executed compiler calls. -->
+<Project>
+  <PropertyGroup>
+    <TargetsTriggeredByCompilation>$(TargetsTriggeredByCompilation);ChimeraCompiled</TargetsTriggeredByCompilation>
+    <_ChimeraBase>$(ChimeraProof)/$(MSBuildProjectName)</_ChimeraBase>
+  </PropertyGroup>
+  <Target Name="ChimeraInputs" BeforeTargets="CoreCompile">
+    <GetFileHash Files="@(Compile)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_ChimeraSource" />
+    </GetFileHash>
+    <ItemGroup Condition="Exists('$(_ChimeraBase).dirty')">
+      <CustomAdditionalCompileOutputs Include="$(_ChimeraBase).missing" />
+    </ItemGroup>
+  </Target>
+  <Target Name="ChimeraCompiled">
+    <WriteLinesToFile File="$(_ChimeraBase).compiled" Lines="$(MSBuildProjectFullPath)"
+                      Overwrite="true" Encoding="UTF-8" />
+  </Target>
+  <Target Name="ChimeraOutputs" AfterTargets="Build">
+    <ItemGroup>
+      <_ChimeraRef Include="@(ReferencePathWithRefAssemblies)"
+                   Condition="'%(ReferencePathWithRefAssemblies.ReferenceSourceTarget)' == 'ProjectReference'" />
+      <_ChimeraInput Include="@(ReferencePathWithRefAssemblies)"
+                     Condition="'%(ReferencePathWithRefAssemblies.ReferenceSourceTarget)' != 'ProjectReference'" />
+      <_ChimeraInput Include="@(Analyzer);@(EditorConfigFiles);@(AdditionalFiles)" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_ChimeraBase).outputs" Overwrite="true" Encoding="UTF-8"
+        Lines="$(MSBuildProjectFullPath);$(NETCoreSdkVersion);$(TargetPath);
+               @(IntermediateAssembly->'%(FullPath)');@(IntermediateRefAssembly->'%(FullPath)');
+               $(TargetRefPath);$(ProjectAssetsFile);@(_ChimeraRef->'R=%(FullPath)');
+               @(_ChimeraInput->'D=%(FullPath)');@(_ChimeraSource->'C=%(FileHash)|%(FullPath)')" />
+  </Target>
+</Project>

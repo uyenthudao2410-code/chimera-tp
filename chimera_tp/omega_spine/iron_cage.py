@@ -610,12 +610,14 @@ def _create_cpu_rate_job(
         if kill_on_close:
             ext = _JobExtendedLimitInfo()
             ext.BasicLimitInformation.LimitFlags = _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-            _KERNEL32.SetInformationJobObject(
+            if not _KERNEL32.SetInformationJobObject(
                 job,
                 _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
                 ctypes.byref(ext),
                 ctypes.sizeof(ext),
-            )
+            ):
+                _KERNEL32.CloseHandle(job)
+                return None
         applied_wc = False
         if work_conserving:
             rate = _JobCpuRateControlInfo()
@@ -674,9 +676,9 @@ class IronCage:
         self._sweeper_last_reason: str = "init"
         self._last_sys_times: tuple[int, int] | None = None
         self._last_cpu_pct: float = 0.0
-        self._compiler_idle_since: float = 0.0
+        self._dotnet_session = None
+        self._closed = False
         self._compiler_reaps: int = 0
-        self._last_reap_at: float = 0.0
         self._cryo_sculpts: int = 0
         self._cryo_reclaimed_mb_total: float = 0.0
         self._last_cryo_at: float = 0.0
@@ -1080,8 +1082,6 @@ class IronCage:
         caged_now: list[dict[str, Any]] = []
         already_caged = 0
         skipped = 0
-        has_compiler_srv = False
-        has_active_compile = False
         reaped = False
 
         if _IS_WIN and _KERNEL32 is not None:
@@ -1096,10 +1096,6 @@ class IronCage:
                         pid = int(entry.th32ProcessID)
                         ppid = int(entry.th32ParentProcessID)
                         exe = str(entry.szExeFile or "").lower()
-                        if exe == "vbcscompiler.exe":
-                            has_compiler_srv = True
-                        elif exe in ("csc.exe", "vbc.exe"):
-                            has_active_compile = True
                         if pid <= 4 or pid == self_pid or exe in _ROYAL_UI_NAMES:
                             skipped += 1
                         elif exe in targets or ppid == self_pid:
@@ -1122,41 +1118,15 @@ class IronCage:
                 finally:
                     _KERNEL32.CloseHandle(snap)
 
-            if reap_idle_compilers and target_names is None:
-                now_m = time.monotonic()
-                should_reap = False
-                with self._lock:
-                    if has_compiler_srv and not has_active_compile:
-                        if self._compiler_idle_since <= 0.0:
-                            self._compiler_idle_since = now_m
-                        elif (
-                            (now_m - self._compiler_idle_since) >= idle_reap_s
-                            and (now_m - self._last_reap_at) >= 120.0
-                        ):
-                            should_reap = True
-                    else:
-                        self._compiler_idle_since = 0.0
-                if should_reap and _host_memory_load_pct() >= mem_threshold_pct and shutil.which("dotnet"):
+            # A machine-wide build-server shutdown can stop unrelated IDEs.
+            # Only this runtime's private, idle compiler is ours to reclaim.
+            session = self._dotnet_session
+            if (reap_idle_compilers and target_names is None and session is not None
+                    and _host_memory_load_pct() >= mem_threshold_pct):
+                reaped = session.reap_idle(idle_reap_s)
+                if reaped:
                     with self._lock:
-                        self._last_reap_at = now_m
-                        self._compiler_idle_since = 0.0
                         self._compiler_reaps += 1
-                    reaped = True
-
-                    def _async_reap() -> None:
-                        try:
-                            subprocess.run(
-                                ["dotnet", "build-server", "shutdown"],
-                                stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL,
-                                stdin=subprocess.DEVNULL,
-                                timeout=20.0,
-                                creationflags=_CREATE_NO_WINDOW,
-                            )
-                        except Exception:
-                            pass
-
-                    threading.Thread(target=_async_reap, daemon=True, name="chimera-compiler-reaper").start()
 
             # Mutation 5: Auto Cryo-Leaf Working-Set Sculptor when Windows RAM >= 78% (180s cooldown)
             if target_names is None and _host_memory_load_pct() >= 78.0:
@@ -1592,7 +1562,22 @@ class IronCage:
             "cryo_reclaimed_mb_total": cryo_reclaimed_mb_total,
         }
 
+    def dotnet_session(self):
+        from .dotnet_compiler import CompilerSession
+
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("cage closed")
+            if self._dotnet_session is None:
+                self._dotnet_session = CompilerSession(self)
+            return self._dotnet_session
+
     def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            session, self._dotnet_session = self._dotnet_session, None
+        if session is not None:
+            session.close()
         self.stop_sweeper()
         if _IS_WIN and _KERNEL32 is not None:
             with self._lock:

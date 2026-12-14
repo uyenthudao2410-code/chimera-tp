@@ -223,7 +223,7 @@ def run_cycle(server, repo: Path, args: dict):
     if verification:
         proof = {key: verification[key] for key in
                  ("runner", "exit_code", "receipt", "cache_hit", "elapsed_ms", "stage", "error",
-                  "suites", "retryable")
+                  "suites", "retryable", "build_mode", "build")
                  if key in verification}
         proof["ok"] = passed
         if not passed:

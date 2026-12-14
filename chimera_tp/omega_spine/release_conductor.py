@@ -46,6 +46,9 @@ _SKIP_DIR_NAMES = frozenset({"__pycache__", ".git", ".pytest_cache", "node_modul
 _SKIP_SUFFIXES = frozenset({".pyc", ".pyo", ".prev", ".pdb", ".lib", ".exp"})
 _PACK_EXCLUDE_SUFFIXES = frozenset({".pyc", ".pyo", ".dll", ".pyd", ".so", ".dylib", ".exe", ".prev", ".pdb", ".lib", ".exp"})
 _NEUTRAL_SIDECAR_RELPATHS = ("chimera_tp/platform/frontier/axiom_reactor.ptx",)
+# Versioned build hooks travel with their Python code. Never source them from a native donor.
+_DOTNET_RECEIPT = "chimera_tp/omega_spine/dotnet_receipt.targets"
+_RELEASE_DATA = (*_NEUTRAL_SIDECAR_RELPATHS, _DOTNET_RECEIPT)
 _ROOT_ENTRYPOINTS = ("chimera_genesis.py",)
 _MAX_ARCHIVE_BYTES = 24 * 1024 * 1024  # 24 MiB hard cap for gzipped source release
 
@@ -123,9 +126,9 @@ def _cas_hardlink_copy(src: str | Path, dst: str | Path, cas_root: Path) -> str:
 
 
 def _collect_binary_receipts(release_dir: Path) -> dict[str, str]:
-    """Compute deterministic SHA-256 receipts for all host-native binaries, PTX, hooks & root entrypoints."""
+    """Compute SHA-256 receipts for native binaries, sidecars, hooks and entrypoints."""
     receipts: dict[str, str] = {}
-    for rel in (*_host_native_relpaths(), *_NEUTRAL_SIDECAR_RELPATHS, *_ROOT_ENTRYPOINTS):
+    for rel in (*_host_native_relpaths(), *_RELEASE_DATA, *_ROOT_ENTRYPOINTS):
         fp = release_dir / rel
         if fp.is_file():
             receipts[rel] = _sha256_file(fp)
@@ -816,6 +819,20 @@ class ReleaseConductor:
         if not pkg_dir.is_dir():
             return {"ok": False, "epoch": epoch, "error": f"release_not_found:{epoch}"}
 
+        # The Python tree digest excludes MSBuild data. Check the receipt
+        # separately before promotion, while keeping earlier releases valid.
+        if (pkg_dir / "omega_spine" / "dotnet_build.py").is_file():
+            hook = rel_dir / _DOTNET_RECEIPT
+            try:
+                manifest = json.loads((rel_dir / "RELEASE_MANIFEST.json").read_bytes())
+                expected = manifest["binary_sha256"][_DOTNET_RECEIPT]
+                valid = (not hook.is_symlink() and hook.is_file()
+                         and hmac.compare_digest(_sha256_file(hook), expected))
+            except (OSError, ValueError, TypeError, KeyError):
+                valid = False
+            if not valid:
+                return {"ok": False, "epoch": epoch, "error": "dotnet_receipt_mismatch"}
+
         extra_py = [rel_dir / rp for rp in _ROOT_ENTRYPOINTS if (rel_dir / rp).is_file()]
         compile_errors = _compile_tree_py(pkg_dir, extra_files=extra_py)
         if compile_errors:
@@ -943,7 +960,7 @@ class ReleaseConductor:
                     fp = Path(dirpath) / fn
                     arcname = fp.relative_to(rel_dir).as_posix()
                     _add_regular_file(tf, fp, arcname)
-                    if arcname in _NEUTRAL_SIDECAR_RELPATHS:
+                    if arcname in _RELEASE_DATA:
                         packed_artifacts[arcname] = _sha256_file(fp)
             for root_ep in _ROOT_ENTRYPOINTS:
                 ep_fp = rel_dir / root_ep
