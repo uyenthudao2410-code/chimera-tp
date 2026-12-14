@@ -98,6 +98,60 @@ def test_cycle_detection_relative_imports_selection_limit_and_deletion(app):
     assert plan["tests"] == ["tests/test_b.py"]
 
 
+def test_exact_name_wins_over_fanout_even_when_imported_indirectly(app):
+    root, _ = app
+    for i in range(30):
+        (root / f"tests/test_a{i}.py").write_text("from pkg.api import compute\n")
+    direct = root / "tests/test_core.py"
+    direct.write_text("from pkg.api import compute\n")
+    plan = impact(root, ["pkg/core.py"], limit=1)
+    assert plan["matched"] == 32
+    assert plan["tests"] == ["tests/test_core.py"]
+    assert plan["evidence"][0]["path"] == ["pkg/core.py", "pkg/api.py", "tests/test_core.py"]
+    assert impact(root, ["pkg/core.py"], limit=1, previous_failures=["tests/test_z.py"])["tests"] == [
+        "tests/test_z.py"]
+    direct.write_text("# black box test without a visible import\n")
+    assert impact(root, ["pkg/core.py"], limit=1)["tests"] == ["tests/test_core.py"]
+
+
+def test_previously_red_test_stays_in_plan_after_import_disappears(app):
+    root, _ = app
+    (root / "tests/test_a1.py").write_text("from pkg.core import calc\n")
+    (root / "pkg/api.py").write_text("def compute(): pass\n")
+    p = impact(root, ["pkg/core.py"], previous_failures=["tests/test_z.py"], limit=1)
+    assert p["tests"] == ["tests/test_z.py"]
+    assert p["evidence"][0]["reason"] == "prior_failure"
+    (root / "tests/test_z.py").unlink()
+    p = impact(root, ["pkg/core.py"], previous_failures=["tests/test_z.py"], limit=1)
+    assert p["tests"] == ["tests/test_a1.py"] and "prior_test_missing" in p["warnings"]
+
+
+def test_disappearing_failed_test_is_not_a_verified_repair(app):
+    if sys.platform.startswith("linux") and not peer_guard.in_verified_slot():
+        pytest.skip("requires guarded execution")
+    root, _ = app
+    failed = cycle(app, "verify")
+    assert not failed["ok"] and failed["evidence"]["failure"]["tests"] == ["tests/test_z.py"]
+    (root / "tests/test_z.py").unlink()
+    retry = cycle(app, "verify", previous=failed["context_id"])
+    assert not retry["ok"] and not retry["evidence"]["verified_after_change"]
+    assert retry["error"] == "prior_tests_not_verified"
+    again = cycle(app, "verify", previous=retry["context_id"])
+    assert not again["ok"] and again["error"] == "prior_tests_not_verified"
+
+
+def test_import_scanner_ignores_prose_and_reuses_wide_modules(app):
+    root, _ = app
+    (root / "pkg/doc.py").write_text(
+        '"""\nfrom the model to the caller.\n"""\n' +
+        "\n".join(f"import module_{i}" for i in range(180)))
+    (root / "tests/test_extra.py").write_text("from pkg.core \\\n    import calc\n")
+    plan = impact(root, ["pkg/core.py"])
+    assert "tests/test_extra.py" in plan["tests"]
+    assert "unparsed_imports" not in plan["warnings"]
+    assert impact(root, ["pkg/core.py"])["reparsed"] == 0
+
+
 def test_actual_fallback_no_longer_stops_at_first_six_tests(app):
     root, mcp = app
     result = mcp.call_tool("chimera_commit_verify", {

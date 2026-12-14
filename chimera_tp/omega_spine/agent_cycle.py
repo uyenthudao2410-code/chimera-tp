@@ -98,6 +98,10 @@ def _failure(verification, selected):
     failed = [test for test in selected
               if re.search(r"(?:FAILED|ERROR)\s+" + re.escape(test) + r"(?:::|\s|$)",
                            output.replace("\\", "/"))]
+    if not failed and verification.get("runner") in ("pytest", "unittest"):
+        # Truncated diagnostics and unittest output may omit a file path.
+        # Keep the whole failed batch until an equivalent retry succeeds.
+        failed = list(selected)
     return dict(signature=hashlib.sha256(output.encode("utf-8", "replace")).hexdigest()[:16],
                 tests=failed, exit_code=verification.get("exit_code"),
                 stage=verification.get("stage", verification.get("runner", "execution")))
@@ -151,7 +155,8 @@ def run_cycle(server, repo: Path, args: dict):
     ordered = list(dict.fromkeys(changed + plan["tests"] + list(hashes)))
     todo = [p for p in ordered if hashes.get(p) and p not in seen][:4]
     reads = [dict(op="file_slice", path=p, start_line=1, end_line=12) for p in todo]
-    verify = goal == "verify" and bool(plan["tests"])
+    outstanding = set((previous_failure or {}).get("tests", ())).difference(plan["tests"])
+    verify = goal == "verify" and bool(plan["tests"]) and not outstanding
     transaction = server._execute_turn_transaction({
         "repo": str(repo), "conversation_id": cid, "reads": reads, "bypass_cache": True,
         "stop_on_read_error": True, "max_result_bytes": 6400,
@@ -193,7 +198,10 @@ def run_cycle(server, repo: Path, args: dict):
                     goal=goal, context_id=token, resumed=bool(prior), plan=plan, context=snippets,
                     evidence=evidence, verify=proof, phases=["impact", *transaction["phases_executed"]],
                     files_read=len(reads), unchanged_skipped=len(seen) - len(snippets))
-    if goal == "verify" and not plan["tests"]:
+    if goal == "verify" and outstanding:
+        response["error"] = "prior_tests_not_verified"
+        evidence["outstanding_tests"] = sorted(outstanding)
+    elif goal == "verify" and not plan["tests"]:
         response["error"] = "no_tests_selected"
     elif not stable:
         response["error"] = "inputs_changed"

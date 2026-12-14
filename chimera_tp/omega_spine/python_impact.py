@@ -16,15 +16,24 @@ from pathlib import Path
 
 _SKIP = {".git", "__pycache__", ".venv", "venv", ".pytest_cache", ".mypy_cache",
          ".tox", ".nox", "node_modules", "build", "dist", "target", ".eggs"}
-_START = re.compile(rb"(?m)^[ \t]*(?:from[ \t.]+|import[ \t]+)")
+# A line of prose beginning with 'from' is not an import. Accept
+# backslash continuations, including before the import keyword.
+_START = re.compile(
+    rb"(?m)^[ \t]*(?:from(?=[ \t.])(?=[^\r\n]*(?:\bimport\b|\\[ \t]*\r?$))|import[ \t]+)"
+)
 _CONTINUATION = re.compile(rb"\\[ \t]*\r?$")
 _MAX_FILES = 2048
 _MAX_BYTES = 32 * 1024 * 1024
 _FACTS = OrderedDict()
 _LOCK = threading.Lock()
+# Approximate weight for compact tuples, names and metadata. Bound both
+# large import hubs and many small revisions in a long-lived daemon.
+_MAX_WEIGHT = 4 * 1024 * 1024
+_weight = 0
 
 
 def _imports(data: bytes, sha: str):
+    global _weight
     with _LOCK:
         hit = _FACTS.get(sha)
         if hit is not None:
@@ -63,12 +72,18 @@ def _imports(data: bytes, sha: str):
             elif isinstance(statement, ast.ImportFrom):
                 facts.update((statement.level, statement.module or "", alias.name)
                              for alias in statement.names)
-    result = (tuple(sorted(facts)), incomplete)
+    if len(facts) > 256:
+        incomplete = True
+    compact = tuple(sorted(facts)[:256])
+    weight = 256 + sum(192 + 4 * (len(mod) + len(member)) for _, mod, member in compact)
+    result = (compact, incomplete, weight)
     with _LOCK:
-        if len(facts) <= 128:
+        if sha not in _FACTS and weight <= _MAX_WEIGHT:
             _FACTS[sha] = result
-            while len(_FACTS) > 768:
-                _FACTS.popitem(last=False)
+            _weight += weight
+            while len(_FACTS) > 768 or _weight > _MAX_WEIGHT:
+                _, evicted = _FACTS.popitem(last=False)
+                _weight -= evicted[2]
     return result, False
 
 
@@ -100,11 +115,11 @@ def _is_test(path: str) -> bool:
 
 
 def _workspace(root: Path):
-    seen = size = count = hits = 0
+    seen = size = count = hits = weight = 0
     hashes, facts, warnings = {}, {}, set()
-    queue = [root]
+    queue = [(str(root), "")]
     while queue:
-        folder = queue.pop()
+        folder, prefix = queue.pop()
         try:
             with os.scandir(folder) as children:
                 for entry in children:
@@ -118,28 +133,32 @@ def _workspace(root: Path):
                         continue
                     if entry.is_dir(follow_symlinks=False):
                         if entry.name not in _SKIP and not entry.name.startswith("."):
-                            queue.append(Path(entry.path))
+                            queue.append((entry.path, prefix + entry.name + "/"))
                         continue
                     if not entry.name.endswith(".py") or not entry.is_file(follow_symlinks=False):
                         continue
                     seen += 1
-                    if seen > _MAX_FILES or size + entry.stat().st_size > _MAX_BYTES:
+                    file_size = entry.stat(follow_symlinks=False).st_size
+                    if seen > _MAX_FILES or size + file_size > _MAX_BYTES:
                         warnings.add("scan_limit")
                         return hashes, facts, hits, warnings
-                    if entry.stat().st_size > 1024 * 1024:
+                    if file_size > 1024 * 1024:
                         warnings.add("large_source")
                         continue
-                    path = Path(entry.path)
-                    rel = path.relative_to(root).as_posix()
-                    with path.open("rb") as src:
-                        content = src.read(entry.stat().st_size + 1)
+                    rel = prefix + entry.name
+                    with open(entry.path, "rb") as src:
+                        content = src.read(file_size + 1)
                     size += len(content)
-                    if len(content) != entry.stat().st_size:
+                    if len(content) != file_size:
                         warnings.add("unstable_read")
                         continue
                     sha = hashlib.sha256(content).hexdigest()
                     hashes[rel] = sha
-                    (facts[rel], partial), hit = _imports(content, sha)
+                    (facts[rel], partial, cost), hit = _imports(content, sha)
+                    weight += cost
+                    if weight > _MAX_WEIGHT:
+                        warnings.add("graph_limit")
+                        return hashes, facts, hits, warnings
                     hits += hit
                     if partial:
                         warnings.add("unparsed_imports")
@@ -173,7 +192,9 @@ def impact(repo: Path, changed: list[str], *, limit: int = 12, previous_failures
                 parent[caller] = path
                 queue.append(caller)
 
-    stems = {Path(path).stem for path in changed}
+    names = {name for path in changed for name in (
+        f"test_{Path(path).stem}.py", f"{Path(path).stem}_test.py")}
+    failed = set(previous_failures)
     tests = sorted(path for path in hashes if _is_test(path))
     reasons = {}
     for test in tests:
@@ -182,16 +203,21 @@ def impact(repo: Path, changed: list[str], *, limit: int = 12, previous_failures
             while parent[chain[-1]] is not None:
                 chain.append(parent[chain[-1]])
             reasons[test] = ("imports" if len(chain) > 1 else "changed_test", chain[::-1])
-        elif any(Path(test).stem in (f"test_{stem}", f"{stem}_test") for stem in stems):
+        elif test.rsplit("/", 1)[-1] in names:
             reasons[test] = ("filename", [test])
+        elif test in failed:
+            reasons[test] = ("prior_failure", [test])
+    if failed.difference(tests):
+        warnings.add("prior_test_missing")
     if not reasons:
         warnings.add("no_static_match")
         reasons = {path: ("fallback", [path]) for path in tests}
 
-    failed = set(previous_failures)
+    # A shared dispatcher can add hundreds of short paths. Never let
+    # alphabetical order there displace a project's own regression test.
     order = sorted(reasons, key=lambda test: (
-        test not in failed, reasons[test][0] == "fallback", reasons[test][0] == "filename",
-        len(reasons[test][1]), test,
+        test not in failed, reasons[test][0] != "changed_test",
+        test.rsplit("/", 1)[-1] not in names, len(reasons[test][1]), test,
     ))
     cap = min(24, max(1, int(limit)))
     selected = order[:cap]
@@ -204,9 +230,10 @@ def impact(repo: Path, changed: list[str], *, limit: int = 12, previous_failures
         relevant.update(chain)
         evidence.append(dict(test=test, reason=reason, path=chain[:8], hops=len(chain) - 1,
                              previously_failed=test in failed))
+    context = dict.fromkeys([*changed, *selected, *sorted(relevant)])
     return dict(
         tests=selected, evidence=evidence, matched=len(order), discovered=len(tests),
         scope="static_python", warnings=sorted(warnings), files_scanned=len(hashes),
         reused_imports=hits, reparsed=len(hashes) - hits,
-        context={path: hashes.get(path) for path in sorted(relevant)[:96]},
+        context={path: hashes.get(path) for path in list(context)[:96]},
     )
