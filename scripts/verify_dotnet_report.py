@@ -10,11 +10,13 @@ import sys
 from pathlib import Path
 
 if __package__:
+    from .check_dotnet_test_freshness import EXTRA_TEST
     from .measure_agent_residency import summarize as memory_summary
     from .measure_dotnet_graph import check_session, summarize
     from .measure_polyglot_verification import proof_matches
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from check_dotnet_test_freshness import EXTRA_TEST
     from measure_agent_residency import summarize as memory_summary
     from measure_dotnet_graph import check_session, summarize
     from measure_polyglot_verification import proof_matches
@@ -369,8 +371,67 @@ def check_replays(data):
                 "polyglot scope")
         for route in ("direct", "agent"):
             require(proof_matches(proof[route], kinds), "polyglot replay")
+            for row in proof[route]:
+                kind = row["kind"]
+                target = [f"z.test.{kind}"]
+                if kind == "dotnet":
+                    target = [DIRECT, INDIRECT]
+                elif kind in ("batch", "interpolation"):
+                    target = ["direct.test.cjs", "indirect.test.cjs"]
+                require(row["target"] == target and 0 < row["ms"] < math.inf, "polyglot fixture suite")
             if host == "win":
                 require(all(0 < row["ms"] < 5000 for row in proof[route][-2:]), "post-Node edit deadline")
+
+
+def check_freshness(data, epoch, ab):
+    """Test-side writes must advance even when no output file changes."""
+    rows = data["rows"]
+    values = "323323"
+    require(data["epoch"] == epoch and data["worker_closed"] is True
+            and len(rows) == len(values), "fresh test run")
+    require(data["fixture_sha256"] == ab["sessions"][0]["fixture_sha256"]
+            and data["test_sha256"] == hashlib.sha256(EXTRA_TEST.encode()).hexdigest(), "witness test")
+    require(len({row["mtime_ns"] for row in rows}) == 1
+            and type(rows[0]["mtime_ns"]) is int, "witness input timestamp")
+    first = rows[0]["build"]
+    require(first["compiler_pid"] > 0 and re.fullmatch(r"[0-9a-f]{64}", first["artifacts_sha256"]),
+            "witness build")
+    for i, (row, value) in enumerate(zip(rows, values)):
+        info = row["build"]
+        check_sdk(info, not i)
+        passed = value == "3"
+        require(row["value"] == value and row["witness"] == values[:i + 1], "fresh execution witness")
+        require(row["route"] == ("direct" if i < 3 else "agent") and row["mode"] == "content_graph"
+                and row["cache_hit"] is False and 0 < row["ms"] < math.inf, "fresh run mode")
+        require(row["ok"] is passed and row["error"] == (None if passed else "tests_failed")
+                and sorted(row["tests"]) == [DIRECT, INDIRECT]
+                and row["suites"] == {DIRECT: 1, INDIRECT: 1 + int(passed)}, "fresh suite evidence")
+        compiled = [] if i else ["Api", "Core", "Direct.Tests", "Indirect.Tests"]
+        require(info["compiled"] == info["forced"] == compiled and info["projects"] == 4
+                and info["compiled_count"] == len(compiled) == 4 - info["reused_count"]
+                and info["artifacts_sha256"] == first["artifacts_sha256"]
+                and info["compiler_pid"] == first["compiler_pid"], "identical tested products")
+        setup = [] if i else [["--version", 0], ["msbuild.dll", 0]]
+        require(row["commands"] == [*setup, ["vstest.console.dll", int(not passed)]]
+                and 0 < info["test_ms"] <= row["ms"], "fresh VSTest invocation")
+
+
+def check_startup(data, host):
+    """Report app registration separately from the steady-state window."""
+    node = data["nodes"][host]
+    history = data["warm_apps"][host]
+    samples = list(history["samples"])
+    if host == "linux":
+        samples.append(history["ready"])
+    expected, total = data["preflight"][host]["apps"]
+    require(len(samples) >= 2 and 0 <= history["first"] < expected <= total
+            and node["status"]["apps"] == [expected, total], "app coverage")
+    age = 0
+    for i, sample in enumerate(samples):
+        require(sample["pid"] == node["pid"] and age < sample["age_s"] < math.inf, "startup identity")
+        require(0 <= sample["apps"] <= total and (sample["apps"] == expected) == (i == len(samples) - 1),
+                "first observed recovery")
+        age = sample["age_s"]
 
 
 def check_stability(data, epoch, ab):
@@ -519,6 +580,7 @@ def verify(data):
                 "tool surface")
         require(node["ok"] and not node["rolled_back"] and
                 node["pid"] != data["before"][host]["pid"], "rollout receipt")
+        check_startup(data, host)
         check_memory(data["before"][host], host == "linux", baseline)
         check_memory(data["after"][host], host == "linux", node["epoch"], node["pid"])
         suite = data["checks"][host]
@@ -539,6 +601,7 @@ def verify(data):
     check_stability(data["stability"], epoch, data["ab"])
     check_provenance(data)
     check_fallback(data["fallback"], epoch, data["ab"])
+    check_freshness(data["freshness"], epoch, data["ab"])
     check_transfer(data)
     check_observer(data["after"]["linux"])
     require(set(data["admissions"]) == {"received", "customized", "checkout", "promote", "active"},

@@ -194,6 +194,7 @@ python scripts/bench_chimera_bios.py
 * **`chimera_tp/legacy/`** — Lazy-loaded `v9–v12` research & galactic engines (zero startup RSS).
 * **`native/` & `plugins/`** — Bit-identical Rust (`chimera_core`) & C11 (`chimera_core_c`) SIMD cores, native sub-2ms/sub-13ms hooks (`chimera_hook_rs`, `chimera_hook_c`), and `plugins/chimera-cortex/` Antigravity plugin.
 * **Key Docs & Verified Reports:**
+  * [Incremental C# verification on Windows and rollout to svhome](docs/reports/CHIMERA_DOTNET_GRAPH_2026-12-14.md) — Content checks, fresh xUnit results, edit latency, memory measurements and replay instructions
   * [docs/UNIFICATION_DOCTRINE.md](docs/UNIFICATION_DOCTRINE.md) — `CHIMERA-ONE` 7 Invariant Laws & 5-Organ Constitution
   * [docs/CHIMERA_BIOS_OPEN_ABI.md](docs/CHIMERA_BIOS_OPEN_ABI.md) — `CHIMERA-BIOS` Open Ecosystem ABI Specification (NIXL 64B layout, HTTP/SSE/SDK/MCP/CLI)
   * [docs/reports/CHIMERA_BIOS_EVALUATION_2026-11-27.md](docs/reports/CHIMERA_BIOS_EVALUATION_2026-11-27.md) — `CHIMERA-BIOS` BEFORE vs AFTER + Live Dual-Host 2-Way Sync Evaluation Report
