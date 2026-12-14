@@ -25,7 +25,19 @@ def write(root, path, text):
 def node_case(root, ext):
     for n in range(7):
         write(root, f"a{n}.test.mjs", "import test from 'node:test'; test('unrelated',()=>{});\n")
-    suffix = ": number" if ext == "mts" else ""
+    suffix = ": number" if ext in {"mts", "ts", "cts"} else ""
+    if ext in {"cjs", "cts"}:
+        core = write(root, f"src/core.{ext}", f"const n{suffix} = 2; module.exports = {{n}};\n")
+        write(root, f"src/api.{ext}", f"module.exports = require('./core.{ext}');\n")
+        test = f"z.test.{ext}"
+        write(root, test, f"""const test = require('node:test');
+const assert = require('node:assert/strict');
+const {{n}} = require('./src/api.{ext}');
+test('correct arithmetic', () => assert.equal(n, 3));
+""")
+        return core, [test]
+    if ext in {"js", "ts"}:
+        write(root, "package.json", '{"type":"module"}\n')
     core = write(root, f"src/core.{ext}", f"export const n{suffix} = 2;\n")
     write(root, f"src/api.{ext}", f"export {{n}} from './core.{ext}';\n")
     test = f"z.test.{ext}"
@@ -35,6 +47,24 @@ import {{n}} from "./src/api.{ext}";
 test("correct arithmetic", () => assert.equal(n, 3));
 """)
     return core, [test]
+
+
+def node_batch_case(root, kind):
+    """Keep two real suites and eight changed files in both batch fixtures."""
+    core = write(root, "core.cjs", "module.exports = 2;\n")
+    for i in range(7):
+        write(root, f"unused_{i}.cjs", f"const n = {i}; throw Error('syntax only');\n")
+    write(root, "direct.test.cjs", """const test = require('node:test');
+const n = require('./core.cjs');
+test('direct', () => require('node:assert').ok(n > 0));
+""")
+    actual = ("String(require('./core.cjs'))" if kind == "batch"
+              else "`${require('./core.cjs')}`")
+    write(root, "indirect.test.cjs", f"""const test = require('node:test');
+const value = {actual};
+test('value', () => require('node:assert').strictEqual(value, '3'));
+""")
+    return core, ["direct.test.cjs", "indirect.test.cjs"]
 
 
 def dotnet_case(root):
@@ -84,7 +114,15 @@ def measure(kinds=("mjs", "mts"), *, cycle=False, debug=False):
             for kind in kinds:
                 root = base / kind
                 root.mkdir()
-                core, expected = dotnet_case(root) if kind == "dotnet" else node_case(root, kind)
+                if kind == "dotnet":
+                    core, expected = dotnet_case(root)
+                elif kind in ("batch", "interpolation"):
+                    core, expected = node_batch_case(root, kind)
+                else:
+                    core, expected = node_case(root, kind)
+                changed = [core.relative_to(root).as_posix()]
+                if kind in ("batch", "interpolation"):
+                    changed.extend(f"unused_{i}.cjs" for i in range(7))
                 original = core.read_text(encoding="utf-8")
                 info = core.stat()
                 previous = ""
@@ -92,7 +130,7 @@ def measure(kinds=("mjs", "mts"), *, cycle=False, debug=False):
                     core.write_text(original.replace("2", str(value)), encoding="utf-8")
                     os.utime(core, ns=(info.st_atime_ns, info.st_mtime_ns))
                     assert core.stat().st_size == info.st_size and core.stat().st_mtime_ns == info.st_mtime_ns
-                    args = dict(repo=str(root), changed_files=[core.relative_to(root).as_posix()],
+                    args = dict(repo=str(root), changed_files=changed,
                                 offload="local", timeout_s=90, auto_harvest=False)
                     tool = "chimera_commit_verify"
                     if cycle:
@@ -118,18 +156,60 @@ def measure(kinds=("mjs", "mts"), *, cycle=False, debug=False):
     return results
 
 
+def proof_matches(rows, kinds):
+    """Demand the expected failing suite, not merely a nonzero process status."""
+    if len(rows) != 3 * len(kinds):
+        return False
+    for i, row in enumerate(rows):
+        kind = kinds[i // 3]
+        expected = i % 3 == 1
+        runner = "dotnet_test" if kind == "dotnet" else "node_test"
+        if (row.get("kind") != kind or row.get("expected") is not expected
+                or row.get("ok") is not expected or row.get("runner") != runner
+                or row.get("cache_hit") is not False
+                or row.get("error") != (None if expected else "tests_failed")):
+            return False
+        target = row.get("target") or []
+        actual = row.get("tests") or []
+        passed = row.get("passed") or []
+        if not target or sorted(actual) != sorted(target) or len(actual) != len(passed):
+            return False
+        for path, count in zip(actual, passed):
+            correct = int(expected or path in {"Direct.Tests/Direct.Tests.csproj", "direct.test.cjs"})
+            if count != correct:
+                return False
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("release", type=Path)
     parser.add_argument("--dotnet", action="store_true")
     parser.add_argument("--cycle", action="store_true")
     parser.add_argument("--debug", action="store_true")
+    parser.add_argument("--node-variants", action="store_true",
+                        help="Also replay native JS, TS and CommonJS variants")
+    parser.add_argument("--node-batch", action="store_true",
+                        help="Include eight-file syntax batches and template interpolation tests")
+    parser.add_argument("--require-proof", action="store_true",
+                        help="Fail unless every mutation and its exact suite counts match")
     args = parser.parse_args()
-    sys.path.insert(0, str(args.release.resolve()))
+    release = args.release.resolve()
+    sys.path.insert(0, str(release))
+    import chimera_tp
+    if Path(chimera_tp.__file__).resolve().parents[1] != release:
+        parser.error("the imported package does not match the selected release")
     kinds = ["mjs", "mts"]
+    if args.node_variants:
+        kinds.extend(["js", "ts", "cjs", "cts"])
+    if args.node_batch:
+        kinds.extend(["batch", "interpolation"])
     if args.dotnet:
         kinds.append("dotnet")
-    print(json.dumps(measure(kinds, cycle=args.cycle, debug=args.debug)))
+    rows = measure(kinds, cycle=args.cycle, debug=args.debug)
+    print(json.dumps(rows))
+    if args.require_proof and not proof_matches(rows, kinds):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
