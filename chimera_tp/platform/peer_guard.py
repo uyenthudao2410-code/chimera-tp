@@ -20,6 +20,7 @@ import shlex
 import shutil
 import stat
 import sys
+import threading
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -432,6 +433,30 @@ def in_verified_slot() -> bool:
 
 
 @contextlib.contextmanager
+def slot_resource(factory):
+    """Keep a closeable worker local to the current lease, including copied contexts.
+
+    A caller without a receiver lease gets None. A stale context cannot
+    start new work. Release waits for the last use before unlocking the slot.
+    """
+    slot = _guest_slot.get()
+    if slot is None:
+        yield None
+        return
+    if slot["pid"] != os.getpid() or not slot["active"]:
+        raise AdmissionDeferred("guest_slot_expired")
+    with slot["lock"]:
+        if not slot["active"]:
+            raise AdmissionDeferred("guest_slot_expired")
+        resources = slot["resources"]
+        if factory not in resources:
+            resource = factory()
+            slot["stack"].callback(resource.close)
+            resources[factory] = resource
+        yield resources[factory]
+
+
+@contextlib.contextmanager
 def _acquire(root, request, require_limits):
     # ExitStack limits error conversion to admission itself. Exceptions from
     # the admitted application must propagate, including regular OS errors.
@@ -453,13 +478,15 @@ def _acquire(root, request, require_limits):
         reason = _decision(cfg, health, require_limits)
         if reason:
             raise AdmissionDeferred(reason, health)
-        slot = {"active": require_limits, "pid": os.getpid()}
+        slot = {"active": require_limits, "pid": os.getpid(), "lock": threading.RLock(),
+                "resources": {}, "stack": stack}
         token = _guest_slot.set(slot)
         try:
             yield {"accepted": True, "decision": "accept", "reason": "capacity",
                    "limits_verified": require_limits, "health": health, "effective_policy": cfg}
         finally:
-            slot["active"] = False
+            with slot["lock"]:
+                slot["active"] = False
             _guest_slot.reset(token)
 
 

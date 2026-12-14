@@ -50,6 +50,12 @@ from .native import v12_native_caps, v9_native_caps
 
 # Phantom-Demand Lazy Loader: keeps cold v6-v12 lab modules out of RAM until explicitly invoked!
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "build_kolmogorov_packed_html": (".universe_ui", "build_kolmogorov_packed_html"),
+    "compact_dashboard_template": (".universe_ui", "compact_dashboard_template"),
+    "probe_environment": (".probe", "probe_environment"),
+    "ChimeraReceiver": (".protocol", "ChimeraReceiver"),
+    "ChimeraSender": (".protocol", "ChimeraSender"),
+    "FaultProfile": (".protocol", "FaultProfile"),
     "ApexSynergyEngine": (".apex_synergy", "ApexSynergyEngine"),
     "run_omega_benchmark": (".omega_bench", "run_omega_benchmark"),
     "NeuralPpmCodec": (".omega_compute", "NeuralPpmCodec"),
@@ -118,7 +124,7 @@ class _LazyRef:
 
 for _lname, (_lmod, _lattr) in _LAZY_EXPORTS.items():
     globals()[_lname] = _LazyRef(_lname, _lmod, _lattr)
-from .edge_proxy import EdgeGateway, LocalEdgeProxy, edge_fetch_remote
+from .edge_proxy import EdgeGateway, LocalEdgeProxy, edge_fetch_remote as edge_fetch_remote
 from .fabric import BeamServer, beam_send
 from .ghost_fs import GhostFsEngine
 from .ghost_pty import GhostPtyManager
@@ -144,16 +150,98 @@ from .nat_buster import NatPunchResponder, attempt_direct_punch, discover_nat_pr
 from .native import cpu_caps
 from .phantom_tunnel import PhantomTunnelClient, PhantomTunnelServer
 from .platform import PlatformSubstrate
-from .probe import probe_environment
-from .protocol import ChimeraReceiver, ChimeraSender, FaultProfile
 from .sentinel import SentinelEngine
 from .telepathy import DomainDictionary, TelepathicStore, train_domain_dictionary
 from .warp import WarpServer
 
-from .universe_ui import build_kolmogorov_packed_html, compact_dashboard_template
-
-
 if TYPE_CHECKING:
+    from .http_handoff import ManagedHttpListeners
+    from .apex_synergy import (
+        ApexSynergyEngine as ApexSynergyEngine,
+    )
+    from .omega_bench import (
+        run_omega_benchmark as run_omega_benchmark,
+    )
+    from .omega_compute import (
+        NeuralPpmCodec as NeuralPpmCodec,
+        RemoteRamStore as RemoteRamStore,
+        WasmActivePipe as WasmActivePipe,
+        build_wasm_byte_counter_module as build_wasm_byte_counter_module,
+    )
+    from .omega_storage import (
+        RegeneratingMeshVault as RegeneratingMeshVault,
+        SlepianWolfSync as SlepianWolfSync,
+        detect_fs_mount_caps as detect_fs_mount_caps,
+    )
+    from .omega_transport import (
+        GeneticWireEngine as GeneticWireEngine,
+        detect_os_tun_caps as detect_os_tun_caps,
+    )
+    from .singularity_airgap_crypto import (
+        AirGapFountainBridge as AirGapFountainBridge,
+        PlausibleDeniabilityVault as PlausibleDeniabilityVault,
+        PrivateInfoRetrievalEngine as PrivateInfoRetrievalEngine,
+        build_deterministic_pir_db as build_deterministic_pir_db,
+    )
+    from .singularity_bench import (
+        run_singularity_benchmark as run_singularity_benchmark,
+    )
+    from .singularity_kolmogorov_swarm import (
+        KolmogorovGrammarCodec as KolmogorovGrammarCodec,
+        SwarmAnycastMesh as SwarmAnycastMesh,
+    )
+    from .singularity_time_crdt import (
+        MerkleCrdtShadowTwin as MerkleCrdtShadowTwin,
+        SpeculativeTimeWarpEngine as SpeculativeTimeWarpEngine,
+    )
+    from .v10_outlaw_engines import (
+        ProceduralTarpitLabyrinth as ProceduralTarpitLabyrinth,
+    )
+    from .v10_sovereign_crypto import (
+        FrostThreshold2of3 as FrostThreshold2of3,
+    )
+    from .v10_sovereign_runtime import (
+        WasmLiveTeleportEngine as WasmLiveTeleportEngine,
+    )
+    from .v11_autopoietic_systems import (
+        ActiveMatterCell as ActiveMatterCell,
+    )
+    from .v12_bench import (
+        run_galactic_benchmark as run_galactic_benchmark,
+    )
+    from .v12_galactic_engines import (
+        HyperdimensionalVsaMesh as HyperdimensionalVsaMesh,
+    )
+    from .v9_app_index import (
+        LiveClusterIndexer as LiveClusterIndexer,
+        RemoteAppStreamEngine as RemoteAppStreamEngine,
+        SharedCasTurboCache as SharedCasTurboCache,
+        UniversalInstantHub as UniversalInstantHub,
+        probe_hw_encoders as probe_hw_encoders,
+    )
+    from .v9_bench import (
+        run_hyperdrive_benchmark as run_hyperdrive_benchmark,
+    )
+    from .v9_nvme_grid import (
+        UnifiedHardwareGrid as UnifiedHardwareGrid,
+        VirtualNvmeFabric as VirtualNvmeFabric,
+        WorkspaceHandOffManager as WorkspaceHandOffManager,
+        execute_whitelisted_kernel as execute_whitelisted_kernel,
+        probe_accelerators as probe_accelerators,
+        probe_mount_drivers as probe_mount_drivers,
+    )
+    from .universe_ui import (
+        build_kolmogorov_packed_html as build_kolmogorov_packed_html,
+        compact_dashboard_template as compact_dashboard_template,
+    )
+    from .probe import (
+        probe_environment as probe_environment,
+    )
+    from .protocol import (
+        ChimeraReceiver as ChimeraReceiver,
+        ChimeraSender as ChimeraSender,
+        FaultProfile as FaultProfile,
+    )
     from .http_handoff import ManagedHttpListeners
 
 
@@ -547,7 +635,7 @@ class ChimeraDaemon:
         if self._omega_spine is None:
             with self._omega_spine_lock:
                 if self._omega_spine is None:
-                    from .omega_spine.hook_router import OmegaSpineRuntime
+                    from .omega_spine.runtime import OmegaSpineRuntime
 
                     self._omega_spine = OmegaSpineRuntime(
                         ops_dir=self.ops_dir,
@@ -573,7 +661,11 @@ class ChimeraDaemon:
             "serial_coroner",
             "phoenix_reincarnation",
             "godmode",
+            "polyglot_impact",
+            "polyglot_verify",
+            "agent_cycle",
             "streamable_mcp",
+            "runtime",
             "hook_router",
         )
         # Step 1 (Law 6 Safety Gate): Verify every module parses cleanly BEFORE touching live runtime!
@@ -636,7 +728,7 @@ class ChimeraDaemon:
                     _importlib.reload(sys.modules[fq])
                     reloaded.append(mname)
 
-            hr_mod = _importlib.import_module(f"{pkg_prefix}.hook_router")
+            hr_mod = _importlib.import_module(f"{pkg_prefix}.runtime")
             new_rt = hr_mod.OmegaSpineRuntime(
                 ops_dir=self.ops_dir,
                 ephemeral=self._ephemeral_mode,
@@ -5685,6 +5777,7 @@ class ChimeraDaemon:
                                 from .platform.zygote_worker import try_zygote_offload
 
                                 if try_zygote_offload("darwin_dream", {}, timeout_s=120.0) is None:
+                                    import subprocess
                                     _dream_env = dict(os.environ)
                                     _dream_env["PYTHONMALLOC"] = "malloc"
                                     _dream_cwd = str(Path(__file__).resolve().parents[1])
@@ -5713,7 +5806,11 @@ class ChimeraDaemon:
         # Law 2 + Law 7: Trim X-Ray/hook caches + GC + jemalloc MADV_DONTNEED / glibc / Win32 HeapCompact.
         if aggressive and omega_spine is not None:
             try:
-                hooks = getattr(omega_spine, "hooks", None)
+                # Reclaim only existing caches. Accessing the lazy property here
+                # would construct the entire hook runtime under memory pressure.
+                hooks = getattr(omega_spine, "_hooks", None)
+                if not hasattr(omega_spine, "_hooks"):
+                    hooks = getattr(omega_spine, "hooks", None)
                 if hooks is not None and hasattr(hooks, "trim_ephemeral_caches"):
                     hooks.trim_ephemeral_caches()
             except Exception:

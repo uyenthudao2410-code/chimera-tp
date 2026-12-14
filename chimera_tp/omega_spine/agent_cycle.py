@@ -13,8 +13,8 @@ from ..platform.verification_inputs import environment_id
 
 
 def _memory():
-    from ..platform.zygote_worker import current_peak_rss_mib, current_private_mib, current_rss_mib
-    return current_rss_mib(), current_peak_rss_mib(), current_private_mib()
+    from ..platform.process_memory import memory_sample
+    return memory_sample()
 
 
 def observe(server, name, fn, args):
@@ -91,6 +91,9 @@ def _remember(server, state):
     return token
 
 
+_TEST_RUNNERS = frozenset(("pytest", "unittest", "dotnet_test", "node_test", "polyglot"))
+
+
 def _failure(verification, selected):
     if not verification or verification.get("ok"):
         return None
@@ -98,13 +101,49 @@ def _failure(verification, selected):
     failed = [test for test in selected
               if re.search(r"(?:FAILED|ERROR)\s+" + re.escape(test) + r"(?:::|\s|$)",
                            output.replace("\\", "/"))]
-    if not failed and verification.get("runner") in ("pytest", "unittest"):
+    failed.extend(test for suite in verification.get("suites", ()) if not suite["ok"]
+                  for test in suite["tests"] if test not in failed)
+    if not failed and verification.get("runner") in _TEST_RUNNERS:
         # Truncated diagnostics and unittest output may omit a file path.
         # Keep the whole failed batch until an equivalent retry succeeds.
         failed = list(selected)
     return dict(signature=hashlib.sha256(output.encode("utf-8", "replace")).hexdigest()[:16],
                 tests=failed, exit_code=verification.get("exit_code"),
                 stage=verification.get("stage", verification.get("runner", "execution")))
+
+
+def context_batch(repo: Path, reads: list[dict], hashes: dict) -> dict:
+    """Read small heads against the graph snapshot without caching entire lines."""
+    from .streamable_mcp import _confine_path
+
+    results = []
+    if len(reads) > 4:
+        return dict(ok=False, results=[], error="context_limit")
+    for spec in reads:
+        path = spec["path"]
+        try:
+            target, rel = _confine_path(repo, path)
+            if rel != path or not target.is_file():
+                raise ValueError("missing context file")
+            digest = hashlib.sha256()
+            with target.open("rb") as stream:
+                # Four UTF-8 bytes per character, plus room for CRLF folding.
+                head = stream.read(2048)
+                digest.update(head)
+                total = len(head)
+                while chunk := stream.read(65536):
+                    total += len(chunk)
+                    if total > 4 * 1024 * 1024:
+                        raise ValueError("source grew beyond graph limit")
+                    digest.update(chunk)
+            if digest.hexdigest() != hashes.get(path):
+                raise ValueError("graph changed during context read")
+            lines = head.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+            content = "\n".join(lines.split("\n", 12)[:12]).rstrip("\n")[:420]
+            results.append(dict(ok=True, path=path, content=content))
+        except (OSError, ValueError):
+            return dict(ok=False, results=[], error="inputs_changed")
+    return dict(ok=True, results=results)
 
 
 def run_cycle(server, repo: Path, args: dict):
@@ -131,10 +170,12 @@ def run_cycle(server, repo: Path, args: dict):
     if goal == "trial":
         from .agent_trials import trial
         return trial(server.tournament, repo, changed, args)
-    if not all(f.endswith(".py") for f in changed):
-        return {"ok": False, "error": "python_impact_only"}
-
-    from .python_impact import impact
+    if all(f.endswith(".py") for f in changed):
+        from .python_impact import impact
+    else:
+        from .polyglot_impact import impact, language
+        if not all(language(f) for f in changed):
+            return {"ok": False, "error": "unsupported_input"}
     cid = str(args.get("conversation_id") or "agent-cycle")[:128]
     prior = _previous(server, repo, cid, str(args.get("previous") or ""))
     try:
@@ -156,14 +197,16 @@ def run_cycle(server, repo: Path, args: dict):
     todo = [p for p in ordered if hashes.get(p) and p not in seen][:4]
     reads = [dict(op="file_slice", path=p, start_line=1, end_line=12) for p in todo]
     outstanding = set((previous_failure or {}).get("tests", ())).difference(plan["tests"])
-    verify = goal == "verify" and bool(plan["tests"]) and not outstanding
+    complete = plan.get("complete", True)
+    verify = goal == "verify" and bool(plan["tests"]) and not outstanding and complete
     transaction = server._execute_turn_transaction({
         "repo": str(repo), "conversation_id": cid, "reads": reads, "bypass_cache": True,
         "stop_on_read_error": True, "max_result_bytes": 6400,
         "verify": dict(changed_files=changed, _selected_tests=plan["tests"],
+                       _source_digest=plan.get("source_digest"), test_limit=limit,
                        force=bool(args.get("force")), offload="local", auto_harvest=False,
                        timeout_s=timeout) if verify else False,
-    })
+    }, context_hashes=hashes)
     snippets = []
     read_items = (transaction.get("reads") or {}).get("results", [])
     for path, item in zip(todo, read_items):
@@ -173,12 +216,14 @@ def run_cycle(server, repo: Path, args: dict):
     verification = transaction.get("verify") or {}
     failure = _failure(verification, plan["tests"])
     receipt = verification.get("receipt") or {}
-    stable = receipt.get("reason") != "inputs_changed"
-    passed = bool(verification.get("ok") and stable and verification.get("runner") in ("pytest", "unittest"))
+    read_error = (transaction.get("reads") or {}).get("error")
+    stable = not read_error and receipt.get("reason") != "inputs_changed"
+    passed = bool(verification.get("ok") and stable and verification.get("runner") in _TEST_RUNNERS)
     proof = None
     if verification:
         proof = {key: verification[key] for key in
-                 ("runner", "exit_code", "receipt", "cache_hit", "elapsed_ms", "stage", "error")
+                 ("runner", "exit_code", "receipt", "cache_hit", "elapsed_ms", "stage", "error",
+                  "suites", "retryable")
                  if key in verification}
         proof["ok"] = passed
         if not passed:
@@ -203,8 +248,11 @@ def run_cycle(server, repo: Path, args: dict):
         evidence["outstanding_tests"] = sorted(outstanding)
     elif goal == "verify" and not plan["tests"]:
         response["error"] = "no_tests_selected"
+    elif goal == "verify" and not complete:
+        response["error"] = "incomplete_selection"
     elif not stable:
-        response["error"] = "inputs_changed"
+        response["error"] = read_error or "inputs_changed"
+        response["retryable"] = True
     elif verify and not verification:
         response["error"] = "verification_not_run"
     return response

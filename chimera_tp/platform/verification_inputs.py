@@ -78,6 +78,7 @@ class Inputs:
 def capture(
     root: Path, policy: Any, *, executables: tuple[str, ...] = (),
     disabled: str = "", max_entries: int = _MAX_FILES, max_bytes: int = _MAX_BYTES,
+    generated_dirs: frozenset[str] = frozenset(),
 ) -> Inputs:
     """Hash the full bounded tree by content, never an arbitrary prefix."""
     if disabled:
@@ -88,7 +89,7 @@ def capture(
         root = root.resolve()
         env = environment_id()
         digest = hashlib.sha256(_encode([
-            "chimera-local-verify-2", str(root), policy, env, sys.version,
+            "chimera-local-verify-2", str(root), policy, env, sys.version, sorted(generated_dirs),
             sys.prefix, _tools(root, executables),
         ]))
         stack = [(str(root), "")]
@@ -97,7 +98,7 @@ def capture(
             listing = []
             with os.scandir(dirname) as children:
                 for child in children:
-                    if child.name in _IGNORED and child.is_dir(follow_symlinks=False):
+                    if (child.name in _IGNORED or child.name in generated_dirs) and child.is_dir(follow_symlinks=False):
                         has_bytecode |= child.name == "__pycache__"
                         continue
                     entries += 1

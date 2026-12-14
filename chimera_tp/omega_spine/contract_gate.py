@@ -1,7 +1,8 @@
 """Cross-file contracts and bounded Python AST analysis.
 
-Small checks run in the caller. Large checks run in one isolated, short-lived
-stdlib interpreter, including when a small caller imports a large module.
+Small checks run in the caller. Large syntax checks share an isolated,
+idle-expiring compiler. Cross-file checks always use a fresh interpreter
+when the total dependency budget exceeds the inline limit.
 Catches the 4 most common multi-turn LLM coding failures statically before pytest ever runs:
   1. `MISSING_SUBMODULE_IMPORT`: e.g. calling `urllib.parse.quote` when only `import urllib.request` exists.
   2. `INVALID_KWARG`: passing an unknown keyword argument to a local repo function/dataclass/class
@@ -120,6 +121,10 @@ def _isolated(request: dict[str, Any]) -> dict[str, Any]:
     started = time.perf_counter()
     try:
         with _WORKER_SLOT:
+            # Large edits often go straight from syntax to contract analysis.
+            # A compiler idling during this peak otherwise costs another heap.
+            from ..platform.syntax_worker import release_compiler
+            release_compiler()
             proc = subprocess.run(
                 [sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve())],
                 input=json.dumps(request, ensure_ascii=False).encode("utf-8"),
@@ -138,17 +143,14 @@ def _isolated(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def python_syntax(content: str, path: str, *, isolated: bool = False) -> dict[str, Any]:
-    if not isolated and len(content) > _INLINE_LIMIT:
-        return _isolated(dict(kind="syntax", content=content, path=path))
+    from ..platform.syntax_worker import check_source, large_syntax
+    if isolated or len(content) <= _INLINE_LIMIT:
+        return check_source(content, path)
     try:
-        # Compile directly to bytecode without materializing a Python AST.
-        # Also catches illegal return/break/nonlocal outside their scopes.
-        compile(content, path or "<memory>", "exec", dont_inherit=True)
-        return {"ok": True, "diagnostics": [], "lang": "python"}
-    except SyntaxError as exc:
-        return _failure(path, str(exc.msg or exc), "PY_SYNTAX", exc.lineno or 1, exc.offset or 0)
-    except (RecursionError, ValueError, OverflowError) as exc:
-        return _failure(path, str(exc), "PY_SYNTAX")
+        with _WORKER_SLOT:
+            return large_syntax(content, str(path))
+    except (OSError, subprocess.SubprocessError, ValueError, UnicodeError) as exc:
+        return _failure(path, f"Python syntax worker failed ({type(exc).__name__})")
 
 
 def _parse_module_source(
@@ -195,7 +197,22 @@ def _function_nodes(function):
         stack.extend(ast.iter_child_nodes(node))
 
 
-def _extract_return_dict_keys(fn_node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str] | None:
+def _return_values(function):
+    """A return can only occur in a statement suite owned by this function."""
+    pending = list(function.body)
+    values = []
+    while pending:
+        stmt = pending.pop()
+        if isinstance(stmt, ast.Return):
+            if stmt.value is not None:
+                values.append(stmt.value)
+        elif not isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            for field in ("body", "orelse", "finalbody", "handlers", "cases"):
+                pending.extend(getattr(stmt, field, ()))
+    return values
+
+
+def _extract_return_dict_keys(fn_node: ast.FunctionDef | ast.AsyncFunctionDef, values=None) -> set[str] | None:
     """If all concrete returns are literal dicts or lists of literal dicts, return their static key union."""
     keys: set[str] = set()
     found_dict = False
@@ -218,15 +235,23 @@ def _extract_return_dict_keys(fn_node: ast.FunctionDef | ast.AsyncFunctionDef) -
     # Collect local list-append literal dict patterns (e.g. `scored.append({"path": ..., "strength": ...})`)
     list_item_keys: dict[str, set[str]] = {}
     list_dynamic: set[str] = set()
-    returns = []
-    for node in _function_nodes(fn_node):
-        if isinstance(node, ast.Return) and node.value is not None:
-            returns.append(node.value)
+    returns = _return_values(fn_node) if values is None else values
+    candidates = set()
+    for value in returns:
+        if isinstance(value, ast.Dict) or (isinstance(value, ast.Constant) and value.value is None):
+            continue
+        source = value.value if isinstance(value, ast.Subscript) else value
+        if not isinstance(source, ast.Name) or source.id == "self":
+            return None
+        candidates.add(source.id)
+    # Only a returned list variable needs a scan for append expressions.
+    for node in (_function_nodes(fn_node) if candidates else ()):
         if (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
             and node.func.attr == "append"
             and isinstance(node.func.value, ast.Name)
+            and node.func.value.id in candidates
             and len(node.args) == 1
         ):
             lname = node.func.value.id
@@ -317,11 +342,14 @@ def _extract_callable_contract(tree: ast.Module, name: str) -> dict[str, Any] | 
                             for a in (stmt.args.posonlyargs + stmt.args.args + stmt.args.kwonlyargs)
                             if a.arg not in ("self", "cls")
                         }
+                        if stmt.name in method_contracts and cls_n is not node:
+                            continue  # A base method must not replace a derived override.
+                        values = _return_values(stmt)
                         method_contracts[stmt.name] = {
                             "has_kwargs": stmt.args.kwarg is not None,
                             "params": m_params,
-                            "return_keys": _extract_return_dict_keys(stmt),
-                            "returns_self": _method_returns_self(stmt, name),
+                            "return_keys": _extract_return_dict_keys(stmt, values),
+                            "returns_self": _method_returns_self(stmt, name, values),
                         }
                     elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
                         dc_fields.add(stmt.target.id)
@@ -336,11 +364,6 @@ def _extract_callable_contract(tree: ast.Module, name: str) -> dict[str, Any] | 
                 for stmt in cls_n.body:
                     if isinstance(stmt, ast.FunctionDef) and stmt.name == "__init__":
                         for sub in ast.walk(stmt):
-                            if (
-                                isinstance(sub, ast.Assign)
-                                for _ in (0,)
-                            ):
-                                pass
                             if isinstance(sub, ast.Attribute) and isinstance(sub.value, ast.Name) and sub.value.id == "self":
                                 if isinstance(sub.ctx, ast.Store):
                                     methods.add(sub.attr)
@@ -367,10 +390,10 @@ def _extract_callable_contract(tree: ast.Module, name: str) -> dict[str, Any] | 
     return None
 
 
-def _method_returns_self(fn: ast.FunctionDef | ast.AsyncFunctionDef, cls_name: str) -> bool:
-    for node in ast.walk(fn):
-        if isinstance(node, ast.Return) and isinstance(node.value, ast.Name) and node.value.id == "self":
-            return True
+def _method_returns_self(fn: ast.FunctionDef | ast.AsyncFunctionDef, cls_name: str, values=None) -> bool:
+    returns = _return_values(fn) if values is None else values
+    if any(isinstance(value, ast.Name) and value.id == "self" for value in returns):
+        return True
     if fn.returns is not None:
         ret_str = ast.unparse(fn.returns) if hasattr(ast, "unparse") else ""
         if cls_name in ret_str or "Self" in ret_str:
@@ -420,8 +443,18 @@ def _check_contracts(repo, staged_files, max_diagnostics, *, isolated):
         imported_top_plain: set[str] = set()
         imported_symbols: dict[str, tuple[Path, str]] = {}  # local_alias -> (target_file, target_sym)
 
+        # Keep breadth-first diagnostic ordering without traversing the AST
+        # three times. Only retain references to potential module attributes.
+        scopes: list[ast.AST] = [tree]
+        split_attributes = []
+        module_paths = {}
         for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                scopes.append(node)
+            elif (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                  and node.value.id in _SPLIT_STDLIB_SUBMODULES):
+                split_attributes.append(node)
+            elif isinstance(node, ast.Import):
                 for alias in node.names:
                     parts = alias.name.split(".")
                     if len(parts) >= 2:
@@ -436,7 +469,10 @@ def _check_contracts(repo, staged_files, max_diagnostics, *, isolated):
                     else:
                         for alias in node.names:
                             imported_submodules.setdefault(parts[0], set()).add(alias.name)
-                mod_fp = _resolve_module_file(repo_p, rel, node.module, int(node.level or 0))
+                key = (node.module, int(node.level or 0))
+                if key not in module_paths:
+                    module_paths[key] = _resolve_module_file(repo_p, rel, *key)
+                mod_fp = module_paths[key]
                 if mod_fp is not None:
                     for alias in node.names:
                         if alias.name == "*":
@@ -500,32 +536,22 @@ def _check_contracts(repo, staged_files, max_diagnostics, *, isolated):
             return c
 
         # 2) Check MISSING_SUBMODULE_IMPORT (e.g. `urllib.parse.quote` when only `import urllib.request`)
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Attribute)
-                and isinstance(node.value, ast.Name)
-                and node.value.id in _SPLIT_STDLIB_SUBMODULES
-            ):
-                pkg = node.value.id
-                sub = node.attr
-                if sub in _SPLIT_STDLIB_SUBMODULES[pkg]:
-                    seen_subs = imported_submodules.get(pkg, set())
-                    if sub not in seen_subs and (seen_subs or pkg in imported_top_plain):
-                        diagnostics.append({
-                            "file": rel,
-                            "line": int(getattr(node, "lineno", 0) or 0),
-                            "severity": "error",
-                            "code": "MISSING_SUBMODULE_IMPORT",
-                            "message": f"`{pkg}.{sub}` is used without `import {pkg}.{sub}` (imported: {sorted(seen_subs) or [pkg]}).",
-                            "fix_hint": f"Add `import {pkg}.{sub}`",
-                        })
+        for node in split_attributes:
+            pkg = node.value.id
+            sub = node.attr
+            if sub in _SPLIT_STDLIB_SUBMODULES[pkg]:
+                seen_subs = imported_submodules.get(pkg, set())
+                if sub not in seen_subs and (seen_subs or pkg in imported_top_plain):
+                    diagnostics.append({
+                        "file": rel,
+                        "line": int(getattr(node, "lineno", 0) or 0),
+                        "severity": "error",
+                        "code": "MISSING_SUBMODULE_IMPORT",
+                        "message": f"`{pkg}.{sub}` is used without `import {pkg}.{sub}` (imported: {sorted(seen_subs) or [pkg]}).",
+                        "fix_hint": f"Add `import {pkg}.{sub}`",
+                    })
 
         # 3) Walk each scope (module + functions/methods) for INVALID_KWARG, MISSING_METHOD, SUSPECT_DICT_KEY
-        scopes: list[ast.AST] = [tree]
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                scopes.append(node)
-
         for scope in scopes:
             # Map var_name -> class_name (for direct construction `v = Cls(...)` or `v = Cls(...).start()`)
             var_types: dict[str, str] = {}
@@ -691,17 +717,16 @@ def _check_contracts(repo, staged_files, max_diagnostics, *, isolated):
 def _worker_main() -> None:
     start = time.perf_counter()
     req = json.load(sys.stdin.buffer)
-    if req["kind"] == "syntax":
-        result = python_syntax(req["content"], req["path"], isolated=True)
-    else:
-        result = _check_contracts(req["repo"], req["files"], req["limit"], isolated=True)
+    result = _check_contracts(req["repo"], req["files"], req["limit"], isolated=True)
     from time import process_time
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from chimera_tp.platform.zygote_worker import current_peak_rss_mib, current_private_mib
+    sys.path.append(str(Path(__file__).resolve().parents[1] / "platform"))
+    from process_memory import memory_sample
 
+    rss, peak, private = memory_sample()
     result["worker"] = {
-        "peak_rss_mib": current_peak_rss_mib(),
-        "private_mib": current_private_mib(),
+        "rss_mib": rss,
+        "peak_rss_mib": peak,
+        "private_mib": private,
         "cpu_ms": round(process_time() * 1000, 2),
         "work_ms": round((time.perf_counter() - start) * 1000, 2),
     }

@@ -3224,9 +3224,14 @@ def impacted_dotnet_tests(repo: str | Path, changed_files: list[str]) -> dict[st
         except OSError:
             continue
 
+    from .polyglot_impact import reverse_paths
+
+    callers: dict[Path, set[Path]] = {}
     test_projects: list[tuple[Path, list[Path]]] = []
     for cp in sorted(all_csprojs):
         is_t, refs = _is_test_csproj(cp)
+        for ref in refs:
+            callers.setdefault(ref, set()).add(cp)
         if is_t:
             test_projects.append((cp, refs))
 
@@ -3269,12 +3274,10 @@ def impacted_dotnet_tests(repo: str | Path, changed_files: list[str]) -> dict[st
         elif stem_base and stem_base not in primary_stem_types:
             primary_stem_types.append(stem_base)
 
+    affected = reverse_paths(owning_projects, callers)
     selected_tests: list[Path] = []
-    for tp, refs in test_projects:
-        if tp in owning_projects:
-            selected_tests.append(tp)
-            continue
-        if any(r in owning_projects for r in refs):
+    for tp, _ in test_projects:
+        if tp in affected:
             selected_tests.append(tp)
             continue
         tp_stem = tp.stem.lower()

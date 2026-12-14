@@ -34,13 +34,6 @@ from pathlib import Path
 from typing import Any
 
 from .iron_cage import IronCage, get_iron_cage
-from .aa_holdout_gate import (
-    Verdict,
-    benchmark_paired_aa,
-    derive_edge_case_inputs,
-    split_holdout_corpus,
-    verify_differential_replay,
-)
 
 _CS_DIAG_RE = re.compile(
     r"^\s*(?P<file>[^\r\n(]+?)\((?P<line>\d+)(?:,(?P<col>\d+))?\):\s*"
@@ -1023,6 +1016,14 @@ class ShadowTournament:
         record_history: bool = True,
     ) -> dict[str, Any]:
         """Execute 2-3+ competing candidates in isolated sandboxes and rank by oracle metrics."""
+        from .aa_holdout_gate import (
+            Verdict,
+            benchmark_paired_aa,
+            derive_edge_case_inputs,
+            split_holdout_corpus,
+            verify_differential_replay,
+        )
+
         repo_path = Path(repo).resolve()
         if not repo_path.is_dir():
             return {"ok": False, "error": f"repo_not_found:{repo_path}"}

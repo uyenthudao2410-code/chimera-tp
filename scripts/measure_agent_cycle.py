@@ -120,6 +120,26 @@ def operation(mcp, reference, case):
 
     rel = "chimera_tp/omega_spine/streamable_mcp.py"
     src = (reference / rel).read_text(encoding="utf-8")
+    if case == "burst":
+        # Eight distinct edits, including an invalid return at module scope.
+        # Do not reuse result objects even when the interpreter stays alive.
+        times, outcomes, pids, peaks, cpu_ms = [], [], set(), [], []
+        for i in range(8):
+            text = src + ("\nreturn 17\n" if i in (2, 6) else f"\nnumber = {i}\n")
+            start = time.perf_counter()
+            result = syntax_gate_content(text, rel)
+            times.append(elapsed(start))
+            outcomes.append(result["ok"])
+            worker = result["worker"]
+            if worker.get("pid"):
+                pids.add(worker["pid"])
+            peaks.append(worker["peak_rss_mib"])
+            cpu_ms.append(worker["cpu_ms"])
+        assert outcomes == [True, True, False, True, True, True, False, True], outcomes
+        return dict(ok=True, correct=len(outcomes), cold_ms=times[0], warm_ms=statistics.median(times[1:]),
+                    times_ms=times, workers=len(pids) if pids else None,
+                    worker_peak=max(peaks), worker_cpu_ms=sum(cpu_ms),
+                    input_sha256=hashlib.sha256(src.encode()).hexdigest())
     if case == "contract":
         result = check_python_contracts(reference, {rel: src})
     elif case == "syntax":
@@ -232,7 +252,7 @@ def summary(rows):
 
 
 def main():
-    cases = ["verify", "workflow", "syntax", "contract", "patch", "surgical"]
+    cases = ["verify", "workflow", "syntax", "contract", "patch", "surgical", "burst"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path)

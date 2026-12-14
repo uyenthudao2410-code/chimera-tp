@@ -25,6 +25,21 @@ import sys
 import time
 from typing import Any
 
+if __package__:
+    from .process_memory import (
+        current_peak_rss_mib as current_peak_rss_mib,
+        current_private_mib as current_private_mib,
+        current_rss_mib as current_rss_mib,
+        memory_sample,
+    )
+else:
+    from process_memory import (
+        current_peak_rss_mib as current_peak_rss_mib,
+        current_private_mib as current_private_mib,
+        current_rss_mib as current_rss_mib,
+        memory_sample,
+    )
+
 _MAX_FRAME_BYTES = 16 * 1024 * 1024  # 16 MiB bounded IPC frame
 _MALLCTL_ARENAS_ALL = 4096
 
@@ -37,89 +52,6 @@ def default_zygote_socket_path() -> Path:
     if xdg and Path(xdg).is_dir():
         return Path(xdg) / "chimera-zygote.sock"
     return Path.home() / ".chimera" / "chimera-zygote.sock"
-
-
-if os.name == "nt":
-    class _PMC_EX(ctypes.Structure):
-        _fields_ = [
-            ("cb", ctypes.c_uint32),
-            ("PageFaultCount", ctypes.c_uint32),
-            ("PeakWorkingSetSize", ctypes.c_size_t),
-            ("WorkingSetSize", ctypes.c_size_t),
-            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-            ("PagefileUsage", ctypes.c_size_t),
-            ("PeakPagefileUsage", ctypes.c_size_t),
-            ("PrivateUsage", ctypes.c_size_t),
-        ]
-
-
-def _win_memory_counters() -> tuple[float, float, float]:
-    """Return (working_set_mib, peak_working_set_mib, private_mib) on Windows without spawning subprocesses."""
-    if os.name != "nt":
-        return 0.0, 0.0, 0.0
-    try:
-        pmc = _PMC_EX()
-        pmc.cb = ctypes.sizeof(_PMC_EX)
-        k32 = ctypes.windll.kernel32
-        k32.GetCurrentProcess.restype = ctypes.c_void_p
-        get_pmi = getattr(k32, "K32GetProcessMemoryInfo", None) or ctypes.windll.psapi.GetProcessMemoryInfo
-        get_pmi.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32]
-        get_pmi.restype = ctypes.c_int
-        if get_pmi(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb):
-            div = 1024.0 * 1024.0
-            priv = pmc.PrivateUsage or pmc.PagefileUsage
-            return (
-                round(pmc.WorkingSetSize / div, 2),
-                round(pmc.PeakWorkingSetSize / div, 2),
-                round(priv / div, 2),
-            )
-    except Exception:
-        pass
-    return 0.0, 0.0, 0.0
-
-
-def current_rss_mib() -> float:
-    """Zero-spawn live RSS reader (Linux /proc/self/status, Windows GetProcessMemoryInfo)."""
-    if os.name == "posix":
-        try:
-            for line in Path("/proc/self/status").read_text(encoding="ascii", errors="ignore").splitlines():
-                if line.startswith("VmRSS:"):
-                    return round(int(line.split()[1]) / 1024.0, 2)
-        except OSError:
-            pass
-    elif os.name == "nt":
-        return _win_memory_counters()[0]
-    return 0.0
-
-
-def current_peak_rss_mib() -> float:
-    if os.name == "posix":
-        try:
-            for line in Path("/proc/self/status").read_text(encoding="ascii", errors="ignore").splitlines():
-                if line.startswith("VmHWM:"):
-                    return round(int(line.split()[1]) / 1024.0, 2)
-        except OSError:
-            pass
-    elif os.name == "nt":
-        return _win_memory_counters()[1]
-    return current_rss_mib()
-
-
-def current_private_mib() -> float:
-    """Zero-spawn live Private Commit reader (Windows PrivateUsage, Linux RssAnon/VmRSS)."""
-    if os.name == "nt":
-        return _win_memory_counters()[2]
-    if os.name == "posix":
-        try:
-            for line in Path("/proc/self/status").read_text(encoding="ascii", errors="ignore").splitlines():
-                if line.startswith("RssAnon:"):
-                    return round(int(line.split()[1]) / 1024.0, 2)
-        except OSError:
-            pass
-    return current_rss_mib()
 
 
 def detect_allocator() -> str:
@@ -136,10 +68,8 @@ def detect_allocator() -> str:
 
 
 def _process_memory_mib() -> tuple[float, float]:
-    if os.name == "nt":
-        rss, _, private = _win_memory_counters()
-        return rss, private
-    return current_rss_mib(), current_private_mib()
+    rss, _, private = memory_sample()
+    return rss, private
 
 
 def purge_process_memory(*, aggressive: bool = False, maintenance: bool = False) -> dict[str, Any]:

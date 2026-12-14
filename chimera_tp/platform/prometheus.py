@@ -40,7 +40,6 @@ import sqlite3
 import stat
 import statistics
 import subprocess
-import sys
 import threading
 import time
 import urllib.parse
@@ -544,10 +543,13 @@ class EmpiricalAxiomLedger:
         }
 
     def birth_primer_summary(self, max_chars: int = 850) -> str:
-        axioms = self.list_axioms()
+        return self.format_primer(self.list_axioms(), self.hw_fingerprint, max_chars)
+
+    @staticmethod
+    def format_primer(axioms: list[dict[str, Any]], hardware: str, max_chars: int) -> str:
         refuted = [a for a in axioms if a["status"] == "REFUTED"]
         proven = [a for a in axioms if a["status"] == "PROVEN"]
-        parts = [f"[CHIMERA-AXIOM hw={self.hw_fingerprint} proven={len(proven)} refuted={len(refuted)}]"]
+        parts = [f"[CHIMERA-AXIOM hw={hardware} proven={len(proven)} refuted={len(refuted)}]"]
         for a in refuted[:4]:
             parts.append(f"REFUTED({a['claim_id']}): {a['summary'][:130]}")
         for a in proven[:3]:
@@ -1960,28 +1962,19 @@ class ChimeraPrometheusCore:
     """Single lazy-loaded container wiring Waves 1–3 cleanly into CHIMERA-ONE's 5 Organs."""
 
     def __init__(self, *, data_dir: Path | None = None, ephemeral: bool = False) -> None:
-        if ephemeral and data_dir is not None:
-            self.data_dir = Path(data_dir)
-        elif data_dir is not None:
-            self.data_dir = Path(data_dir)
-        else:
-            self.data_dir = _default_prometheus_dir()
+        self.data_dir = Path(data_dir) if data_dir is not None else _default_prometheus_dir()
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.axioms = EmpiricalAxiomLedger(self.data_dir / "axioms.sqlite")
-        self.epoch = SovereignEpochArbiter(self.data_dir / "epoch.sqlite")
-        self.galileo = GalileoExperimentEngine(self.data_dir / "galileo.sqlite", axiom_ledger=self.axioms)
+        self._init_lock = threading.RLock()
+        self._axioms: EmpiricalAxiomLedger | None = None
+        self._epoch: SovereignEpochArbiter | None = None
+        self._galileo: GalileoExperimentEngine | None = None
+        self._oracle: SvhomeOracleEngine | None = None
         try:
             ghost_budget = int(os.environ.get("CHIMERA_GHOST_RING_MAX_BYTES", _GHOST_ENGINE_DEFAULT_BYTES))
         except ValueError:
             ghost_budget = _GHOST_ENGINE_DEFAULT_BYTES
         self.ghost = GhostReadRing(
             None if ephemeral else (self.data_dir / "ghost_ring.sqlite"), max_bytes=ghost_budget,
-        )
-        self.oracle = SvhomeOracleEngine(
-            axioms=self.axioms,
-            epoch=self.epoch,
-            galileo=self.galileo,
-            ghost=self.ghost,
         )
         self.socket_profiles: list[dict[str, Any]] = [
             {
@@ -2000,6 +1993,52 @@ class ChimeraPrometheusCore:
                 "auto_activated": False,
             },
         ]
+
+    # A passive file read only needs the ghost ring. Opening the experiment,
+    # release and evidence databases here would dominate a warm cache hit.
+    @property
+    def axioms(self) -> EmpiricalAxiomLedger:
+        with self._init_lock:
+            if self._axioms is None:
+                self._axioms = EmpiricalAxiomLedger(self.data_dir / "axioms.sqlite")
+            return self._axioms
+
+    @property
+    def epoch(self) -> SovereignEpochArbiter:
+        with self._init_lock:
+            if self._epoch is None:
+                self._epoch = SovereignEpochArbiter(self.data_dir / "epoch.sqlite")
+            return self._epoch
+
+    @property
+    def galileo(self) -> GalileoExperimentEngine:
+        with self._init_lock:
+            if self._galileo is None:
+                self._galileo = GalileoExperimentEngine(self.data_dir / "galileo.sqlite", axiom_ledger=self.axioms)
+            return self._galileo
+
+    @property
+    def oracle(self) -> SvhomeOracleEngine:
+        with self._init_lock:
+            if self._oracle is None:
+                self._oracle = SvhomeOracleEngine(
+                    axioms=self.axioms, epoch=self.epoch, galileo=self.galileo, ghost=self.ghost,
+                )
+            return self._oracle
+
+    def session_primer(self, max_chars: int = 420) -> tuple[str, list[dict[str, Any]]]:
+        """Read the current ledger and leases without seeding empty stores."""
+        with self._init_lock:
+            if self._axioms is not None or (self.data_dir / "axioms.sqlite").exists():
+                summary = self.axioms.birth_primer_summary(max_chars=max_chars)
+            else:
+                summary = EmpiricalAxiomLedger.format_primer(
+                    SEED_EMPIRICAL_AXIOMS, compute_hardware_fingerprint(), max_chars,
+                )
+            leases = []
+            if self._epoch is not None or (self.data_dir / "epoch.sqlite").exists():
+                leases = self.epoch.active_soak_leases()
+            return summary, leases
 
     def micronucleus_binary_info(self) -> dict[str, Any]:
         repo_root = Path(__file__).resolve().parents[2]
@@ -2145,11 +2184,10 @@ class ChimeraPrometheusCore:
         }
 
     def close(self) -> None:
-        self.oracle.close()
-        self.ghost.close()
-        self.galileo.close()
-        self.epoch.close()
-        self.axioms.close()
+        with self._init_lock:
+            for resource in (self._oracle, self.ghost, self._galileo, self._epoch, self._axioms):
+                if resource is not None:
+                    resource.close()
 
 
 _DEFAULT_PROM_LOCK = threading.Lock()

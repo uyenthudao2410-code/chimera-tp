@@ -3596,8 +3596,19 @@ class StreamableMcpServer:
     @property
     def cortex(self) -> Any:
         if self._cortex is None:
-            self._cortex = resolve_akashic_cortex()
+            owner = getattr(self, "_runtime_ref", None)
+            self._cortex = owner.cortex if owner is not None else resolve_akashic_cortex()
         return self._cortex
+
+    def _audit_db_path(self) -> Path:
+        """Use the attached runtime's store even before its first writable access."""
+        if self._cortex is not None:
+            return Path(self._cortex.db_path)
+        configured = getattr(getattr(self, "_runtime_ref", None), "_db_path", None)
+        if configured is not None:
+            return Path(configured)
+        from .akashic_cortex import _default_db_path
+        return _default_db_path()
 
     def _resolve_repo_for_call(self, args: dict[str, Any]) -> Path:
         raw_repo = str(args.get("repo") or "").strip() or None
@@ -5708,26 +5719,17 @@ class StreamableMcpServer:
             exec_cmd = custom_cmd
             runner = "custom"
         else:
-            has_cs = any(f.lower().endswith(".cs") for f in changed_files) or any(repo.glob("*.sln")) or any(repo.glob("*.csproj"))
-            has_py = any(f.lower().endswith(".py") for f in changed_files)
-            has_js = any(f.lower().endswith((".js", ".mjs", ".cjs")) for f in changed_files)
-
-            if has_cs and shutil.which("dotnet"):
-                dn = _call_impacted_dotnet_tests(repo, changed_files)
-                imp_projs = dn.get("impacted_projects") or []
-                cmds = dn.get("commands") or []
-                if imp_projs and isinstance(imp_projs[0], dict) and imp_projs[0].get("argv"):
-                    exec_cmd = list(imp_projs[0]["argv"])
-                    runner = "dotnet_test"
-                elif cmds:
-                    exec_cmd = cmds[0]
-                    runner = "dotnet_test"
-                else:
-                    slns = sorted(repo.glob("*.sln")) or sorted(repo.glob("*.csproj"))
-                    if slns:
-                        exec_cmd = ["dotnet", "build", str(slns[0]), "--no-restore", "--nologo", "-v:q"]
-                        runner = "dotnet_build"
-            elif has_py:
+            if any(not f.lower().endswith(".py") for f in changed_files):
+                from .polyglot_impact import language
+                if any(language(path) in ("node", "dotnet") for path in changed_files):
+                    from .polyglot_verify import verify
+                    result = verify(self, repo, changed_files, args, timeout_s)
+                    self.cortex.record_tool_outcome(
+                        cid, nrepo, "chimera_commit_verify", {"changed_files": changed_files},
+                        bool(result.get("ok")), error=result.get("error"),
+                    )
+                    return result
+            if any(f.lower().endswith(".py") for f in changed_files):
                 selected = args.get("_selected_tests")
                 if isinstance(selected, list) and selected:
                     py_tests = [_confine_path(repo, str(p))[1] for p in selected]
@@ -5757,15 +5759,6 @@ class StreamableMcpServer:
                     else:
                         exec_cmd = [py_exe, "-m", "unittest", *test_paths]
                         runner = "unittest"
-            elif has_js and shutil.which("node"):
-                js_tests = [
-                    p.relative_to(repo).as_posix()
-                    for p in sorted(repo.rglob("*.test.*"))[:6]
-                    if not any(part in _SKIP_DIRS for part in p.parts)
-                ]
-                if js_tests:
-                    exec_cmd = ["node", "--test", *js_tests]
-                    runner = "node_test"
 
         from copy import deepcopy
         from ..platform.verification_inputs import CACHE_TTL, capture, literal_probe
@@ -7641,19 +7634,18 @@ class StreamableMcpServer:
 
         if action == "akashic_detox_dryrun":
             repo = self._resolve_repo_for_call(args)
-            from .akashic_cortex import _default_db_path, migrate_canonical_repos_and_detox
+            from .akashic_cortex import migrate_canonical_repos_and_detox
 
-            db_path = Path(self._cortex.db_path) if self._cortex is not None else _default_db_path()
+            db_path = self._audit_db_path()
             if not db_path.is_file():
                 return {"ok": True, "dry_run": True, "db_exists": False, "scope": "repo"}
             return {"db_exists": True, **migrate_canonical_repos_and_detox(db_path, dry_run=True, repo=str(repo))}
 
         if action == "rem_audit":
             repo = self._resolve_repo_for_call(args)
-            from .akashic_cortex import _default_db_path
             from ..platform.rem_dreamer import run_rem_cycle
 
-            db_path = Path(self._cortex.db_path) if self._cortex is not None else _default_db_path()
+            db_path = self._audit_db_path()
             return run_rem_cycle(beacon=None, egress_stats=None, trajectory_paths=(),
                                  akashic_db_path=db_path if db_path.is_file() else None, repo=str(repo))
 
@@ -7758,7 +7750,9 @@ class StreamableMcpServer:
             self._quota_shield_local = local
         return local
 
-    def _execute_turn_transaction(self, args: dict[str, Any]) -> dict[str, Any]:
+    def _execute_turn_transaction(
+        self, args: dict[str, Any], *, context_hashes: dict | None = None,
+    ) -> dict[str, Any]:
         """15-to-1 Macro-Tool Collapse: Read + Surgical Bundles + Atomic Patch + Verify + Rollback + Capsule."""
         t0 = time.perf_counter()
         repo = self._resolve_repo_for_call(args)
@@ -7815,12 +7809,16 @@ class StreamableMcpServer:
         if reads:
             phases.append("reads")
             collapsed_ops += len(reads)
-            reads_res = self._tool_xray_batch({
-                "repo": nrepo,
-                "ops": reads,
-                "conversation_id": cid,
-                "bypass_cache": bool(args.get("bypass_cache", False)),
-            })
+            if context_hashes is not None:
+                from .agent_cycle import context_batch
+                reads_res = context_batch(repo, reads, context_hashes)
+            else:
+                reads_res = self._tool_xray_batch({
+                    "repo": nrepo,
+                    "ops": reads,
+                    "conversation_id": cid,
+                    "bypass_cache": bool(args.get("bypass_cache", False)),
+                })
             read_items = reads_res.get("results") if isinstance(reads_res, dict) else []
             any_read_failed = (not reads_res.get("ok", True)) or any(
                 isinstance(item, dict) and item.get("ok") is False for item in (read_items or [])
@@ -7898,7 +7896,8 @@ class StreamableMcpServer:
             if isinstance(verify_spec, dict):
                 if verify_spec.get("cmd"):
                     v_args["cmd"] = verify_spec["cmd"]
-                for key in ("_selected_tests", "offload", "auto_harvest", "use_cache", "cacheable"):
+                for key in ("_selected_tests", "_source_digest", "test_limit", "offload",
+                            "auto_harvest", "use_cache", "cacheable"):
                     if key in verify_spec:
                         v_args[key] = verify_spec[key]
                 if verify_spec.get("changed_files"):
