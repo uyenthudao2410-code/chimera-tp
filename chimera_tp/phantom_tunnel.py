@@ -292,7 +292,7 @@ class _TunnelEndpointMixin:
             stream.tcp_sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         except OSError:
             pass
-        stream.tcp_sock.settimeout(0.05)
+        stream.tcp_sock.settimeout(0.25 if self._parking is not None else 0.5)
         try:
             while not self._reader_done(stop_ev) and not stream.closed:
                 with self._mux_lock:
@@ -492,6 +492,27 @@ class _TunnelEndpointMixin:
                 stream.tcp_sock.close()
             except OSError:
                 pass
+
+    def _needs_fast_tick(self, conns: dict[int, _TunnelStream]) -> bool:
+        """Return True only when a stream has timer-driven retransmit, handshake, FIN, NACK, or close work.
+
+        Idle open streams still wake `select.select` instantaneously on incoming UDP traffic
+        without spinning the daemon 125 times/sec.
+        """
+        if not conns:
+            return False
+        with self._mux_lock:
+            for c in conns.values():
+                if (
+                    c.closed
+                    or (not c.open_acked and c.open_target_port > 0)
+                    or bool(c.tx_buffer)
+                    or (c.tx_eof_local and not c.rx_eof_sent)
+                    or bool(c.rx_chunks)
+                    or (c.rx_fin_seq is not None and c.rx_next_seq < c.rx_fin_seq)
+                ):
+                    return True
+        return False
 
     def _retransmit_pending(
         self,
@@ -980,8 +1001,8 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                 idle_s = time.monotonic() - sess.last_rx
                 if idle_s > 180.0 or (idle_s > 120.0 and not any(c.open_acked for c in sess.conns.values())):
                     break
-                has_conns = bool(sess.conns)
-                r, _, _ = select.select([sock], [], [], 0.008 if has_conns else 0.25)
+                fast_tick = self._needs_fast_tick(sess.conns)
+                r, _, _ = select.select([sock], [], [], 0.008 if fast_tick else 0.25)
                 if r:
                     for _ in range(128):
                         try:
@@ -1001,7 +1022,7 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                         dec = open_any_packet(sess.key, pkt)
                         if dec is not None and dec[0] == sess.session_id:
                             self._dispatch_inner_server(sess, sock, src_addr, dec[2], pkt[:4] == _ENV_MAGIC_V9, dec[1])
-                if sess.conns and sess.peer_udp is not None:
+                if sess.peer_udp is not None and self._needs_fast_tick(sess.conns):
                     self._retransmit_pending(sess.conns, sock, sess.peer_udp, sess.key, sess.session_id)
         finally:
             if sess.sock is sock and (self._parking is None or not self._parking.retired):
@@ -1014,9 +1035,9 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
         if sock is None:
             return
         while not self._reader_done(self._stop):
-            has_fb = False
             with self._sess_lock:
-                has_fb = any(s.sock is None and bool(s.conns) for s in self._sessions.values())
+                fb_conns = [s.conns for s in self._sessions.values() if s.sock is None and s.conns]
+            has_fb = any(self._needs_fast_tick(c) for c in fb_conns)
             try:
                 r, _, _ = select.select([sock], [], [], 0.008 if has_fb else 0.25)
             except (OSError, ValueError):
@@ -1056,7 +1077,8 @@ class PhantomTunnelServer(_TunnelEndpointMixin):
                         self._close_session_obj(stale_s)
                 fb_list = [s for s in self._sessions.values() if s.sock is None and s.peer_udp is not None and s.conns]
             for s in fb_list:
-                self._retransmit_pending(s.conns, sock, s.peer_udp, s.key, s.session_id)
+                if self._needs_fast_tick(s.conns):
+                    self._retransmit_pending(s.conns, sock, s.peer_udp, s.key, s.session_id)
 
     def stats(self) -> dict[str, Any]:
         with self._sess_lock:
@@ -1464,9 +1486,9 @@ class PhantomTunnelClient(_TunnelEndpointMixin):
                 self._stop.wait(timeout=0.25)
                 continue
 
-            has_conns = bool(self._conns)
+            fast_tick = self._needs_fast_tick(self._conns)
             try:
-                r, _, _ = select.select([sock], [], [], 0.008 if has_conns else min(0.25, self._keepalive_interval_s))
+                r, _, _ = select.select([sock], [], [], 0.008 if fast_tick else min(0.25, self._keepalive_interval_s))
             except (OSError, ValueError):
                 time.sleep(0.05)
                 continue
@@ -1538,7 +1560,7 @@ class PhantomTunnelClient(_TunnelEndpointMixin):
                     elif ptype in (_P_DATA, _P_FIN):
                         self._send_encrypted(sock, addr, key, sid, _pack_inner(_P_CLOSE, 0, conn_id, 0))
 
-            if self._conns:
+            if self._needs_fast_tick(self._conns):
                 self._retransmit_pending(self._conns, sock, addr, key, sid)
 
             now = time.monotonic()

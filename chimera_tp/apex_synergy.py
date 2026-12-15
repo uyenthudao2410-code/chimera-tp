@@ -285,6 +285,10 @@ class ApexSynergyEngine:
         enabled_cnt = 0
         ok_cnt = 0
         reauth_cnt = 0
+        purity_genuine = 0
+        purity_degraded = 0
+        purity_suspect = 0
+        purity_quarantined = 0
         for acc in accounts:
             if not isinstance(acc, dict):
                 continue
@@ -297,6 +301,17 @@ class ApexSynergyEngine:
                 ok_cnt += 1
             elif "reauth" in st or "expired" in st or "error" in st:
                 reauth_cnt += 1
+            if prov == "chatgpt" and acc.get("enabled"):
+                pmeta = (acc.get("meta") or {}).get("purity") or {}
+                pst = str(pmeta.get("status") or "").lower()
+                if pst == "confirmed_genuine":
+                    purity_genuine += 1
+                elif pst == "confirmed_degraded_luna":
+                    purity_degraded += 1
+                elif pst == "suspect":
+                    purity_suspect += 1
+                if pmeta.get("quarantined"):
+                    purity_quarantined += 1
 
         warnings = (dash.get("fleetHealth") or {}).get("warnings") or []
         unknown_pool = sum(int(w.get("count", 0)) for w in warnings if isinstance(w, dict) and "unknown" in str(w.get("code", "")))
@@ -328,6 +343,13 @@ class ApexSynergyEngine:
             "dual_layer_slo": str(dual_slo),
             "proxy_ttft_p50_ms": float(ttft) if ttft is not None else None,
             "tquota_rss_mb": round(float(mem.get("rssBytes") or 0) / (1024.0 * 1024.0), 2),
+            "purity": {
+                "genuine_enabled": purity_genuine,
+                "degraded_enabled": purity_degraded,
+                "suspect_enabled": purity_suspect,
+                "quarantined_enabled": purity_quarantined,
+                "gate_pass": purity_degraded == 0,
+            },
         }
 
     def fetch_radar_overview(self) -> dict[str, Any]:

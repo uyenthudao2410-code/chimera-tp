@@ -1252,6 +1252,14 @@ class HomeostasisGovernor:
             return {"ok": False, "offline": True}
 
     @staticmethod
+    def _probe_tquota_purity(tquota_base: str = "http://127.0.0.1:12500") -> dict[str, Any]:
+        try:
+            with urllib.request.urlopen(f"{tquota_base}/api/purity/status", timeout=0.6) as r:
+                return json.loads(r.read().decode("utf-8", "replace"))
+        except Exception:
+            return {"ok": False, "offline": True}
+
+    @staticmethod
     def _probe_gemini_prism(tquota_base: str = "http://127.0.0.1:12500") -> dict[str, Any]:
         try:
             with urllib.request.urlopen(f"{tquota_base}/api/gemini/prism", timeout=0.6) as r:
@@ -1349,6 +1357,7 @@ class HomeostasisGovernor:
             gpu = {"present": False}
 
         gate = self._probe_tquota_gate(tquota_base)
+        purity = self._probe_tquota_purity(tquota_base)
         prism = self._probe_gemini_prism(tquota_base)
         user_focus_active, idle_seconds = self._probe_user_focus_state()
         focus_push = self._push_focus_to_tquota(
@@ -1377,6 +1386,25 @@ class HomeostasisGovernor:
         active_leases = len(getattr(self.hive, "_leases", {}) or {}) if self.hive else 0
         agent_concurrency = round(min(1.0, active_leases / 4.0), 3)
 
+        purity_summary = (purity.get("summary") if isinstance(purity, dict) else None) or {}
+        gate_purity = (gate.get("purityGate") if isinstance(gate, dict) else None) or {}
+        upstream_purity_val = purity_summary.get("upstreamModelPurity")
+        if upstream_purity_val is None:
+            upstream_purity_val = gate_purity.get("upstreamModelPurity", 1.0)
+        upstream_purity = round(max(0.0, min(1.0, float(upstream_purity_val))), 3)
+        degraded_accounts = int(purity_summary.get("degraded") or gate_purity.get("degradedAccounts") or 0)
+        genuine_accounts = int(purity_summary.get("genuine") or gate_purity.get("genuineAccounts") or 0)
+        suspect_accounts = int(purity_summary.get("suspect") or gate_purity.get("suspectAccounts") or 0)
+        all_enabled_degraded = bool(purity_summary.get("allEnabledDegraded") or gate_purity.get("allEnabledDegraded") or False)
+        oracle_deprecated_suspected = bool(
+            purity_summary.get("oracleDeprecatedSuspected") or gate_purity.get("oracleDeprecatedSuspected") or False
+        )
+        purity_gate_pass = bool(
+            purity_summary.get("purityGatePass", gate_purity.get("gatePass", True))
+            and not all_enabled_degraded
+            and not oracle_deprecated_suspected
+        )
+
         vec = {
             "host_focus_vip": round(min(1.0, gpu_util / 75.0), 3) if gpu.get("present") else 0.0,
             "gpu_headroom": gpu_headroom,
@@ -1400,7 +1428,19 @@ class HomeostasisGovernor:
             "daemon_rss_mb": rss_mb,
             "law7_rss_ok": rss_mb < 80.0,
             "tquota_gate_reachable": bool(gate.get("ok")),
-            "tquota_gate_pass": bool(gate.get("gatePass", True)),
+            "tquota_gate_pass": bool(gate.get("gatePass", True) and purity_gate_pass),
+            "upstream_model_purity": upstream_purity,
+            "purity_gate": {
+                "reachable": bool(purity.get("ok") or gate_purity),
+                "gate_pass": purity_gate_pass,
+                "upstream_model_purity": upstream_purity,
+                "genuine_accounts": genuine_accounts,
+                "degraded_accounts": degraded_accounts,
+                "suspect_accounts": suspect_accounts,
+                "all_enabled_degraded": all_enabled_degraded,
+                "oracle_deprecated_suspected": oracle_deprecated_suspected,
+                "recommended_codex_max_workers": 0 if all_enabled_degraded else (1 if degraded_accounts > 0 else 3),
+            },
             "user_focus_active": user_focus_active,
             "gemini_prism": {
                 "reachable": bool(prism.get("ok")),
@@ -1470,7 +1510,11 @@ class DgmArchiveEngine:
         """Run one genuine 4-Oracle DGM evolution cycle on a real Chimera hot kernel (log-surprise pre-filter)."""
         t0 = time.perf_counter()
         homeo = self.homeostasis.sample(tquota_base=tquota_base)
-        oracle_invariant_ok = bool(homeo["tquota_gate_pass"] and homeo["vector_8d"]["effort_invariant_ok"] == 1.0)
+        oracle_invariant_ok = bool(
+            homeo["tquota_gate_pass"]
+            and homeo["vector_8d"]["effort_invariant_ok"] == 1.0
+            and float(homeo.get("upstream_model_purity", 1.0)) > 0.0
+        )
         oracle_rss_ok = bool(homeo["law7_rss_ok"])
 
         # Real benchmark corpus: 1,200 realistic unittest/build lines with buried failures

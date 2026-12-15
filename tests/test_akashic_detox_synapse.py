@@ -41,6 +41,50 @@ def _antibody(db, sig, repo, pattern="a.py", *, expiry=None, confidence=0.75):
     )
 
 
+def test_mcp_browse_verifies_bytes_and_ignores_foreign_or_expired_rows(cortex, tmp_path):
+    import hashlib
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    repo = tmp_path / "Scope"
+    repo.mkdir()
+    src = repo / "a.py"
+    src.write_bytes(b"v=1")
+    sha = hashlib.sha256(src.read_bytes()).hexdigest()
+    other = tmp_path / "other"
+    with closing(sqlite3.connect(cortex.db_path)) as db, db:
+        _capsule(db, str(repo), "fresh", sha=sha)
+        _capsule(db, str(other), "unrelated", sha=sha)
+        _antibody(db, "CS0029: bad conversion", str(repo))
+        _antibody(db, "CS1001: identifier expected", str(other))
+        _antibody(db, "CS1002: missing semicolon", str(repo), expiry=1)
+        _antibody(db, "CS1003: missing comma", str(repo))
+        db.execute("UPDATE immune_antibodies SET fix_hint='Fixed via read_file on a.py' WHERE error_sig LIKE 'CS1003%'")
+    cortex.put_symbol_capsule(str(repo), "../outside.py", sha, "symbol", "outside", [])
+    (tmp_path / "outside.py").write_bytes(b"v=1")
+    mcp = StreamableMcpServer(cortex=cortex)
+
+    def query(action, **kw):
+        return mcp.call_tool("chimera_hive_cortex", dict(action=action, repo=str(repo), **kw))
+
+    assert [row["summary"] for row in query("recall_capsules")["capsules"]] == ["fresh"]
+    assert query("recall_capsules", files=[])["count"] == 0
+    src.write_bytes(b"v=2")
+    assert query("recall_capsules")["count"] == 0
+    before = cortex.status()["total_antibody_hits"]
+    assert [r["error_sig"] for r in query("antibodies")["antibodies"]] == ["CS0029: bad conversion"]
+    assert cortex.status()["total_antibody_hits"] == before
+
+
+def test_read_is_not_a_fix_and_does_not_consume_the_failure(cortex):
+    args = dict(path="a.py")
+    cortex.record_tool_outcome("cid", "E:/Repo", "edit_file", args, False, "CS1002: missing semicolon")
+    assert cortex.record_tool_outcome("cid", "e:/repo", "read_file", args, True,
+                                      diff_hint="Fixed via read_file on a.py") is None
+    assert not cortex.repo_antibodies("e:/repo")
+    assert cortex.record_tool_outcome("cid", "e:/repo", "edit_file", args, True, diff_hint="insert ;")
+    assert cortex.repo_antibodies("E:/Repo")[0]["fix_hint"] == "insert ;"
+
+
 def test_canonical_windows_legacy_and_posix_case(cortex):
     with closing(sqlite3.connect(cortex.db_path)) as db, db:
         _capsule(db, "E:\\DEV\\Repo\\", "legacy newest", updated=3)

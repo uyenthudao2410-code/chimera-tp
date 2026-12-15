@@ -1967,7 +1967,7 @@ def _iter_code_entries(repo: Path) -> Iterator[os.DirEntry[str]]:
                     name = entry.name
                     try:
                         if entry.is_dir(follow_symlinks=False):
-                            if name not in skip:
+                            if name not in skip and not name.startswith(".chimera-pyc-"):
                                 stack.append(entry.path)
                         elif entry.is_file(follow_symlinks=False):
                             dot = name.rfind(".")
@@ -2199,7 +2199,14 @@ def _read_repo_snapshot(
         versions = dict(_code_versions(repo_path))
         if versions == prior._versions:
             return previous
-        raw_map = _SnapshotSources([Path(path) for path in versions], prior, versions)
+        # Reuse path metadata only when the ordered, case-sensitive names
+        # match. The bytes and the revision still belong to a new generation.
+        same_paths = tuple(versions) == tuple(prior._versions)
+        files = previous["files"] if same_paths else [Path(path) for path in versions]
+        raw_map = _SnapshotSources(files, prior, versions)
+        if same_paths and len(raw_map) == len(files):
+            return {"ts": started, "revision": object(), "files": list(files), "raw": raw_map,
+                    "rel": previous["rel"].copy(), "is_test": previous["is_test"].copy()}
     rel_map: dict[Path, str] = {}
     test_flags: dict[Path, bool] = {}
     repo_prefix = str(repo_path).replace("\\", "/").rstrip("/") + "/"

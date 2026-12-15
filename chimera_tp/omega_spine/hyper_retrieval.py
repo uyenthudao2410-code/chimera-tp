@@ -371,9 +371,14 @@ class MarkovPrewarmer:
 def query_json_path(target: Path, query: str = "", *, max_bytes: int = 2400) -> dict[str, Any]:
     """Query a JSON file in RAM by dot/index/wildcard path (`nodes.*.rss_mib`, `keys`, `summary`)."""
     t0 = time.perf_counter()
-    raw = target.read_text(encoding="utf-8", errors="replace")
-    raw_bytes = len(raw.encode("utf-8"))
+    max_bytes = max(32, min(64_000, int(max_bytes)))
+    with target.open("rb") as stream:
+        raw = stream.read((8 << 20) + 1)
+    raw_bytes = len(raw)
+    if raw_bytes > 8 << 20:
+        return {"ok": False, "error": "json_input_too_large", "limit_bytes": 8 << 20}
     data = json.loads(raw)
+    del raw
 
     q = str(query or "").strip()
     if not q or q == "summary":
@@ -410,8 +415,10 @@ def query_json_path(target: Path, query: str = "", *, max_bytes: int = 2400) -> 
         result = _walk(data, 0)
 
     compact = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
-    if len(compact.encode("utf-8")) > max_bytes:
-        compact = compact.encode("utf-8")[: max_bytes - 24].decode("utf-8", errors="ignore") + "...[capped]"
+    encoded = compact.encode("utf-8")
+    truncated = len(encoded) > max_bytes
+    if truncated:
+        compact = encoded[:max_bytes - 11].decode("utf-8", errors="ignore") + "...[capped]"
     out_bytes = len(compact.encode("utf-8"))
     return {
         "ok": True,
@@ -420,7 +427,8 @@ def query_json_path(target: Path, query: str = "", *, max_bytes: int = 2400) -> 
         "raw_bytes": raw_bytes,
         "result_bytes": out_bytes,
         "reduction_pct": round((1.0 - out_bytes / max(1, raw_bytes)) * 100.0, 2),
-        "value": result if out_bytes <= max_bytes else None,
+        "truncated": truncated,
+        "value": None if truncated else result,
         "compact": compact,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
     }

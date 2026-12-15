@@ -11,6 +11,108 @@ from chimera_tp.omega_spine import csharp_xray as xray
 from chimera_tp.omega_spine import source_blocks as blocks
 
 
+def test_quick_orientation_does_not_imply_clean_git(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    for name in (".git", "src", "tests", "scripts", "docs", "src/.chimera-pyc-old"):
+        (tmp_path / name).mkdir()
+    for i in range(24):
+        (tmp_path / f".chimera-pyc-{i}").mkdir()
+    server = StreamableMcpServer()
+    monkeypatch.setattr(server.iron_cage, "spawn_caged", lambda *a, **kw: pytest.fail("spawn"))
+    row = server.call_tool("chimera_xray_batch", dict(
+        repo=str(tmp_path), ops=[dict(op="quick_bootstrap")]))["results"][0]
+    assert row["ok"] and row["quick"]
+    assert row["git"]["dirty"] is None and not row["git"]["status_checked"]
+    assert set(row["repo_tree"]) == {"docs/", "scripts/", "src/", "tests/"}
+
+
+@pytest.mark.parametrize("eol", ["\r", "\n", "\r\n"])
+def test_anchor_checks_interior_rewrites_and_preserves_eol(tmp_path, eol):
+    import hashlib
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    src = tmp_path / "a.txt"
+    original = eol.join(["begin", "v1", "end", "tail"]).encode()
+    src.write_bytes(original)
+    initial = src.stat()
+    server = StreamableMcpServer()
+    args = dict(repo=str(tmp_path), conversation_id="anchors")
+    row = server.call_tool("chimera_xray_batch", dict(args, ops=[
+        dict(op="file_slice", path=src.name, anchors=True, end_line=3)]))["results"][0]
+    hashes = [line.split("|")[0] for line in row["content"].splitlines()]
+    assert hashes[0] == "1#" + hashlib.sha256(b"begin").hexdigest()[:2]
+    assert row["base_sha256"] == hashlib.sha256(original).hexdigest()
+    edit = dict(path=src.name, anchor_start=hashes[0], anchor_end=hashes[2],
+                base_sha256=row["base_sha256"], new="one\ntwo")
+
+    def patch(**options):
+        return server.call_tool("chimera_atomic_patch", dict(
+            args, edits=[dict(edit, **options)], auto_verify=False))
+
+    src.write_bytes(original.replace(b"v1", b"v2"))
+    os.utime(src, ns=(initial.st_atime_ns, initial.st_mtime_ns))
+    assert patch()["stage"] == "anchor_stale"
+    assert b"v2" in src.read_bytes()
+    src.write_bytes(original)
+    assert not patch(anchor_end="3#" + ("00" if hashes[2] != "3#00" else "01"))["ok"]
+    assert src.read_bytes() == original
+    assert patch()["ok"]
+    assert src.read_bytes() == eol.join(["one", "two", "tail"]).encode()
+
+
+def test_anchor_rejects_a_writer_during_validation(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine import streamable_mcp as m
+
+    src = tmp_path / "a.txt"
+    src.write_text("a\n")
+    row = _batch(tmp_path)(dict(op="file_slice", path=src.name, anchors=True))["results"][0]
+
+    def gate(*args, **kwargs):
+        src.write_bytes(b"external")
+        return {"ok": True}
+
+    monkeypatch.setattr(m, "syntax_gate_content", gate)
+    edit = dict(path=src.name, anchor_start=row["content"].split("|")[0], new="b",
+                base_sha256=row["base_sha256"])
+    result = m.StreamableMcpServer().call_tool("chimera_atomic_patch", dict(
+        repo=str(tmp_path), edits=[edit], auto_verify=False))
+    assert result["stage"] == "anchor_stale" and src.read_bytes() == b"external"
+
+
+def test_typed_json_never_leaks_full_value_after_truncation(tmp_path):
+    import json
+
+    target = tmp_path / "fixture.json"
+    target.write_text(json.dumps({"result": [1, 2], "payload": "a" * 3_500_000}), encoding="utf8")
+    query = dict(op="json_query", path=target.name, max_bytes=96)
+    a, b = _batch(tmp_path)(dict(query, query="result[1]"), dict(query, query="payload"))["results"]
+    assert a["value"] == 2 and not a["truncated"]
+    assert b["truncated"] and b["value"] is None and len(b["compact"].encode()) <= 96
+
+
+def test_typed_git_limits_records_and_handles_spaces(tmp_path):
+    import subprocess
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    target = tmp_path / "with spaces.txt"
+    target.write_bytes(b"one\n")
+    git("add", ".")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "first")
+    target.write_bytes(b"one\ntwo\n")
+    git("add", ".")
+    target.write_bytes(b"three\n")
+    log, staged, unstaged = _batch(tmp_path)(
+        dict(op="git_log", limit=1), dict(op="git_diff_stat", staged=True), dict(op="git_diff_stat")
+    )["results"]
+    assert log["rows"][0]["subject"] == "first" and not log["truncated"]
+    assert staged["rows"] == [dict(path=target.name, added=1, deleted=0)]
+    assert unstaged["rows"] == [dict(path=target.name, added=1, deleted=2)]
+
+
 def test_declaration_windows_match_the_original_search():
     rng = random.Random(577)
     white = [b"", b" ", b"\r\n\t", b"\f" * 300, b"\x0b \t", b"\xc2\xa0"]

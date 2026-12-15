@@ -179,6 +179,52 @@ def trial_setup(app):
                 mutations=[variant("wrong", "x-1")])
 
 
+def test_trial_contract_stops_unproductive_candidates_and_rejects_invalid_limits(app, monkeypatch):
+    import json
+    from chimera_tp.omega_spine import agent_trials
+    from chimera_tp.platform import process_memory
+
+    opts = trial_setup(app)
+    opts["rounds"] = 8
+    opts["candidates"] = opts["candidates"][:1]
+    limits = dict(max_files=1, rss_mib=80, min_gain_pct=5)
+    root = app[0]
+    monkeypatch.setattr(process_memory, "current_peak_rss_mib", lambda: 60)
+    calls = []
+
+    def fake_run(tournament, repo, specs, oracle, holdout, timeout):
+        calls.append([item["name"] for item in specs])
+        valid = {"pass": True, "value": 42}
+        rows = {}
+        for spec in specs:
+            if spec["name"] == "wrong":
+                row = {"exit_code": 1, "raw_metric": {"pass": False, "assertion": True}}
+            else:
+                row = {"pass": True, "holdout_verified": True, "raw_metric": valid,
+                       "holdout_report": {"raw_metric": valid}, "elapsed_ms": 100}
+            rows[spec["name"]] = row
+        return rows
+
+    def run(content, changed=None):
+        return agent_trials.trial(None, root, changed or ["pkg/core.py"], dict(opts, content=content))
+
+    monkeypatch.setattr(agent_trials, "_run", fake_run)
+    contract = json.dumps(limits)
+    assert run(contract, ["pkg/api.py", "pkg/core.py"])["error"] == "trial_file_budget"
+    for broken in ("[]", " " * 1025, json.dumps(dict(limits, min_gain_pct=True)),
+                   json.dumps(dict(limits, rss_mib=81))):
+        assert run(broken)["error"] == "invalid_trial_contract"
+    assert calls == []
+    result = run(contract)
+    assert result["ok"] and not result["promoted"]
+    assert result["rounds"] == 3 and result["requested_rounds"] == 8
+    assert result["results"][0]["reason"] == "three_rounds_below_gain_floor"
+    assert not result["review"] and len(calls) == 5
+    monkeypatch.setattr(process_memory, "current_peak_rss_mib", lambda: 80)
+    assert run(contract)["error"] == "trial_peak_rss_unavailable_or_over_budget"
+    assert len(calls) == 5
+
+
 def test_isolated_trials_reject_overfit_and_never_promote(app):
     opts = trial_setup(app)
     result = cycle(app, "trial", **opts)

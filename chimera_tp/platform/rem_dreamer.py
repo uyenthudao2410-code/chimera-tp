@@ -45,13 +45,22 @@ def audit_cartridge_metabolism(beacon, *, egress_stats=None, rss_budget_mib=80.0
     l7 = _mapping(stats.get("l7_cooperative"))
     egress_busy = any(_count(stats.get(key)) for key in ("requests_total", "connect_tunnels")) or _count(l7.get("requests"))
     egress_zero_hit = egress_busy and not (_count(stats.get("cache_hits")) or _count(l7.get("hits")))
+    # A CONNECT tunnel is transport traffic. No L7 denominator can be
+    # inferred from bytes transferred or from the evidence sample count.
+    requests, hits = l7.get("requests"), l7.get("hits")
+    valid = type(requests) is int and type(hits) is int and 0 <= hits <= requests
+    l7_rate = round(100 * hits / requests, 3) if valid and requests else None
+    no_samples = []
     for name, entry in _mapping(beacon.get("cartridges")).items():
         entry = _mapping(entry)
         evidence = _mapping(entry.get("evidence"))
         if entry.get("enabled", evidence.get("enabled", entry.get("status") != "disabled")) is not True:
             disabled += 1
             continue
-        sampled = _count(evidence.get("sample_count"))
+        samples = evidence.get("sample_count")
+        if type(samples) is int and samples == 0:
+            no_samples.append(name)
+        sampled = _count(samples)
         verified = evidence.get("verification_status") == "verified" and not evidence.get("stale")
         verified_count += int(verified)
         if name == "egress_membrane" and egress_zero_hit:
@@ -71,6 +80,8 @@ def audit_cartridge_metabolism(beacon, *, egress_stats=None, rss_budget_mib=80.0
     return {**{key: sorted(names) for key, names in groups.items()},
             "counts": {**{key: len(names) for key, names in groups.items()}, "disabled": disabled},
             "verified_evidence_count": verified_count, "verified_busy_zero_hit_count": busy_verified,
+            "zero_samples": sorted(no_samples), "zero_sample_count": len(no_samples),
+            "l7_hit_rate_pct": l7_rate, "l7_requests": requests if valid else None,
             "rss_mib": round(current / _MIB, 3) if current is not None else _measure(zero_weight.get("daemon_ram_mb")),
             "peak_rss_mib": round(peak / _MIB, 3) if peak is not None else None,
             "rss_budget_mib": budget, "peak_over_budget": peak >= budget * _MIB if peak is not None else None,

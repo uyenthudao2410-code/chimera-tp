@@ -1011,6 +1011,7 @@ class MyceliumMeshEngine:
         verify_alive: bool = False,
         verify_timeout_s: float = 45.0,
         verify_interval_s: float = 1.5,
+        rewake_interval_s: float = 6.0,
         escalate_hardware: bool = False,
         hard_reset: bool = False,
         dry_run: bool = False,
@@ -1128,7 +1129,19 @@ class MyceliumMeshEngine:
         local_sent: list[str] = []
         local_errors: list[str] = []
         packets_transmitted = 0
-        if not dry_run:
+        unicast_target = (
+            resolved_lan_ip
+            if (
+                not broadcast_ip
+                and resolved_lan_ip
+                and re.match(r"^\d{1,3}(?:\.\d{1,3}){3}$", resolved_lan_ip)
+                and resolved_lan_ip not in bcast_targets
+            )
+            else ""
+        )
+
+        def _send_udp_wol_bursts(n_bursts: int) -> None:
+            nonlocal bind_src, packets_transmitted
             try:
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
                     s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
@@ -1138,7 +1151,7 @@ class MyceliumMeshEngine:
                         except OSError as bexc:
                             local_errors.append(f"bind:{bind_src}:{bexc}")
                             bind_src = ""
-                    for b_idx in range(bursts):
+                    for b_idx in range(max(1, int(n_bursts))):
                         for b_ip in bcast_targets:
                             for p_num in ports_list:
                                 try:
@@ -1149,10 +1162,22 @@ class MyceliumMeshEngine:
                                         local_sent.append(lbl)
                                 except OSError as exc:
                                     local_errors.append(f"{b_ip}:{p_num}:{exc}")
-                        if b_idx + 1 < bursts and interval_s > 0.0:
+                        if unicast_target:
+                            try:
+                                s.sendto(pkt, (unicast_target, wol_port))
+                                packets_transmitted += 1
+                                ulbl = f"{unicast_target}:{wol_port}"
+                                if ulbl not in local_sent:
+                                    local_sent.append(ulbl)
+                            except OSError:
+                                pass
+                        if b_idx + 1 < max(1, int(n_bursts)) and interval_s > 0.0:
                             time.sleep(interval_s)
             except OSError as exc:
                 local_errors.append(str(exc))
+
+        if not dry_run:
+            _send_udp_wol_bursts(bursts)
 
         # Optional Raw Layer-2 EtherType 0x0842 frame (Linux AF_PACKET)
         l2_status = "skipped"
@@ -1208,13 +1233,54 @@ class MyceliumMeshEngine:
         boot_elapsed_s = 0.0
         wake_stage = "offline"
         os_probe_last: dict[str, Any] = {"os_alive": False, "rdp_ready": False, "ssh_ready": False, "host": ""}
-        if verify_alive and not dry_run:
+        hub_already_verified = (
+            isinstance(hub_result, dict)
+            and bool(hub_result.get("verify_alive"))
+            and ("alive" in hub_result)
+        )
+        if verify_alive and not dry_run and hub_already_verified:
+            if hub_result.get("alive") is True:
+                alive_verified = True
+                wake_stage = str(hub_result.get("stage") or "chimera_ready")
+                reachable_ep = str(hub_result.get("reachable_endpoint") or "")
+                boot_elapsed_s = float(hub_result.get("boot_elapsed_s") or 0.0)
+                os_probe_last = {
+                    "os_alive": wake_stage == "os_lockscreen_rdp_ready",
+                    "rdp_ready": bool(hub_result.get("rdp_ready")),
+                    "ssh_ready": bool(hub_result.get("ssh_ready")),
+                    "host": "",
+                }
+            else:
+                # Hub on peer's LAN already waited verify_timeout_s; do one fast local confirmation only
+                if probe_fn is not None:
+                    res_p = probe_fn(target_name, peer_cfg)
+                    up, ep_hit = (bool(res_p[0]), str(res_p[1])) if isinstance(res_p, tuple) else (bool(res_p), resolved_lan_ip)
+                else:
+                    up, ep_hit = self._probe_peer_alive_once(peer_cfg, timeout_s=0.8)
+                alive_verified = bool(up)
+                wake_stage = "chimera_ready" if up else str(hub_result.get("stage") or "offline")
+                reachable_ep = ep_hit if up else ""
+                boot_elapsed_s = float(hub_result.get("boot_elapsed_s") or 0.0)
+        elif verify_alive and not dry_run:
             vt0 = time.monotonic()
             deadline = vt0 + max(0.1, float(verify_timeout_s))
             v_int = max(0.05, min(5.0, float(verify_interval_s)))
+            rw_int = max(0.2, float(rewake_interval_s or 6.0))
+            last_wol_m = vt0
             alive_verified = False
             os_first_seen: float | None = None
             while True:
+                rem = deadline - time.monotonic()
+                if rem <= 0.0:
+                    if os_probe_last.get("os_alive"):
+                        alive_verified = True
+                        wake_stage = "os_lockscreen_rdp_ready"
+                        reachable_ep = f"tcp://{os_probe_last['host']}:{3389 if os_probe_last['rdp_ready'] else 22}"
+                    boot_elapsed_s = round(time.monotonic() - vt0, 2)
+                    break
+                if (time.monotonic() - last_wol_m) >= rw_int and rem > 0.25:
+                    _send_udp_wol_bursts(min(2, bursts))
+                    last_wol_m = time.monotonic()
                 if probe_fn is not None:
                     res_p = probe_fn(target_name, peer_cfg)
                     if isinstance(res_p, tuple):
@@ -1222,15 +1288,18 @@ class MyceliumMeshEngine:
                     else:
                         up, ep_hit = bool(res_p), resolved_lan_ip
                 else:
-                    up, ep_hit = self._probe_peer_alive_once(peer_cfg, timeout_s=min(2.0, v_int + 0.5))
+                    probe_t = min(1.0, v_int + 0.3, max(0.2, rem / 2.0))
+                    up, ep_hit = self._probe_peer_alive_once(peer_cfg, timeout_s=probe_t)
                 if up:
                     alive_verified = True
                     wake_stage = "chimera_ready"
                     reachable_ep = ep_hit
                     boot_elapsed_s = round(time.monotonic() - vt0, 2)
                     break
-                if probe_fn is None:
-                    os_probe_last = self._probe_peer_os_ports(peer_cfg, timeout_s=0.35)
+                rem_after = deadline - time.monotonic()
+                if probe_fn is None and rem_after > 0.15:
+                    os_t = min(0.35, max(0.12, rem_after / 4.0))
+                    os_probe_last = self._probe_peer_os_ports(peer_cfg, timeout_s=os_t)
                     if os_probe_last["os_alive"]:
                         now_m = time.monotonic()
                         if os_first_seen is None:
@@ -1242,14 +1311,15 @@ class MyceliumMeshEngine:
                             reachable_ep = f"tcp://{os_probe_last['host']}:{3389 if os_probe_last['rdp_ready'] else 22}"
                             boot_elapsed_s = round(now_m - vt0, 2)
                             break
-                if time.monotonic() >= deadline:
+                rem_sleep = deadline - time.monotonic()
+                if rem_sleep <= 0.0:
                     if os_probe_last.get("os_alive"):
                         alive_verified = True
                         wake_stage = "os_lockscreen_rdp_ready"
                         reachable_ep = f"tcp://{os_probe_last['host']}:{3389 if os_probe_last['rdp_ready'] else 22}"
                     boot_elapsed_s = round(time.monotonic() - vt0, 2)
                     break
-                time.sleep(min(v_int, max(0.01, deadline - time.monotonic())))
+                time.sleep(min(v_int, max(0.01, rem_sleep)))
 
         # Optional Tier-2 / Tier-3 Hardware Necromancer escalation
         necromancer_res: dict[str, Any] | None = None
@@ -1280,7 +1350,7 @@ class MyceliumMeshEngine:
         if verify_alive and not dry_run and alive_verified is False and not (necromancer_res and necromancer_res.get("ok")):
             ok_any = False
 
-        return {
+        out_wake: dict[str, Any] = {
             "ok": ok_any,
             "name": target_name,
             "mac": resolved_mac,
@@ -1302,6 +1372,14 @@ class MyceliumMeshEngine:
             "necromancer": necromancer_res,
             "dry_run": bool(dry_run),
         }
+        if not ok_any and verify_alive and not dry_run and alive_verified is False:
+            out_wake["error"] = "wol_timeout_peer_offline"
+            out_wake["hint"] = (
+                f"Sent {packets_transmitted} WoL packets to {resolved_mac} via {bind_src or 'default'} "
+                "but peer stayed offline. Verify target BIOS (ErP Ready=Disabled, Resume By PCI-E=Enabled), "
+                "Windows NIC Wake-on-Magic-Packet/Shutdown-WoL & Fast Startup OFF, or connect hub via Ethernet."
+            )
+        return out_wake
 
     def hold_and_wake_peer(
         self,
@@ -1335,7 +1413,7 @@ class MyceliumMeshEngine:
             is_up = bool(p_res[0]) if isinstance(p_res, tuple) else bool(p_res)
             ep_now = str(p_res[1]) if isinstance(p_res, tuple) else ""
         else:
-            is_up, ep_now = self._probe_peer_alive_once(peer_cfg, timeout_s=1.2)
+            is_up, ep_now = self._probe_peer_alive_once(peer_cfg, timeout_s=0.6)
         if is_up:
             return {
                 "ok": True,
@@ -1397,8 +1475,18 @@ class MyceliumMeshEngine:
                 "already_awake": False,
                 "coalesced": False,
                 "wol_sent": not dry_run,
+                "stage": str(wres.get("stage") or ("chimera_ready" if wres.get("ok") else "offline")),
+                "mac": str(wres.get("mac") or ""),
+                "packets_transmitted": int(wres.get("packets_transmitted") or 0),
+                "rdp_ready": bool(wres.get("rdp_ready")),
+                "ssh_ready": bool(wres.get("ssh_ready")),
+                "reachable_endpoint": str(wres.get("reachable_endpoint") or ""),
                 "wake_result": wres,
             }
+            if not res["ok"]:
+                res["error"] = str(wres.get("error") or "wol_timeout_peer_offline")
+                if wres.get("hint"):
+                    res["hint"] = str(wres["hint"])
             with self._lock:
                 self._wake_inflight_results[key] = res
             return res
@@ -1445,7 +1533,15 @@ class MyceliumMeshEngine:
             return {"ok": False, "status": 405, "error": f"unsupported_method:{m}"}
 
         last_err = "no_endpoints"
-        for ep in peer.get("endpoints") or []:
+        # hold-and-wake wakes a sleeping peer and must run on the Hub on the target's LAN,
+        # never waste full wake_timeout trying to HTTP-connect to the sleeping peer itself.
+        skip_direct_for_wake = (
+            clean_path == "/v1/topology/hold-and-wake"
+            and hop_count == 0
+            and m == "POST"
+            and bool(self._hub_relay_endpoints(exclude_peer=peer["name"]))
+        )
+        for ep in ([] if skip_direct_for_wake else (peer.get("endpoints") or [])):
             code, body, ms = _http_json(
                 f"{ep}{clean_path}",
                 method=m,
@@ -1808,14 +1904,16 @@ class MyceliumMeshEngine:
         verify_timeout_s: float = 45.0,
         idle_threshold_s: float = 900.0,
         enable_auto_sleep: bool | None = None,
+        awake_minutes: int = 0,
+        monitor_off: bool = False,
         delay_s: float = 1.5,
         dry_run: bool = False,
         sleep_fn: Any = None,
         lock_fn: Any = None,
     ) -> dict[str, Any]:
-        """Allowlisted remote wake / S3 sleep / lock / monitor_off / status control (zero arbitrary exec)."""
+        """Allowlisted remote wake / S3 sleep / lock / monitor_off / awake / status control (zero arbitrary exec)."""
         act = str(action or "status").strip().lower()
-        allowed = ("status", "wake", "sleep", "lock", "monitor_off", "idle_guard")
+        allowed = ("status", "wake", "sleep", "lock", "monitor_off", "awake", "idle_guard")
         if act not in allowed:
             return {"ok": False, "error": f"disallowed_power_action:{act}", "allowed": list(allowed)}
 
@@ -1832,19 +1930,21 @@ class MyceliumMeshEngine:
                         break
                 pcfg_t = dict(peers.get(target) or {})
             if act == "wake":
-                if not pcfg_t.get("mac") and not pcfg_t.get("endpoints") and self._hub_relay_endpoints(exclude_peer=target):
+                has_hub = bool(self._hub_relay_endpoints(exclude_peer=target))
+                if has_hub and (pcfg_t.get("relay_via") or (not pcfg_t.get("mac") and not pcfg_t.get("endpoints"))):
                     return self.relay_to_peer(
                         target_peer=target,
                         method="POST",
                         path="/v1/topology/hold-and-wake",
                         payload={"name": target, "verify_timeout_s": float(verify_timeout_s), "dry_run": bool(dry_run)},
-                        timeout_s=max(10.0, float(verify_timeout_s) + 5.0),
+                        timeout_s=max(10.0, float(verify_timeout_s) + 8.0),
                     )
                 return self.hold_and_wake_peer(
                     name=target,
                     verify_timeout_s=float(verify_timeout_s),
                     dry_run=bool(dry_run),
                 )
+            rel_timeout = 1.4 if act == "status" else 8.0
             rel_res = self.relay_to_peer(
                 target_peer=target,
                 method="POST",
@@ -1855,10 +1955,12 @@ class MyceliumMeshEngine:
                     "verify_timeout_s": float(verify_timeout_s),
                     "idle_threshold_s": float(idle_threshold_s),
                     "enable_auto_sleep": enable_auto_sleep,
+                    "awake_minutes": int(awake_minutes),
+                    "monitor_off": bool(monitor_off),
                     "delay_s": float(delay_s),
                     "dry_run": bool(dry_run),
                 },
-                timeout_s=8.0,
+                timeout_s=rel_timeout,
             )
             if act == "status" and not rel_res.get("ok"):
                 with self._lock:
@@ -1905,6 +2007,12 @@ class MyceliumMeshEngine:
             with self._lock:
                 allow_sleep = bool(self._cfg.get("elastic_auto_sleep", False))
                 role_val = str(self._cfg.get("role", "workstation"))
+            awake_info: dict[str, Any] = {"active": False, "mode": "off", "remaining_s": 0}
+            try:
+                from . import omega_tail_ops as _ot
+                awake_info = _ot.get_awake_status()
+            except Exception:
+                pass
             return {
                 "ok": True,
                 "action": "status",
@@ -1913,9 +2021,21 @@ class MyceliumMeshEngine:
                 "os": platform.system().lower(),
                 "user_idle_s": idle_s,
                 "elastic_auto_sleep": allow_sleep,
+                "awake": awake_info,
                 "active_sessions": sessions,
                 "phantom_wake_proxy": proxy_status,
             }
+
+        if act == "awake":
+            from . import omega_tail_ops as _ot
+
+            res_aw = _ot.set_awake(
+                minutes=int(awake_minutes),
+                monitor_off=bool(monitor_off),
+                dry_run=bool(dry_run),
+            )
+            res_aw["node_name"] = local_name
+            return res_aw
 
         if act == "idle_guard":
             if enable_auto_sleep is not None:

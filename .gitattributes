@@ -8,7 +8,15 @@ scripts/workstation_webviews.py text eol=lf
 tasks/workstation_webview_hosts_20261127T031023.json text eol=crlf
 
 # Keep Python package bytes portable between Windows and Linux checkouts.
+.gitattributes text eol=lf
 chimera_tp/**/*.py text eol=lf
+scripts/chimera_evolution_audit.py text eol=lf
+tests/test_agent_cycle.py text eol=lf
+tests/test_akashic_detox_synapse.py text eol=lf
+tests/test_dotnet_idle.py text eol=lf
+tests/test_dotnet_startup.py text eol=lf
+tests/test_rem_dreamer_and_causal_delta.py text eol=lf
+tests/test_source_queries.py text eol=lf
 # The SDK receipt and the xUnit fixture are SHA-256 inputs on both nodes.
 chimera_tp/omega_spine/dotnet_receipt.targets text eol=lf
 scripts/measure_polyglot_verification.py text eol=lf

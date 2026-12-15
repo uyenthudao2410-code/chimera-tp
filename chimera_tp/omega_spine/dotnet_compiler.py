@@ -93,6 +93,7 @@ class CompilerSession:
         self._key = self._worker = self._receipt = self._timer = None
         self._busy = self._closed = False
         self._last_use = 0.0
+        self._last_verified = 0.0
 
     def _drop(self):
         self._parked = None
@@ -114,6 +115,28 @@ class CompilerSession:
             if self._parked is parked:
                 self._drop()
 
+    def note_csharp_activity(self, repo):
+        """Renew only a live, verified, local lease. Never launch a compiler on read."""
+        if os.environ.get("CHIMERA_DOTNET_ACTIVITY_LEASE") != "1":
+            return False
+        from .iron_cage import _host_memory_load_pct
+
+        with self._lock:
+            now = time.monotonic()
+            if (self._closed or self._busy or self._receipt is None
+                    or not isinstance(self._key, BuildIdentity) or self._key.workspace != str(repo)
+                    or self._worker is None or not self._worker.alive()
+                    or now - self._last_use >= self._idle_s or self._idle_s != 45.0
+                    or not 0 < _host_memory_load_pct() < 90):
+                return False
+            # At most five minutes from a real verification, even on a flood of
+            # duplicate reads. Keep the existing timer: an early tick rearms it.
+            refreshed = min(now, self._last_verified + 300.0 - self._idle_s)
+            if refreshed <= self._last_use:
+                return False
+            self._last_use = refreshed
+            return True
+
     def reap_idle(self, seconds):
         with self._lock:
             if self._busy:
@@ -122,6 +145,12 @@ class CompilerSession:
                 if seconds <= 0:
                     self._drop()
                 return False
+            if self._last_use > self._last_verified:
+                from .iron_cage import _host_memory_load_pct
+
+                if (os.environ.get("CHIMERA_DOTNET_ACTIVITY_LEASE") != "1"
+                        or not 0 < _host_memory_load_pct() < 90):
+                    self._last_use = self._last_verified
             remaining = seconds - (time.monotonic() - self._last_use)
             if remaining > 0:
                 # Timer.wait and monotonic may have different resolutions.
@@ -232,7 +261,7 @@ class CompilerSession:
                     self._drop()
                 else:
                     self._receipt = lease.verified_build
-                    self._last_use = time.monotonic()
+                    self._last_use = self._last_verified = time.monotonic()
                     self._schedule_idle(self._idle_s)
 
     def close(self):

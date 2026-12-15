@@ -44,6 +44,30 @@ def context(tmp_path, monkeypatch):
                            reference=reference, info={}, command=["dotnet.exe", "MSBuild.dll"])
 
 
+def test_another_patch_requires_an_exact_external_pin(context):
+    import json
+
+    c = context
+    sdk = c.sdk.with_name("10.0.103")
+    c.sdk.rename(sdk)
+    assert startup._inputs(sdk) is None
+    entry = dict(pack="10.0.2", compiler=startup._COMPILER, reference=startup._REFERENCE,
+                 assembly=startup.ASSEMBLY)
+    for invalid in ("{", "[]", json.dumps({sdk.name: dict(entry, pack="../10.0.2")}),
+                    json.dumps({sdk.name: dict(entry, reference="0" * 64)})):
+        c.env["CHIMERA_DOTNET_STARTUP_PINS"] = invalid
+        assert startup._inputs(sdk) is None
+    c.env["CHIMERA_DOTNET_STARTUP_PINS"] = json.dumps({sdk.name: entry})
+    inputs = startup._inputs(sdk)
+    assert inputs[0] == sdk / "Roslyn/bincore/csc.dll"
+    (c.folder / "Startup.cs").write_bytes(startup._SOURCE)
+    (c.folder / "Startup.dll").write_bytes(b"pe")
+    assert startup._verify(c.folder, inputs, client())["sha256"] == entry["assembly"]
+    inputs[0].write_bytes(b"compiler")
+    with pytest.raises(InvalidBuild):
+        startup._verify(c.folder, inputs, client())
+
+
 def invoke(c, spawn):
     return startup.build(spawn, c.command, c.sdk, c.folder, c.lease, c.info)
 

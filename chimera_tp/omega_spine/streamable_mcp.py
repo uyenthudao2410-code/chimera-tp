@@ -1123,14 +1123,16 @@ def _fast_git_summary(repo_root: Path, iron_cage: IronCage, *, include_status: b
             ["git", "--no-optional-locks", "status", "--porcelain=v1", "-uall"],
             cwd=repo_root,
             timeout_s=4.0,
-            use_singleflight=True,
+            use_singleflight=False,
             retain_result=False,
             bypass_cache=True,
         )
-        if res.get("ok"):
-            for ln in (res.get("stdout") or "").splitlines():
-                if len(ln) >= 4:
-                    modified.append(ln[3:].strip().replace("\\", "/"))
+        if not res.get("ok"):
+            return dict(is_git=True, branch=branch, head_sha=head_sha, status_checked=False,
+                        dirty=None, dirty_count=None, modified=[], error="git_status_failed")
+        for ln in (res.get("stdout") or "").splitlines():
+            if len(ln) >= 4:
+                modified.append(ln[3:].strip().replace("\\", "/"))
     return {
         "is_git": True,
         "branch": branch,
@@ -1142,32 +1144,26 @@ def _fast_git_summary(repo_root: Path, iron_cage: IronCage, *, include_status: b
 
 
 def _repo_tree_preview(repo_root: Path, max_entries: int = 40) -> list[str]:
-    entries: list[str] = []
+    """Show the root before spending the remaining budget on children."""
     cap = max(5, min(200, int(max_entries or 40)))
-    try:
-        top_items = sorted(repo_root.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
-    except OSError:
-        return entries
-    for item in top_items:
-        if item.name in _SKIP_DIRS:
-            continue
-        rel = item.name + ("/" if item.is_dir() else "")
-        entries.append(rel)
+
+    def scan(folder):
+        try:
+            with os.scandir(folder) as stream:
+                items = [(not ent.is_dir(follow_symlinks=False), ent.name) for ent in stream
+                         if ent.name not in _SKIP_DIRS and not ent.name.startswith(".chimera-pyc-")]
+        except OSError:
+            return []
+        items.sort(key=lambda pair: (pair[0], pair[1].casefold()))
+        return [name if leaf else name + "/" for leaf, name in items]
+
+    roots = scan(repo_root)
+    entries = roots[:cap]
+    for name in roots:
         if len(entries) >= cap:
             break
-        if item.is_dir():
-            try:
-                sub_items = sorted(item.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
-            except OSError:
-                sub_items = []
-            for sub in sub_items[:6]:
-                if sub.name in _SKIP_DIRS:
-                    continue
-                entries.append(f"{item.name}/{sub.name}" + ("/" if sub.is_dir() else ""))
-                if len(entries) >= cap:
-                    break
-        if len(entries) >= cap:
-            break
+        if name.endswith("/"):
+            entries.extend(name + child for child in scan(repo_root / name)[:min(6, cap - len(entries))])
     return entries
 
 
@@ -2088,6 +2084,44 @@ def _mcp_wire_utf8_len(obj: Any) -> int:
 
 def _json_utf8_len(obj: Any) -> int:
     return _mcp_wire_utf8_len(obj)
+
+
+def _line_anchor(number: int, text: str) -> str:
+    # The short label is for navigation only. Writes also require the full digest.
+    return f"{number}#{hashlib.sha256(text.encode('utf-8')).hexdigest()[:2]}"
+
+
+def _slice_bytes(target, start, end, hasher, *, strict=False):
+    """Hash the same bytes as displayed. Stream large or newline-dense inputs."""
+    import io
+
+    errors = "strict" if strict else "replace"
+    with target.open("rb") as stream:
+        data = stream.read(65536)
+        if len(data) == 65536:
+            data += stream.read((1 << 20) - 65536 + 1)
+        if len(data) <= 1 << 20 and data.count(b"\n") + data.count(b"\r") <= 32768:
+            if hasher is not None:
+                hasher.update(data)
+            rows = data.splitlines(keepends=True)
+            selected = rows[start - 1:end]
+            lines = [line.rstrip(b"\r\n").decode("utf-8", errors) for line in selected]
+            return lines, len(rows), sum(map(len, selected))
+
+        stream.seek(0)
+        del data
+        total = size = 0
+        lines = []
+        with io.TextIOWrapper(stream, encoding="utf-8", errors="surrogateescape", newline="") as text:
+            for total, line in enumerate(text, 1):
+                if hasher is not None or start <= total <= end:
+                    raw = line.encode("utf-8", "surrogateescape")
+                    if hasher is not None:
+                        hasher.update(raw)
+                    if start <= total <= end:
+                        lines.append(raw.rstrip(b"\r\n").decode("utf-8", errors))
+                        size += len(raw)
+        return lines, total, size
 
 
 def _split_line_eol(line_with_end: str) -> tuple[str, str]:
@@ -3476,6 +3510,38 @@ class StreamableMcpServer:
             return observe(self, name, fn, dict(args or {}))
         return fn(dict(args or {}))
 
+    def _repo_repairs(self, repo, limit):
+        browse = getattr(self.cortex, "repo_antibodies", None)
+        return browse(repo, limit) if browse else []
+
+    def _recent_capsules(self, repo: Path, limit: int):
+        """Check a bounded set of current files. Historical DB paths are untrusted."""
+        candidates = getattr(self.cortex, "recent_capsule_paths", None)
+        if candidates is None:
+            return []
+        key = repo.as_posix()
+        hashes = {}
+        budget = 2 << 20
+        for rel in candidates(key):
+            try:
+                raw = Path(rel)
+                if raw.anchor or ".." in raw.parts or ":" in rel:
+                    continue
+                target, clean = _confine_path(repo, rel)
+                if clean != rel or not target.is_file() or target.stat().st_size > budget:
+                    continue
+                with target.open("rb") as stream:
+                    data = stream.read(budget + 1)
+                budget -= len(data)
+                if budget < 0:
+                    break
+                hashes[clean] = hashlib.sha256(data).hexdigest()
+                if len(hashes) >= 12:
+                    break
+            except (OSError, ValueError, RuntimeError):
+                continue
+        return self.cortex.recall_for_files(key, hashes, limit=limit) if hashes else []
+
     def _tool_bootstrap(self, args: dict[str, Any]) -> dict[str, Any]:
         t0 = time.perf_counter()
         repo = self._resolve_repo_for_call(args)
@@ -3484,8 +3550,15 @@ class StreamableMcpServer:
         if cid:
             self.sessions.register(cid, repo)
 
-        git_info = _fast_git_summary(repo, self.iron_cage, include_status=True)
         tree = _repo_tree_preview(repo, max_entries=int(args.get("max_entries") or 40))
+        if args.get("quick", os.getenv("CHIMERA_BOOTSTRAP_QUICK") == "1") is True:
+            git = _fast_git_summary(repo, self.iron_cage, include_status=False)
+            git.update(status_checked=False, dirty=None, dirty_count=None, modified=None)
+            return dict(ok=True, repo=nrepo, runtime_source_dir=_RUNTIME_SOURCE_DIR, repo_tree=tree,
+                        git=git, quick=True, deferred=["git_status", "memory", "leases", "primer", "quota"],
+                        elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 2))
+
+        git_info = _fast_git_summary(repo, self.iron_cage, include_status=True)
         leases = self.hive.list_leases(repo=repo)
 
         # Hash modified + touched files for instant fresh capsule recall
@@ -3503,7 +3576,9 @@ class StreamableMcpServer:
                     file_hashes[rel] = sha
 
         capsules = self.cortex.recall_for_files(nrepo, file_hashes, limit=6) if file_hashes else []
-        antibodies = self.cortex.match_antibodies(nrepo, limit=5)
+        if not capsules:
+            capsules = self._recent_capsules(repo, 3)
+        antibodies = self._repo_repairs(nrepo, 3)
         blocking = self.precog.get_blocking_errors(cid, repo) if cid else []
 
         primer: dict[str, Any] = {}
@@ -3553,6 +3628,14 @@ class StreamableMcpServer:
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
+    def _note_csharp_activity(self, repo, paths):
+        if os.getenv("CHIMERA_DOTNET_ACTIVITY_LEASE") != "1":
+            return False
+        session = getattr(self.iron_cage, "_dotnet_session", None)
+        if session is None or not any(str(path).lower().endswith((".cs", ".csproj")) for path in paths):
+            return False
+        return session.note_csharp_activity(repo)
+
     def _tool_xray_batch(self, args: dict[str, Any]) -> dict[str, Any]:
         t0 = time.perf_counter()
         repo = self._resolve_repo_for_call(args)
@@ -3573,25 +3656,22 @@ class StreamableMcpServer:
             isinstance(op, dict) and str(op.get("op") or "").strip().lower() == "file_slice"
             for op in ops
         )
-        # Only bypass singleflight for file_slice when Wave 7A Read-Dedup is enabled AND at least
-        # one target file is large enough (>= READ_DEDUP_MIN_BYTES) to actually trigger dedup.
-        if has_file_slice and dedup_cid and is_read_dedup_guard_enabled():
-            needs_dedup_bypass = False
-            for op in ops:
-                if not isinstance(op, dict) or str(op.get("op") or "").strip().lower() != "file_slice":
-                    continue
-                raw_p = str(op.get("path") or "").strip()
-                if not raw_p:
-                    continue
-                try:
-                    t_path, _ = _confine_path(repo, raw_p)
-                    if t_path.is_file() and t_path.stat().st_size >= READ_DEDUP_MIN_BYTES:
-                        needs_dedup_bypass = True
-                        break
-                except Exception:
-                    continue
-            if needs_dedup_bypass:
+        # Session slices use their own content proof. A pure slice batch needs
+        # neither a preflight stat nor two additional reads to certify a TTL.
+        if has_file_slice and dedup_cid and is_read_dedup_guard_enabled() and not bypass:
+            if all(isinstance(op, dict) and op.get("op") == "file_slice" for op in ops):
                 bypass = True
+            else:
+                for op in ops:
+                    if isinstance(op, dict) and str(op.get("op", "")).strip().lower() == "file_slice":
+                        try:
+                            target, _ = _confine_path(repo, str(op.get("path") or ""))
+                            if target.stat().st_size >= READ_DEDUP_MIN_BYTES:
+                                bypass = True
+                                break
+                        except (ValueError, OSError, RuntimeError):
+                            # batch_key rechecks rejected paths on every call.
+                            continue
 
         from .source_revisions import batch_key
 
@@ -3678,9 +3758,14 @@ class StreamableMcpServer:
             "singleflight_mode": mode,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
-        # Stigmergic Psychic Trailer piggyback on single-file probes or opt-in requests (<= 1.2 KB)
+        paths = (row.get("path") or row.get("rel_path") for row in results
+                 if row.get("ok") and row.get("op") in ("file_slice", "outline", "file_hash"))
+        if self._note_csharp_activity(repo, paths):
+            resp_batch["compiler_activity"] = "renewed"
+
+        # An explicit false opts out even on single-file calls.
         if (
-            (len(ops) == 1 or bool(args.get("include_psychic_trailer", False)))
+            args.get("include_psychic_trailer", len(ops) == 1) is True
             and os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") != "0"
         ):
             rt = getattr(self, "_runtime_ref", None)
@@ -3819,6 +3904,10 @@ class StreamableMcpServer:
         read_proofs: dict[int, str] | None = None,
         pending_deltas: dict[int, tuple[Path, str, int]] | None = None,
     ) -> dict[str, Any]:
+        if op_name == "quick_bootstrap":
+            result = self._tool_bootstrap(dict(repo=str(repo), quick=True, max_entries=spec.get("max_entries")))
+            return {"index": idx, "op": op_name, **result}
+
         if op_name == "outline":
             target, rel = _confine_path(repo, str(spec.get("path") or ""))
             if not target.is_file():
@@ -4054,36 +4143,34 @@ class StreamableMcpServer:
             total_lines = 0
             slice_bytes = 0
             l0_used = ""
-            # S10B L0 VRAM Live Twin zero-SSD-read path when mounted
-            l0_txt: str | None = None
-            try:
-                from ..platform.vram_live_twin import get_vram_live_twin
-                twin_fs = get_vram_live_twin()
-                if spec.get("allow_snapshot") and twin_fs.is_mounted_for(repo):
-                    l0_txt = twin_fs.read_file_text(rel)
-                    if l0_txt is not None:
-                        l0_used = twin_fs._backend
-            except Exception:
-                l0_txt = None
-            hasher = hashlib.sha256() if dedup_cid and is_read_dedup_guard_enabled() and l0_txt is None else None
+            anchored = spec.get("anchors") is True
+            l0_txt = None
+            if spec.get("allow_snapshot") and not anchored:
+                try:
+                    from ..platform.vram_live_twin import get_vram_live_twin
+                    twin_fs = get_vram_live_twin()
+                    if twin_fs.is_mounted_for(repo):
+                        l0_txt = twin_fs.read_file_text(rel)
+                        if l0_txt is not None:
+                            l0_used = twin_fs._backend
+                except Exception:
+                    l0_txt = None
+
+            hasher = None
             if l0_txt is not None:
                 all_lns = l0_txt.splitlines()
                 total_lines = len(all_lns)
-                sliced = all_lns[start - 1 : end]
-                slice_bytes = sum(len(ln.encode("utf-8", errors="replace")) + 1 for ln in sliced)
+                sliced = all_lns[start - 1:end]
             else:
-                # Preserve original line endings and undecodable bytes in the
-                # proof, while keeping the decoded presentation unchanged.
-                with target.open("r", encoding="utf-8", errors="surrogateescape", newline="") as fh:
-                    for lno, raw_line in enumerate(fh, start=1):
-                        total_lines = lno
-                        if hasher is not None or start <= lno <= end:
-                            raw = raw_line.encode("utf-8", errors="surrogateescape")
-                            if hasher is not None:
-                                hasher.update(raw)
-                            if start <= lno <= end:
-                                sliced.append(raw.rstrip(b"\r\n").decode("utf-8", errors="replace"))
-                                slice_bytes += len(raw)
+                if anchored or (dedup_cid and is_read_dedup_guard_enabled()):
+                    hasher = hashlib.sha256()
+                sliced, total_lines, slice_bytes = _slice_bytes(target, start, end, hasher, strict=anchored)
+                if anchored:
+                    # Decorated lines must never seed plain-text delta or dedup caches.
+                    content = "\n".join(f"{_line_anchor(i, line)}|{line}" for i, line in enumerate(sliced, start))
+                    return dict(index=idx, op=op_name, ok=True, path=rel, start_line=start,
+                                end_line=min(total_lines, end), total_lines=total_lines,
+                                base_sha256=hasher.hexdigest(), anchors=True, content=content)
                 if read_proofs is not None and hasher is not None:
                     read_proofs[idx] = hasher.hexdigest()
             end_clamped = min(total_lines, end)
@@ -4238,6 +4325,39 @@ class StreamableMcpServer:
                     limit=int(spec.get("limit") or 6),
                 ),
             }
+
+        if op_name in ("git_log", "git_diff_stat"):
+            # Fixed argv only; no revisions, paths or formatting from the caller.
+            limit = min(50, max(1, int(spec.get("limit", 10))))
+            git = ["git", "--no-optional-locks", "--no-pager"]
+            if op_name == "git_log":
+                git += ["log", "--no-show-signature", "-z", f"-{limit + 1}",
+                        "--format=%H%x00%ct%x00%s", "--", "."]
+            else:
+                git += ["diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+                        "--relative", "--numstat", "-z"]
+                if spec.get("staged") is True:
+                    git.append("--cached")
+                git += ["--", "."]
+            run = self.iron_cage.spawn_caged(git, cwd=repo, timeout_s=5.0, use_singleflight=False)
+            if not run.get("ok") or run.get("exit_code") != 0:
+                return dict(index=idx, op=op_name, ok=False, error="git_failed", exit_code=run.get("exit_code"))
+            data = run["stdout"].removesuffix("\0")
+            fields = data.split("\0") if data else []
+            rows = []
+            if op_name == "git_log":
+                if len(fields) % 3:
+                    raise ValueError("Incomplete git log record")
+                for i in range(0, min(len(fields), 3 * limit), 3):
+                    rows.append(dict(sha=fields[i], timestamp=int(fields[i+1]), subject=fields[i+2][:320]))
+                count = len(fields) // 3
+            else:
+                count = len(fields)
+                for record in fields[:limit]:
+                    added, deleted, name = record.split("\t", 2)
+                    rows.append(dict(path=name, added=None if added == "-" else int(added),
+                                     deleted=None if deleted == "-" else int(deleted)))
+            return dict(index=idx, op=op_name, ok=True, rows=rows, count=len(rows), truncated=count > limit)
 
         if op_name == "git_status":
             return {"index": idx, "op": "git_status", "ok": True, **_fast_git_summary(repo, self.iron_cage, include_status=True)}
@@ -4752,6 +4872,7 @@ class StreamableMcpServer:
         prog_edit_count = 0
 
         # Pre-validate structure and confine EVERY path before reading/simulating
+        anchored_targets: set[Path] = set()
         confined_edits: list[tuple[int, dict[str, Any], Path, str]] = []
         for idx, ed in enumerate(edits):
             if not isinstance(ed, dict):
@@ -4768,7 +4889,31 @@ class StreamableMcpServer:
                     "exists": orig_b is not None,
                     "sha256": hashlib.sha256(orig_b).hexdigest() if orig_b is not None else "",
                 }
+            if "anchor_start" in ed or "anchor_end" in ed or "base_sha256" in ed:
+                first = str(ed.get("anchor_start", ""))
+                last = str(ed.get("anchor_end", first))
+                marks = [re.fullmatch(r"([1-9][0-9]{0,8})#[0-9a-f]{2}", mark) for mark in (first, last)]
+                allowed = {"path", "anchor_start", "anchor_end", "base_sha256", "new"}
+                if (not all(marks) or set(ed) - allowed or not isinstance(ed.get("new"), str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", str(ed.get("base_sha256", "")))):
+                    raise ValueError(f"Invalid anchored edit #{idx}: require L#hh, base_sha256 and new")
+                anchored_targets.add(target)
+                ed = dict(ed, start_line=int(marks[0][1]), end_line=int(marks[1][1]))
             confined_edits.append((idx, ed, target, rel))
+
+        for idx, ed, target, rel in confined_edits:
+            if target in anchored_targets:
+                if "anchor_start" not in ed:
+                    raise ValueError("Do not mix anchored and unanchored edits on one file")
+                if orig_map[target] is None or ed["base_sha256"] != orig_fingerprints[rel]["sha256"]:
+                    return dict(ok=False, stage="anchor_stale", path=rel, index=idx, written=[],
+                                error="File changed. Request a new anchored file_slice.")
+        for target in anchored_targets:
+            try:
+                orig_map[target].decode("utf-8", errors="strict")
+            except UnicodeDecodeError:
+                return dict(ok=False, stage="invalid_encoding", path=rel_map[target], written=[],
+                            error="Anchored edits require UTF-8 source")
 
         def _is_line_range_shorthand(ed_obj: dict[str, Any]) -> bool:
             return (
@@ -4846,7 +4991,11 @@ class StreamableMcpServer:
                     })
                     continue
 
-                cur_lines = cur_txt.splitlines(keepends=True)
+                if target in anchored_targets:
+                    import io
+                    cur_lines = io.StringIO(cur_txt, newline="").readlines()
+                else:
+                    cur_lines = cur_txt.splitlines(keepends=True)
                 total_lines = len(cur_lines)
                 parsed_ranges: list[tuple[int, int, int, str]] = []
                 lr_failed = False
@@ -4900,6 +5049,16 @@ class StreamableMcpServer:
                         })
                         continue
 
+                    if target in anchored_targets:
+                        first = g_ed["anchor_start"]
+                        last = g_ed.get("anchor_end", first)
+                        if any(_line_anchor(n, _split_line_eol(cur_lines[n - 1])[0]) != label
+                               for n, label in ((s_ln, first), (e_ln, last))):
+                            lr_failed = True
+                            failed_edits.append(dict(index=g_idx, path=rel, stage="line_range",
+                                                     error="Line anchor mismatch"))
+                            continue
+
                     anchor_sub = g_ed.get("anchor_first_line")
                     if anchor_sub is not None and str(anchor_sub) != "":
                         first_body = _split_line_eol(cur_lines[s_ln - 1])[0]
@@ -4946,7 +5105,8 @@ class StreamableMcpServer:
                     if new_str == "":
                         work_lines[s_ln - 1 : e_ln] = []
                     else:
-                        norm_new = new_str.replace("\r\n", "\n").replace("\n", eol)
+                        line_eol = _split_line_eol(cur_lines[s_ln - 1])[1] or tail_eol or eol
+                        norm_new = new_str.replace("\r\n", "\n").replace("\r", "\n").replace("\n", line_eol)
                         if tail_eol and not norm_new.endswith(("\r\n", "\n")):
                             norm_new = norm_new + tail_eol
                         work_lines[s_ln - 1 : e_ln] = [norm_new]
@@ -5174,6 +5334,12 @@ class StreamableMcpServer:
                 dry_out["line_range_edits"] = line_range_count
             return dry_out
 
+        # A gate or an editor may have changed a source during validation.
+        for target in anchored_targets:
+            if not target.is_file() or target.read_bytes() != orig_map[target]:
+                return dict(ok=False, stage="anchor_stale", path=rel_map[target], written=[],
+                            error="Source changed during verification")
+
         # Phase 2: Transactional disk write + automatic rollback on any failure
         written: list[Path] = []
         sha_out: dict[str, str] = {}
@@ -5266,6 +5432,7 @@ class StreamableMcpServer:
                 self.read_dedup.invalidate_path(canonical_file_key(target_inv))
             except Exception:
                 pass
+        self._note_csharp_activity(repo, touched_rels)
         for rel in touched_rels:
             self.sessions.record_touched_file(cid, rel)
             if spec_cache_patch is not None:
@@ -5843,7 +6010,7 @@ class StreamableMcpServer:
                 ttl_s=float(args.get("ttl_s") or 120.0),
                 hard_lock=bool(args.get("hard_lock", False)),
             )
-            ab = self.cortex.match_antibodies(str(repo).replace("\\", "/"), limit=4)
+            ab = self._repo_repairs(repo.as_posix(), 4)
             res["antibodies"] = ab
             return res
 
@@ -5905,12 +6072,21 @@ class StreamableMcpServer:
                     target, clean_rel = _confine_path(repo, str(rel))
                     if target.is_file():
                         file_hashes[clean_rel] = _sha256_file(target)
-            caps = self.cortex.recall_for_files(nrepo, file_hashes, limit=int(args.get("limit") or 8))
+            limit = min(32, max(1, int(args.get("limit") or 8)))
+            if "files" not in args and "file_hashes" not in args:
+                caps = self._recent_capsules(repo, limit)
+            else:
+                caps = self.cortex.recall_for_files(nrepo, file_hashes, limit=limit)
             return {"ok": True, "repo": nrepo, "count": len(caps), "capsules": caps}
 
         if action == "antibodies":
-            q = str(args.get("query") or args.get("repo") or "").strip()
-            hits = self.cortex.match_antibodies(q, limit=int(args.get("limit") or 5)) if q else []
+            q = str(args.get("query") or "").strip()
+            limit = min(32, max(1, int(args.get("limit") or 5)))
+            if not q and args.get("repo"):
+                q = self._resolve_repo_for_call(args).as_posix()
+                hits = self._repo_repairs(q, limit)
+            else:
+                hits = self.cortex.match_antibodies(q, limit=limit) if q else []
             return {"ok": True, "query": q, "count": len(hits), "antibodies": hits, "cortex": self.cortex.status()}
 
         if action == "tournament_run":

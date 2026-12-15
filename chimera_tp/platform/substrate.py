@@ -2176,6 +2176,12 @@ class PlatformSubstrate:
             return 200, self.hyper_desk.thermostat.status()
         if path == "/v1/hyperdesk/soft-shield":
             return 200, self.hyper_desk.apply_soft_batch_shield(dry_run=True)
+        if path == "/v1/hyperdesk/longevity":
+            return 200, self.hyper_desk.audit_24h_longevity()
+        if path == "/v1/hyperdesk/mode":
+            return 200, self.hyper_desk.get_workspace_mode()
+        if path == "/v1/hyperdesk/prewarm":
+            return 200, self.hyper_desk.prewarm_standby_cache(dry_run=True)
         if path == "/v1/exile/status":
             probe = (qs.get("probe") or ["0"])[0].lower() in ("1", "true", "yes")
             out = self.hyper_desk.exile.status(probe=probe)
@@ -3632,6 +3638,26 @@ class PlatformSubstrate:
                     extra_batch_pids=(list(body["extra_batch_pids"]) if isinstance(body.get("extra_batch_pids"), list) else None),
                     dry_run=bool(body.get("dry_run", False)),
                 )
+            if path == "/v1/hyperdesk/longevity":
+                return 200, self.hyper_desk.run_longevity_immune_hygiene(
+                    dry_run=bool(body.get("dry_run", False)),
+                    min_idle_s=float(body.get("min_idle_s", 300.0)),
+                    force=bool(body.get("force", False)),
+                    cooldown_s=float(body.get("cooldown_s", 1800.0)),
+                )
+            if path == "/v1/hyperdesk/mode":
+                return 200, self.hyper_desk.apply_workspace_mode(
+                    mode=str(body.get("mode") or "balanced"),
+                    prewarm=bool(body.get("prewarm", False)),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+            if path == "/v1/hyperdesk/prewarm":
+                return 200, self.hyper_desk.prewarm_standby_cache(
+                    targets=(list(body["targets"]) if isinstance(body.get("targets"), list) else None),
+                    max_total_mb=float(body.get("max_total_mb", 256.0)),
+                    min_free_ram_mb=float(body.get("min_free_ram_mb", 4096.0)),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
             if path == "/v1/hyperdesk/cryo":
                 return 200, self.hyper_desk.apply_cryo(
                     min_ws_mb=float(body.get("min_ws_mb") or 40.0),
@@ -4827,6 +4853,8 @@ class PlatformSubstrate:
                     verify_timeout_s=float(body.get("verify_timeout_s") or 45.0),
                     idle_threshold_s=float(body.get("idle_threshold_s") or 900.0),
                     enable_auto_sleep=body.get("enable_auto_sleep"),
+                    awake_minutes=int(body.get("awake_minutes") or 0),
+                    monitor_off=bool(body.get("monitor_off", False)),
                     delay_s=float(body.get("delay_s") if body.get("delay_s") is not None else 1.5),
                     dry_run=bool(body.get("dry_run", False)),
                 )

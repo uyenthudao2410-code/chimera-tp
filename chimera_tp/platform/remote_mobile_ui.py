@@ -510,6 +510,33 @@ body.live-full .tv-stage {{
   width: 100%; height: 100%; object-fit: contain; display: block;
   pointer-events: none; -webkit-user-drag: none; image-rendering: auto;
 }}
+.tv-canvas.crisp-video {{
+  filter: url(#chimeraCrispFilter) contrast(1.02);
+}}
+.tv-viewonly-pill {{
+  position: absolute; top: 52px; left: 50%; transform: translateX(-50%);
+  z-index: 64; pointer-events: none;
+  padding: 4px 11px; border-radius: 999px;
+  background: rgba(6,182,212,0.22); border: 1px solid rgba(34,211,238,0.62);
+  color: #cffafe; font-size: 11px; font-weight: 700; letter-spacing: 0.4px;
+  backdrop-filter: blur(8px);
+}}
+.awake-card {{
+  margin-top: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px;
+}}
+.awake-row {{
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+}}
+.tv-spark-box {{
+  margin-top: 6px; padding: 7px 8px; border-radius: 10px;
+  background: rgba(2,6,23,0.65); border: 1px solid rgba(148,163,184,0.18);
+}}
+.tv-spark-canvas {{ width: 100%; height: 48px; display: block; border-radius: 6px; }}
+.tv-doc-out {{
+  margin-top: 5px; font-size: 10.5px; line-height: 1.45; color: #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap; word-break: break-word; max-height: 130px; overflow-y: auto;
+}}
 .tv-sharp-canvas {{
   position: absolute; inset: 0; width: 100%; height: 100%;
   display: block; pointer-events: none; z-index: 4;
@@ -1258,6 +1285,18 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
             </div>
           </div>
         </div>
+        <div class="card awake-card">
+          <div class="awake-row">
+            <span style="font-size:12px;font-weight:700;color:#e2e8f0;">☕ Giữ thức (Awake) <span id="awakeStateLbl" style="font-weight:500;color:var(--muted);margin-left:4px;">Tắt</span></span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="mini-btn awake-btn" data-mins="0" type="button">Tắt</button>
+              <button class="mini-btn awake-btn" data-mins="120" type="button">2h</button>
+              <button class="mini-btn awake-btn" data-mins="240" type="button">4h</button>
+              <button class="mini-btn awake-btn" data-mins="-1" type="button">Luôn thức</button>
+              <button id="btnAwakeDark" class="mini-btn" type="button" title="Giữ máy thức 4h đồng thời tắt đèn màn hình">🌙 4h+Tắt màn</button>
+            </div>
+          </div>
+        </div>
         <div id="pwaTip" class="pwa-tip">Mẹo iPhone: bấm <b>Chia sẻ (↑)</b> → <b>Thêm vào MH chính</b> để dùng như app riêng.</div>
       </div>
       <main class="grid power-col-tiles">
@@ -1300,19 +1339,21 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           <option value="touch">Chạm thẳng</option>
         </select>
         <select id="liveQuality" class="peer-sel" style="padding:5px 7px;font-size:11.5px;">
-          <option value="1920:120:12000">🚀 120 FPS Siêu Tốc (12M)</option>
-          <option value="1280:120:6000">⚡ 120 FPS Nhanh (6M)</option>
-          <option value="1920:60:5500" selected>60 FPS Siêu Mượt (5.5M)</option>
-          <option value="1920:60:9000">60 FPS Cực Nét (9M)</option>
-          <option value="1920:30:3500">30 FPS Nét (3.5M)</option>
-          <option value="1280:60:2400">4G 60 FPS (2.4M)</option>
-          <option value="2560:30:7000">2K / 2 Màn (7M)</option>
+          <option value="1920:120:16000">🚀 120 FPS Siêu Nét (16M)</option>
+          <option value="1280:120:8000">⚡ 120 FPS Nhanh (8M)</option>
+          <option value="1920:60:12000" selected>60 FPS Siêu Nét (12M)</option>
+          <option value="1920:60:18000">60 FPS Cực Nét (18M)</option>
+          <option value="1920:60:5500">60 FPS Tiết Kiệm (5.5M)</option>
+          <option value="1280:60:3200">4G 60 FPS (3.2M)</option>
+          <option value="2560:30:10000">2K / 2 Màn (10M)</option>
         </select>
       </div>
       <div style="display:flex;gap:5px;">
         <button id="btnLiveBeam" class="mini-btn" type="button" title="Mở trình chuyển file giữa các máy (hoặc kéo thả file thẳng vào màn hình)">📁 File</button>
         <button id="btnFitApp" class="mini-btn" type="button" title="Co cửa sổ app đang mở vừa khít màn điện thoại">📱 Khớp ĐT</button>
         <button id="btnLiveAudio" class="mini-btn" type="button" title="Bật/tắt âm thanh hệ thống trực tiếp (Opus 10ms)">🔇 Âm thanh</button>
+        <button id="btnLivePip" class="mini-btn" type="button" title="Thu nhỏ màn hình thành cửa sổ nổi PiP (iOS 18+ / PC)">🪟 PiP</button>
+        <button id="btnLiveViewOnly" class="mini-btn" type="button" title="Chế độ Chỉ xem — khóa chuột & bàn phím để không bấm nhầm">👁</button>
         <button id="btnLiveStreamMode" class="mini-btn on" type="button">WebRTC P2P</button>
         <button id="btnLiveFull" class="mini-btn pri" type="button" title="Toàn màn hình thật (Ctrl+Alt+F)">⛶ Full</button>
       </div>
@@ -1325,16 +1366,25 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     </div>
 
     <div id="tvStage" class="tv-stage" tabindex="0">
+      <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+        <defs>
+          <filter id="chimeraCrispFilter" color-interpolation-filters="sRGB">
+            <feConvolveMatrix order="3" kernelMatrix="0 -0.16 0 -0.16 1.64 -0.16 0 -0.16 0" preserveAlpha="true"/>
+          </filter>
+        </defs>
+      </svg>
       <textarea id="tvImeProxy" class="tv-ime-proxy" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Gõ trực tiếp máy xa"></textarea>
       <div id="tvImeBadge" class="tv-ime-badge hidden"></div>
       <div id="tvZoomLayer" class="tv-zoom-layer">
-        <video id="tvVideo" class="tv-canvas hidden" autoplay playsinline muted></video>
+        <video id="tvVideo" class="tv-canvas crisp-video hidden" autoplay playsinline muted></video>
         <canvas id="tvCanvas" class="tv-canvas" width="1920" height="1080"></canvas>
         <canvas id="tvGlCanvas" class="tv-canvas hidden" width="1920" height="1080"></canvas>
         <img id="tvImg" class="tv-img hidden" alt="Live remote desktop">
       </div>
       <!-- Screen-space Native-DPR Lossless PNG Crystal 1x & Retina Zoom Canvas -->
       <canvas id="tvSharpCanvas" class="tv-sharp-canvas hidden" width="1" height="1"></canvas>
+      <!-- View-Only Safety Indicator Pill -->
+      <div id="tvViewOnlyPill" class="tv-viewonly-pill hidden">👁 CHỈ XEM · ĐÃ KHÓA CHUỘT/PHÍM</div>
       <!-- Magnetic UIA Smart Snap Highlight Box -->
       <div id="tvSnapBox" class="tv-snap-box hidden"><span id="tvSnapLbl" class="tv-snap-lbl"></span></div>
       <!-- Precision 3x HD Touch Magnifier Loupe -->
@@ -1374,6 +1424,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         <button id="btnFloatZoom" class="tv-pill-btn" type="button">1×</button>
         <button id="btnFloatRetina" class="tv-pill-btn on hidden" type="button" title="Làm nét 4:4:4 khi phóng to">✨ 4:4:4</button>
         <button id="btnFloatAudio" class="tv-pill-btn" type="button" title="Âm thanh trực tiếp (Opus 10ms)">🔇</button>
+        <button id="btnFloatPip" class="tv-pill-btn" type="button" title="Cửa sổ nổi PiP (iPhone iOS 18+ / PC)">🪟</button>
         <button id="btnFloatKeys" class="tv-pill-btn" type="button">⌨</button>
         <button id="btnFloatCam" class="tv-pill-btn" type="button" title="Chụp/chọn ảnh dán vào ô chat">📷</button>
         <button id="btnFloatGear" class="tv-pill-btn" type="button">⚙</button>
@@ -1391,13 +1442,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         <div class="tv-pop-row">
           <span>Độ nét</span>
           <select id="tvPopQuality" class="peer-sel" style="padding:4px 7px;font-size:11.5px;">
-            <option value="1920:120:12000">🚀 120 FPS Siêu Tốc (12M)</option>
-            <option value="1280:120:6000">⚡ 120 FPS Nhanh (6M)</option>
-            <option value="1920:60:5500">60 FPS Siêu Mượt (5.5M)</option>
-            <option value="1920:60:9000">60 FPS Cực Nét (9M)</option>
-            <option value="1920:30:3500">30 FPS Nét (3.5M)</option>
-            <option value="1280:60:2400">4G 60 FPS (2.4M)</option>
-            <option value="2560:30:7000">2K / 2 Màn (7M)</option>
+            <option value="1920:120:16000">🚀 120 FPS Siêu Nét (16M)</option>
+            <option value="1280:120:8000">⚡ 120 FPS Nhanh (8M)</option>
+            <option value="1920:60:12000">60 FPS Siêu Nét (12M)</option>
+            <option value="1920:60:18000">60 FPS Cực Nét (18M)</option>
+            <option value="1920:60:5500">60 FPS Tiết Kiệm (5.5M)</option>
+            <option value="1280:60:3200">4G 60 FPS (3.2M)</option>
+            <option value="2560:30:10000">2K / 2 Màn (10M)</option>
           </select>
         </div>
         <div class="tv-pop-row">
@@ -1449,12 +1500,39 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           <button id="btnPopHaptic" class="mini-btn on" type="button">BẬT</button>
         </div>
         <div class="tv-pop-row">
+          <span>Codec Video</span>
+          <select id="tvPopCodec" class="peer-sel" style="padding:4px 7px;font-size:11.5px;">
+            <option value="h264" selected>H.264 High (120 FPS · 0 Drop)</option>
+            <option value="auto">HEVC H.265 (iPhone / GPU mới)</option>
+          </select>
+        </div>
+        <div class="tv-pop-row">
+          <span>Chế độ Chỉ xem (khóa chuột/phím)</span>
+          <button id="btnPopViewOnly" class="mini-btn" type="button">TẮT</button>
+        </div>
+        <div class="tv-pop-row">
+          <span>Tắt loa máy xa (riêng tư)</span>
+          <button id="btnPopHostMute" class="mini-btn" type="button">🔇 Tắt/Bật loa</button>
+        </div>
+        <div class="tv-pop-row">
+          <span>Màn dọc khớp iPhone (tự hoàn nguyên)</span>
+          <button id="btnPopVDisp" class="mini-btn" type="button">TẮT</button>
+        </div>
+        <div class="tv-pop-row">
           <span>Cảm biến nghiêng (Gyro)</span>
           <button id="btnPopGyro" class="mini-btn" type="button">TẮT</button>
         </div>
         <div class="tv-pop-row">
           <span>Nút bấm ngón cái (L/R/Kéo)</span>
           <button id="btnPopDock" class="mini-btn on" type="button">Hiện</button>
+        </div>
+        <div class="tv-spark-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+            <span style="font-size:10.5px;color:#94a3b8;font-weight:700;white-space:nowrap;">📈 60s (<span style="color:#38bdf8;">RTT</span>·<span style="color:#fbbf24;">JB</span>·<span style="color:#34d399;">FPS</span>)</span>
+            <button id="btnPopDoctor" class="mini-btn" type="button" style="padding:2px 7px;font-size:10.5px;white-space:nowrap;flex-shrink:0;">🩺 Quét cổ chai</button>
+          </div>
+          <canvas id="tvDiagSpark" class="tv-spark-canvas" width="248" height="48"></canvas>
+          <div id="tvDoctorOut" class="tv-doc-out hidden"></div>
         </div>
         <div class="tv-pop-row">
           <button id="btnPopResetZoom" class="mini-btn pri" type="button" style="flex:1;">Về 100% (1×)</button>
@@ -2086,6 +2164,10 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
   // --- WebGL2 Zero-Copy VideoFrame + AMD FidelityFX CAS-Inspired 5-Tap Adaptive Sharpening ---
   let casEnabled = (localStorage.getItem('ch_tv_cas') !== '0');
+  let viewOnlyMode = false;
+  let rtcActiveCodec = 'h264';
+  let vdispActive = false;
+  let sparkHistory = [];
   let floatBarPinned = false;
   let glCtx = null, glProg = null, glTex = null, glLocTexel = null, glLocSharp = null;
   let glActive = false;
@@ -2526,6 +2608,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       $('btnPopCas').textContent = casEnabled ? 'BẬT' : 'TẮT';
       $('btnPopCas').classList.toggle('on', casEnabled);
     }}
+    if (tvVideo) tvVideo.classList.toggle('crisp-video', casEnabled);
     if ($('btnPopCrystal')) {{
       $('btnPopCrystal').textContent = crystal1xEnabled ? 'BẬT' : 'TẮT';
       $('btnPopCrystal').classList.toggle('on', crystal1xEnabled);
@@ -2881,6 +2964,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     const roi = computeVisibleDesktopRoi();
     if (!roi) return;
     const boxKey = roi.x + ',' + roi.y + ',' + roi.w + ',' + roi.h + ':' + (roi.full ? 'F' : 'Z');
+    if (roiInFlight && roi.full && boxKey === roiLastBoxKey) return;
     const prevParam = (force || boxKey !== roiLastBoxKey) ? '0' : roiLastHash;
     const snapZ = viewZoom, snapPx = viewPanX, snapPy = viewPanY;
     if (roiAbort) {{ try {{ roiAbort.abort(); }} catch (_) {{}} }}
@@ -2990,12 +3074,12 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
   function parseQuality() {{
     const mon = $('liveMonitor').value || '1';
-    const parts = ($('liveQuality').value || '1920:60:5500').split(':');
+    const parts = ($('liveQuality').value || '1920:60:12000').split(':');
     let w = Number(parts[0]) || 1920;
     const fps = Number(parts[1]) || 60;
-    const br = Number(parts[2]) || 5500;
+    const br = Number(parts[2]) || 12000;
     if (mon === '0' && w < 2560 && br >= 5000) w = 2560;
-    const q = br >= 8000 ? 88 : (br >= 4500 ? 80 : (br >= 3000 ? 74 : 64));
+    const q = br >= 8000 ? 90 : (br >= 4500 ? 82 : (br >= 3000 ? 74 : 64));
     const sub = q >= 72 ? '0' : '1';
     return {{ w, fps, br, q, sub }};
   }}
@@ -3052,13 +3136,14 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }}
   }}
 
-  // v41 Micro-Tile Motion Radar (64x36 = 48 screen tiles @ 100ms, <0.12ms CPU):
-  // The INSTANT even ONE 2% tile changes (typing, terminal, clock, small video), clear Crystal 1:1 PNG immediately -> ZERO 2s stale cover!
+  // v54 HYPER-CRISP Micro-Tile Motion Radar (64x36 = 48 tiles @ 100ms, H.264 shimmer-immune):
+  // Ignores H.264 quantization shimmer (d<=14) so Crystal 1:1 lossless PNG reliably snaps within 500ms
+  // on static text/IDE/Excel, while clearing in <100ms the instant real typing, scrolling, or video moves!
   function sampleVideoMotion() {{
     if (!liveRunning || !_motionCtx) return;
     let src = null;
     if (liveMode === 'rtc' && tvVideo.videoWidth > 0 && tvVideo.readyState >= 2) src = tvVideo;
-    else if (liveMode === 'h264' && useWebGlVideo && tvGlCanvas.width > 0) src = tvGlCanvas;
+    else if (liveMode === 'h264' && glActive && tvGlCanvas.width > 0) src = tvGlCanvas;
     else if (tvCanvas.width > 0) src = tvCanvas;
     if (!src) return;
     try {{
@@ -3068,7 +3153,6 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       if (_motionPrev && _motionPrev.length === cur.length) {{
         let maxTileMad = 0;
         let changedPx = 0;
-        // 8x6 = 48 tiles (each tile 8x6 px = ~2% of screen)
         for (let ty = 0; ty < 6; ty++) {{
           for (let tx = 0; tx < 8; tx++) {{
             let tSum = 0;
@@ -3077,31 +3161,29 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
               for (let px = tx * 8; px < tx * 8 + 8; px++) {{
                 const idx = (rowOff + px) * 4;
                 const d = (Math.abs(cur[idx] - _motionPrev[idx]) + Math.abs(cur[idx + 1] - _motionPrev[idx + 1]) + Math.abs(cur[idx + 2] - _motionPrev[idx + 2])) / 3;
-                tSum += d;
-                if (d > 8) changedPx++;
+                if (d > 4) tSum += d;
+                if (d > 14) changedPx++;
               }}
             }}
             const tMad = tSum / 48;
             if (tMad > maxTileMad) maxTileMad = tMad;
           }}
         }}
-        if (maxTileMad > 2.4 || changedPx >= 8) {{
+        if (maxTileMad > 3.8 || changedPx >= 18) {{
           videoHighMotion = true;
           stillMotionTicks = 0;
           if (roiActive && viewZoom < 1.38) clearRetinaOverlay();
-        }} else if (maxTileMad <= 1.2 && changedPx <= 3) {{
+        }} else if (maxTileMad <= 2.1 && changedPx <= 8) {{
           stillMotionTicks++;
-          // Require 900ms (9x100ms) of genuine 100% pixel stillness before snapping Crystal 1:1 PNG
-          if (stillMotionTicks >= 9) {{
+          if (stillMotionTicks >= 5) {{
             const wasMotion = videoHighMotion;
             videoHighMotion = false;
-            if (crystal1xEnabled && viewZoom < 1.38 && !twoState && !animTarget && (Date.now() - lastLocalInputTs) >= 600) {{
+            if (crystal1xEnabled && viewZoom < 1.38 && !twoState && !animTarget && (Date.now() - lastLocalInputTs) >= 450) {{
               if (!roiActive || wasMotion) requestRetinaRoi(true);
             }}
           }}
         }} else {{
-          stillMotionTicks = 0;
-          if (roiActive && viewZoom < 1.38) clearRetinaOverlay();
+          stillMotionTicks = Math.max(0, stillMotionTicks - 1);
         }}
       }}
       _motionPrev = new Uint8ClampedArray(cur);
@@ -3156,14 +3238,14 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   function wsSendMoveBin(x, y) {{
-    if (!_wsReady()) return false;
+    if (viewOnlyMode || !_wsReady()) return false;
     _moveDv.setInt16(1, Math.max(-32768, Math.min(32767, Math.round(x))), false);
     _moveDv.setInt16(3, Math.max(-32768, Math.min(32767, Math.round(y))), false);
     return _sendFastBin(_moveBuf, true);
   }}
 
   function wsSendBtnBin(btn, isDown, x, y) {{
-    if (!_wsReady()) return false;
+    if (viewOnlyMode || !_wsReady()) return false;
     const buf = new ArrayBuffer(7);
     const dv = new DataView(buf);
     dv.setUint8(0, 0x02);
@@ -3175,7 +3257,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   function wsSendClickBin(btn, isDbl, x, y) {{
-    if (!_wsReady()) return false;
+    if (viewOnlyMode || !_wsReady()) return false;
     const buf = new ArrayBuffer(7);
     const dv = new DataView(buf);
     dv.setUint8(0, 0x03);
@@ -3187,7 +3269,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   function wsSendScrollBin(dx, dy, pt) {{
-    if (!_wsReady()) return false;
+    if (viewOnlyMode || !_wsReady()) return false;
     const buf = new ArrayBuffer(9);
     const dv = new DataView(buf);
     dv.setUint8(0, 0x04);
@@ -3199,6 +3281,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   function wsSendJsonTagged(tag, obj) {{
+    if (viewOnlyMode && tag === 0x10) return false;
     if (!_wsReady()) return false;
     const enc = new TextEncoder().encode(JSON.stringify(obj));
     const out = new Uint8Array(1 + enc.length);
@@ -3280,10 +3363,10 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
     pc.ontrack = (ev) => {{
       if (rtcPc !== pc) return;
-      // v39 HYPERION: Force 0ms WebRTC C++ jitter buffer & playout delay (Parsec/GeForce NOW trick!)
+      // v54 HYPER-CRISP: Smooth 12ms jitter target (absorbs Wi-Fi jitter with 0 frame drops, never bloats!)
       if (ev.receiver) {{
-        try {{ if ('playoutDelayHint' in ev.receiver) ev.receiver.playoutDelayHint = 0; }} catch (_) {{}}
-        try {{ if ('jitterBufferTarget' in ev.receiver) ev.receiver.jitterBufferTarget = 0; }} catch (_) {{}}
+        try {{ if ('playoutDelayHint' in ev.receiver) ev.receiver.playoutDelayHint = 0.015; }} catch (_) {{}}
+        try {{ if ('jitterBufferTarget' in ev.receiver) ev.receiver.jitterBufferTarget = 12; }} catch (_) {{}}
       }}
       if (ev.streams && ev.streams[0]) {{
         tvVideo.srcObject = ev.streams[0];
@@ -3315,23 +3398,31 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         }}, 1200);
         if (rtcStatsTimer) clearInterval(rtcStatsTimer);
         rtcLastBytes = 0; rtcLastBytesTs = performance.now();
-        let lastJbDelay = 0, lastJbCnt = 0, lastDecTime = 0, lastDecCnt = 0;
+        let lastJbDelay = 0, lastJbCnt = 0, lastDecTime = 0, lastDecCnt = 0, lastDropCnt = 0, hevcBadStreak = 0;
         rtcStatsTimer = setInterval(async () => {{
           if (!rtcPc || rtcPc !== pc || !liveRunning) return;
           try {{
-            // Continuously enforce 0ms jitterBufferTarget & playoutDelayHint on every receiver
+            // Maintain smooth 12-15ms jitter target (zero jitter frame drops + zero bufferbloat!)
             if (pc.getReceivers) {{
               pc.getReceivers().forEach((rc) => {{
-                try {{ if ('playoutDelayHint' in rc) rc.playoutDelayHint = 0; }} catch (_) {{}}
-                try {{ if ('jitterBufferTarget' in rc) rc.jitterBufferTarget = 0; }} catch (_) {{}}
+                try {{ if ('playoutDelayHint' in rc) rc.playoutDelayHint = 0.015; }} catch (_) {{}}
+                try {{ if ('jitterBufferTarget' in rc) rc.jitterBufferTarget = 12; }} catch (_) {{}}
               }});
             }}
             const stats = await pc.getStats();
             let fpsV = 0, bytesV = 0, rttMs = wsRttMs, jbMs = -1, decMs = -1;
+            let pkLost = 0, fDropped = 0, nackCnt = 0, pliCnt = 0, frameW = 0, frameH = 0, totDec = 0, dDec = 0;
             stats.forEach((r) => {{
               if (r.type === 'inbound-rtp' && r.kind === 'video') {{
                 if (typeof r.framesPerSecond === 'number') fpsV = Math.round(r.framesPerSecond);
                 if (typeof r.bytesReceived === 'number') bytesV = r.bytesReceived;
+                if (typeof r.framesDecoded === 'number') totDec = r.framesDecoded;
+                if (typeof r.packetsLost === 'number') pkLost = r.packetsLost;
+                if (typeof r.framesDropped === 'number') fDropped = r.framesDropped;
+                if (typeof r.nackCount === 'number') nackCnt = r.nackCount;
+                if (typeof r.pliCount === 'number') pliCnt = r.pliCount;
+                if (typeof r.frameWidth === 'number') frameW = r.frameWidth;
+                if (typeof r.frameHeight === 'number') frameH = r.frameHeight;
                 if (typeof r.jitterBufferDelay === 'number' && typeof r.jitterBufferEmittedCount === 'number') {{
                   const dCnt = r.jitterBufferEmittedCount - lastJbCnt;
                   const dDel = r.jitterBufferDelay - lastJbDelay;
@@ -3342,6 +3433,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
                 if (typeof r.totalDecodeTime === 'number' && typeof r.framesDecoded === 'number') {{
                   const dF = r.framesDecoded - lastDecCnt;
                   const dT = r.totalDecodeTime - lastDecTime;
+                  dDec = Math.max(0, dF);
                   if (dF > 0 && dT >= 0) decMs = Math.round((dT / dF) * 1000);
                   lastDecTime = r.totalDecodeTime;
                   lastDecCnt = r.framesDecoded;
@@ -3354,13 +3446,55 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
             const nowP = performance.now();
             const dtS = Math.max(0.2, (nowP - rtcLastBytesTs) / 1000);
             const kbps = rtcLastBytes > 0 ? Math.round(((bytesV - rtcLastBytes) * 8) / (dtS * 1000)) : 0;
+            const dDrop = Math.max(0, fDropped - lastDropCnt);
+            lastDropCnt = fDropped;
             rtcLastBytes = bytesV; rtcLastBytesTs = nowP;
+            // v56c HEVC Delta-Drop Self-Healing Watchdog:
+            // Catches both initial 0-decode AND mid-stream HEVC decoder collapse (dDec==0 while dDrop>=25)!
+            if (rtcActiveCodec === 'hevc' && ((dDec === 0 && dDrop >= 25) || (totDec === 0 && bytesV >= 150000))) {{
+              hevcBadStreak++;
+              if (hevcBadStreak >= 2) {{
+                try {{ localStorage.setItem('ch_hevc_bad', '1'); }} catch (_) {{}}
+                if ($('tvPopCodec')) $('tvPopCodec').value = 'h264';
+                rtcActiveCodec = 'h264';
+                setToast('H.265 WebRTC bị rớt khung trên GPU này → tự chuyển H.264 High 0-Drop!', 'busy');
+                startLive();
+                return;
+              }}
+            }} else {{
+              hevcBadStreak = 0;
+            }}
+            const isCry = Boolean(roiActive && !tvSharpCanvas.classList.contains('hidden'));
+            window.__chimeraRtcDiag = {{
+              peer: currentPeer, codec: rtcActiveCodec, fps: fpsV, kbps, rttMs, jbMs, decMs,
+              packetsLost: pkLost, framesDropped: fDropped, nackCount: nackCnt, pliCount: pliCnt,
+              width: frameW, height: frameH, crystalActive: isCry,
+              ts: Date.now(),
+            }};
+            sparkHistory.push({{ rtt: rttMs || 1, jb: Math.max(0, jbMs), fps: fpsV || fps }});
+            if (sparkHistory.length > 60) sparkHistory.shift();
+            drawDiagSparkline();
+            const stEl = $('tvFloatStat');
+            if (stEl && stEl.dataset) {{
+              stEl.dataset.codec = rtcActiveCodec;
+              stEl.dataset.fps = String(fpsV);
+              stEl.dataset.kbps = String(kbps);
+              stEl.dataset.jb = String(jbMs);
+              stEl.dataset.dec = String(decMs);
+              stEl.dataset.drop = String(fDropped);
+              stEl.dataset.lost = String(pkLost);
+              stEl.dataset.nack = String(nackCnt);
+              stEl.dataset.pli = String(pliCnt);
+              stEl.dataset.crystal = isCry ? '1' : '0';
+            }}
             const jbTxt = (jbMs >= 0) ? (' · JB ' + jbMs + 'ms') : '';
             const decTxt = (decMs >= 0) ? (' · Dec ' + decMs + 'ms') : '';
+            const dropTxt = (fDropped > 0) ? (' · Drop ' + fDropped) : '';
+            const cTag = (rtcActiveCodec === 'hevc') ? 'H.265 ' : '';
             if (window.innerWidth <= 520) {{
-              $('tvFloatStat').textContent = '⚡UDP ' + (fpsV || fps) + 'fps·' + (rttMs || 1) + 'ms';
+              $('tvFloatStat').textContent = '⚡' + cTag + 'UDP ' + (fpsV || fps) + 'fps·' + (rttMs || 1) + 'ms';
             }} else {{
-              $('tvFloatStat').textContent = '⚡ P2P UDP · ' + (fpsV || fps) + ' FPS · ' + kbps + ' kbps · ' + (rttMs || 1) + 'ms' + jbTxt + decTxt;
+              $('tvFloatStat').textContent = '⚡ ' + cTag + 'P2P UDP · ' + (fpsV || fps) + ' FPS · ' + kbps + ' kbps · ' + (rttMs || 1) + 'ms' + jbTxt + decTxt + dropTxt;
             }}
           }} catch (_) {{}}
         }}, 1000);
@@ -3373,7 +3507,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           if ((viewZoom >= 1.38 && retinaZoomEnabled) || (viewZoom < 1.38 && crystal1xEnabled && !videoHighMotion)) {{
             requestRetinaRoi(false);
           }}
-        }}, 1200);
+        }}, 2500);
         scheduleRetinaRoi(380, true);
       }} else if (st === 'failed' || st === 'closed') {{
         fallbackToWs('rtc_' + st);
@@ -3395,21 +3529,37 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         }};
       }});
       if (rtcPc !== pc || !liveRunning) return;
+      let codecPref = ($('tvPopCodec') && $('tvPopCodec').value) || 'h264';
+      if (codecPref === 'auto') {{
+        let hevcOk = (localStorage.getItem('ch_hevc_bad') !== '1');
+        if (hevcOk && navigator.mediaCapabilities && typeof navigator.mediaCapabilities.decodingInfo === 'function') {{
+          try {{
+            const info = await navigator.mediaCapabilities.decodingInfo({{
+              type: 'webrtc',
+              video: {{ contentType: 'video/H265', width: 1920, height: 1080, bitrate: 12000000, framerate: 60 }},
+            }});
+            if (!info || !info.supported || !info.powerEfficient) hevcOk = false;
+          }} catch (_) {{}}
+        }}
+        if (!hevcOk) codecPref = 'h264';
+      }}
       const {{ data }} = await postJson('/remote/rtc/offer', {{
         peer: currentPeer,
         sdp: pc.localDescription.sdp,
         type: pc.localDescription.type,
         monitor: mon,
         fps,
-        bitrate_kbps: Math.max(br, fps >= 100 ? 12000 : 7500),
+        bitrate_kbps: Math.max(br, fps >= 100 ? 16000 : 12000),
         max_width: w,
         audio: audioEnabled,
         cursor: !localCursorEnabled,
+        codec: codecPref,
       }}, 7000);
       if (!data || !data.ok || !data.sdp) {{
         fallbackToWs((data && data.error) || 'rtc_rejected');
         return;
       }}
+      rtcActiveCodec = String(data.codec || 'h264').toLowerCase();
       if (data.mon_rect && data.mon_rect.width > 0) {{
         liveRect = {{ left: data.mon_rect.left, top: data.mon_rect.top, width: data.mon_rect.width, height: data.mon_rect.height }};
         if (data.mon_rect.count > 0) updateMonitorOptions(data.mon_rect.count);
@@ -4296,12 +4446,15 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   let scrollFlushTimer = null;
 
   async function sendInputFast(payload) {{
+    if (viewOnlyMode) return {{ ok: true, blocked: 'view_only' }};
     lastLocalInputTs = Date.now();
     if (payload.op !== 'move') {{
       stillMotionTicks = 0;
       if (roiActive && viewZoom < 1.38) clearRetinaOverlay();
       if ((viewZoom >= 1.38 && retinaZoomEnabled) || (viewZoom < 1.38 && crystal1xEnabled)) {{
-        scheduleRetinaRoi(viewZoom >= 1.38 ? 140 : 950, false);
+        // v56 Post-Scroll Sharpness Refinement: snap lossless Crystal 1:1 in 180ms right after scroll settles!
+        const settleMs = (payload.op === 'scroll') ? 180 : (viewZoom >= 1.38 ? 140 : 480);
+        scheduleRetinaRoi(settleMs, payload.op === 'scroll');
       }}
     }} else if (!localCursorEnabled && roiActive && viewZoom < 1.38) {{
       stillMotionTicks = 0;
@@ -5426,6 +5579,195 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     syncToolbarLabels();
     blurAndRearmKb(ev.currentTarget);
   }});
+  function drawDiagSparkline() {{
+    const cv = $('tvDiagSpark');
+    if (!cv || sparkHistory.length < 2) return;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5); ctx.stroke();
+    const plot = (fn, maxV, col) => {{
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      const n = sparkHistory.length;
+      for (let i = 0; i < n; i++) {{
+        const x = (i / Math.max(1, n - 1)) * w;
+        const v = Math.max(0, Math.min(maxV, fn(sparkHistory[i])));
+        const y = h - 3 - (v / maxV) * (h - 6);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }}
+      ctx.stroke();
+    }};
+    plot((s) => s.fps, 144, '#34d399');
+    plot((s) => s.jb, 40, '#fbbf24');
+    plot((s) => s.rtt, 80, '#38bdf8');
+  }}
+
+  async function togglePipMode() {{
+    if (!tvVideo || liveMode !== 'rtc' || tvVideo.readyState < 2) {{
+      setToast('PiP hoạt động khi luồng WebRTC P2P đang chạy', 'busy');
+      return;
+    }}
+    try {{
+      if (document.pictureInPictureElement) {{
+        await document.exitPictureInPicture();
+        return;
+      }}
+      if (typeof tvVideo.requestPictureInPicture === 'function') {{
+        await tvVideo.requestPictureInPicture();
+        setToast('Đã thu nhỏ ' + currentPeer + ' ra cửa sổ nổi PiP', 'ok');
+        return;
+      }}
+      if (typeof tvVideo.webkitSetPresentationMode === 'function') {{
+        const nxt = tvVideo.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture';
+        tvVideo.webkitSetPresentationMode(nxt);
+        return;
+      }}
+      setToast('Trình duyệt này chưa bật Picture-in-Picture', 'err');
+    }} catch (err) {{
+      setToast('PiP lỗi: ' + (err && err.message ? err.message : 'blocked'), 'err');
+    }}
+  }}
+
+  function setViewOnly(on) {{
+    viewOnlyMode = Boolean(on);
+    if ($('btnLiveViewOnly')) $('btnLiveViewOnly').classList.toggle('on', viewOnlyMode);
+    if ($('btnPopViewOnly')) {{
+      $('btnPopViewOnly').textContent = viewOnlyMode ? 'BẬT' : 'TẮT';
+      $('btnPopViewOnly').classList.toggle('on', viewOnlyMode);
+    }}
+    if ($('tvViewOnlyPill')) $('tvViewOnlyPill').classList.toggle('hidden', !viewOnlyMode);
+    setToast(viewOnlyMode ? '👁 Chế độ Chỉ xem: đã khóa toàn bộ chuột & phím' : 'Đã mở lại quyền điều khiển chuột/phím', 'ok');
+  }}
+
+  async function toggleHostMute() {{
+    try {{
+      const {{ data }} = await postJson('/v1/topology/remote-control', {{ target_peer: currentPeer, op: 'host_mute' }}, 7000);
+      const b = (data && data.body) || data || {{}};
+      if (b.ok) setToast('🔇 Đã đảo trạng thái tắt/bật loa vật lý trên ' + currentPeer, 'ok');
+      else setToast('Không chỉnh được loa: ' + (b.error || 'err'), 'err');
+    }} catch (err) {{
+      setToast('Lỗi tắt loa: ' + err.message, 'err');
+    }}
+  }}
+
+  async function toggleVDisplay() {{
+    try {{
+      if (!vdispActive) {{
+        const {{ data }} = await postJson('/v1/topology/remote-control', {{
+          target_peer: currentPeer, op: 'vdisplay_apply', portrait: true, watchdog_s: 900,
+        }}, 8000);
+        const b = (data && data.body) || data || {{}};
+        if (b.ok) {{
+          vdispActive = true;
+          if ($('btnPopVDisp')) {{ $('btnPopVDisp').textContent = 'BẬT'; $('btnPopVDisp').classList.add('on'); }}
+          setToast('📱 Đã xoay màn ' + currentPeer + ' sang dọc khớp iPhone (tự hoàn nguyên sau 15p hoặc khi tắt)', 'ok');
+          if (liveRunning) startLive();
+        }} else {{
+          setToast('Màn dọc chưa hỗ trợ trên driver này (' + (b.error || b.cds_rc || 'err') + ') — dùng nút Khớp ĐT', 'busy');
+        }}
+      }} else {{
+        await postJson('/v1/topology/remote-control', {{ target_peer: currentPeer, op: 'vdisplay_restore' }}, 8000);
+        vdispActive = false;
+        if ($('btnPopVDisp')) {{ $('btnPopVDisp').textContent = 'TẮT'; $('btnPopVDisp').classList.remove('on'); }}
+        setToast('Đã trả lại độ phân giải ngang gốc cho ' + currentPeer, 'ok');
+        if (liveRunning) startLive();
+      }}
+    }} catch (err) {{
+      setToast('Lỗi màn ảo: ' + err.message, 'err');
+    }}
+  }}
+
+  async function runBottleneckDoctor() {{
+    const outEl = $('tvDoctorOut');
+    if (outEl) {{ outEl.classList.remove('hidden'); outEl.textContent = 'Đang quét Tailscale, GPU HEVC/H.264, NIC & VDD trên ' + currentPeer + '...'; }}
+    try {{
+      const {{ data }} = await postJson('/v1/topology/remote-control', {{ target_peer: currentPeer, op: 'net_doctor' }}, 10000);
+      const b = (data && data.body) || data || {{}};
+      if (!b.ok) {{
+        if (outEl) outEl.textContent = 'Lỗi quét: ' + (b.error || 'timeout');
+        return;
+      }}
+      const enc = b.encoders || {{}};
+      const ts = b.tailscale || {{}};
+      const peers = (ts.peers || []).filter((p) => p.online).map((p) => p.host + ':' + p.path).join(', ') || (ts.available ? 'online' : 'n/a');
+      const vd = b.vdisplay || {{}};
+      const nicWarn = (b.nic_power_warnings || []).length ? ('⚠ NIC EEE: ' + b.nic_power_warnings.join('; ')) : '✅ NIC Power-Saving: OK';
+      const lines = [
+        'Host: ' + (b.host || currentPeer) + ' (' + (b.elapsed_ms || 0) + 'ms)',
+        'GPU: H.264=' + (enc.h264 || '?') + ' | HEVC=' + (enc.hevc || 'n/a') + ' | Codec=' + rtcActiveCodec.toUpperCase(),
+        'Tailscale: ' + peers,
+        nicWarn,
+        'VDD: ' + (vd.vdd_installed ? 'Sẵn sàng' : 'Chưa cài') + ' | Lock/UAC Helper: ' + (vd.uac_helper_ready ? 'SYSTEM OK' : 'Chưa cài'),
+      ];
+      if (outEl) outEl.textContent = lines.join('\\n');
+    }} catch (err) {{
+      if (outEl) outEl.textContent = 'Lỗi quét: ' + err.message;
+    }}
+  }}
+
+  function renderAwakeBadge(aw) {{
+    const lbl = $('awakeStateLbl');
+    if (!lbl) return;
+    if (!aw || !aw.active) {{
+      lbl.textContent = 'Tắt';
+      lbl.style.color = 'var(--muted)';
+    }} else if (aw.mode === 'indefinite') {{
+      lbl.textContent = 'BẬT · Luôn thức';
+      lbl.style.color = '#34d399';
+    }} else {{
+      const m = Math.max(1, Math.ceil((aw.remaining_s || 0) / 60));
+      lbl.textContent = 'BẬT · còn ' + (m >= 60 ? (Math.floor(m / 60) + 'h ' + (m % 60) + 'm') : (m + 'm'));
+      lbl.style.color = '#34d399';
+    }}
+    document.querySelectorAll('.awake-btn').forEach((btn) => {{
+      const bm = Number(btn.getAttribute('data-mins') || '0');
+      const act = (!aw || !aw.active) ? (bm === 0) : (aw.mode === 'indefinite' ? bm < 0 : (bm > 0 && Math.abs((aw.remaining_s || 0) / 60 - bm) <= 120));
+      btn.classList.toggle('on', act);
+    }});
+  }}
+
+  async function setAwakeMode(minutes, monOff = false) {{
+    try {{
+      const {{ data }} = await postJson('/v1/topology/remote-power', {{
+        target_peer: currentPeer, action: 'awake', awake_minutes: Number(minutes), monitor_off: Boolean(monOff),
+      }}, 8000);
+      const b = (data && data.body) || data || {{}};
+      if (b.ok) {{
+        renderAwakeBadge(b);
+        const msg = minutes === 0 ? 'Đã tắt Giữ thức trên ' + currentPeer
+          : (minutes < 0 ? '☕ ' + currentPeer + ' sẽ luôn thức không tự ngủ' : ('☕ Giữ thức ' + currentPeer + ' ' + Math.round(minutes / 60) + 'h' + (monOff ? ' + tắt đèn màn hình' : '')));
+        setToast(msg, 'ok');
+      }} else {{
+        setToast('Lỗi Giữ thức: ' + (b.error || 'err'), 'err');
+      }}
+    }} catch (err) {{
+      setToast('Lỗi Giữ thức: ' + err.message, 'err');
+    }}
+  }}
+
+  if ($('btnLivePip')) $('btnLivePip').addEventListener('click', (ev) => {{ togglePipMode(); blurAndRearmKb(ev.currentTarget); }});
+  if ($('btnFloatPip')) $('btnFloatPip').addEventListener('click', (ev) => {{ ev.stopPropagation(); togglePipMode(); }});
+  if ($('btnLiveViewOnly')) $('btnLiveViewOnly').addEventListener('click', (ev) => {{ setViewOnly(!viewOnlyMode); blurAndRearmKb(ev.currentTarget); }});
+  if ($('btnPopViewOnly')) $('btnPopViewOnly').addEventListener('click', (ev) => {{ ev.stopPropagation(); setViewOnly(!viewOnlyMode); }});
+  if ($('btnPopHostMute')) $('btnPopHostMute').addEventListener('click', (ev) => {{ ev.stopPropagation(); toggleHostMute(); }});
+  if ($('btnPopVDisp')) $('btnPopVDisp').addEventListener('click', (ev) => {{ ev.stopPropagation(); toggleVDisplay(); }});
+  if ($('btnPopDoctor')) $('btnPopDoctor').addEventListener('click', (ev) => {{ ev.stopPropagation(); runBottleneckDoctor(); }});
+  if ($('tvPopCodec')) $('tvPopCodec').addEventListener('change', () => {{ if (liveRunning && liveMode === 'rtc') startLive(); }});
+  document.querySelectorAll('.awake-btn').forEach((btn) => {{
+    btn.addEventListener('click', () => setAwakeMode(Number(btn.getAttribute('data-mins') || '0'), false));
+  }});
+  if ($('btnAwakeDark')) $('btnAwakeDark').addEventListener('click', () => setAwakeMode(240, true));
+  window.addEventListener('beforeunload', () => {{
+    if (vdispActive && navigator.sendBeacon) {{
+      try {{ navigator.sendBeacon('/v1/topology/remote-control', new Blob([JSON.stringify({{ target_peer: currentPeer, op: 'vdisplay_restore' }})], {{ type: 'application/json' }})); }} catch (_) {{}}
+    }}
+  }});
+
   $('btnLiveFull').addEventListener('click', (ev) => {{ toggleFullscreen(); blurAndRearmKb(ev.currentTarget); }});
   if ($('btnLiveBeam')) {{
     $('btnLiveBeam').addEventListener('click', () => {{
@@ -6289,7 +6631,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   async function refreshFleetStatuses() {{
     const peers = CFG.peers || [currentPeer];
     const results = await Promise.allSettled(
-      peers.map((pn) => postJson('/v1/topology/remote-power', {{ target_peer: pn, action: 'status' }}, 4500))
+      peers.map((pn) => postJson('/v1/topology/remote-power', {{ target_peer: pn, action: 'status' }}, 6500))
     );
     results.forEach((res, idx) => {{
       const pn = peers[idx];
@@ -6316,7 +6658,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     syncPowerContextLabels();
     try {{
       const [peerRes, hubRes] = await Promise.allSettled([
-        postJson('/v1/topology/remote-power', {{ target_peer: currentPeer, action: 'status' }}, 5500),
+        postJson('/v1/topology/remote-power', {{ target_peer: currentPeer, action: 'status' }}, 7500),
         postJson('/v1/topology/remote-power', {{ action: 'status' }}, 4500),
       ]);
       if (hubRes.status === 'fulfilled' && hubRes.value.data && hubRes.value.data.ok) {{
@@ -6353,6 +6695,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           const asBtn = $('btnAutoSleep');
           asBtn.textContent = 'Auto-S3: ' + (autoSleepState ? 'BẬT' : 'TẮT');
           asBtn.classList.toggle('on', autoSleepState);
+          if (b.awake) renderAwakeBadge(b.awake);
           if (!silent) setToast(currentPeer + ' đang online (' + rtt + viaTxt + ')', 'ok');
         }}
       }} else {{
@@ -6385,7 +6728,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       setToast('Đang bắn WoL tới ' + currentPeer + ' (' + s + 's)...', 'busy');
     }}, 250);
     try {{
-      const {{ data }} = await postJson('/v1/topology/hold-and-wake', {{ name: currentPeer, verify_timeout_s: 45 }}, 52000);
+      const {{ data }} = await postJson('/v1/topology/hold-and-wake', {{ name: currentPeer, verify_timeout_s: 45 }}, 60000);
       clearInterval(tick);
       if (data && data.ok) {{
         const sec = ((Date.now() - t0) / 1000).toFixed(1);
@@ -6397,7 +6740,15 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         }}
         await refreshStatus(true);
       }} else {{
-        setToast('Không đánh thức được: ' + (data && data.error ? data.error : 'timeout'), 'err');
+        const wr = (data && data.wake_result) || {{}};
+        const pkts = (data && data.packets_transmitted) || wr.packets_transmitted || (wr.hub_relay && wr.hub_relay.packets_transmitted) || 0;
+        const mac = (data && data.mac) || wr.mac || '';
+        const errCode = (data && data.error) || wr.error || 'timeout';
+        if (pkts > 0 && errCode === 'wol_timeout_peer_offline') {{
+          setToast('Đã bắn ' + pkts + ' gói WoL' + (mac ? ' (' + mac + ')' : '') + ' nhưng ' + currentPeer + ' không dậy — kiểm tra BIOS/NIC WoL hoặc dây LAN svhome', 'err');
+        }} else {{
+          setToast('Không đánh thức được: ' + errCode, 'err');
+        }}
         await refreshStatus(true);
       }}
     }} catch (err) {{

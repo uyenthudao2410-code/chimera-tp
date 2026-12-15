@@ -94,6 +94,11 @@ def _default_db_path() -> Path:
     return Path(env_path) if env_path else Path.home() / ".chimera" / "omega_akashic.sqlite"
 
 
+def _read_only_hint(hint: str) -> bool:
+    """Reading a file after a failed edit is not proof of a repair."""
+    return bool(re.search(r"\bvia (?:read_file|view_file|chimera_xray_batch|list_dir)\b", hint, re.I))
+
+
 def _has_signal(signature: str) -> bool:
     sig = signature.strip()
     if not sig or _PYTEST_PROGRESS_RE.fullmatch(sig):
@@ -496,6 +501,40 @@ class AkashicCortex:
             "updated_at": now,
         }
 
+    def recent_capsule_paths(self, repo: str, limit: int = 24) -> list[str]:
+        """Return candidates only. The caller must confine paths and prove current bytes."""
+        key = _norm_repo(repo)
+        if not key:
+            return []
+        with self._lock:
+            rows = self._conn.execute(
+                """SELECT rel_path FROM symbol_capsules WHERE akashic_repo_key(repo) = ?
+                   GROUP BY rel_path ORDER BY max(updated_at) DESC, rel_path LIMIT ?""",
+                (key, min(64, max(1, limit))),
+            )
+            return [row[0] for row in rows]
+
+    def repo_antibodies(self, repo: str, limit: int = 5) -> list[dict[str, Any]]:
+        """Browse active repairs without recording a keyword hit or crossing repo boundaries."""
+        key = _norm_repo(repo)
+        if not key:
+            return []
+        result = []
+        with self._lock:
+            rows = self._conn.execute(
+                """SELECT id, error_sig, fix_hint, file_pattern, tool_family, confidence,
+                          hit_count, updated_at, expires_at
+                   FROM immune_antibodies WHERE expires_at > ? AND akashic_repo_key(repo) = ?
+                   ORDER BY confidence DESC, updated_at DESC, id DESC LIMIT 128""",
+                (time.time(), key),
+            )
+            for row in rows:
+                if _has_signal(row["error_sig"]) and not _read_only_hint(row["fix_hint"]):
+                    result.append(dict(row, repo=key))
+                    if len(result) >= min(12, max(1, limit)):
+                        break
+        return result
+
     def recall_for_files(
         self,
         repo: str,
@@ -609,7 +648,8 @@ class AkashicCortex:
             fail_rec = None
             if ok:
                 for index in range(len(pending) - 1, -1, -1):
-                    if _families_match(pending[index], t_name, file_target, cmd_fam):
+                    if (_families_match(pending[index], t_name, file_target, cmd_fam)
+                            and not _read_only_hint(diff_hint or f"via {t_name}")):
                         fail_rec = pending.pop(index)
                         break
             pending = [r for r in pending if step - r["step"] < _MAX_DISTILL_WINDOW_STEPS]
@@ -724,7 +764,7 @@ class AkashicCortex:
                 score = 0.0
                 fp = str(row["file_pattern"] or "").replace("\\", "/").lower()
                 sig = str(row["error_sig"] or "")
-                if not _has_signal(sig):
+                if not _has_signal(sig) or _read_only_hint(row["fix_hint"]):
                     continue
                 esig = " ".join(sig.replace("\\", "/").lower().split())
                 fhint = str(row["fix_hint"] or "").lower()
@@ -893,12 +933,14 @@ def migrate_canonical_repos_and_detox(
 
         ab_updates: list[tuple[str, float, int]] = []
         now = time.time()
-        for row_id, raw, sig, expiry in conn.execute("SELECT id, repo, error_sig, expires_at FROM immune_antibodies"):
+        for row_id, raw, sig, expiry, hint in conn.execute(
+            "SELECT id, repo, error_sig, expires_at, fix_hint FROM immune_antibodies"
+        ):
             canonical = _norm_repo(raw)
             if scope is not None and canonical != scope:
                 continue
             counts["antibodies_total"] += 1
-            noise = not _has_signal(sig)
+            noise = not _has_signal(sig) or _read_only_hint(hint)
             quarantine = noise and expiry > now
             counts["antibodies_normalized"] += int(raw != canonical)
             counts["antibodies_low_signal"] += int(noise)

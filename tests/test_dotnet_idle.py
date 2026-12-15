@@ -62,6 +62,55 @@ def retire(session, root, proof=None):
     return handle
 
 
+def test_renewal_is_local_verified_bounded_and_opt_in(session, tmp_path, monkeypatch):
+    from chimera_tp.omega_spine import dotnet_compiler, iron_cage
+
+    now = [1000.0]
+    load = [77]
+    monkeypatch.setattr(dotnet_compiler, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setattr(iron_cage, "_host_memory_load_pct", lambda: load[0])
+    monkeypatch.delenv("CHIMERA_DOTNET_ACTIVITY_LEASE", raising=False)
+    session._idle_s = 45
+    with session.borrow(key(tmp_path), None) as lease:
+        lease.verified_build = product(tmp_path)
+    timer = session._timer
+    now[0] += 20
+    assert not session.note_csharp_activity(tmp_path)
+    monkeypatch.setenv("CHIMERA_DOTNET_ACTIVITY_LEASE", "1")
+    assert not session.note_csharp_activity(tmp_path / "other")
+    for load[0] in (0, 90, 99):
+        assert not session.note_csharp_activity(tmp_path)
+    load[0] = 70
+    assert session.note_csharp_activity(tmp_path)
+    for _ in range(6):
+        now[0] += 40
+        assert not session.reap_idle(45)
+        assert session.note_csharp_activity(tmp_path)
+    assert session._timer is timer
+    now[0] = 1300
+    assert not session.note_csharp_activity(tmp_path)
+    assert session.reap_idle(45)
+    assert session.parked_hint(tmp_path) and not session.note_csharp_activity(tmp_path)
+
+
+def test_pressure_cancels_extension_at_the_original_deadline(session, tmp_path, monkeypatch):
+    from chimera_tp.omega_spine import dotnet_compiler, iron_cage
+
+    now = [1000.0]
+    monkeypatch.setattr(dotnet_compiler, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setenv("CHIMERA_DOTNET_ACTIVITY_LEASE", "1")
+    monkeypatch.setattr(iron_cage, "_host_memory_load_pct", lambda: 75)
+    session._idle_s = 45
+    with session.borrow(key(tmp_path), None) as lease:
+        lease.verified_build = product(tmp_path)
+        assert not session.note_csharp_activity(tmp_path)
+    now[0] += 35
+    assert session.note_csharp_activity(tmp_path)
+    now[0] += 10
+    monkeypatch.setattr(iron_cage, "_host_memory_load_pct", lambda: 92)
+    assert session.reap_idle(45)
+
+
 def test_retired_test_only_lease_starts_no_worker_and_cannot_extend_ttl(session, tmp_path):
     retire(session, tmp_path)
     ticket = session.parked_hint(tmp_path)

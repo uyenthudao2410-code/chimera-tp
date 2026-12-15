@@ -844,6 +844,14 @@ class OmniProbeBatchEngine:
             limit = max(1, min(100, int(spec.get("limit") or 30)))
         except (ValueError, TypeError, OverflowError):
             return {"ok": False, "error": "invalid_row_limit"}
+        params = spec.get("params", [])
+        if not isinstance(params, (list, dict)) or len(params) > 128:
+            return {"ok": False, "error": "invalid_sql_params"}
+        values = params.values() if isinstance(params, dict) else params
+        if any(v is not None and (not isinstance(v, (int, float, str))
+                                  or isinstance(v, int) and not -(1 << 63) <= v < (1 << 63))
+               for v in values):
+            return {"ok": False, "error": "invalid_sql_params"}
         result: dict[str, Any] = {"ok": True, "db": str(p), "count": 0, "rows": [], "truncated": False}
         # Reserve space for the row count, list separators, and the caller's wire envelope.
         budget = _SQL_BYTES - len(json.dumps(result)) - 256
@@ -858,7 +866,10 @@ class OmniProbeBatchEngine:
                 con.set_authorizer(_readonly_sql_authorizer)
                 deadline = time.monotonic() + 1.0
                 con.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
-                cur = con.execute(sql)
+                try:
+                    cur = con.execute(sql, params)
+                except sqlite3.ProgrammingError:
+                    return {"ok": False, "error": "invalid_sql_params"}
                 names = [col[0] for col in (cur.description or ())]
                 for raw in cur:
                     if len(result["rows"]) >= limit:

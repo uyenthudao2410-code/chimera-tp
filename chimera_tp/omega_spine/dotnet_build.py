@@ -93,7 +93,12 @@ def _build(spawn, exe, sdk, graph, lease, info, stable=None, *, checked=None):
 
                 indexed = dotnet_facts.prepare(sdk, graph, folder)
             command = _command(exe, sdk, folder, lease, rebuild)
-            if indexed and not lease.reused:
+            # Startup has its own measured compiler/pack/PE allowlist. A pin
+            # for another patch must not enable the SDK-specific fact adapter.
+            pinned_startup = (previous is None and not attempt and not rebuild and lease.pipe
+                              and os.getenv("CHIMERA_DOTNET_STARTUP_PINS")
+                              and graph.framework == "net10.0")
+            if (indexed or pinned_startup) and not lease.reused:
                 from . import dotnet_startup
 
                 try:

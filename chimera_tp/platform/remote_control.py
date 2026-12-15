@@ -2429,6 +2429,36 @@ def dispatch_remote_control(op: str, payload: dict[str, Any] | None = None) -> d
             target_h=int(p.get("target_h") or 940),
             hwnd=int(p.get("hwnd") or 0),
         )
+    if act == "net_doctor":
+        from . import omega_tail_ops as _ot
+
+        return _ot.run_net_doctor()
+    if act == "host_mute":
+        from . import omega_tail_ops as _ot
+
+        mute_val = p.get("mute")
+        return _ot.set_host_mute(
+            mute=(None if mute_val is None else bool(mute_val)),
+            dry_run=bool(p.get("dry_run", False)),
+        )
+    if act == "vdisplay_status":
+        from . import omega_tail_ops as _ot
+
+        return _ot.vdisplay_status()
+    if act == "vdisplay_apply":
+        from . import omega_tail_ops as _ot
+
+        return _ot.vdisplay_apply(
+            target_w=int(p.get("target_w") or 1080),
+            target_h=int(p.get("target_h") or 1920),
+            portrait=bool(p.get("portrait", True)),
+            watchdog_s=int(p.get("watchdog_s") or 900),
+            dry_run=bool(p.get("dry_run", False)),
+        )
+    if act == "vdisplay_restore":
+        from . import omega_tail_ops as _ot
+
+        return _ot.vdisplay_restore()
     if act == "run_intent":
         return run_intent(
             str(p.get("prompt") or ""),

@@ -433,6 +433,179 @@ class _PopBandit:
             return sorted(out, key=lambda x: (x["circuit"] == "OPEN", -x["success_pct"], x["ewma_ms"]))
 
 
+class _EgressPurityMatrix:
+    """Bounded 2D (account_hash, egress_lane) upstream purity & circuit tracker.
+
+    Strictly honors SOVEREIGN_DIRECT_DOMAINS: Google/Antigravity hosts are ALWAYS
+    forced to 'direct' local ISP and never pinned/rerouted onto alternate egress lanes.
+    """
+
+    def __init__(self, max_entries: int = 128) -> None:
+        self._max_entries = max(16, int(max_entries))
+        self._lock = threading.Lock()
+        self._entries: collections.OrderedDict[tuple[str, str], dict[str, Any]] = collections.OrderedDict()
+        self._preferred_lane: dict[str, str] = {}
+        self._lane_circuit_until: dict[str, float] = {}
+
+    @staticmethod
+    def _hash_account(account_key: str) -> str:
+        raw = str(account_key or "").strip()
+        if not raw:
+            return "anon"
+        return hashlib.blake2s(raw.encode("utf-8"), digest_size=8).hexdigest()
+
+    @staticmethod
+    def _norm_lane(lane: str) -> str:
+        s = re.sub(r"[^a-z0-9._:-]+", "_", str(lane or "direct").strip().lower()).strip("_")
+        return s[:48] or "direct"
+
+    def record(
+        self,
+        account_key: str,
+        egress_lane: str,
+        verdict: str,
+        *,
+        host: str = "chatgpt.com",
+        quarantine_ttl_s: float = 1800.0,
+        now: float | None = None,
+    ) -> dict[str, Any]:
+        ts = time.monotonic() if now is None else float(now)
+        if is_sovereign_direct_host(host):
+            return {
+                "recorded": False,
+                "sovereign_direct_forced": True,
+                "lane": "direct",
+                "reason": "sovereign_direct_domain_pinned",
+            }
+        acc_h = self._hash_account(account_key)
+        lane = self._norm_lane(egress_lane)
+        v = str(verdict or "unverified").strip().lower()
+        key = (acc_h, lane)
+        with self._lock:
+            rec = self._entries.get(key)
+            if rec is None:
+                rec = {
+                    "account_hash": acc_h,
+                    "egress_lane": lane,
+                    "verdict": "unverified",
+                    "strikes": 0,
+                    "quarantined_until": 0.0,
+                    "updated_at": ts,
+                }
+            if v in ("confirmed_degraded_luna", "degraded", "degraded_luna"):
+                rec["verdict"] = "confirmed_degraded_luna"
+                rec["strikes"] = int(rec.get("strikes") or 0) + 1
+                backoff_mult = min(8, 2 ** (rec["strikes"] - 1))
+                rec["quarantined_until"] = ts + max(60.0, float(quarantine_ttl_s)) * backoff_mult
+            elif v in ("confirmed_genuine", "genuine"):
+                rec["verdict"] = "confirmed_genuine"
+                rec["strikes"] = 0
+                rec["quarantined_until"] = 0.0
+                self._preferred_lane[acc_h] = lane
+            else:
+                rec["verdict"] = v
+            rec["updated_at"] = ts
+            self._entries[key] = rec
+            self._entries.move_to_end(key)
+            while len(self._entries) > self._max_entries:
+                self._entries.popitem(last=False)
+            return dict(rec)
+
+    def open_lane_circuit(self, egress_lane: str, ttl_s: float = 1800.0, *, now: float | None = None) -> None:
+        ts = time.monotonic() if now is None else float(now)
+        lane = self._norm_lane(egress_lane)
+        with self._lock:
+            self._lane_circuit_until[lane] = ts + max(30.0, float(ttl_s))
+
+    def select_lane(
+        self,
+        account_key: str,
+        candidate_lanes: list[str] | tuple[str, ...],
+        *,
+        host: str = "chatgpt.com",
+        now: float | None = None,
+    ) -> dict[str, Any]:
+        if is_sovereign_direct_host(host):
+            return {
+                "lane": "direct",
+                "reason": "sovereign_direct_forced",
+                "sovereign_direct_forced": True,
+                "all_quarantined": False,
+            }
+        ts = time.monotonic() if now is None else float(now)
+        acc_h = self._hash_account(account_key)
+        lanes = [self._norm_lane(x) for x in (candidate_lanes or ["direct"]) if str(x or "").strip()]
+        if not lanes:
+            lanes = ["direct"]
+        with self._lock:
+            preferred = self._preferred_lane.get(acc_h)
+            if preferred and preferred in lanes:
+                p_rec = self._entries.get((acc_h, preferred))
+                p_open = float(self._lane_circuit_until.get(preferred, 0.0)) > ts
+                if not p_open and (p_rec is None or float(p_rec.get("quarantined_until", 0.0)) <= ts):
+                    return {
+                        "lane": preferred,
+                        "reason": "sticky_verified_lane",
+                        "sovereign_direct_forced": False,
+                        "all_quarantined": False,
+                    }
+            for lane in lanes:
+                if float(self._lane_circuit_until.get(lane, 0.0)) > ts:
+                    continue
+                rec = self._entries.get((acc_h, lane))
+                if rec is None or float(rec.get("quarantined_until", 0.0)) <= ts:
+                    reason = "clean_verified_lane" if (rec and rec.get("verdict") == "confirmed_genuine") else "clean_candidate_lane"
+                    return {
+                        "lane": lane,
+                        "reason": reason,
+                        "sovereign_direct_forced": False,
+                        "all_quarantined": False,
+                    }
+            return {
+                "lane": lanes[0],
+                "reason": "all_lanes_quarantined",
+                "sovereign_direct_forced": False,
+                "all_quarantined": True,
+            }
+
+    def snapshot(self, *, now: float | None = None) -> dict[str, Any]:
+        ts = time.monotonic() if now is None else float(now)
+        with self._lock:
+            entries = []
+            quarantined = 0
+            genuine = 0
+            for rec in self._entries.values():
+                rem = max(0.0, float(rec.get("quarantined_until", 0.0)) - ts)
+                is_q = rem > 0.0
+                if is_q:
+                    quarantined += 1
+                elif rec.get("verdict") == "confirmed_genuine":
+                    genuine += 1
+                entries.append(
+                    {
+                        "account_hash": rec["account_hash"],
+                        "egress_lane": rec["egress_lane"],
+                        "verdict": rec["verdict"],
+                        "strikes": rec["strikes"],
+                        "quarantined": is_q,
+                        "quarantine_rem_s": round(rem, 1),
+                    }
+                )
+            open_circuits = {
+                lane: round(until - ts, 1)
+                for lane, until in self._lane_circuit_until.items()
+                if until > ts
+            }
+            return {
+                "tracked_pairs": len(entries),
+                "genuine_pairs": genuine,
+                "quarantined_pairs": quarantined,
+                "sticky_accounts": len(self._preferred_lane),
+                "open_lane_circuits": open_circuits,
+                "entries": entries,
+            }
+
+
 def _tune_tcp_socket(sock: socket.socket) -> None:
     """Disable Nagle (TCP_NODELAY) and enable TCP keepalive for low-latency SSE/HTTP streaming."""
     try:
@@ -620,6 +793,7 @@ class EgressMembraneProxy:
             custom_resolver=custom_resolver,
         )
         self._pop_bandit = _PopBandit()
+        self._purity_matrix = _EgressPurityMatrix()
         self._standby_lock = threading.Lock()
         self._standby_pool: collections.OrderedDict[tuple[str, int], tuple[socket.socket, str, float]] = collections.OrderedDict()
         self._standby_warming: set[tuple[str, int]] = set()
@@ -2386,6 +2560,37 @@ class EgressMembraneProxy:
     def sticky_pin_stats(self) -> list[dict[str, Any]]:
         return self._pop_bandit.pin_snapshot()
 
+    def record_upstream_purity(
+        self,
+        account_key: str,
+        egress_lane: str,
+        verdict: str,
+        *,
+        host: str = "chatgpt.com",
+        quarantine_ttl_s: float = 1800.0,
+    ) -> dict[str, Any]:
+        """Record 2D (account, egress_lane) upstream purity verdict for non-sovereign hosts."""
+        return self._purity_matrix.record(
+            account_key,
+            egress_lane,
+            verdict,
+            host=host,
+            quarantine_ttl_s=quarantine_ttl_s,
+        )
+
+    def select_clean_egress_lane(
+        self,
+        account_key: str,
+        candidate_lanes: list[str] | tuple[str, ...],
+        *,
+        host: str = "chatgpt.com",
+    ) -> dict[str, Any]:
+        """Select a clean sticky egress lane while forcing direct ISP for SOVEREIGN_DIRECT_DOMAINS."""
+        return self._purity_matrix.select_lane(account_key, candidate_lanes, host=host)
+
+    def purity_matrix_stats(self) -> dict[str, Any]:
+        return self._purity_matrix.snapshot()
+
     def stats(self) -> dict[str, Any]:
         with self._stats_lock:
             st = dict(self._stats)
@@ -2404,6 +2609,7 @@ class EgressMembraneProxy:
         st["standby_pool_size"] = standby_pool_size
         st["pops_tracked"] = len(self._pop_bandit.snapshot())
         st["active_sticky_pins"] = len(self._pop_bandit.pin_snapshot())
+        st["purity_matrix"] = self._purity_matrix.snapshot()
         st["hit_rate_pct"] = round((hits / total) * 100.0, 2) if st["requests_total"] else 0.0
         st["avg_hit_ms"] = round(st["hit_ms_sum"] / max(1, int(st["cache_hits"]) + int(st["coalesced_hits"])), 3)
         st["avg_miss_ms"] = round(st["miss_ms_sum"] / max(1, int(st["miss_count"])), 2)

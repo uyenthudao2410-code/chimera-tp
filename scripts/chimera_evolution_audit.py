@@ -83,6 +83,9 @@ def _node_receipt(opener, base):
         "release_epoch_label": _label(release, r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}"),
         "pid": _counter(b.get("pid")),
         "metabolism": {key: value for key, value in metabolism.items() if not isinstance(value, list)},
+        # Keep only bounded cartridge identifiers, never endpoints or raw metrics.
+        "zero_sample_names": [name for name in metabolism["zero_samples"][:128]
+                              if _label(name, r"[A-Za-z][A-Za-z0-9_]{0,63}")],
         "egress_summary": {
             "status": stats_status,
             "counters": {key: _counter(stats.get(key)) for key in _EGRESS_COUNTERS},
@@ -181,12 +184,34 @@ def _write_receipt(dest, record):
         tmp.unlink(missing_ok=True)
 
 
+def _compare_samples(nodes, prior, observed):
+    """Two observations can trigger review. They cannot establish continuous inactivity."""
+    if prior.get("schema") != "chimera.evolution.audit.v1" or prior.get("live_observation") is not True:
+        raise ValueError("expected an earlier live audit")
+    elapsed = (observed - datetime.fromisoformat(prior["observed_at"])).total_seconds()
+    if elapsed <= 0:
+        raise ValueError("expected an earlier observation")
+    result = {}
+    for tag, node in nodes.items():
+        previous = _dict(_dict(prior.get("nodes")).get(tag))
+        comparable = (node["ok"] and previous.get("ok") is True and node["node_name"]
+                      and node["node_name"] == previous.get("node_name")
+                      and isinstance(previous.get("zero_sample_names"), list))
+        names = previous.get("zero_sample_names") if comparable else []
+        both = [name for name in node["zero_sample_names"] if name in names]
+        result[tag] = dict(comparable=bool(comparable), zero_in_both=both,
+                           review_after_30_days=both if elapsed >= 30 * 86400 else [])
+    return dict(days=round(elapsed / 86400, 3), nodes=result, auto_quarantine=False)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="read-only audit (default)")
     mode.add_argument("--apply-detox", action="store_true", help="offline maintenance only")
     parser.add_argument("--live", action="store_true")
+    parser.add_argument("--repo", type=Path, help="Scope read-only capsule and trajectory counts")
+    parser.add_argument("--previous-live", type=Path, help="Compare two live observations for manual review")
     parser.add_argument("--i-confirm-daemon-upgrade", action="store_true",
                         help="attest the writer is stopped and any next runtime has the upgraded reader")
     for flag in ("akashic-db", "json-out", "backup-out"):
@@ -194,6 +219,10 @@ def main(argv=None):
     for flag in ("sqlite-roots", "staging-roots", "trajectory-paths"):
         parser.add_argument("--" + flag, type=Path, action="append")
     args = parser.parse_args(argv)
+    if args.repo and (args.apply_detox or not args.repo.is_dir()):
+        parser.error("--repo requires an existing directory and a read-only audit")
+    if args.previous_live and (not args.live or args.apply_detox):
+        parser.error("--previous-live requires a read-only --live audit")
     if args.apply_detox and (args.live or not args.i_confirm_daemon_upgrade
                              or args.akashic_db is None or not args.akashic_db.is_file()):
         parser.error("apply requires an explicit existing --akashic-db, --i-confirm-daemon-upgrade, and no --live")
@@ -228,7 +257,16 @@ def main(argv=None):
         missing_wal_sidecars = (db_exists
                                 and safe_wal_checkpoint([db_path], dry_run=True)[0]["status"] == "would_checkpoint"
                                 and not all(path.is_file() for path in _sidecars(db_path)[:2]))
-        rem = run_rem_cycle(trajectory_paths=paths,
+        if args.previous_live:
+            try:
+                with args.previous_live.open("rb") as stream:
+                    raw = stream.read(1024 * 1024 + 1)
+                if len(raw) > 1024 * 1024:
+                    raise ValueError("audit too large")
+                record["comparison"] = _compare_samples(nodes, _dict(json.loads(raw)), observed)
+            except (KeyError, OSError, TypeError, ValueError, RecursionError):
+                parser.error("invalid --previous-live audit")
+        rem = run_rem_cycle(trajectory_paths=paths, repo=str(args.repo.resolve()) if args.repo else None,
                             akashic_db_path=db_path if db_exists and not missing_wal_sidecars else None)
         if missing_wal_sidecars:
             rem.update(ok=False, akashic={"ok": False, "dry_run": True, "db_exists": True,

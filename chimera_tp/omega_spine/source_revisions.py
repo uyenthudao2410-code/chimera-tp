@@ -165,6 +165,9 @@ class _Inputs:
 def batch_key(repo: Path, ops: list, confine, skip, source: str) -> str | None:
     """Certify every static input. Dynamic pipes and live probes have no TTL."""
     inputs = _Inputs()
+    # A mixed batch frequently references one file in several probes. Share
+    # resolution only within this pass; the post-read proof starts from scratch.
+    seen = set()
     try:
         for op in ops:
             if not isinstance(op, dict) or _dynamic(op) or op.get("allow_snapshot"):
@@ -183,8 +186,11 @@ def batch_key(repo: Path, ops: list, confine, skip, source: str) -> str | None:
                     return None
                 paths = op["paths"][:64]
             for raw in paths:
+                name = str(raw)
+                if (name, kind) in seen or (name, "file") in seen:
+                    continue
                 try:
-                    target, _ = confine(repo, str(raw))
+                    target, _ = confine(repo, name)
                 except ValueError:
                     # The executor emits a deterministic path error. Its
                     # interpretation is checked again before every reuse.
@@ -193,8 +199,10 @@ def batch_key(repo: Path, ops: list, confine, skip, source: str) -> str | None:
                 info = target.stat(follow_symlinks=False)
                 if stat.S_ISDIR(info.st_mode) and kind in {"list_files", "regex_search"}:
                     inputs.directory(target, kind == "regex_search", skip)
+                    seen.add((name, kind))
                 else:
                     inputs.add(target, info, True)
+                    seen.add((name, "file"))
         return inputs.fingerprint(source)
     except (OSError, ValueError, RuntimeError):
         return None

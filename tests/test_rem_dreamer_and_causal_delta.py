@@ -39,6 +39,33 @@ def test_metabolism_distinguishes_evidence_and_zero_hit_traffic():
     assert audit_cartridge_metabolism(beacon, egress_stats={"l7_cooperative": {"requests": 5, "hits": 1}})["busy_zero_hit"] == []
 
 
+def test_observations_distinguish_idle_tunnels_from_l7_and_never_remove_cartridges():
+    from datetime import datetime, timedelta, timezone
+    from scripts.chimera_evolution_audit import _compare_samples
+
+    beacon = {"cartridges": {
+        "cold": {"evidence": {"sample_count": 0}},
+        "unknown": {"evidence": {}}, "running": {"evidence": {"sample_count": 3}},
+    }}
+    stats = dict(connect_tunnels=70, l7_cooperative=dict(requests=0, hits=0))
+    report = audit_cartridge_metabolism(beacon, egress_stats=stats)
+    assert report["zero_samples"] == ["cold"] and report["zero_sample_count"] == 1
+    assert report["l7_hit_rate_pct"] is None
+    stats["l7_cooperative"] = dict(requests=8, hits=2)
+    assert audit_cartridge_metabolism(beacon, egress_stats=stats)["l7_hit_rate_pct"] == 25
+    now = datetime.now(timezone.utc)
+    nodes = {"local": dict(ok=True, node_name="a", zero_sample_names=["cold", "other"])}
+    previous = dict(schema="chimera.evolution.audit.v1", live_observation=True,
+                    observed_at=now.isoformat(), nodes={"local": dict(nodes["local"], zero_sample_names=["cold"])})
+    short = _compare_samples(nodes, previous, now + timedelta(days=29))
+    assert short["nodes"]["local"]["review_after_30_days"] == []
+    long = _compare_samples(nodes, previous, now + timedelta(days=31))
+    assert long["nodes"]["local"]["review_after_30_days"] == ["cold"]
+    assert not long["auto_quarantine"]
+    nodes["local"]["node_name"] = "b"
+    assert not _compare_samples(nodes, previous, now + timedelta(days=31))["nodes"]["local"]["comparable"]
+
+
 def test_trajectory_manifest_anonymizes_and_preserves_only_types(tmp_path):
     data = tmp_path / "private-file-label.jsonl"
     rows = [
@@ -108,6 +135,16 @@ def test_sqlite_does_not_allow_writes_extensions_or_multiple_statements(db_file,
     before = db_file.read_bytes()
     result = _query(db_file, sql)
     assert not result["ok"] and result["error"] in ("readonly_sql_only", "sqlite_read_failed")
+    assert db_file.read_bytes() == before
+
+
+def test_sqlite_json_parameters_are_bound_without_interpolation(db_file):
+    before = db_file.read_bytes()
+    literal = "x'; SELECT 123; --"
+    assert _query(db_file, "SELECT ? AS text", params=[literal])["rows"] == [{"text": literal}]
+    assert _query(db_file, "SELECT :n AS n", params={"n": 42})["rows"] == [{"n": 42}]
+    for bad in ([], 4, {"missing": 1}, [{}], [2**64], ["x"] * 129):
+        assert _query(db_file, "SELECT :n", params=bad)["error"] == "invalid_sql_params"
     assert db_file.read_bytes() == before
 
 

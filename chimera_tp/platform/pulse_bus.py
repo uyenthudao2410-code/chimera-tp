@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import collections
 import fnmatch
+import http.client
 import json
 import threading
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from typing import Any, Callable
 
 from ..http_transport import direct_opener
+
+_DEFAULT_DIRECT_OPENER = direct_opener
 
 class PulseBus:
     """Bounded in-memory Pub/Sub event stream + TTL KV store with async cross-host relay."""
@@ -45,6 +49,12 @@ class PulseBus:
         self._received_remote_count: int = 0
         self._activity_lock = threading.Lock()
         self._latest_relay_observed = 0
+        self._peer_conn_lock = threading.Lock()
+        self._peer_conns: dict[tuple[str, int], http.client.HTTPConnection] = {}
+        self._relay_queue: collections.deque[dict[str, Any]] = collections.deque(maxlen=256)
+        self._relay_cond = threading.Condition()
+        self._relay_stop = False
+        self._relay_thread: threading.Thread | None = None
 
     def _observe(self, operation: str, success: bool, sequence: int) -> None:
         if self.on_activity is not None:
@@ -90,7 +100,7 @@ class PulseBus:
 
         self._observe("pulse.publish", True, ev["seq"])
         if relay and orig == self.node_name and self.peer_base_resolver is not None:
-            threading.Thread(target=self._relay_event_to_peer, args=(ev,), daemon=True).start()
+            self._enqueue_relay(ev)
 
         if self.on_flow is not None:
             try:
@@ -107,6 +117,84 @@ class PulseBus:
             except Exception:
                 pass
         return ev
+
+    def _enqueue_relay(self, ev: dict[str, Any]) -> None:
+        with self._relay_cond:
+            if self._relay_stop:
+                return
+            self._relay_queue.append(ev)
+            if self._relay_thread is None or not self._relay_thread.is_alive():
+                self._relay_thread = threading.Thread(
+                    target=self._relay_worker_loop,
+                    name="chimera-pulse-relay",
+                    daemon=True,
+                )
+                self._relay_thread.start()
+            self._relay_cond.notify()
+
+    def _relay_worker_loop(self) -> None:
+        while True:
+            with self._relay_cond:
+                while not self._relay_queue and not self._relay_stop:
+                    self._relay_cond.wait(timeout=30.0)
+                if self._relay_stop and not self._relay_queue:
+                    return
+                ev = self._relay_queue.popleft()
+            try:
+                self._relay_event_to_peer(ev)
+            except Exception:
+                pass
+
+    def close(self) -> None:
+        with self._relay_cond:
+            self._relay_stop = True
+            self._relay_cond.notify_all()
+        with self._peer_conn_lock:
+            for conn in self._peer_conns.values():
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            self._peer_conns.clear()
+
+    def _post_peer_keepalive(self, url: str, body: bytes, headers: dict[str, str], limit: int, timeout_s: float = 3.0) -> bytes | None:
+        """Send plain HTTP POST over a pooled HTTP/1.1 Keep-Alive connection to eliminate TIME_WAIT churn."""
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme != "http" or not parsed.hostname:
+            return None
+        key = (parsed.hostname, int(parsed.port or 80))
+        path = parsed.path or "/"
+        if parsed.query:
+            path = f"{path}?{parsed.query}"
+        req_headers = dict(headers)
+        req_headers["Connection"] = "keep-alive"
+        req_headers["Content-Length"] = str(len(body))
+        for attempt in range(2):
+            with self._peer_conn_lock:
+                conn = self._peer_conns.get(key)
+                if conn is None:
+                    conn = http.client.HTTPConnection(key[0], key[1], timeout=timeout_s)
+                    self._peer_conns[key] = conn
+                try:
+                    conn.request("POST", path, body=body, headers=req_headers)
+                    resp = conn.getresponse()
+                    reply = resp.read(limit + 1)
+                    if resp.will_close:
+                        conn.close()
+                        self._peer_conns.pop(key, None)
+                    if 200 <= resp.status < 300:
+                        return reply
+                    raise OSError(f"HTTP {resp.status}")
+                except (http.client.HTTPException, OSError):
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                    self._peer_conns.pop(key, None)
+                    if attempt == 0:
+                        continue
+                    raise
+        return None
 
     def _relay_event_to_peer(self, ev: dict[str, Any]) -> None:
         candidates: list[str] = []
@@ -133,32 +221,41 @@ class PulseBus:
             ensure_ascii=False,
         ).encode("utf-8")
         expected = json.loads(body)
-        opener = direct_opener()
+        limit = len(body) * 8 + 16 * 1024
+        use_keepalive = direct_opener is _DEFAULT_DIRECT_OPENER
+        opener = None if use_keepalive else direct_opener()
         for peer_base in candidates:
             try:
+                url = f"{peer_base}/v1/pulse/publish"
                 req = urllib.request.Request(
-                    f"{peer_base}/v1/pulse/publish",
+                    url,
                     data=body,
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
                 if self.authorize_peer_request:
                     self.authorize_peer_request(req)
-                with opener.open(req, timeout=3.0) as r:
-                    # The peer's publish API echoes the committed event. A bare 200 does
-                    # not confirm delivery and must not trigger another publish attempt.
-                    limit = len(body) * 8 + 16 * 1024
-                    reply = r.read(limit + 1)
-                    try:
-                        result = json.loads(reply) if len(reply) <= limit else None
-                    except (ValueError, UnicodeError):
-                        result = None
-                    received = result.get("event") if isinstance(result, dict) else None
-                    confirmed = (isinstance(received, dict) and result.get("ok") is True
-                                 and type(received.get("seq")) is int and received["seq"] > 0
-                                 and received.get("origin") == expected["origin_node"]
-                                 and all(k in received and received[k] == expected[k]
-                                         for k in ("topic", "payload", "app")))
+                reply: bytes | None = None
+                if use_keepalive and url.startswith("http://"):
+                    hdrs = {k: v for k, v in req.header_items()}
+                    reply = self._post_peer_keepalive(url, body, hdrs, limit, timeout_s=3.0)
+                if reply is None:
+                    if opener is None:
+                        opener = direct_opener()
+                    with opener.open(req, timeout=3.0) as r:
+                        reply = r.read(limit + 1)
+                # The peer's publish API echoes the committed event. A bare 200 does
+                # not confirm delivery and must not trigger another publish attempt.
+                try:
+                    result = json.loads(reply) if len(reply) <= limit else None
+                except (ValueError, UnicodeError):
+                    result = None
+                received = result.get("event") if isinstance(result, dict) else None
+                confirmed = (isinstance(received, dict) and result.get("ok") is True
+                             and type(received.get("seq")) is int and received["seq"] > 0
+                             and received.get("origin") == expected["origin_node"]
+                             and all(k in received and received[k] == expected[k]
+                                     for k in ("topic", "payload", "app")))
                 if not confirmed:
                     self._observe("pulse.relay", False, ev["seq"])
                     return

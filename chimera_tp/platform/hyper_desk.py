@@ -77,6 +77,8 @@ _PROTECTED_PROCS = frozenset({
     "startmenuexperiencehost",
     "shellexperiencehost",
     "ctfmon",
+    "unikeynt",
+    "codex-computer-use-swift",
     "ntoskrnl",
     "systemd",
     "init",
@@ -88,6 +90,8 @@ _HYDRA_FAMILIES = frozenset({
     "chrome",
     "msedge",
     "msedgewebview2",
+    "ms-teams",
+    "deepseek harness",
     "t3 code (beta)",
     "t3 code",
     "antigravity",
@@ -196,6 +200,8 @@ _SOFT_BATCH_EXES = frozenset({
     "robocopy",
     "rg",
     "conhost",
+    "node_repl",
+    "testhost",
 })
 
 # Cmdline tokens identifying headless batch test/build workers inside python/node/pwsh
@@ -218,11 +224,44 @@ _SOFT_VIP_EXES = frozenset({
     "t3 code (beta)",
     "t3 code",
     "antigravity",
+    "codex-computer-use-swift",
+    "excel",
+    "winword",
+    "powerpnt",
     "acad",
     "accoreconsole",
     "blender",
     "revit",
 })
+
+# Background cloud-sync / indexing daemons that must NEVER be promoted as API gateways
+# and are softly jailed (Law-2 safe: BelowNormal + IoPriorityVeryLow + MemoryPriorityLow + Soft CpuSets)
+_SYNC_JAIL_EXES = frozenset({
+    "onedrive",
+    "onedrive.sync.service",
+    "filecoauth",
+    "searchindexer",
+    "searchprotocolhost",
+    "googledrivefs",
+    "dropbox",
+})
+
+# 1-Click Workspace Mode VIP profiles (Law-2 safe: priority & I/O hints only, never hard affinity/EcoQoS)
+_WORKSPACE_MODE_VIPS: dict[str, frozenset[str]] = {
+    "office": frozenset({
+        "excel", "winword", "powerpnt", "unikeynt", "hoadontt78",
+        "codex-computer-use-swift", "antigravity",
+    }),
+    "cad": frozenset({
+        "acad", "accoreconsole", "revit", "blender", "unikeynt",
+        "codex-computer-use-swift",
+    }),
+    "coding": frozenset({
+        "antigravity", "t3 code", "t3 code (beta)", "codex",
+        "codex-computer-use-swift", "windowsterminal", "excel", "unikeynt",
+    }),
+    "balanced": _SOFT_VIP_EXES,
+}
 
 # Win32 constants
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -241,6 +280,7 @@ _HIGH_PRIORITY_CLASS = 0x00000080
 _PROCESS_MEMORY_PRIORITY = 0
 _PROCESS_POWER_THROTTLING = 4
 _MEMORY_PRIORITY_VERY_LOW = 1
+_MEMORY_PRIORITY_LOW = 2
 _MEMORY_PRIORITY_NORMAL = 5
 _POWER_THROTTLING_EXECUTION_SPEED = 0x1
 _NT_PROCESS_IO_PRIORITY = 33
@@ -481,6 +521,154 @@ def _win_proc_memory_mb(pid: int) -> tuple[float, float]:
     finally:
         if not is_self:
             _win_close_handle(h)
+
+
+_BG_CPUSET_IDS_CACHE: tuple[int, ...] | None = None
+
+
+def _win_get_background_cpuset_ids() -> tuple[int, ...]:
+    """Query Win32 GetSystemCpuSetInformation once and return background logical CPU Set IDs.
+
+    Law-2-safe soft scheduling bias: unlike hard SetProcessAffinityMask, SetProcessDefaultCpuSets
+    keeps UI/mouse cores (first third, e.g. 0..3 on 6C/12T) clear under load while STILL letting
+    background batch workers burst across all cores at full Turbo when the system is idle.
+    """
+    global _BG_CPUSET_IDS_CACHE
+    if _BG_CPUSET_IDS_CACHE is not None:
+        return _BG_CPUSET_IDS_CACHE
+    if os.name != "nt" or _HD_K32 is None:
+        _BG_CPUSET_IDS_CACHE = ()
+        return ()
+    try:
+        fn = ctypes.windll.kernel32.GetSystemCpuSetInformation
+        fn.argtypes = [ctypes.c_void_p, wintypes.ULONG, ctypes.POINTER(wintypes.ULONG), ctypes.c_void_p, wintypes.ULONG]
+        fn.restype = wintypes.BOOL
+        req = wintypes.ULONG(0)
+        fn(None, 0, ctypes.byref(req), None, 0)
+        if req.value <= 0 or req.value > 262144:
+            _BG_CPUSET_IDS_CACHE = ()
+            return ()
+        buf = (ctypes.c_ubyte * req.value)()
+        if not fn(ctypes.byref(buf), req.value, ctypes.byref(req), None, 0):
+            _BG_CPUSET_IDS_CACHE = ()
+            return ()
+        ids: list[int] = []
+        off = 0
+        total = int(req.value)
+        while off + 12 <= total:
+            size = int.from_bytes(bytes(buf[off : off + 4]), "little")
+            info_type = int.from_bytes(bytes(buf[off + 4 : off + 8]), "little")
+            if size < 12 or off + size > total:
+                break
+            if info_type == 0:
+                cpu_set_id = int.from_bytes(bytes(buf[off + 8 : off + 12]), "little")
+                if cpu_set_id > 0:
+                    ids.append(cpu_set_id)
+            off += size
+        if len(ids) >= 6:
+            ui_reserved = max(2, len(ids) // 3)
+            _BG_CPUSET_IDS_CACHE = tuple(ids[ui_reserved:])
+        else:
+            _BG_CPUSET_IDS_CACHE = ()
+    except Exception:
+        _BG_CPUSET_IDS_CACHE = ()
+    return _BG_CPUSET_IDS_CACHE
+
+
+def _win_set_default_cpusets(pid: int, cpu_set_ids: tuple[int, ...] | None) -> bool:
+    """Apply (or clear when None/empty) Law-2-safe soft CpuSets via kernel32!SetProcessDefaultCpuSets."""
+    if os.name != "nt" or _HD_K32 is None or int(pid) <= 4:
+        return False
+    h = _win_open_proc(int(pid), _PROCESS_SET_LIMITED_INFORMATION if "_PROCESS_SET_LIMITED_INFORMATION" in globals() else 0x2000)
+    if not h:
+        h = _win_open_proc(int(pid), _PROCESS_SET_INFORMATION)
+    if not h:
+        return False
+    try:
+        fn = ctypes.windll.kernel32.SetProcessDefaultCpuSets
+        fn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.ULONG]
+        fn.restype = wintypes.BOOL
+        if not cpu_set_ids:
+            return bool(fn(ctypes.c_void_p(h), None, 0))
+        arr = (wintypes.ULONG * len(cpu_set_ids))(*[int(x) for x in cpu_set_ids])
+        return bool(fn(ctypes.c_void_p(h), ctypes.byref(arr), len(cpu_set_ids)))
+    except Exception:
+        return False
+    finally:
+        _win_close_handle(h)
+
+
+def create_agent_sandbox_job(*, max_memory_mb: int = 0) -> int | None:
+    """Create a Win32 Job Object with KILL_ON_JOB_CLOSE (and optional commit cap) for zero orphan agent children."""
+    if os.name != "nt" or _HD_K32 is None:
+        return None
+    try:
+        k32 = ctypes.windll.kernel32
+        k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+        k32.CreateJobObjectW.restype = ctypes.c_void_p
+        jh = k32.CreateJobObjectW(None, None)
+        if not jh:
+            return None
+        # JOBOBJECT_EXTENDED_LIMIT_INFORMATION (144 bytes on x64): BasicLimitInformation.LimitFlags at offset 16
+        # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000, JOB_OBJECT_LIMIT_JOB_MEMORY = 0x0200
+        class _BasicLimit(ctypes.Structure):
+            _fields_ = [
+                ("PerProcessUserTimeLimit", ctypes.c_int64),
+                ("PerJobUserTimeLimit", ctypes.c_int64),
+                ("LimitFlags", wintypes.DWORD),
+                ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t),
+                ("ActiveProcessLimit", wintypes.DWORD),
+                ("Affinity", ctypes.c_size_t),
+                ("PriorityClass", wintypes.DWORD),
+                ("SchedulingClass", wintypes.DWORD),
+            ]
+
+        class _IoCounters(ctypes.Structure):
+            _fields_ = [(f"c{i}", ctypes.c_uint64) for i in range(6)]
+
+        class _ExtLimit(ctypes.Structure):
+            _fields_ = [
+                ("BasicLimitInformation", _BasicLimit),
+                ("IoInfo", _IoCounters),
+                ("ProcessMemoryLimit", ctypes.c_size_t),
+                ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                ("PeakJobMemoryUsed", ctypes.c_size_t),
+            ]
+
+        info = _ExtLimit()
+        flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if int(max_memory_mb) > 0:
+            flags |= 0x0200  # JOB_OBJECT_LIMIT_JOB_MEMORY
+            info.JobMemoryLimit = int(max_memory_mb) * 1024 * 1024
+        info.BasicLimitInformation.LimitFlags = flags
+        k32.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k32.SetInformationJobObject.restype = wintypes.BOOL
+        if not k32.SetInformationJobObject(ctypes.c_void_p(jh), 9, ctypes.byref(info), ctypes.sizeof(info)):
+            _win_close_handle(int(jh))
+            return None
+        return int(jh)
+    except Exception:
+        return None
+
+
+def _win_proc_handle_count(pid: int) -> int:
+    """Fast native Win32 GetProcessHandleCount (0 PowerShell, <0.05 ms/PID)."""
+    if os.name != "nt" or _HD_K32 is None or int(pid) <= 4:
+        return 0
+    h = _win_open_proc(int(pid), _PROCESS_QUERY_LIMITED_INFORMATION)
+    if not h:
+        return 0
+    try:
+        cnt = wintypes.DWORD(0)
+        if ctypes.windll.kernel32.GetProcessHandleCount(ctypes.c_void_p(h), ctypes.byref(cnt)):
+            return int(cnt.value)
+        return 0
+    except Exception:
+        return 0
+    finally:
+        _win_close_handle(h)
 
 
 def _snapshot_processes() -> list[dict[str, Any]]:
@@ -1600,9 +1788,418 @@ class HyperDeskEngine:
             },
             "vram_swap": self.vram_swap.status(),
             "suspended_pids": list(self._suspended_pids.keys()),
+            "longevity_audit": self.audit_24h_longevity(procs=procs),
             "total_procs": len(procs),
             "scan_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
+
+    def audit_24h_longevity(
+        self,
+        *,
+        procs: list[dict[str, Any]] | None = None,
+        dwm_vram_mb: float | None = None,
+        gpu_vram_total_mb: float = 4096.0,
+        time_wait_count: int | None = None,
+        nonpaged_pool_mb: float | None = None,
+        memory_compression_mb: float | None = None,
+    ) -> dict[str, Any]:
+        """Doctrine Law-2-safe 24h drift & stutter radar (zero ring-3 throttling, zero subprocesses).
+
+        Detects the concrete multi-day Windows lag regressions observed in production:
+          - DWM DirectComposition VRAM bloat / overcommit on <=4 GiB GPUs
+          - ctfmon.exe Windows IME private memory leak (>150 MiB)
+          - OneDrive.exe silent runaway / memory bloat (>500 MiB PM)
+          - Multi-Chromium / WebView2 Hydra proliferation & single-renderer leaks (>=800 MiB)
+          - Loopback TIME_WAIT socket storms (>=250 sockets)
+          - Kernel Nonpaged Pool (>=700 MiB) & Memory Compression (>=1200 MiB) pressure
+        """
+        snap = list(procs) if procs is not None else _snapshot_processes()
+        findings: list[dict[str, Any]] = []
+
+        # 1. ctfmon.exe IME memory leak
+        ctf_leaks = [p for p in snap if str(p.get("name") or "") == "ctfmon" and float(p.get("priv_mb", 0.0)) >= 150.0]
+        if ctf_leaks:
+            top = max(ctf_leaks, key=lambda x: float(x.get("priv_mb", 0.0)))
+            findings.append({
+                "code": "ctfmon_ime_leak",
+                "severity": "HIGH" if float(top.get("priv_mb", 0.0)) >= 300.0 else "WARN",
+                "pid": int(top.get("pid", 0)),
+                "priv_mb": round(float(top.get("priv_mb", 0.0)), 1),
+                "remediation": "Recycle ctfmon.exe (elevated Stop-Process; Windows auto-respawns at ~12 MB)",
+            })
+
+        # 2. OneDrive runaway / private-memory bloat
+        od_procs = [p for p in snap if str(p.get("name") or "") == "onedrive"]
+        if od_procs:
+            top_od = max(od_procs, key=lambda x: float(x.get("priv_mb", 0.0)))
+            od_pm = float(top_od.get("priv_mb", 0.0))
+            if od_pm >= 500.0:
+                findings.append({
+                    "code": "onedrive_spinloop_bloat",
+                    "severity": "HIGH" if od_pm >= 750.0 else "WARN",
+                    "pid": int(top_od.get("pid", 0)),
+                    "priv_mb": round(od_pm, 1),
+                    "remediation": "Run OneDrive.exe /shutdown then relaunch /background to break sync spinloop",
+                })
+
+        # 3. Chromium / Electron / WebView2 Hydra & single-renderer 24h leak
+        hydra = [p for p in snap if str(p.get("name") or "") in _HYDRA_FAMILIES]
+        hydra_pm = round(sum(float(p.get("priv_mb", 0.0)) for p in hydra), 1)
+        hydra_families = sorted({str(p.get("name") or "") for p in hydra})
+        bloated_renderers = sorted(
+            [p for p in hydra if float(p.get("priv_mb", 0.0)) >= 800.0],
+            key=lambda x: float(x.get("priv_mb", 0.0)),
+            reverse=True,
+        )
+        if len(hydra) >= 50 or hydra_pm >= 6000.0 or bloated_renderers:
+            findings.append({
+                "code": "chromium_hydra_bloat",
+                "severity": "HIGH" if (hydra_pm >= 8500.0 or len(bloated_renderers) >= 2) else "WARN",
+                "process_count": len(hydra),
+                "family_count": len(hydra_families),
+                "families": hydra_families,
+                "total_priv_mb": hydra_pm,
+                "bloated_renderers": [
+                    {"pid": int(p.get("pid", 0)), "name": str(p.get("name") or ""), "priv_mb": round(float(p.get("priv_mb", 0.0)), 1)}
+                    for p in bloated_renderers[:6]
+                ],
+                "remediation": "Consolidate web apps into 1 browser profile, recycle leaking WebView2 hosts (e.g. Teams), enable tab sleeping",
+            })
+
+        # 4. DWM private RAM or VRAM bloat
+        dwm_procs = [p for p in snap if str(p.get("name") or "") == "dwm"]
+        dwm_pm = round(max((float(p.get("priv_mb", 0.0)) for p in dwm_procs), default=0.0), 1)
+        vram_ratio = (float(dwm_vram_mb) / max(1.0, float(gpu_vram_total_mb))) if dwm_vram_mb is not None else 0.0
+        if (dwm_vram_mb is not None and (dwm_vram_mb >= 1500.0 or vram_ratio >= 0.5)) or dwm_pm >= 350.0:
+            findings.append({
+                "code": "dwm_vram_bloat",
+                "severity": "CRITICAL" if (dwm_vram_mb is not None and vram_ratio >= 0.85) else "HIGH",
+                "dwm_priv_mb": dwm_pm,
+                "dwm_vram_mb": round(float(dwm_vram_mb), 1) if dwm_vram_mb is not None else None,
+                "gpu_vram_total_mb": round(float(gpu_vram_total_mb), 1),
+                "remediation": "Press Win+Ctrl+Shift+B to flush DWM surfaces; disable unused virtual display adapters and MPO (OverlayTestMode=5)",
+            })
+
+        # 5. Loopback TIME_WAIT socket storm
+        if time_wait_count is not None and int(time_wait_count) >= 250:
+            findings.append({
+                "code": "loopback_time_wait_storm",
+                "severity": "HIGH" if int(time_wait_count) >= 500 else "WARN",
+                "time_wait_count": int(time_wait_count),
+                "remediation": "Enable HTTP/1.1 Keep-Alive connection pooling on loopback callers (9780/9789/12500)",
+            })
+
+        # 6. Kernel Nonpaged Pool / Memory Compression pressure
+        mc_mb = memory_compression_mb
+        if mc_mb is None:
+            mc_procs = [p for p in snap if str(p.get("name") or "") == "memory compression"]
+            if mc_procs:
+                mc_mb = max(float(p.get("ws_mb", 0.0)) for p in mc_procs)
+        if (nonpaged_pool_mb is not None and float(nonpaged_pool_mb) >= 700.0) or (mc_mb is not None and float(mc_mb) >= 1200.0):
+            findings.append({
+                "code": "kernel_memory_pressure",
+                "severity": "HIGH" if ((mc_mb is not None and float(mc_mb) >= 1800.0) or (nonpaged_pool_mb is not None and float(nonpaged_pool_mb) >= 950.0)) else "WARN",
+                "nonpaged_pool_mb": round(float(nonpaged_pool_mb), 1) if nonpaged_pool_mb is not None else None,
+                "memory_compression_mb": round(float(mc_mb), 1) if mc_mb is not None else None,
+                "remediation": "Reduce resident multi-engine commit & socket/handle churn to lower Nonpaged Pool and Memory Compression pressure",
+            })
+
+        # 7. Shell / Input handle leaks causing mouse-click & app-switch hitches
+        def _handles_for(proc_row: dict[str, Any]) -> int:
+            raw = proc_row.get("handles")
+            if raw is not None:
+                return int(raw or 0)
+            if os.name == "nt" and procs is None:
+                return _win_proc_handle_count(int(proc_row.get("pid", 0)))
+            return 0
+
+        exp_handles = sum(_handles_for(p) for p in snap if str(p.get("name") or "") == "explorer")
+        if exp_handles >= 4000:
+            findings.append({
+                "code": "explorer_handle_bloat",
+                "severity": "HIGH" if exp_handles >= 6500 else "WARN",
+                "total_handles": exp_handles,
+                "remediation": "Restart explorer.exe (or run fix_win11_24h_lag.ps1 -Apply -RestartExplorer) to eliminate taskbar/app-pick click stutters",
+            })
+        rtk_handles = max((_handles_for(p) for p in snap if str(p.get("name") or "") == "rtkbtmanserv"), default=0)
+        if rtk_handles >= 1500:
+            findings.append({
+                "code": "bt_service_handle_leak",
+                "severity": "WARN",
+                "handles": rtk_handles,
+                "remediation": "Restart RtkBtManServ service and disable USB Selective Suspend on shared USB 3.0 Root Hub",
+            })
+
+        sev_rank = {"OK": 0, "WARN": 1, "HIGH": 2, "CRITICAL": 3}
+        worst = "OK"
+        for f in findings:
+            s = str(f.get("severity") or "WARN")
+            if sev_rank.get(s, 0) > sev_rank.get(worst, 0):
+                worst = s
+        return {
+            "ok": True,
+            "status": worst,
+            "finding_count": len(findings),
+            "findings": findings,
+        }
+
+    def _user_idle_seconds(self) -> float | None:
+        if os.name != "nt":
+            return None
+        try:
+            if self.host_governor is not None:
+                return self.host_governor.get_idle_seconds()
+            from .work_admission import idle_seconds
+            return idle_seconds()
+        except Exception:
+            return None
+
+    def _prune_onedrive_old_logs(self, *, max_age_h: float = 24.0, dry_run: bool = False) -> dict[str, Any]:
+        if os.name != "nt":
+            return {"pruned_files": 0, "pruned_mb": 0.0}
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        if not local_app:
+            return {"pruned_files": 0, "pruned_mb": 0.0}
+        log_dir = Path(local_app) / "Microsoft" / "OneDrive" / "logs" / "Business1"
+        if not log_dir.is_dir():
+            return {"pruned_files": 0, "pruned_mb": 0.0}
+        cutoff = time.time() - (max(1.0, float(max_age_h)) * 3600.0)
+        pruned = 0
+        freed_bytes = 0
+        try:
+            for entry in log_dir.iterdir():
+                if not entry.is_file() or entry.suffix.lower() != ".odl":
+                    continue
+                try:
+                    st = entry.stat()
+                    if st.st_mtime < cutoff:
+                        freed_bytes += st.st_size
+                        if not dry_run:
+                            entry.unlink(missing_ok=True)
+                        pruned += 1
+                except OSError:
+                    continue
+        except OSError:
+            pass
+        return {"pruned_files": pruned, "pruned_mb": round(freed_bytes / (1024 * 1024), 2)}
+
+    def _recycle_onedrive_safe(self, *, dry_run: bool = False) -> dict[str, Any]:
+        """Gracefully recycle runaway OneDrive.exe (/shutdown -> detached /background) with zero console popup."""
+        log_res = self._prune_onedrive_old_logs(max_age_h=24.0, dry_run=dry_run)
+        if os.name != "nt":
+            return {"ok": True, "remediated": False, "skipped": "non_windows", **log_res}
+        candidates = [
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Microsoft OneDrive" / "OneDrive.exe",
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "OneDrive" / "OneDrive.exe",
+        ]
+        od_exe = next((p for p in candidates if p.is_file()), None)
+        if od_exe is None:
+            return {"ok": False, "remediated": False, "error": "onedrive_exe_not_found", **log_res}
+        if dry_run:
+            return {"ok": True, "remediated": True, "dry_run": True, "exe": str(od_exe), **log_res}
+        import subprocess
+        no_win = int(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
+        detached = int(getattr(subprocess, "DETACHED_PROCESS", 0x00000008))
+        try:
+            subprocess.run(
+                [str(od_exe), "/shutdown"],
+                timeout=12.0,
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=no_win,
+            )
+            time.sleep(2.0)
+            subprocess.Popen(
+                [str(od_exe), "/background"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=no_win | detached,
+            )
+            return {"ok": True, "remediated": True, "exe": str(od_exe), **log_res}
+        except Exception as exc:
+            return {"ok": False, "remediated": False, "error": str(exc)[:160], **log_res}
+
+    def _recycle_ctfmon_safe(self, pid: int, *, dry_run: bool = False) -> dict[str, Any]:
+        """Recycle leaking ctfmon.exe if permitted; Windows auto-respawns it at ~12 MB."""
+        if os.name != "nt" or int(pid) <= 4:
+            return {"ok": True, "remediated": False, "skipped": "non_windows_or_invalid_pid"}
+        if dry_run:
+            return {"ok": True, "remediated": True, "dry_run": True, "pid": int(pid)}
+        if not _win_terminate_pid(int(pid)):
+            return {"ok": False, "remediated": False, "elevation_required": True, "pid": int(pid)}
+        return {"ok": True, "remediated": True, "pid": int(pid)}
+
+    def run_longevity_immune_hygiene(
+        self,
+        *,
+        dry_run: bool = False,
+        min_idle_s: float = 300.0,
+        force: bool = False,
+        cooldown_s: float = 1800.0,
+        procs: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Law-2-safe Autonomic 24h Immune Reset (runs only when user is idle unless force=True).
+
+        Never throttles CPU, never modifies affinity/EcoQoS, never kills user GUI apps.
+        Only recycles known-leaking background daemons (OneDrive spinloop, ctfmon IME leak)
+        under strict cooldowns and emits deduplicated advisories for DWM VRAM / Hydra bloat.
+        """
+        t0 = time.perf_counter()
+        if not hasattr(self, "_longevity_cooldowns"):
+            self._longevity_cooldowns: dict[str, float] = {}
+        idle_s = self._user_idle_seconds()
+        if not force and idle_s is not None and idle_s < float(min_idle_s):
+            return {
+                "ok": True,
+                "skipped": "user_active",
+                "idle_s": round(float(idle_s), 1),
+                "min_idle_s": float(min_idle_s),
+                "actions": [],
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+
+        audit = self.audit_24h_longevity(procs=procs)
+        now = time.monotonic()
+        cd = max(60.0, float(cooldown_s))
+        actions: list[dict[str, Any]] = []
+
+        for finding in audit.get("findings", []):
+            code = str(finding.get("code") or "")
+            if not code:
+                continue
+            last_at = float(self._longevity_cooldowns.get(code, 0.0))
+            if not force and last_at > 0.0 and (now - last_at) < cd:
+                continue
+
+            if code == "onedrive_spinloop_bloat":
+                pm = float(finding.get("priv_mb", 0.0))
+                if force or pm >= 650.0:
+                    res = self._recycle_onedrive_safe(dry_run=dry_run)
+                    if not dry_run:
+                        self._longevity_cooldowns[code] = now
+                    ev = self._record_decision(
+                        "LONGEVITY_IMMUNE_ONEDRIVE",
+                        f"Recycled runaway OneDrive ({pm:.1f} MB PM, pruned {res.get('pruned_files', 0)} old logs)",
+                        remediated=bool(res.get("remediated")),
+                        dry_run=dry_run,
+                        priv_mb=pm,
+                    )
+                    actions.append({"code": code, "result": res, "event": ev})
+            elif code == "ctfmon_ime_leak":
+                pm = float(finding.get("priv_mb", 0.0))
+                pid = int(finding.get("pid", 0))
+                if force or pm >= 200.0:
+                    res = self._recycle_ctfmon_safe(pid, dry_run=dry_run)
+                    if not dry_run:
+                        self._longevity_cooldowns[code] = now
+                    kind = "LONGEVITY_IMMUNE_CTFMON" if res.get("remediated") else "LONGEVITY_ADVISORY_CTFMON"
+                    ev = self._record_decision(
+                        kind,
+                        f"ctfmon.exe IME leak ({pm:.1f} MB PM, PID={pid}): {'recycled' if res.get('remediated') else 'elevation required'}",
+                        remediated=bool(res.get("remediated")),
+                        elevation_required=bool(res.get("elevation_required")),
+                        dry_run=dry_run,
+                        priv_mb=pm,
+                    )
+                    actions.append({"code": code, "result": res, "event": ev})
+            elif code in ("dwm_vram_bloat", "chromium_hydra_bloat", "explorer_handle_bloat", "bt_service_handle_leak") and str(finding.get("severity")) in ("WARN", "HIGH", "CRITICAL"):
+                if not dry_run:
+                    self._longevity_cooldowns[code] = now
+                ev = self._record_decision(
+                    f"LONGEVITY_ADVISORY_{code.upper()}",
+                    str(finding.get("remediation") or code),
+                    severity=finding.get("severity"),
+                    dry_run=dry_run,
+                )
+                actions.append({"code": code, "advisory": True, "event": ev})
+
+        # Phoenix 6h idle maintenance: prune >24h stale TEMP\chimera-* dirs & checkpoint hot WALs >= 2 MB
+        phoenix_last = float(self._longevity_cooldowns.get("_phoenix_maintenance", 0.0))
+        if force or phoenix_last == 0.0 or (now - phoenix_last) >= max(cd, 21600.0):
+            temp_res = self._prune_stale_chimera_temp(max_age_h=24.0, dry_run=dry_run)
+            wal_res = self._checkpoint_hot_sqlite_wals(min_wal_mb=2.0, dry_run=dry_run)
+            if not dry_run:
+                self._longevity_cooldowns["_phoenix_maintenance"] = now
+            if temp_res.get("removed", 0) > 0 or wal_res.get("checkpointed", 0) > 0:
+                ev = self._record_decision(
+                    "PHOENIX_6H_MAINTENANCE",
+                    f"Pruned {temp_res.get('removed', 0)} stale temp dirs, checkpointed {wal_res.get('checkpointed', 0)} hot SQLite WALs",
+                    dry_run=dry_run,
+                    temp=temp_res,
+                    wal=wal_res,
+                )
+                actions.append({"code": "phoenix_6h_maintenance", "result": {"temp": temp_res, "wal": wal_res}, "event": ev})
+
+        return {
+            "ok": True,
+            "dry_run": dry_run,
+            "forced": force,
+            "idle_s": round(float(idle_s), 1) if idle_s is not None else None,
+            "audit_status": audit.get("status", "OK"),
+            "finding_count": audit.get("finding_count", 0),
+            "actions_count": len(actions),
+            "actions": actions,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
+
+    def _prune_stale_chimera_temp(self, *, max_age_h: float = 24.0, dry_run: bool = False) -> dict[str, Any]:
+        """Remove stale TEMP\\chimera-* scratch directories older than max_age_h."""
+        import shutil
+        import tempfile as _tf
+        tmp_root = Path(_tf.gettempdir())
+        cutoff = time.time() - (max(1.0, float(max_age_h)) * 3600.0)
+        removed = 0
+        try:
+            for entry in tmp_root.iterdir():
+                if not entry.is_dir() or not entry.name.startswith("chimera-"):
+                    continue
+                try:
+                    if entry.stat().st_mtime < cutoff:
+                        if not dry_run:
+                            shutil.rmtree(entry, ignore_errors=True)
+                        removed += 1
+                except OSError:
+                    continue
+        except OSError:
+            pass
+        return {"removed": removed, "dry_run": dry_run}
+
+    def _checkpoint_hot_sqlite_wals(self, *, min_wal_mb: float = 2.0, dry_run: bool = False) -> dict[str, Any]:
+        """Lossless PRAGMA wal_checkpoint(TRUNCATE) on Chimera/Tquota SQLite DBs with WAL >= min_wal_mb."""
+        import sqlite3
+        min_bytes = int(max(0.1, float(min_wal_mb)) * 1024 * 1024)
+        roots: list[Path] = [Path.home() / ".chimera"]
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        if local_app:
+            roots.append(Path(local_app) / "Tquota" / "runtime-data")
+        checkpointed = 0
+        reclaimed_mb = 0.0
+        for r in roots:
+            if not r.is_dir():
+                continue
+            try:
+                for wal in r.glob("*.sqlite-wal"):
+                    try:
+                        sz = wal.stat().st_size
+                        if sz < min_bytes:
+                            continue
+                        db = wal.with_name(wal.name[:-4])
+                        if not db.is_file():
+                            continue
+                        if not dry_run:
+                            con = sqlite3.connect(str(db), timeout=2.0)
+                            try:
+                                con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                            finally:
+                                con.close()
+                        checkpointed += 1
+                        reclaimed_mb += sz / (1024 * 1024)
+                    except Exception:
+                        continue
+            except OSError:
+                continue
+        return {"checkpointed": checkpointed, "reclaimed_mb": round(reclaimed_mb, 2), "dry_run": dry_run}
 
     # --- 1. CHIMERA-CRYO ---
     @property
@@ -2254,6 +2851,7 @@ class HyperDeskEngine:
             orphan_res: dict[str, Any] | None = None
             trim_res: dict[str, Any] | None = None
             dam_res: dict[str, Any] | None = None
+            longevity_res: dict[str, Any] | None = None
             if force_patrol or (now - last_shield) >= 15.0:
                 self._last_aether_shield_mono = now
                 ram_ev = self._self_preserve_daemon_ram()
@@ -2284,6 +2882,9 @@ class HyperDeskEngine:
                             trimmed=trim_res["trimmed"],
                         )
                     )
+                longevity_res = self.run_longevity_immune_hygiene(dry_run=True, min_idle_s=300.0)
+                if longevity_res.get("actions_count", 0) > 0:
+                    aether_actions.extend(a.get("event") for a in longevity_res.get("actions", []) if a.get("event"))
             return {
                 "ok": True,
                 "tick": tick_num,
@@ -2297,6 +2898,7 @@ class HyperDeskEngine:
                 "sync_dam": dam_res,
                 "orphan_conhosts": orphan_res,
                 "idle_ws_trim": trim_res,
+                "longevity_hygiene": longevity_res,
                 "actions": aether_actions,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000, 3),
             }
@@ -2625,6 +3227,18 @@ class HyperDeskEngine:
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
+    def _next_autonomic_sleep_s(self, now: float | None = None) -> float:
+        """Compute idle sleep duration for `_autonomic_loop` without wasting 1.5s wakeups in `aether` mode."""
+        if not self.aether_active:
+            return max(0.5, min(10.0, float(self._autonomic_policy.get("fast_tick_s", 1.5))))
+        cur = time.monotonic() if now is None else float(now)
+        last_shield = float(getattr(self, "_last_aether_shield_mono", 0.0))
+        last_hyg = float(getattr(self, "_last_aether_hygiene_mono", 0.0))
+        rem_shield = 15.0 - (cur - last_shield) if last_shield > 0.0 else 15.0
+        rem_hyg = 60.0 - (cur - last_hyg) if last_hyg > 0.0 else 60.0
+        next_due = min(rem_shield, rem_hyg)
+        return max(1.0, min(15.0, float(next_due)))
+
     def _autonomic_loop(self) -> None:
         # Initial gentle startup delay so daemon HTTP/PHANTOM boots cleanly first
         if self._auto_stop.wait(2.0):
@@ -2635,7 +3249,7 @@ class HyperDeskEngine:
                     self.autonomic_tick_once(dry_run=False)
             except Exception:
                 pass
-            sleep_s = max(0.5, min(10.0, float(self._autonomic_policy.get("fast_tick_s", 1.5))))
+            sleep_s = self._next_autonomic_sleep_s()
             self._auto_stop.wait(sleep_s)
 
     def start_autonomic(self) -> dict[str, Any]:
@@ -2840,6 +3454,8 @@ class HyperDeskEngine:
         *,
         promote_vips: bool = True,
         demote_batch: bool = True,
+        jail_sync: bool = True,
+        extra_vip_exes: frozenset[str] | None = None,
         extra_batch_pids: list[int] | None = None,
         dry_run: bool = False,
     ) -> dict[str, Any]:
@@ -2848,7 +3464,9 @@ class HyperDeskEngine:
         NEVER pins CPU affinity (keeps full 12-thread 4.4 GHz Turbo), NEVER enables EcoQoS,
         NEVER suspends IPC apps, and strictly exempts all GetExtendedTcpTable localhost gateways
         plus the foreground app family. Gently elevates interactive VIPs to ABOVE_NORMAL and
-        demotes only headless batch/build/test child processes to BELOW_NORMAL + IoPriorityLow.
+        softly jails background cloud-sync/indexers (OneDrive, FileCoAuth, SearchIndexer) &
+        headless batch/build/test child processes to BELOW_NORMAL + IoPriorityVeryLow +
+        MemoryPriorityLow + Soft CpuSets.
         """
         t0 = time.perf_counter()
         if not hasattr(self, "_soft_shield_orig"):
@@ -2858,10 +3476,12 @@ class HyperDeskEngine:
                 "runs": 0,
                 "vips_promoted": 0,
                 "batch_demoted": 0,
+                "sync_jailed": 0,
                 "gateways_spared": 0,
                 "last_ms": 0.0,
             }
 
+        vip_exes = _SOFT_VIP_EXES | (extra_vip_exes or frozenset())
         procs = _snapshot_processes()
         fg_pid = _win_foreground_pid() if os.name == "nt" else 0
         self._refresh_socket_immunity({fg_pid} if fg_pid > 4 else None)
@@ -2884,6 +3504,7 @@ class HyperDeskEngine:
         promoted: list[dict[str, Any]] = []
         demoted: list[dict[str, Any]] = []
         spared_gateways = 0
+        sync_jailed_count = 0
         confirmed_demotions = 0
 
         for p in procs:
@@ -2891,9 +3512,16 @@ class HyperDeskEngine:
             nm = str(p["name"] or "")
             if pid <= 4:
                 continue
-            if pid in immune_gateways:
+            is_sync_jail = bool(
+                jail_sync
+                and (nm in _SYNC_JAIL_EXES)
+                and (nm not in _PROTECTED_PROCS)
+                and (pid != self._own_pid)
+                and (pid != fg_pid)
+            )
+            if (pid in immune_gateways) and (not is_sync_jail):
                 spared_gateways += 1
-                if promote_vips and (not dry_run) and os.name == "nt":
+                if promote_vips and (not dry_run) and os.name == "nt" and (nm not in _SYNC_JAIL_EXES):
                     cur = _win_get_priority(pid)
                     if cur == _NORMAL_PRIORITY_CLASS:
                         self._soft_shield_orig.setdefault(pid, cur)
@@ -2901,8 +3529,8 @@ class HyperDeskEngine:
                             promoted.append({"pid": pid, "name": nm, "reason": "gateway"})
                 continue
 
-            # 1. Interactive VIP sanctuary (foreground app, T3 Code, Antigravity, AutoCAD, Chimera daemon)
-            if promote_vips and (pid == self._own_pid or pid == fg_pid or nm in _SOFT_VIP_EXES):
+            # 1. Interactive VIP sanctuary (foreground app, Office, AutoCAD, T3 Code, Antigravity, Chimera daemon)
+            if promote_vips and (not is_sync_jail) and (pid == self._own_pid or pid == fg_pid or nm in vip_exes):
                 if dry_run:
                     promoted.append({"pid": pid, "name": nm, "reason": "vip"})
                 elif os.name == "nt":
@@ -2913,16 +3541,19 @@ class HyperDeskEngine:
                             promoted.append({"pid": pid, "name": nm, "reason": "vip"})
                 continue
 
-            if not demote_batch:
+            if not demote_batch and not is_sync_jail:
                 continue
 
-            # Never demote protected OS processes or foreground app family (unless explicitly targeted for benchmark/worker)
-            if (pid not in explicit_batch) and (pid in protected or pid in fg_fam or nm in _SOFT_VIP_EXES):
+            # Never demote protected OS processes or foreground app family (unless explicitly targeted or sync jail)
+            if (not is_sync_jail) and (pid not in explicit_batch) and (pid in protected or pid in fg_fam or nm in vip_exes):
                 continue
 
-            is_batch = (pid in explicit_batch) or (nm in _SOFT_BATCH_EXES)
-            reason = "explicit_batch" if pid in explicit_batch else ("batch_exe" if is_batch else "")
-            if not is_batch and pid in cmdlines:
+            is_batch = is_sync_jail or (pid in explicit_batch) or (demote_batch and (nm in _SOFT_BATCH_EXES))
+            reason = (
+                "sync_silicon_jail" if is_sync_jail
+                else ("explicit_batch" if pid in explicit_batch else ("batch_exe" if is_batch else ""))
+            )
+            if (not is_batch) and demote_batch and (pid in cmdlines):
                 cl_low = cmdlines[pid].lower()
                 # Never demote long-lived daemon / MCP / gateway processes!
                 if any(keep in cl_low for keep in ("chimera_tp daemon", "chimera_tp mcp", "acp-mcp-bridge", "tquota", "local-relay")):
@@ -2936,29 +3567,40 @@ class HyperDeskEngine:
             if is_batch:
                 if dry_run:
                     demoted.append({"pid": pid, "name": nm, "reason": reason})
+                    if is_sync_jail:
+                        sync_jailed_count += 1
                 elif os.name == "nt":
                     # The periodic patrol and an HTTP request can select the same process.
                     with self._lock:
                         cur = _win_get_priority(pid)
-                        if cur in (_NORMAL_PRIORITY_CLASS, _ABOVE_NORMAL_PRIORITY_CLASS, 0):
-                            if cur:
+                        if cur in (_NORMAL_PRIORITY_CLASS, _ABOVE_NORMAL_PRIORITY_CLASS, 0) or is_sync_jail:
+                            if cur and cur != _BELOW_NORMAL_PRIORITY_CLASS:
                                 self._soft_shield_orig.setdefault(pid, cur)
-                            ok_p = _win_set_priority(pid, _BELOW_NORMAL_PRIORITY_CLASS)
-                            _win_set_io_priority(pid, 1)
+                            ok_p = True if cur == _BELOW_NORMAL_PRIORITY_CLASS else _win_set_priority(pid, _BELOW_NORMAL_PRIORITY_CLASS)
+                            _win_set_io_priority(pid, _IO_PRIORITY_VERY_LOW)
+                            _win_set_memory_priority(pid, _MEMORY_PRIORITY_LOW)
+                            bg_sets = _win_get_background_cpuset_ids()
+                            if bg_sets:
+                                _win_set_default_cpusets(pid, bg_sets)
                             if ok_p:
                                 demoted.append({"pid": pid, "name": nm, "reason": reason})
-                                if (self._on_activity is not None and cur
+                                if is_sync_jail:
+                                    sync_jailed_count += 1
+                                if (self._on_activity is not None and cur and cur != _BELOW_NORMAL_PRIORITY_CLASS
                                         and _win_get_priority(pid) == _BELOW_NORMAL_PRIORITY_CLASS):
                                     confirmed_demotions += 1
                 else:
                     if _win_set_priority(pid, _BELOW_NORMAL_PRIORITY_CLASS):
                         demoted.append({"pid": pid, "name": nm, "reason": reason})
+                        if is_sync_jail:
+                            sync_jailed_count += 1
 
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
         with self._lock:
             self._soft_shield_stats["runs"] += 1
             self._soft_shield_stats["vips_promoted"] = len(promoted)
             self._soft_shield_stats["batch_demoted"] = len(demoted)
+            self._soft_shield_stats["sync_jailed"] = sync_jailed_count
             self._soft_shield_stats["gateways_spared"] = spared_gateways
             self._soft_shield_stats["last_ms"] = ms
         if confirmed_demotions:
@@ -2974,10 +3616,156 @@ class HyperDeskEngine:
             "dry_run": dry_run,
             "vips_promoted": len(promoted),
             "batch_demoted": len(demoted),
+            "sync_jailed": sync_jailed_count,
             "gateways_spared": spared_gateways,
             "promoted_sample": promoted[:10],
             "demoted_sample": demoted[:12],
             "elapsed_ms": ms,
+        }
+
+    def prewarm_standby_cache(
+        self,
+        *,
+        targets: list[str] | None = None,
+        max_total_mb: float = 256.0,
+        min_free_ram_mb: float = 4096.0,
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Warm core workstation binaries (Office, AutoCAD, hot workbooks) into OS Standby RAM Page Cache.
+
+        Uses a single reused 4 MiB read buffer so daemon Private RSS grows by 0 MiB and Windows
+        automatically reclaims Standby pages instantaneously if any application needs memory.
+        """
+        t0 = time.perf_counter()
+        metrics = self.host_governor.get_host_metrics() if getattr(self, "host_governor", None) else {}
+        free_gb = float(metrics.get("free_ram_gb") or 0.0)
+        avail_mb = free_gb * 1024.0
+        if avail_mb > 0.0 and avail_mb < float(min_free_ram_mb):
+            res = {
+                "ok": True,
+                "skipped": "low_available_ram",
+                "available_ram_mb": round(avail_mb, 1),
+                "min_free_ram_mb": float(min_free_ram_mb),
+                "files_warmed": 0,
+                "warmed_mb": 0.0,
+                "dry_run": dry_run,
+            }
+            self._last_prewarm = res
+            return res
+
+        candidates: list[Path] = []
+        if targets is not None:
+            for item in targets:
+                p = Path(item)
+                if p.is_file():
+                    candidates.append(p)
+        else:
+            default_bins = [
+                Path(r"C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE"),
+                Path(r"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE"),
+                Path(r"C:\Program Files\Microsoft Office\root\Office16\POWERPNT.EXE"),
+                Path(r"C:\Program Files\Common Files\Microsoft Shared\Office16\MSO.DLL"),
+                Path(r"C:\Program Files\Autodesk\AutoCAD 2027\acad.exe"),
+                Path(r"C:\Program Files\Autodesk\AutoCAD 2027\accore.dll"),
+            ]
+            for p in default_bins:
+                if p.is_file():
+                    candidates.append(p)
+            hot_dir = Path(r"C:\ChimeraHotWork")
+            if hot_dir.is_dir():
+                hot_files = sorted(
+                    (f for f in hot_dir.rglob("*") if f.is_file() and f.suffix.lower() in (".xlsx", ".xlsb", ".docx", ".dwg", ".xll")),
+                    key=lambda f: f.stat().st_mtime,
+                    reverse=True,
+                )
+                candidates.extend(hot_files[:8])
+
+        budget_bytes = int(max(1.0, float(max_total_mb)) * 1024 * 1024)
+        warmed_bytes = 0
+        warmed_files: list[dict[str, Any]] = []
+        buf = None if dry_run else bytearray(4 * 1024 * 1024)
+        for p in candidates:
+            try:
+                sz = p.stat().st_size
+            except OSError:
+                continue
+            if sz <= 0 or (warmed_bytes + sz) > budget_bytes:
+                continue
+            if dry_run:
+                warmed_bytes += sz
+                warmed_files.append({"file": p.name, "mb": round(sz / (1024 * 1024), 2)})
+                continue
+            try:
+                read_sz = 0
+                with p.open("rb", buffering=0) as fh:
+                    assert buf is not None
+                    while True:
+                        n = fh.readinto(buf)
+                        if not n:
+                            break
+                        read_sz += n
+                warmed_bytes += read_sz
+                warmed_files.append({"file": p.name, "mb": round(read_sz / (1024 * 1024), 2)})
+            except OSError:
+                continue
+
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        warmed_mb = round(warmed_bytes / (1024 * 1024), 2)
+        throughput = round(warmed_mb / max(elapsed_ms / 1000.0, 0.001), 1) if (not dry_run and warmed_mb > 0) else 0.0
+        res = {
+            "ok": True,
+            "dry_run": dry_run,
+            "available_ram_mb": round(avail_mb, 1),
+            "files_warmed": len(warmed_files),
+            "warmed_mb": warmed_mb,
+            "throughput_mb_s": throughput,
+            "elapsed_ms": elapsed_ms,
+            "sample": warmed_files[:12],
+        }
+        self._last_prewarm = res
+        return res
+
+    def apply_workspace_mode(
+        self,
+        mode: str = "balanced",
+        *,
+        prewarm: bool = False,
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Switch workstation orchestration profile (office / cad / coding / balanced / restore) in 1 call."""
+        key = str(mode or "balanced").strip().lower()
+        if key == "restore":
+            rest = self.restore_soft_batch_shield()
+            self._workspace_mode = "balanced"
+            return {"ok": True, "mode": "balanced", "restored": rest}
+        if key not in _WORKSPACE_MODE_VIPS:
+            return {"ok": False, "error": f"unknown_mode:{key}", "valid_modes": sorted(_WORKSPACE_MODE_VIPS.keys()) + ["restore"]}
+
+        shield = self.apply_soft_batch_shield(
+            promote_vips=True,
+            demote_batch=True,
+            jail_sync=True,
+            extra_vip_exes=_WORKSPACE_MODE_VIPS[key],
+            dry_run=dry_run,
+        )
+        warm_res = self.prewarm_standby_cache(dry_run=dry_run) if prewarm else None
+        if not dry_run:
+            self._workspace_mode = key
+        return {
+            "ok": True,
+            "mode": key,
+            "dry_run": dry_run,
+            "vips_target": sorted(_WORKSPACE_MODE_VIPS[key]),
+            "soft_shield": shield,
+            "prewarm": warm_res,
+        }
+
+    def get_workspace_mode(self) -> dict[str, Any]:
+        return {
+            "ok": True,
+            "mode": str(getattr(self, "_workspace_mode", "balanced")),
+            "valid_modes": sorted(_WORKSPACE_MODE_VIPS.keys()) + ["restore"],
+            "last_prewarm": getattr(self, "_last_prewarm", None),
         }
 
     def restore_soft_batch_shield(self) -> dict[str, Any]:
@@ -2990,6 +3778,8 @@ class HyperDeskEngine:
                 restored += 1
             if os.name == "nt":
                 _win_set_io_priority(pid, _IO_PRIORITY_NORMAL)
+                _win_set_memory_priority(pid, _MEMORY_PRIORITY_NORMAL)
+                _win_set_default_cpusets(pid, None)
             orig.pop(pid, None)
         return {"ok": True, "restored": restored}
 

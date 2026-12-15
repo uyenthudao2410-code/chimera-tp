@@ -952,6 +952,29 @@ class QuotaShieldEngine:
             "by_kind_5h": dict(self._by_kind_window),
         }
 
+    @staticmethod
+    def apply_purity_throttle(
+        radar_snapshot: dict[str, Any],
+        *,
+        degraded_accounts: int = 0,
+        all_enabled_degraded: bool = False,
+    ) -> dict[str, Any]:
+        """Autonomic swarm reflex: cap parallel workers when Codex degradation is detected."""
+        out = dict(radar_snapshot or {})
+        deg = max(0, int(degraded_accounts or 0))
+        if all_enabled_degraded:
+            out["recommended_max_workers"] = 0
+            out["allow_new_worker_spawn"] = False
+            out["purity_throttle_reason"] = "all_codex_accounts_degraded_luna"
+        elif deg > 0:
+            cur_rec = int(out.get("recommended_max_workers") or 1)
+            out["recommended_max_workers"] = min(cur_rec, 1)
+            out["allow_new_worker_spawn"] = False
+            out["purity_throttle_reason"] = f"codex_degraded_domino_shield({deg})"
+        else:
+            out["purity_throttle_reason"] = None
+        return out
+
     def _maybe_flag_crystallize_locked(self, sess: _SessionState) -> bool:
         chars = sess.est_traj_chars
         if chars < self.traj_warn_chars:

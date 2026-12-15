@@ -54,6 +54,34 @@ def _run(tournament, root, specs, oracle, holdout, timeout):
     return {row["name"]: row for row in result["rankings"]}
 
 
+def _trial_contract(raw, changed):
+    """An optional, bounded proposal. It can only tighten the existing gates."""
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or len(raw.encode("utf8")) > 1024:
+        raise ValueError("invalid_trial_contract")
+    try:
+        data = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise ValueError("invalid_trial_contract") from None
+    if (not isinstance(data, dict) or set(data) != {"max_files", "rss_mib", "min_gain_pct"}
+            or any(type(value) is not int for value in data.values())
+            or not 1 <= data["max_files"] <= 24 or not 1 <= data["rss_mib"] <= 80
+            or not 5 <= data["min_gain_pct"] < 100):
+        raise ValueError("invalid_trial_contract")
+    if len(changed) > data["max_files"]:
+        raise ValueError("trial_file_budget")
+    return data
+
+
+def _check_memory(contract):
+    if contract is not None:
+        from ..platform.process_memory import current_peak_rss_mib
+
+        if not 0 < current_peak_rss_mib() < contract["rss_mib"]:
+            raise ValueError("trial_peak_rss_unavailable_or_over_budget")
+
+
 def trial(tournament, root: Path, changed: list[str], args: dict) -> dict:
     from .python_impact import _is_test
 
@@ -68,6 +96,11 @@ def trial(tournament, root: Path, changed: list[str], args: dict) -> dict:
         return {"ok": False, "error": "expected_1_to_3_candidates_and_mutations"}
     rounds = min(9, max(1, int(args.get("rounds") or 1)))
     timeout = min(30.0, max(1.0, float(args.get("timeout_s") or 8)))
+    try:
+        contract = _trial_contract(args.get("content"), changed)
+        _check_memory(contract)
+    except ValueError as exc:
+        return dict(ok=False, error=str(exc), promoted=False)
     before = capture(root, ["trial", changed, oracle, holdout])
     if not before.reusable:
         return {"ok": False, "error": before.reason}
@@ -81,6 +114,7 @@ def trial(tournament, root: Path, changed: list[str], args: dict) -> dict:
         initial = _run(tournament, root, controls, oracle, holdout, timeout)
         if not all(initial[key]["pass"] for key in ("control", "repeat")):
             raise ValueError("baseline_failed")
+        _check_memory(contract)
         reference = [_metric(initial["control"], flag) for flag in (False, True)]
         if reference != [_metric(initial["repeat"], flag) for flag in (False, True)]:
             raise ValueError("unstable_baseline")
@@ -100,7 +134,8 @@ def trial(tournament, root: Path, changed: list[str], args: dict) -> dict:
             return dict(ok=False, error="mutation_gate_failed", mutation=mutation_evidence,
                         promoted=False)
 
-        comparisons = {v["name"]: {"times": [], "reason": ""} for v in variants}
+        _check_memory(contract)
+        comparisons = {v["name"]: {"times": [], "reason": "", "misses": 0} for v in variants}
         originals, repeats = [], []
         for index in range(rounds):
             pending = [v for v in variants if not comparisons[v["name"]]["reason"]]
@@ -135,21 +170,31 @@ def trial(tournament, root: Path, changed: list[str], args: dict) -> dict:
                     record["reason"] = "output_mismatch"
                     continue
                 record["times"].append(row["elapsed_ms"] * 1e6)
+                if contract:
+                    control = (originals[-1] + repeats[-1]) / 2
+                    gain = 100 * (1 - record["times"][-1] / control) if control > 0 else 0
+                    record["misses"] = record["misses"] + 1 if gain < contract["min_gain_pct"] else 0
+                    if record["misses"] >= 3:
+                        record["reason"] = "three_rounds_below_gain_floor"
+            _check_memory(contract)
         if capture(root, ["trial", changed, oracle, holdout]) != before:
             raise ValueError("inputs_changed")
 
         results = []
         for name, record in comparisons.items():
             cleared = not record["reason"] and len(record["times"]) == rounds
-            noise = evaluate_paired_aa(originals, repeats, record["times"], min_band=0.03)
+            floor = contract["min_gain_pct"] / 100 if contract else 0.03
+            noise = evaluate_paired_aa(originals, repeats, record["times"], min_band=floor)
             review = (cleared and rounds >= 5 and noise.verdict == Verdict.FASTER
                       and min(originals + repeats + record["times"]) > 0)
             results.append(dict(
                 name=name, equivalent=cleared, reason=record["reason"], review=review,
+                measured_rounds=len(record["times"]),
                 timing=noise.to_dict() if cleared else None,
                 decision=("review" if review else "reject" if not cleared else "insufficient_gain"),
             ))
-        return dict(ok=True, stage="shadow", promoted=False, rounds=rounds,
+        return dict(ok=True, stage="shadow", promoted=False, rounds=len(originals),
+                    requested_rounds=rounds, contract=contract,
                     baseline_sha256=before.sha256, reference=reference,
                     mutation=mutation_evidence, results=results,
                     review=[r["name"] for r in results if r["review"]])
