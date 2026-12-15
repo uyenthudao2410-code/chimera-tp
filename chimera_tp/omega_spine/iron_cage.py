@@ -13,6 +13,7 @@ import collections
 import copy
 import ctypes
 from ctypes import wintypes
+import errno
 import hashlib
 import os
 import shutil
@@ -372,10 +373,18 @@ def _proc_working_set_bytes(handle: Any) -> int:
 class _PosixCagedProcess(subprocess.Popen):
     peak_rss_mib: float | None = None
 
-    def _wait4_reap(self, pid: int, wait_flags: int) -> tuple[int, int]:
-        rpid, status, ru = os.wait4(pid, wait_flags)
+    def _wait4_reap(
+        self,
+        pid: int,
+        wait_flags: int,
+        _os=os,
+        _fallback_wait4=getattr(os, "wait4", None),
+        _platform=sys.platform,
+    ) -> tuple[int, int]:
+        wait4 = getattr(_os, "wait4", None) or _fallback_wait4
+        rpid, status, ru = wait4(pid, wait_flags)
         if rpid == self.pid and ru.ru_maxrss > 0:
-            divisor = 1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0
+            divisor = 1024.0 * 1024.0 if (sys.platform if sys is not None else _platform) == "darwin" else 1024.0
             self.peak_rss_mib = round(ru.ru_maxrss / divisor, 3)
         return rpid, status
 
@@ -388,12 +397,30 @@ class _PosixCagedProcess(subprocess.Popen):
             # Preserve Popen's fallback for an already-reaped child.
             return super()._try_wait(wait_flags)
 
-    def _internal_poll(self, _deadstate=None, _waitpid=None, **kwargs):
-        return super()._internal_poll(
-            _deadstate=_deadstate,
-            _waitpid=self._wait4_reap if _waitpid is None else _waitpid,
-            **kwargs,
-        )
+    def _internal_poll(
+        self,
+        _deadstate=None,
+        _WNOHANG=getattr(os, "WNOHANG", 1),
+        _ECHILD=errno.ECHILD,
+        **_kwargs,
+    ):
+        if self.returncode is None:
+            if not self._waitpid_lock.acquire(False):
+                return None
+            try:
+                if self.returncode is not None:
+                    return self.returncode
+                pid, sts = self._wait4_reap(self.pid, _WNOHANG)
+                if pid == self.pid:
+                    self._handle_exitstatus(sts)
+            except OSError as exc:
+                if _deadstate is not None:
+                    self.returncode = _deadstate
+                elif exc.errno == _ECHILD:
+                    self.returncode = 0
+            finally:
+                self._waitpid_lock.release()
+        return self.returncode
 
 
 def compute_worker_affinity_mask(cpu_count: int | None = None) -> int | None:

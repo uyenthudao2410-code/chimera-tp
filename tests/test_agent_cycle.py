@@ -286,6 +286,7 @@ def test_spawn_caged_reports_child_peak_rss(tmp_path):
 
 def test_posix_caged_process_captures_wait4_via_internal_poll(monkeypatch):
     import os
+    import threading
     from types import SimpleNamespace
     from chimera_tp.omega_spine.iron_cage import _PosixCagedProcess
 
@@ -300,17 +301,11 @@ def test_posix_caged_process_captures_wait4_via_internal_poll(monkeypatch):
     proc = object.__new__(_PosixCagedProcess)
     proc.pid = 4242
     proc.returncode = None
+    proc._waitpid_lock = threading.Lock()
     proc._handle_exitstatus = lambda sts: setattr(proc, "returncode", sts)
 
-    def fake_super_poll(self, _deadstate=None, _waitpid=None, **kwargs):
-        pid, sts = _waitpid(self.pid, 1)
-        if pid == self.pid:
-            self._handle_exitstatus(sts)
-        return self.returncode
-
-    monkeypatch.setattr(_PosixCagedProcess.__mro__[1], "_internal_poll", fake_super_poll)
-    assert proc._internal_poll() == 0
-    assert calls == [(4242, 1)]
+    assert proc._internal_poll(_deadstate=999) == 0
+    assert calls == [(4242, getattr(os, "WNOHANG", 1))]
     assert proc.peak_rss_mib == 24.0
 
 
