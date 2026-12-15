@@ -64,7 +64,8 @@ def indexed_cold(info, fixture):
 
 def check_runner(info, *, adapter, count=2, inventory=None, built=2):
     require(info["test_runner"] == ("xunit_adapter" if adapter else "vstest"), "runner")
-    require(1 <= count <= built <= 2 and info["selected_suites"] == count
+    require(type(info["selected_suites"]) is type(info["build_suites"]) is int
+            and 1 <= count <= built <= 2 and info["selected_suites"] == count
             and info["build_suites"] == built, "suite count")
     require(valid_hash(info["artifacts_sha256"]) and valid_hash(info["inventory_sha256"]), "build receipt")
     if inventory is not None:
@@ -99,6 +100,7 @@ def check_freshness(data, epoch, fixture):
                 and 0 < info["test_ms"] <= row["ms"] < math.inf, "fresh run mode")
         require(row["ok"] is passed and row["error"] == (None if passed else "tests_failed")
                 and sorted(row["tests"]) == [DIRECT, INDIRECT]
+                and all(type(n) is int for n in row["suites"].values())
                 and row["suites"] == {DIRECT: 1, INDIRECT: 1 + int(passed)}, "fresh suite evidence")
         compiled = [] if i else FULL
         require(info["compiled"] == info["forced"] == compiled and info["projects"] == 4
@@ -135,7 +137,8 @@ def _counts(suites, failed):
     for suite in suites:
         path, = suite["tests"]
         error = failed and path == INDIRECT
-        require((suite["passed"], suite["failed"], suite["skipped"]) == target[path], "skip or count")
+        require(all(type(suite[k]) is int for k in ("passed", "failed", "skipped", "exit_code"))
+                and (suite["passed"], suite["failed"], suite["skipped"]) == target[path], "skip or count")
         require(suite["ok"] is (not error) and suite["exit_code"] == int(error)
                 and suite["error"] == ("tests_failed" if error else ""), "suite verdict")
 
@@ -153,15 +156,19 @@ def check_adapter(data, epoch, fixture):
                 and row["ok"] is (error is None) and row["cache_hit"] is False
                 and 0 < row["ms"] < math.inf, "adapter verdict " + name)
         info, commands = row["build"], row["commands"]
-        require(all(type(pid) is int and pid > 0 for _, _, pid in commands), "command pid")
+        # Authenticate the optional cold-start probe before comparing project
+        # commands. Warm replay must preserve every command and its own PID.
+        require(all(type(c) is list and len(c) == 3 for c in commands), "missing command PID")
+        exits = project_exits(info, commands)
         cold = name == "cold" or name.startswith("recovered_")
         check_sdk(info, cold)
-        require(info["compiler_pid"] > 0 and info["product_receipt"] is (not cold), "worker")
+        require(type(info["compiler_pid"]) is int and info["compiler_pid"] > 0
+                and info["product_receipt"] is (not cold), "worker")
         if not cold:
             require(info["compiler_pid"] == previous, "compiler continuity")
         previous = info["compiler_pid"]
         if name == "response_race":
-            require(row["stage"] == "build" and [c[:2] for c in commands] == [["csc.dll", 0]]
+            require(row["stage"] == "build" and exits == [["csc.dll", 0]]
                     and not row["suites"] and "witness" not in row, "response race")
             continue
         fast = not cold and name != "test_changed"
@@ -175,16 +182,15 @@ def check_adapter(data, epoch, fixture):
         require(type(row["witness"]) is int and row["witness"] > 0, "missing witness")
         if fast:
             expected = ["csc.dll"] if edits else []
-            require([c[0] for c in commands] == [*expected, "exec", "exec"], "unexpected retry")
-            require((not edits or commands[0][1] == 0) and sorted(c[1] for c in commands[-2:]) ==
+            require([c[0] for c in exits] == [*expected, "exec", "exec"], "unexpected retry")
+            require((not edits or exits[0][1] == 0) and sorted(c[1] for c in exits[-2:]) ==
                     [0, 124 if name == "timeout" else int(name == "regression")], "adapter exit")
             require(len(set(info["test_pids"])) == len(info["test_pids"]) == 2 and
                     sorted(info["test_pids"]) == sorted(c[2] for c in commands[-2:]) and
                     row["witness"] in info["test_pids"], "missing adapter process")
         else:
             expected = [["--version", 0]] if cold else []
-            require([c[:2] for c in commands] ==
-                    [*expected, ["msbuild.dll", 0], ["vstest.console.dll", 0]], "VSTest manifest")
+            require(exits == [*expected, ["msbuild.dll", 0], ["vstest.console.dll", 0]], "VSTest manifest")
         if name in DAMAGES or name == "timeout":
             require(row["stage"] == ("test" if name == "timeout" else "test_evidence")
                     and not row["suites"] and "inventory_sha256" not in info, "incomplete execution")
