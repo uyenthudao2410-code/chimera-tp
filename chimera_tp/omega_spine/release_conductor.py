@@ -72,12 +72,19 @@ def _host_native_relpaths() -> tuple[str, ...]:
             "chimera_tp/_chimera_core.pyd",
             "chimera_tp/platform/frontier/_axiom_numeric.dll",
             "chimera_tp/platform/_silicon_stream.dll",
+            "chimera_tp/_bin/chimera-rtc.exe",
         )
     return (
         "chimera_tp/_chimera_core.so",
         "chimera_tp/platform/frontier/_axiom_numeric.so",
         "chimera_tp/platform/_silicon_stream.so",
+        "chimera_tp/_bin/chimera-rtc",
     )
+
+
+def _foreign_rtc(name: str) -> bool:
+    path = name.replace("\\", "/").casefold()
+    return path == ("chimera_tp/_bin/chimera-rtc" if _host_is_windows() else "chimera_tp/_bin/chimera-rtc.exe")
 
 
 def _is_host_hook_name(filename: str) -> bool:
@@ -97,32 +104,19 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _cas_hardlink_copy(src: str | Path, dst: str | Path, cas_root: Path) -> str:
-    """Copy a file via content-addressed hardlink store (`releases/.cas/<h[:2]>/<h>`).
-
-    Deduplicates identical files across release epochs at 0 extra disk blocks while preserving
-    normal permissions for safe cross-platform cleanup (`shutil.rmtree`). Falls back cleanly to
-    `shutil.copy2` if hardlinking is unsupported on the target filesystem.
-    """
-    src_p = Path(src)
-    dst_p = Path(dst)
+def _publish_new_epoch(staged: Path, target: Path) -> bool:
+    """Publish once. A contender must never displace a live or rollback directory."""
+    if os.path.lexists(target):
+        return False
     try:
-        digest = _sha256_file(src_p)
-        blob = cas_root / digest[:2] / digest
-        if not blob.is_file():
-            blob.parent.mkdir(parents=True, exist_ok=True)
-            tmp = blob.with_name(f".{digest}.{os.getpid()}.{time.time_ns()}.tmp")
-            shutil.copy2(src_p, tmp)
-            try:
-                os.replace(tmp, blob)
-            except OSError:
-                tmp.unlink(missing_ok=True)
-        if dst_p.exists() or dst_p.is_symlink():
-            dst_p.unlink(missing_ok=True)
-        os.link(blob, dst_p)
-        return str(dst_p)
+        # A complete epoch is always nonempty. rename cannot replace that
+        # directory even if another publisher wins between the two calls.
+        staged.rename(target)
     except OSError:
-        return str(shutil.copy2(src_p, dst_p))
+        if os.path.lexists(target):
+            return False
+        raise
+    return True
 
 
 def _collect_binary_receipts(release_dir: Path) -> dict[str, str]:
@@ -210,6 +204,34 @@ def _compute_tree_manifest(root: Path) -> tuple[str, int, dict[str, str]]:
     return acc.hexdigest(), len(entries), entries
 
 
+def _staged_identity(folder: Path, epoch: str) -> tuple[str, int, str]:
+    """Recompute the tree and hook digests before a standby probe or promotion."""
+    path = folder / "RELEASE_MANIFEST.json"
+
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("ambiguous manifest")
+        return obj
+
+    def finite(token):
+        import math
+        value = float(token)
+        if not math.isfinite(value):
+            raise ValueError("invalid number in manifest")
+        return value
+
+    raw = path.read_bytes()
+    staged = json.loads(raw.decode("utf8"), object_pairs_hook=unique, parse_float=finite, parse_constant=finite)
+    tree_sha, py_count, _ = _compute_tree_manifest(folder / "chimera_tp")
+    if (staged["schema"] != "chimera.release.manifest.v1" or staged["epoch"] != epoch
+            or type(staged["py_files"]) is not int or staged["py_files"] != py_count or not py_count
+            or staged["tree_sha256"] != tree_sha or staged["binary_sha256"] != _collect_binary_receipts(folder)
+            or path.read_bytes() != raw):
+        raise ValueError("staged release changed")
+    return tree_sha, py_count, hashlib.sha256(raw).hexdigest()
+
+
 def _compile_tree_py(pkg_root: Path, extra_files: list[Path] | None = None) -> list[dict[str, Any]]:
     errors: list[dict[str, Any]] = []
     for dirpath, dirnames, filenames in os.walk(pkg_root):
@@ -219,13 +241,13 @@ def _compile_tree_py(pkg_root: Path, extra_files: list[Path] | None = None) -> l
                 continue
             fp = Path(dirpath) / fn
             try:
-                py_compile.compile(str(fp), doraise=True)
+                py_compile.compile(str(fp), doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
             except py_compile.PyCompileError as exc:
                 errors.append({"file": fp.relative_to(pkg_root).as_posix(), "error": str(exc)[:300]})
     for extra in extra_files or []:
         if extra.is_file():
             try:
-                py_compile.compile(str(extra), doraise=True)
+                py_compile.compile(str(extra), doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
             except py_compile.PyCompileError as exc:
                 errors.append({"file": extra.name, "error": str(exc)[:300]})
     return errors
@@ -278,7 +300,8 @@ def _safe_extract_tar_gz(archive_bytes: bytes, dest_dir: Path, *, reject_cross_o
                 raise ValueError(f"Unsafe tar member path rejected: {member.name!r}")
             if member.issym() or member.islnk() or member.isdev():
                 raise ValueError(f"Unsafe tar member link/device rejected: {member.name!r}")
-            if reject_cross_os_binaries and member.isfile() and Path(name).suffix.lower() in cross_suffixes:
+            if reject_cross_os_binaries and member.isfile() and (
+                    Path(name).suffix.lower() in cross_suffixes or _foreign_rtc(name)):
                 raise ValueError(f"Cross-OS native binary rejected in archive: {member.name!r}")
             target = (dest_resolved / name).resolve()
             try:
@@ -347,7 +370,7 @@ def _safe_extract_wheel(wheel_path: Path, dest_dir: Path) -> tuple[int, list[str
 
             parts = PurePosixPath(name).parts
             suffix = Path(name).suffix.lower()
-            if suffix in cross_suffixes:
+            if suffix in cross_suffixes or _foreign_rtc(name):
                 raise ValueError(f"Cross-OS native binary rejected in wheel: {raw_name!r}")
 
             if parts[0] == "chimera_tp":
@@ -508,6 +531,7 @@ class ReleaseConductor:
             raise ValueError(f"Source directory missing chimera_tp package: {src}")
 
         tree_sha, py_count, _ = _compute_tree_manifest(src_pkg)
+        source_binaries = _collect_binary_receipts(src)
         ep = sanitize_epoch(epoch or f"omega_{tree_sha[:12]}")
         self.releases_root.mkdir(parents=True, exist_ok=True)
         dest = self.releases_root / ep
@@ -518,17 +542,19 @@ class ReleaseConductor:
                 skip: set[str] = set()
                 for n in names:
                     suf = Path(n).suffix.lower()
-                    if n in _SKIP_DIR_NAMES or suf in _SKIP_SUFFIXES or suf in cross_suffixes:
+                    if (n in _SKIP_DIR_NAMES or suf in _SKIP_SUFFIXES or suf in cross_suffixes
+                            or _foreign_rtc((Path(_d) / n).relative_to(src).as_posix())):
                         skip.add(n)
                 return skip
 
-            cas_root = self.releases_root / ".cas"
-            copy_fn = lambda s, d: _cas_hardlink_copy(s, d, cas_root)
-            shutil.copytree(src_pkg, tmp_dir / "chimera_tp", ignore=_ignore, copy_function=copy_fn)
+            # A hardlinked release shares later writes with every other epoch
+            # AND with the content-addressed blob itself. Materialize independent
+            # files. copy2 may still share physical blocks via filesystem CoW.
+            shutil.copytree(src_pkg, tmp_dir / "chimera_tp", ignore=_ignore)
             for root_ep in _ROOT_ENTRYPOINTS:
                 src_ep = src / root_ep
                 if src_ep.is_file():
-                    _cas_hardlink_copy(src_ep, tmp_dir / root_ep, cas_root)
+                    shutil.copy2(src_ep, tmp_dir / root_ep)
             src_bin = src / "bin"
             if src_bin.is_dir():
                 def _ignore_bin(_d: str, names: list[str]) -> set[str]:
@@ -555,6 +581,14 @@ class ReleaseConductor:
 
             staged_sha, staged_count, _ = _compute_tree_manifest(tmp_dir / "chimera_tp")
             binary_sha256 = _collect_binary_receipts(tmp_dir)
+            if ((staged_sha, staged_count) != (tree_sha, py_count)
+                    or _compute_tree_manifest(src_pkg)[:2] != (tree_sha, py_count)
+                    or _collect_binary_receipts(src) != source_binaries
+                    or any(binary_sha256.get(key) != sha for key, sha in source_binaries.items())):
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+                with self._lock:
+                    self._stats["rejected"] += 1
+                return {"ok": False, "epoch": ep, "error": "source_changed"}
             has_genesis = (tmp_dir / "chimera_genesis.py").is_file()
             manifest = {
                 "schema": "chimera.release.manifest.v1",
@@ -570,11 +604,11 @@ class ReleaseConductor:
             }
             _atomic_write_json(tmp_dir / "RELEASE_MANIFEST.json", manifest)
 
-            if dest.exists():
-                backup_old = self.releases_root / f".replaced-{ep}-{time.time_ns()}"
-                os.replace(dest, backup_old)
-                shutil.rmtree(backup_old, ignore_errors=True)
-            os.replace(tmp_dir, dest)
+            if not _publish_new_epoch(tmp_dir, dest):
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+                with self._lock:
+                    self._stats["rejected"] += 1
+                return {"ok": False, "epoch": ep, "error": "epoch_exists"}
         except Exception:
             shutil.rmtree(tmp_dir, ignore_errors=True)
             raise
@@ -591,6 +625,8 @@ class ReleaseConductor:
         desired_res = None
         if write_desired:
             desired_res = self.write_desired_manifest(ep, verify_first=False)
+            if not desired_res.get("ok"):
+                return {**desired_res, "staged_dir": str(dest), "desired": desired_res}
 
         return {
             "ok": True,
@@ -602,13 +638,13 @@ class ReleaseConductor:
             "preserved_binaries": preserved,
             "preserved_binary_sha256": preserved_sha256,
             "binary_sha256": binary_sha256,
-            "cas_hardlinked": True,
+            "cas_hardlinked": False,
             "verify": ver_res,
             "desired": desired_res,
         }
 
     def deduplicate_releases(self) -> dict[str, Any]:
-        """Retroactively hardlink-deduplicate identical files across all stored release epochs."""
+        """Deduplicate legacy archives only. Runnable releases never share writable inodes."""
         cas_root = self.releases_root / ".cas"
         cas_root.mkdir(parents=True, exist_ok=True)
         files_scanned = 0
@@ -619,6 +655,8 @@ class ReleaseConductor:
             return {"ok": True, "epochs": [], "files_scanned": 0, "hardlinked": 0, "bytes_reclaimed": 0}
         for entry in sorted(self.releases_root.iterdir(), key=lambda p: p.name):
             if entry.is_symlink() or not entry.is_dir() or entry.name.startswith("."):
+                continue
+            if (entry / "RELEASE_MANIFEST.json").exists() or (entry / "chimera_tp").exists():
                 continue
             epochs_scanned.append(entry.name)
             for fp in entry.rglob("*"):
@@ -644,6 +682,8 @@ class ReleaseConductor:
                             os.replace(tmp, blob)
                         except OSError:
                             tmp.unlink(missing_ok=True)
+                        continue
+                    if blob.is_symlink() or _sha256_file(blob) != digest:
                         continue
                     bst = blob.stat()
                     if st.st_ino == bst.st_ino and st.st_dev == bst.st_dev:
@@ -712,6 +752,8 @@ class ReleaseConductor:
             if not pkg_dir.is_dir():
                 raise ValueError("Wheel missing chimera_tp package directory")
 
+            if _sha256_file(whl) != wheel_sha256:
+                raise ValueError("wheel_changed")
             staged_sha, staged_count, _ = _compute_tree_manifest(pkg_dir)
             ep = ep_requested or sanitize_epoch(f"wheel_{staged_sha[:12]}")
             preserved = self._preserve_platform_binaries(tmp_dir, self._find_native_donor(exclude_epoch=ep))
@@ -770,11 +812,11 @@ class ReleaseConductor:
                 }
 
             dest = self.releases_root / ep
-            if dest.exists():
-                backup_old = self.releases_root / f".replaced-{ep}-{time.time_ns()}"
-                os.replace(dest, backup_old)
-                shutil.rmtree(backup_old, ignore_errors=True)
-            os.replace(tmp_dir, dest)
+            if not _publish_new_epoch(tmp_dir, dest):
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+                with self._lock:
+                    self._stats["rejected"] += 1
+                return {"ok": False, "epoch": ep, "error": "epoch_exists"}
         except Exception as exc:
             shutil.rmtree(tmp_dir, ignore_errors=True)
             with self._lock:
@@ -793,6 +835,8 @@ class ReleaseConductor:
         desired_res = None
         if write_desired:
             desired_res = self.write_desired_manifest(ep, verify_first=False)
+            if not desired_res.get("ok"):
+                return {**desired_res, "staged_dir": str(dest), "desired": desired_res}
 
         return {
             "ok": True,
@@ -833,6 +877,10 @@ class ReleaseConductor:
             if not valid:
                 return {"ok": False, "epoch": epoch, "error": "dotnet_receipt_mismatch"}
 
+        try:
+            before = _staged_identity(rel_dir, epoch)
+        except (KeyError, TypeError, ValueError, OSError, RecursionError):
+            return {"ok": False, "epoch": epoch, "error": "release_integrity"}
         extra_py = [rel_dir / rp for rp in _ROOT_ENTRYPOINTS if (rel_dir / rp).is_file()]
         compile_errors = _compile_tree_py(pkg_dir, extra_files=extra_py)
         if compile_errors:
@@ -877,7 +925,12 @@ class ReleaseConductor:
         except Exception as exc:
             return {"ok": False, "epoch": epoch, "error": f"standby_probe_error:{exc}"}
 
-        tree_sha, py_count, _ = _compute_tree_manifest(pkg_dir)
+        try:
+            if _staged_identity(rel_dir, epoch) != before:
+                raise ValueError("changed while probing")
+        except (KeyError, TypeError, ValueError, OSError, RecursionError):
+            return {"ok": False, "epoch": epoch, "error": "release_integrity"}
+        tree_sha, py_count, _ = before
         with self._lock:
             self._stats["verified"] += 1
         return {
@@ -911,7 +964,12 @@ class ReleaseConductor:
                 with self._lock:
                     self._stats["rejected"] += 1
                 return {"ok": False, "epoch": ep, "error": "refused_unverified_release", "verify": vr}
-        tree_sha, py_count, _ = _compute_tree_manifest(rel_dir / "chimera_tp")
+        try:
+            tree_sha, py_count, manifest_digest = _staged_identity(rel_dir, ep)
+        except (KeyError, TypeError, ValueError, OSError, RecursionError):
+            with self._lock:
+                self._stats["rejected"] += 1
+            return {"ok": False, "epoch": ep, "error": "release_integrity"}
         rb = sanitize_epoch(rollback_epoch) if rollback_epoch else self.active_epoch()
         if rb == ep:
             rb = ""
@@ -920,6 +978,7 @@ class ReleaseConductor:
             "epoch": ep,
             "rollback_epoch": rb,
             "tree_sha256": tree_sha,
+            "manifest_sha256": manifest_digest,
             "py_files": py_count,
             "requested_at": round(time.time(), 3),
             "health_endpoints": ["/.well-known/chimera.json", "/mcp"],
@@ -935,7 +994,8 @@ class ReleaseConductor:
         pkg_dir = rel_dir / "chimera_tp"
         if not pkg_dir.is_dir():
             raise ValueError(f"Release not found: {rel_dir}")
-        tree_sha, py_count, _ = _compute_tree_manifest(pkg_dir)
+        identity = _staged_identity(rel_dir, ep)
+        tree_sha, py_count, _ = identity
         buf = io.BytesIO()
         packed_artifacts: dict[str, str] = {}
         def _add_regular_file(tf_obj: tarfile.TarFile, fp: Path, arcname: str) -> None:
@@ -959,6 +1019,8 @@ class ReleaseConductor:
                         continue
                     fp = Path(dirpath) / fn
                     arcname = fp.relative_to(rel_dir).as_posix()
+                    if arcname.casefold() == "chimera_tp/_bin/chimera-rtc":
+                        continue
                     _add_regular_file(tf, fp, arcname)
                     if arcname in _RELEASE_DATA:
                         packed_artifacts[arcname] = _sha256_file(fp)
@@ -967,6 +1029,8 @@ class ReleaseConductor:
                 if ep_fp.is_file():
                     _add_regular_file(tf, ep_fp, root_ep)
                     packed_artifacts[root_ep] = _sha256_file(ep_fp)
+        if _staged_identity(rel_dir, ep) != identity:
+            raise ValueError("staged release changed during packing")
         archive_bytes = buf.getvalue()
         if len(archive_bytes) > _MAX_ARCHIVE_BYTES:
             raise ValueError(f"Release archive exceeds limit ({len(archive_bytes)} > {_MAX_ARCHIVE_BYTES})")
@@ -1046,11 +1110,11 @@ class ReleaseConductor:
                     "binary_sha256": binary_sha256,
                 },
             )
-            if dest.exists():
-                backup_old = self.releases_root / f".replaced-{ep}-{time.time_ns()}"
-                os.replace(dest, backup_old)
-                shutil.rmtree(backup_old, ignore_errors=True)
-            os.replace(tmp_dir, dest)
+            if not _publish_new_epoch(tmp_dir, dest):
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+                with self._lock:
+                    self._stats["rejected"] += 1
+                return {"ok": False, "epoch": ep, "error": "epoch_exists"}
         except Exception as exc:
             shutil.rmtree(tmp_dir, ignore_errors=True)
             with self._lock:
@@ -1069,6 +1133,8 @@ class ReleaseConductor:
         desired_res = None
         if bool(payload.get("write_desired", False)):
             desired_res = self.write_desired_manifest(ep, verify_first=False)
+            if not desired_res.get("ok"):
+                return {**desired_res, "staged_dir": str(dest), "desired": desired_res}
 
         return {
             "ok": True,

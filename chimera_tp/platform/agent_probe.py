@@ -947,8 +947,8 @@ class OmniProbeBatchEngine:
         if (end_a - start) * (end_b - start) > 4_000_000:
             return {"ok": False, "error": "delta_complexity_limit", **meta}
         hunks = [{"op": op, "base_start": start + i, "base_end": start + j, "target_start": start + k,
-                  "target_end": start + l, "lines": b[start + k:start + l]}
-                 for op, i, j, k, l in SequenceMatcher(a=a[start:end_a], b=b[start:end_b], autojunk=False).get_opcodes()
+                  "target_end": start + stop, "lines": b[start + k:start + stop]}
+                 for op, i, j, k, stop in SequenceMatcher(a=a[start:end_a], b=b[start:end_b], autojunk=False).get_opcodes()
                  if op != "equal"]
         result = {"ok": True, "unchanged": False, "base_sha256": base_sha, "base_bytes": len(base_raw),
                   "prefix_edits_observed": 0, "hunks": hunks, **meta}
@@ -1774,7 +1774,6 @@ class _WarmUnittestWorker:
     _WORKER_CODE = (
         "import contextlib, importlib, io, json, linecache, os, sys, unittest\n"
         "sys.dont_write_bytecode = True\n"
-        "sys.pycache_prefix = os.path.join(os.getcwd(), '.chimera-nocache-' + os.urandom(12).hex())\n"
         "_BASE_ENV = dict(os.environ)\n"
         "_BASE_MODULES = frozenset(sys.modules.keys())\n"
         "_BASE_PATH = list(sys.path)\n"
@@ -1782,8 +1781,11 @@ class _WarmUnittestWorker:
         "    for mname in list(sys.modules.keys()):\n"
         "        if mname not in _BASE_MODULES:\n"
         "            sys.modules.pop(mname, None)\n"
-        "    os.environ.clear()\n"
-        "    os.environ.update(_BASE_ENV)\n"
+        "    for key in os.environ.keys() - _BASE_ENV.keys():\n"
+        "        del os.environ[key]\n"
+        "    for key, value in _BASE_ENV.items():\n"
+        "        if os.environ.get(key) != value:\n"
+        "            os.environ[key] = value\n"
         "    sys.path[:] = ([repo_path] + _BASE_PATH) if repo_path else list(_BASE_PATH)\n"
         "    importlib.invalidate_caches()\n"
         "    linecache.clearcache()\n"
@@ -1799,6 +1801,8 @@ class _WarmUnittestWorker:
         "    rc = 0\n"
         "    try:\n"
         "        _reset_env(repo)\n"
+        "        sys.dont_write_bytecode = True\n"
+        "        sys.pycache_prefix = req['pycache_prefix']\n"
         "        os.chdir(repo)\n"
         "        loader = unittest.TestLoader()\n"
         "        suite = unittest.TestSuite()\n"
@@ -1851,11 +1855,14 @@ class _WarmUnittestWorker:
         return self._proc
 
     def run_tests(self, repo: Path, tests: list[str], timeout_s: float) -> tuple[int, str] | None:
-        with self._lock:
+        from tempfile import TemporaryDirectory
+
+        with self._lock, TemporaryDirectory(prefix="chimera-pyc-") as prefix:
             try:
                 proc = self._ensure_alive_locked()
                 assert proc.stdin and proc.stdout
-                proc.stdin.write(json.dumps({"repo": str(repo), "tests": tests}) + "\n")
+                request = dict(repo=str(repo), tests=tests, pycache_prefix=prefix)
+                proc.stdin.write(json.dumps(request) + "\n")
                 proc.stdin.flush()
                 res_box: list[str] = []
 
@@ -1886,12 +1893,8 @@ class _WarmUnittestWorker:
         proc = self._proc
         self._proc = None
         if proc is not None:
-            for stream in (proc.stdin, proc.stdout):
-                if stream is not None:
-                    try:
-                        stream.close()
-                    except Exception:
-                        pass
+            # Closing a buffered stdout while a reader waits on it can
+            # deadlock the timeout path. Stop the worker before closing pipes.
             try:
                 proc.terminate()
                 proc.wait(timeout=1.5)
@@ -1901,6 +1904,12 @@ class _WarmUnittestWorker:
                     proc.wait(timeout=1.5)
                 except Exception:
                     pass
+            for stream in (proc.stdin, proc.stdout):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except Exception:
+                        pass
 
     def close(self) -> None:
         with self._lock:

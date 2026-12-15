@@ -10,19 +10,22 @@ from pathlib import Path
 if __package__:
     from . import measure_dotnet_graph as graph
     from . import measure_dotnet_scope as scope
-    from .verify_adapter_evidence import FULL, check_runner
+    from .verify_adapter_evidence import FULL, check_runner, indexed_cold
     from .verify_dotnet_report import DIRECT, INDIRECT, check_sdk, require
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import measure_dotnet_graph as graph
     import measure_dotnet_scope as scope
-    from verify_adapter_evidence import FULL, check_runner
+    from verify_adapter_evidence import FULL, check_runner, indexed_cold
     from verify_dotnet_report import DIRECT, INDIRECT, check_sdk, require
 
 FIXTURE = "b3668585a0605368f036d8164e8951b6a6f5d758782a981c34cb6f2c6a20df9a"
 V46 = "infra_polyglot_worker_20261214_v46j"
 V47 = "infra_dotnet_graph_20261214_v47e"
 V56 = "infra_omega_tail_20261214_v56c"
+V60 = "infra_verified_catalog_20261215_v60a"
+V61 = "infra_verified_catalog_20261215_v61f"
+ADAPTER_BASELINES = (V56, V60, "qa60a", V61, "qa61f")
 INPUTS = {
     2: "28a3b3873c8c6a534b26ea8022267d0144cdf15d2ee90ed0f47439ebd33148a3",
     3: "74777d6ba2f2ce7d5da1e52b1e9f233c2e9e22b2c4586e9be104e168200fa756",
@@ -44,13 +47,13 @@ def _check_timing(row):
 
 
 def _check_run(session, candidate, baseline):
-    """Recheck chronology independently. Only the two actual test hosts may overlap."""
+    """Check each raw event and the two permitted pairs of concurrent subprocesses."""
     try:
         graph.check_session(session, 4)
     except AssertionError as exc:
         raise ValueError("inconsistent graph evidence") from exc
-    graph_mode = candidate or baseline in (V47, V56)
-    has_adapter = candidate or baseline == V56
+    has_adapter = candidate or baseline in ADAPTER_BASELINES
+    graph_mode = has_adapter or baseline == V47
     require(session["graph_baseline"] is (not candidate and graph_mode), "baseline mode")
     for index, row in enumerate(session["rows"]):
         require(type(row["mtime_ns"]) is int and row["mtime_ns"] > 0 and row["bytes"] == 55
@@ -63,7 +66,14 @@ def _check_run(session, candidate, baseline):
             require(type(command["pid"]) is int and command["pid"] > 0
                     and command["singleflight_hit"] is False and command["timed_out"] is False,
                     "fresh process required")
-        if not has_adapter or not index:
+        commands = graph.project_commands(row["build"], commands)
+        accepts_facts = candidate or baseline in (V61, "qa61f")
+        indexed = indexed_cold(row["build"], "graph" if accepts_facts and not index else None) if has_adapter else False
+        if indexed:
+            require(commands[0]["end_ms"] <= commands[1]["start_ms"]
+                    and commands[1]["end_ms"] <= min(c["start_ms"] for c in commands[2:]),
+                    "invalid build interval")
+        if not has_adapter or (not index and not indexed):
             require(all(a["end_ms"] <= b["start_ms"] for a, b in zip(commands, commands[1:])),
                     "serial command order")
         if graph_mode:
@@ -72,10 +82,10 @@ def _check_run(session, candidate, baseline):
             _check_timing(row)
             require(info["sdk"] == "10.0.102", "unexpected SDK")
         if has_adapter:
-            check_runner(info, adapter=bool(index), inventory=session["rows"][0]["build"]["inventory_sha256"])
+            check_runner(info, adapter=bool(index) or indexed, inventory=session["rows"][0]["build"]["inventory_sha256"])
             require(info["scope_reused"] is False and info["product_receipt"] is bool(index)
                     and info["requested_projects"] == 4, "graph scope")
-            if index:
+            if index or indexed:
                 tests = commands[-2:]
                 require(max(c["end_ms"] for c in tests) - min(c["start_ms"] for c in tests)
                         <= info["test_ms"] + .01, "invalid test interval")
@@ -105,7 +115,12 @@ def speedup(sessions, phase):
 
 
 def check_ab(data, baseline, epoch):
-    known = (V46, V47, V56)
+    earlier = (V46, V47, V56)
+    known = earlier
+    if epoch != V60:
+        known = (*known, V60, "qa60a")
+    if epoch not in (V60, V61, "qa61f", "qa61d"):
+        known = (*known, V61, "qa61f")
     require(__debug__ and baseline in known and epoch not in known, "expected release pair")
     sessions = data["sessions"]
     require(data["pairs"] == data["edits"] == 4 and len(sessions) == 16, "incomplete A/B")
@@ -125,7 +140,7 @@ def check_ab(data, baseline, epoch):
         require(after["n"] == after["under_5s"] == 16, "edit deadline or sample count")
         # v56c already ships the adapter. Compare the two equivalent hot paths
         # without selecting a run by the sign of their measurement noise.
-        if baseline != V56:
+        if baseline not in ADAPTER_BASELINES:
             require(after["median_ms"] < before["median_ms"], "edit regression")
     result = {phase: speedup(sessions, phase) for phase in ("cold", "edit", "repeat")}
     require(result["edit"]["candidate"]["p95"] < 3000, "P95 edit deadline")
@@ -156,7 +171,8 @@ def _scope_row(row, i, mode, current, inventories, *, retired=False):
     if current:
         key = tuple(sorted(counts))
         inventory = inventories.setdefault(key, b["inventory_sha256"])
-        check_runner(b, adapter=bool(i), count=len(counts), inventory=inventory)
+        indexed = indexed_cold(b, None if i else "graph")
+        check_runner(b, adapter=bool(i) or indexed, count=len(counts), inventory=inventory)
         require(b["requested_projects"] == (3 if narrow else 4) and b["scope_reused"] is narrow
                 and b["product_receipt"] is bool(i) and (b.get("replay") == "verified") == bool(i),
                 "scope reuse")
@@ -197,8 +213,17 @@ def check_retired_scope(data, baseline, epoch):
         import measure_retired_scope as retired
 
     runs = data["runs"]
-    require(baseline != epoch and data["fixture"] == FIXTURE and data["tool"] == script_hash(retired.__file__)
+    historical = (epoch in (V60, "infra_verified_catalog_20261215_v59b")
+                  and baseline == "infra_verified_scope_20261214_v57a")
+    expected = ("e425da14e715722ce8fc0f07175d8c2271bbb2d37fbc96506d0f74d9bbbfb4d9" if historical
+                else script_hash(retired.__file__))
+    require(baseline != epoch and data["fixture"] == FIXTURE and data["tool"] == expected
             and data["scope_tool"] == script_hash(scope.__file__), "retired scope provenance")
+    if historical:
+        require("disable_baseline_resume" not in data, "unexpected historical control")
+    else:
+        require(data["disable_baseline_resume"] is (baseline in ("qa60a", V60)),
+                "unexpected resume control")
     require(len(runs) == 8 and data["pairs"] == 4 and data["idle_s"] == .65, "retired scope coverage")
     inventory = {}
     for index, run in enumerate(runs):
@@ -228,7 +253,8 @@ def check_retired_scope(data, baseline, epoch):
                 # The old worker discards the wider build on retirement.
                 # Its narrow run builds exactly the requested test project.
                 require(b["requested_projects"] == b["projects"], "unexpected retired build scope")
-                check_runner(b, adapter=False, count=len(tests), built=len(tests), inventory=expected)
+                indexed = indexed_cold(b, "indirect" if len(tests) == 1 else "graph")
+                check_runner(b, adapter=indexed, count=len(tests), built=len(tests), inventory=expected)
         require(rows[0]["build"]["artifacts_sha256"] == rows[-1]["build"]["artifacts_sha256"],
                 "retired graph output drift")
     summary = {arm: scope.summarize(runs, arm) for arm in ("baseline", "candidate")}

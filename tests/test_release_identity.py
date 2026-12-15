@@ -64,12 +64,20 @@ def test_audit_rejects_divergence_even_if_beacon_is_healthy(observation, change)
     assert any(f.startswith("receipt:") for f in status["findings"])
 
 
-@pytest.mark.parametrize("text", ["", "{", "null", "[]", "9", '{"ok":true,"ok":false}'])
+@pytest.mark.parametrize("text", [
+    "", "{", "null", "[]", "9", '{"ok":true,"ok":false}',
+    '{"epoch":"v57","value":NaN}', '{"epoch":"v57","value":Infinity}',
+    '{"epoch":"v57","value":-Infinity}', '{"epoch":"v57","value":1e999}',
+])
 @pytest.mark.parametrize("filename", ["DESIRED_RELEASE.json", "RELEASE_RECEIPT.json"])
 def test_invalid_release_record_never_passes_audit(observation, filename, text):
     root, *_ = observation
     (root / filename).write_text(text, encoding="utf8")
     assert not audit(root)["clean"]
+    if filename == "DESIRED_RELEASE.json":
+        assert "desired:invalid" in audit(root)["findings"]
+    else:
+        assert audit(root)["receipt"]["state"] == "invalid"
 
 
 def test_live_epoch_and_path_are_compared_with_the_actual_release_root(observation):

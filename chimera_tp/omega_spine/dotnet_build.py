@@ -87,7 +87,21 @@ def _build(spawn, exe, sdk, graph, lease, info, stable=None, *, checked=None):
         with tempfile.TemporaryDirectory(prefix="chimera-build-") as path:
             folder = Path(path)
             artifacts.prepare(graph, folder, dirty)
-            run = spawn(_command(exe, sdk, folder, lease, rebuild))
+            indexed = False
+            if previous is None and not attempt and not rebuild and lease.pipe:
+                from . import dotnet_facts
+
+                indexed = dotnet_facts.prepare(sdk, graph, folder)
+            command = _command(exe, sdk, folder, lease, rebuild)
+            if indexed and not lease.reused:
+                from . import dotnet_startup
+
+                try:
+                    run = dotnet_startup.build(spawn, command, sdk, folder, lease, info)
+                except (OSError, graph_api.InvalidBuild) as exc:
+                    raise VerificationError("unverified_build", "build", str(exc)) from exc
+            else:
+                run = spawn(command)
             if run.get("timed_out"):
                 raise VerificationError("timeout", "build")
             if not run.get("ok") or run.get("exit_code") != 0:
@@ -95,6 +109,12 @@ def _build(spawn, exe, sdk, graph, lease, info, stable=None, *, checked=None):
                                         str(run.get("stdout", "")) + str(run.get("stderr", "")))
             try:
                 proof, compiled = artifacts.collect(graph, folder, dirty, previous, sdk.name)
+                if indexed:
+                    try:
+                        lease.declarations = dotnet_facts.collect(folder, sdk, graph, proof)
+                    except (OSError, ValueError, RuntimeError) as exc:
+                        raise VerificationError("unverified_build", "build", str(exc)) from exc
+                    info["fact_index"] = "verified" if lease.declarations else "unsupported"
                 return proof, compiled, dirty
             except (OSError, graph_api.InvalidBuild) as exc:
                 # An inconsistent incremental copy or reference may be fixed by
@@ -345,13 +365,18 @@ def run(stack, cage, spawn, repo, exe, tests, manifest, env, stable, result):
     plan = None
     info["test_runner"] = "vstest"
     try:
-        if proof.inventory and os.environ.get("CHIMERA_DOTNET_ADAPTER") != "0":
+        declared = getattr(lease, "declarations", None)
+        if (proof.inventory or declared) and os.environ.get("CHIMERA_DOTNET_ADAPTER") != "0":
             from . import dotnet_adapter
 
-            plan = dotnet_adapter.select(sdk, graph, proof, assemblies)
+            plan = dotnet_adapter.select(sdk, graph, proof, assemblies, declared=declared)
         if plan:
             info["test_runner"] = "xunit_adapter"
-            suites = dotnet_adapter.execute(plan, spawn, exe, proof.inventory, info, result)
+            if declared:
+                info["declared_facts"] = sum(len(cases) for cases in declared.values())
+                info["declarations_sha256"] = graph_api.digest(sorted((p, sorted(v)) for p, v in declared.items()))
+                proof = replace(proof, inventory={})
+            suites = dotnet_adapter.execute(plan, spawn, exe, proof.inventory, info, result, declared=declared)
         else:
             with tempfile.TemporaryDirectory(prefix="chimera-trx-") as directory:
                 run = spawn([exe, str(sdk / "vstest.console.dll"), *map(str, assemblies.values()), "--Parallel",

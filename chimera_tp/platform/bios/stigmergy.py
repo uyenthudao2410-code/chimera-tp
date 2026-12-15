@@ -23,6 +23,9 @@ Compliance with CHIMERA-ONE Doctrine (Laws 1-7):
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+from heapq import nsmallest
+from itertools import combinations
 import json
 import os
 import sqlite3
@@ -83,6 +86,14 @@ def _decay_value(val: float, dt_s: float, half_life_s: float) -> float:
     return float(val) * (0.5 ** (dt_s / hl))
 
 
+def _add_weight(value: float, dt_s: float, half_life_s: float, gain: float) -> float:
+    return round(_decay_value(value, dt_s, half_life_s) + gain, 4)
+
+
+def _rounded_decay(value: float, dt_s: float, half_life_s: float) -> float:
+    return round(_decay_value(value, dt_s, half_life_s), 5)
+
+
 def _estimate_tokens(text: str) -> int:
     """Conservative token count estimator (max of whitespace words and ceil(chars/4))."""
     if not text:
@@ -127,12 +138,26 @@ class StigmergicEpigenome:
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        self._conn.create_function("trail_add", 4, _add_weight, deterministic=True)
+        self._conn.create_function("trail_decay", 3, _decay_value, deterministic=True)
+        self._conn.create_function("trail_rounded", 3, _rounded_decay, deterministic=True)
         self._init_schema()
+
+    @contextmanager
+    def _write(self):
+        # The RLock covers one instance. Other workers may have independent
+        # connections to the same WAL. Acquire the writer slot before reads.
+        with self._lock, self._conn:
+            if not self._conn.in_transaction:
+                self._conn.execute("BEGIN IMMEDIATE")
+            yield
 
     def _init_schema(self) -> None:
         with self._lock:
             cur = self._conn.cursor()
             if not self.ephemeral:
+                if os.environ.get("CHIMERA_COMPACT_INDEX_CACHE") == "1":
+                    cur.execute("PRAGMA cache_size=-192")
                 cur.execute("PRAGMA journal_mode=WAL;")
                 cur.execute("PRAGMA synchronous=NORMAL;")
             cur.execute(
@@ -214,7 +239,7 @@ class StigmergicEpigenome:
         sev = max(0.01, min(1.0, float(severity)))
         hl_s = max(60.0, float(half_life_hours) * 3600.0)
 
-        with self._lock:
+        with self._write():
             row = self._conn.execute(
                 """
                 SELECT intensity, half_life_s, hit_count, updated_ts
@@ -248,7 +273,6 @@ class StigmergicEpigenome:
                 """,
                 (r_key, p_key, s_kind, new_intensity, hl_s, hit_count, str(reason)[:240], str(agent_id)[:64], ts),
             )
-            self._conn.commit()
 
         return {
             "ok": True,
@@ -287,41 +311,27 @@ class StigmergicEpigenome:
                 seen.add(nf)
                 unique_files.append(nf)
 
-        edges_updated = 0
         if len(unique_files) < 2:
             return {"ok": True, "repo": r_key, "files": len(unique_files), "edges_updated": 0}
 
-        with self._lock:
-            for i in range(len(unique_files)):
-                for j in range(i + 1, len(unique_files)):
-                    a, b = unique_files[i], unique_files[j]
-                    if a > b:
-                        a, b = b, a
-                    row = self._conn.execute(
-                        "SELECT weight, coedit_count, half_life_s, updated_ts FROM trail_edges WHERE repo=? AND file_a=? AND file_b=?",
-                        (r_key, a, b),
-                    ).fetchone()
-                    if row is not None:
-                        decayed = _decay_value(float(row["weight"]), ts - float(row["updated_ts"]), float(row["half_life_s"]))
-                        new_w = round(decayed + w_add, 4)
-                        cnt = int(row["coedit_count"]) + 1
-                    else:
-                        new_w = round(w_add, 4)
-                        cnt = 1
-                    self._conn.execute(
-                        """
-                        INSERT INTO trail_edges (repo, file_a, file_b, weight, coedit_count, half_life_s, updated_ts)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(repo, file_a, file_b) DO UPDATE SET
-                            weight = excluded.weight,
-                            coedit_count = excluded.coedit_count,
-                            half_life_s = excluded.half_life_s,
-                            updated_ts = excluded.updated_ts
-                        """,
-                        (r_key, a, b, new_w, cnt, hl_s, ts),
-                    )
-                    edges_updated += 1
-            self._conn.commit()
+        # One UPSERT per pair. Include the unrounded gain on conflicts so
+        # reinforcement uses the previous half-life and rounds exactly once.
+        initial = round(w_add, 4)
+        with self._write():
+            cur = self._conn.executemany(
+                """
+                INSERT INTO trail_edges (repo, file_a, file_b, weight, coedit_count, half_life_s, updated_ts)
+                VALUES (?, ?, ?, ?, 1, ?, ?)
+                ON CONFLICT(repo, file_a, file_b) DO UPDATE SET
+                    weight = trail_add(weight, excluded.updated_ts - updated_ts, half_life_s, ?),
+                    coedit_count = coedit_count + 1,
+                    half_life_s = excluded.half_life_s,
+                    updated_ts = excluded.updated_ts
+                """,
+                ((r_key, a, b, initial, hl_s, ts, w_add)
+                 for a, b in combinations(sorted(unique_files), 2)),
+            )
+            edges_updated = cur.rowcount
 
         return {
             "ok": True,
@@ -345,6 +355,12 @@ class StigmergicEpigenome:
         r_key = _norm_repo(repo)
         p_key = _norm_rel_path(rel_path)
 
+        def scored(rows):
+            for row in rows:
+                effective = _decay_value(row["weight"], ts - row["updated_ts"], row["half_life_s"])
+                if effective >= min_strength:
+                    yield -round(effective, 4), -int(row["coedit_count"]), row["neighbor"]
+
         with self._lock:
             rows = self._conn.execute(
                 """
@@ -355,24 +371,12 @@ class StigmergicEpigenome:
                 FROM trail_edges WHERE repo = ? AND file_b = ?
                 """,
                 (r_key, p_key, r_key, p_key),
-            ).fetchall()
-
-        scored: list[dict[str, Any]] = []
-        for row in rows:
-            eff = _decay_value(float(row["weight"]), ts - float(row["updated_ts"]), float(row["half_life_s"]))
-            if eff < min_strength:
-                continue
-            neighbor = str(row["neighbor"])
-            scored.append(
-                {
-                    "path": neighbor,
-                    "strength": round(eff, 4),
-                    "coedit_count": int(row["coedit_count"]),
-                    "is_test": _is_test_path(neighbor),
-                }
             )
-        scored.sort(key=lambda item: (-item["strength"], -item["coedit_count"], item["path"]))
-        return scored[: max(1, int(top_k))]
+            best = nsmallest(max(1, int(top_k)), scored(rows))
+        return [
+            {"path": path, "strength": -weight, "coedit_count": -count, "is_test": _is_test_path(path)}
+            for weight, count, path in best
+        ]
 
     # ------------------------------------------------------------------
     # 3. Epigenetic Methylation Marks
@@ -401,7 +405,7 @@ class StigmergicEpigenome:
         hl_s = max(60.0, float(half_life_days) * 86400.0)
         val_json = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
 
-        with self._lock:
+        with self._write():
             row = self._conn.execute(
                 "SELECT strength, half_life_s, updated_ts FROM methylation_marks WHERE repo=? AND locus=? AND gene_policy=?",
                 (r_key, l_key, policy),
@@ -426,7 +430,6 @@ class StigmergicEpigenome:
                 """,
                 (r_key, l_key, policy, new_st, val_json, hl_s, str(reason)[:240], ts),
             )
-            self._conn.commit()
 
         return {
             "ok": True,
@@ -443,7 +446,7 @@ class StigmergicEpigenome:
         """Explicitly clear methylation mark(s) on a locus."""
         r_key = _norm_repo(repo)
         l_key = "*" if str(locus).strip() == "*" else _norm_rel_path(locus)
-        with self._lock:
+        with self._write():
             if gene_policy:
                 cur = self._conn.execute(
                     "DELETE FROM methylation_marks WHERE repo=? AND locus=? AND gene_policy=?",
@@ -454,7 +457,6 @@ class StigmergicEpigenome:
                     "DELETE FROM methylation_marks WHERE repo=? AND locus=?",
                     (r_key, l_key),
                 )
-            self._conn.commit()
             removed = int(cur.rowcount)
         return {"ok": True, "removed": removed}
 
@@ -467,69 +469,27 @@ class StigmergicEpigenome:
         ts = time.time() if now_ts is None else float(now_ts)
         thresh = max(0.0, float(prune_threshold))
 
-        alarms_decayed = alarms_pruned = 0
-        trails_decayed = trails_pruned = 0
-        marks_decayed = marks_demethylated = 0
+        # Keep the prune comparison at full precision. The update uses
+        # Python's existing rounding rule, not SQLite's tie-breaking rule.
+        # Both statements operate on one writer snapshot, without loading
+        # all path strings or a list of SQLite rows into Python.
+        def sweep(table: str, column: str) -> tuple[int, int]:
+            pruned = self._conn.execute(
+                f"DELETE FROM {table} WHERE updated_ts < ? "
+                f"AND trail_decay({column}, ? - updated_ts, half_life_s) < ?",
+                (ts, ts, thresh),
+            ).rowcount
+            decayed = self._conn.execute(
+                f"UPDATE {table} SET {column} = trail_rounded({column}, ? - updated_ts, half_life_s), "
+                "updated_ts = ? WHERE updated_ts < ?",
+                (ts, ts, ts),
+            ).rowcount
+            return decayed, pruned
 
-        with self._lock:
-            # Alarms
-            for row in self._conn.execute("SELECT repo, rel_path, signal_kind, intensity, half_life_s, updated_ts FROM alarm_pheromones").fetchall():
-                dt = ts - float(row["updated_ts"])
-                if dt <= 0.0:
-                    continue
-                new_v = _decay_value(float(row["intensity"]), dt, float(row["half_life_s"]))
-                if new_v < thresh:
-                    self._conn.execute(
-                        "DELETE FROM alarm_pheromones WHERE repo=? AND rel_path=? AND signal_kind=?",
-                        (row["repo"], row["rel_path"], row["signal_kind"]),
-                    )
-                    alarms_pruned += 1
-                else:
-                    self._conn.execute(
-                        "UPDATE alarm_pheromones SET intensity=?, updated_ts=? WHERE repo=? AND rel_path=? AND signal_kind=?",
-                        (round(new_v, 5), ts, row["repo"], row["rel_path"], row["signal_kind"]),
-                    )
-                    alarms_decayed += 1
-
-            # Trails
-            for row in self._conn.execute("SELECT repo, file_a, file_b, weight, half_life_s, updated_ts FROM trail_edges").fetchall():
-                dt = ts - float(row["updated_ts"])
-                if dt <= 0.0:
-                    continue
-                new_v = _decay_value(float(row["weight"]), dt, float(row["half_life_s"]))
-                if new_v < thresh:
-                    self._conn.execute(
-                        "DELETE FROM trail_edges WHERE repo=? AND file_a=? AND file_b=?",
-                        (row["repo"], row["file_a"], row["file_b"]),
-                    )
-                    trails_pruned += 1
-                else:
-                    self._conn.execute(
-                        "UPDATE trail_edges SET weight=?, updated_ts=? WHERE repo=? AND file_a=? AND file_b=?",
-                        (round(new_v, 5), ts, row["repo"], row["file_a"], row["file_b"]),
-                    )
-                    trails_decayed += 1
-
-            # Methylation marks
-            for row in self._conn.execute("SELECT repo, locus, gene_policy, strength, half_life_s, updated_ts FROM methylation_marks").fetchall():
-                dt = ts - float(row["updated_ts"])
-                if dt <= 0.0:
-                    continue
-                new_v = _decay_value(float(row["strength"]), dt, float(row["half_life_s"]))
-                if new_v < thresh:
-                    self._conn.execute(
-                        "DELETE FROM methylation_marks WHERE repo=? AND locus=? AND gene_policy=?",
-                        (row["repo"], row["locus"], row["gene_policy"]),
-                    )
-                    marks_demethylated += 1
-                else:
-                    self._conn.execute(
-                        "UPDATE methylation_marks SET strength=?, updated_ts=? WHERE repo=? AND locus=? AND gene_policy=?",
-                        (round(new_v, 5), ts, row["repo"], row["locus"], row["gene_policy"]),
-                    )
-                    marks_decayed += 1
-
-            self._conn.commit()
+        with self._write():
+            alarms_decayed, alarms_pruned = sweep("alarm_pheromones", "intensity")
+            trails_decayed, trails_pruned = sweep("trail_edges", "weight")
+            marks_decayed, marks_demethylated = sweep("methylation_marks", "strength")
 
         return {
             "ok": True,

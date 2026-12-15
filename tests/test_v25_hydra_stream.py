@@ -101,19 +101,23 @@ class _FakeOpenAIServer:
 
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                # Give each test event a real HTTP frame. TCP is free to combine
+                # writes, so sleeps alone cannot establish the input chunk count.
+                self.send_header("Transfer-Encoding", "chunked")
                 self.send_header("Cache-Control", "no-cache")
                 self.send_header("Connection", "close")
                 self.end_headers()
                 try:
                     for i in range(srv_ref.chunk_count):
                         evt = f'data: {{"choices":[{{"delta":{{"content":"tok{i} "}}}}]}}\n\n'.encode("utf-8")
-                        self.wfile.write(evt)
+                        self.wfile.write(f"{len(evt):x}\r\n".encode("ascii") + evt + b"\r\n")
                         self.wfile.flush()
                         if srv_ref.slow_mid_stream and i == 1:
                             time.sleep(0.18)
                         elif srv_ref.chunk_delay_s > 0:
                             time.sleep(srv_ref.chunk_delay_s)
-                    self.wfile.write(b"data: [DONE]\n\n")
+                    end = b"data: [DONE]\n\n"
+                    self.wfile.write(f"{len(end):x}\r\n".encode("ascii") + end + b"\r\n0\r\n\r\n")
                     self.wfile.flush()
                 except OSError:
                     pass
@@ -439,7 +443,7 @@ class TestV25HydraStream(unittest.TestCase):
 
                 # Coalescing reduced flush count compared to 12 raw upstream chunks
                 st = daemon.platform.openai_conduit_stats()
-                self.assertGreaterEqual(st["sse_chunks_in"], 4)
+                self.assertGreaterEqual(st["sse_chunks_in"], fake_llm.chunk_count + 1)
                 self.assertLessEqual(st["sse_flushes_out"], st["sse_chunks_in"])
 
                 # C. Merkle Prefix-Cache Break Detection

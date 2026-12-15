@@ -18,8 +18,9 @@ def _require(condition, message):
         raise EvidenceError(message)
 
 
-def _parse(path, owners, records=None):
+def _parse(path, owners, records=None, *, declared=None):
     definitions, entries, results = {}, {}, {}
+    methods_seen = set()
     executions = set()
     summary = counters = None
     # Parse a bounded, fresh report without retaining test output or stack traces.
@@ -52,6 +53,13 @@ def _parse(path, owners, records=None):
                 methods = node.findall("{*}TestMethod")
                 _require(len(executions_for_test) == len(methods) == 1 and
                          Path(methods[0].get("codeBase", "")) == storage, "invalid test method")
+                if declared is not None:
+                    method = methods[0]
+                    full = method.get("className", "") + "." + method.get("name", "")
+                    _require(method.get("adapterTypeName") == "executor://xunit/VsTestRunner3/netcore/"
+                             and node.get("name") == full and full in declared and full not in methods_seen,
+                             "unexpected or repeated fact declaration")
+                    methods_seen.add(full)
                 definitions[test] = owners[storage], executions_for_test[0].get("id")
             elif tag in ("TestEntry", "UnitTestResult"):
                 test, execution = node.get("testId"), node.get("executionId")
@@ -80,12 +88,15 @@ def _parse(path, owners, records=None):
     totals = Counter()
     suites = {test: Counter() for test in owners.values()}
     for test, (execution, outcome) in results.items():
-        owner, declared = definitions[test]
-        _require(declared == entries[test] == execution, "execution mismatch")
+        owner, declared_execution = definitions[test]
+        _require(declared_execution == entries[test] == execution, "execution mismatch")
         if records is not None:
             records[owner][test] = outcome
         suites[owner][outcome] += 1
         totals[outcome] += 1
+    if declared is not None:
+        _require(declared and methods_seen == declared and totals["NotExecuted"] == 0,
+                 "missing or skipped fact declaration")
     failed, passed = totals["Failed"], totals["Passed"]
     expected = dict(total=len(results), executed=passed + failed, passed=passed, failed=failed)
     _require(all(counters.get(k) == v for k, v in expected.items()), "counter mismatch")
@@ -131,7 +142,7 @@ def _inventory(events):
     return hashlib.sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
 
 
-def _read(directory, assemblies, exit_code, stdout, ledger=None, known=None):
+def _read(directory, assemblies, exit_code, stdout, ledger=None, known=None, *, declared=None):
     owners = {dll: test for test, dll in assemblies.items()}
     _require(owners and len(owners) == len(assemblies), "ambiguous assemblies")
     records = {test: {} for test in assemblies}
@@ -139,7 +150,7 @@ def _read(directory, assemblies, exit_code, stdout, ledger=None, known=None):
         reports = directory.glob("*.trx")
         path = next(reports, None)
         _require(path is not None and next(reports, None) is None, "expected one TRX")
-        counts, failed = _parse(path, owners, records)
+        counts, failed = _parse(path, owners, records, declared=declared)
         if ledger is None:
             _check_console(stdout, assemblies, counts)
         else:
@@ -173,9 +184,15 @@ def read_suites(directory: Path, assemblies: dict[str, Path], exit_code: int, st
     return suites
 
 
-def read_adapter(directory, test, assembly, exit_code, events, inventory):
-    """One fresh process per DLL, with a second event stream instead of console counters."""
-    suites, _ = _read(directory, {test: assembly}, exit_code, "", {test: events}, inventory)
+def read_adapter(directory, test, assembly, exit_code, events, inventory, *, declared=None):
+    """Join fresh adapter events to TRX plus a known inventory or the compiled facts."""
+    if declared is not None:
+        _require(test not in inventory and isinstance(declared, frozenset) and declared,
+                 "invalid initial fact inventory")
+        suites, observed = _read(directory, {test: assembly}, exit_code, "", {test: events}, declared=declared)
+        inventory.update(observed)
+    else:
+        suites, _ = _read(directory, {test: assembly}, exit_code, "", {test: events}, inventory)
     return suites[test]
 
 

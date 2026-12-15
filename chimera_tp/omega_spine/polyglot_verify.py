@@ -262,6 +262,10 @@ def _verify(server, repo, changed, args, timeout, stack):
             # the scheduler to place short-lived verification workers.
             scheduling.update(cpu_rate_pct=100, work_conserving=True)
         if argv[0] == tools.get("dotnet"):
+            if (sys.platform == "win32" and os.environ.get("CHIMERA_DOTNET_DETACHED", "1") == "1"
+                    and len(argv) > 1 and Path(argv[1]).name.lower() in (
+                        "--version", "msbuild.dll", "csc.dll", "exec", "vstest.console.dll")):
+                scheduling["detached_stdio"] = True
             if len(argv) > 1 and Path(argv[1]).name in ("vstest.console.dll", "test", "build"):
                 # The independent per-assembly counters are part of the proof.
                 # Scope the console language to this child, never the daemon.

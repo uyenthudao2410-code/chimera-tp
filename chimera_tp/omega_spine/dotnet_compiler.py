@@ -1,6 +1,7 @@
 """One short-lived, privately named Roslyn server per Windows IronCage."""
 from __future__ import annotations
 
+import os
 import subprocess
 import threading
 import time
@@ -25,7 +26,8 @@ class _Worker:
             self.process = subprocess.Popen(
                 [str(executable), "-pipename:" + self.pipe], cwd=executable.parent,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                creationflags=subprocess.CREATE_NO_WINDOW,
+                creationflags=(subprocess.DETACHED_PROCESS if os.environ.get("CHIMERA_DOTNET_DETACHED", "1") == "1"
+                               else subprocess.CREATE_NO_WINDOW),
             )
             self.pid = self.process.pid
             status = cage.cage_worker_pid(
@@ -69,6 +71,8 @@ class Lease:
     verified_build: object = None
     resumed_bytes: int = 0
     test_only: bool = False
+    # Ephemeral declarations for the first execution only, never a parked verdict.
+    declarations: dict[str, frozenset[str]] | None = None
 
 
 class CompilerSession:

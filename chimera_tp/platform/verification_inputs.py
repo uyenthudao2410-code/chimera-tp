@@ -159,7 +159,11 @@ def capture(
         ]))
         active = tree if tree is not None else VerificationTree()
         directories = {}
-        buffer = memoryview(bytearray(131072))
+        # Enumerate before opening files. A rejected snapshot cannot authorize
+        # reuse, so reading its prefix only blocks the edit that triggered it.
+        # DirEntry caches the exact no-follow stat used for admission. _content
+        # still checks the descriptor on both sides of every accepted read.
+        admitted_bytes = 0
         stack = [(str(root), "")]
         while stack:
             dirname, prefix = stack.pop()
@@ -185,14 +189,27 @@ def capture(
                     continue
                 if not stat.S_ISREG(info.st_mode):
                     raise _Incomplete("special_input")
-                if size + info.st_size > max_bytes:
+                admitted_bytes += info.st_size
+                if admitted_bytes > max_bytes:
                     raise _Incomplete("byte_limit")
+                members.append(child)
+
+        # Consume the bounded plan in place. No paths, descriptors or stats
+        # survive the transaction. Preserve the original sorted Merkle order.
+        buffer = memoryview(bytearray(131072))
+        for prefix, members in directories.items():
+            for index, child in enumerate(members):
+                if isinstance(child, tuple):  # already a directory record
+                    continue
+                info = child.stat(follow_symlinks=False)
                 file_hash = _content(child, info, buffer)
                 size += info.st_size
                 if manifest is not None:
-                    manifest[rel] = file_hash
-                members.append((child.name, info.st_mode, info.st_size, file_hash))
+                    manifest[prefix + child.name] = file_hash
+                members[index] = child.name, info.st_mode, info.st_size, file_hash
                 files += 1
+        if size != admitted_bytes:
+            raise _Incomplete("unstable_read")
         updated, reused = active._measure(directories)
         digest.update(bytes.fromhex(updated[""][1]))
         if env != environment_id():

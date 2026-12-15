@@ -5,6 +5,8 @@
     <TargetsTriggeredByCompilation>$(TargetsTriggeredByCompilation);ChimeraCompiled</TargetsTriggeredByCompilation>
     <_ChimeraBase>$(ChimeraProof)/$(MSBuildProjectName)</_ChimeraBase>
   </PropertyGroup>
+  <UsingTask TaskName="Chimera.FactIndex" AssemblyFile="$(ChimeraProof)/Chimera.FactIndex.dll"
+             Condition="Exists('$(ChimeraProof)/Chimera.FactIndex.dll')" />
   <Target Name="ChimeraInputs" BeforeTargets="CoreCompile">
     <GetFileHash Files="@(Compile)" Algorithm="SHA256">
       <Output TaskParameter="Items" ItemName="_ChimeraSource" />
@@ -18,6 +20,15 @@
                       Overwrite="true" Encoding="UTF-8" />
   </Target>
   <Target Name="ChimeraOutputs" AfterTargets="Build">
+    <!-- The parent supplies a hash-checked reader in this transaction only.
+         The task inspects PE metadata without loading any test code. -->
+    <Chimera.FactIndex AssemblyPath="$(TargetPath)" IndexPath="$(_ChimeraBase).facts"
+                       Condition="'$(IsTestProject)' == 'true' and Exists('$(ChimeraProof)/Chimera.FactIndex.dll')">
+      <Output TaskParameter="Receipt" PropertyName="_ChimeraFactReceipt" />
+    </Chimera.FactIndex>
+    <!-- A missing index must never masquerade as unsupported metadata. -->
+    <WriteLinesToFile File="$(_ChimeraBase).fact-receipt" Lines="$(_ChimeraFactReceipt)"
+                      Condition="'$(_ChimeraFactReceipt)' != ''" Overwrite="true" Encoding="UTF-8" />
     <ItemGroup>
       <_ChimeraRef Include="@(ReferencePathWithRefAssemblies)"
                    Condition="'%(ReferencePathWithRefAssemblies.ReferenceSourceTarget)' == 'ProjectReference'" />

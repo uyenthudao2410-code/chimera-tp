@@ -84,7 +84,17 @@ def verify(row, enabled, index, *, repair):
         else:
             assert build["compiled_count"] == 0
         return
-    assert build["compiled_count"] == 4 and build["test_runner"] == "vstest"
+    if __package__:
+        from .verify_adapter_evidence import indexed_cold
+    else:
+        from verify_adapter_evidence import indexed_cold
+
+    indexed = indexed_cold(build, "external" if not resumed else None)
+    assert build["compiled_count"] == 4
+    if indexed:
+        assert len(set(build["test_pids"])) == 2
+    else:
+        assert build["test_runner"] == "vstest" and "test_pids" not in build
 
 
 def exercise(runtime, scratch, case, extra, route, arm, idle_s):

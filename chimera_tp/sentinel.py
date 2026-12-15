@@ -162,6 +162,10 @@ class SentinelEngine:
         self._lock = threading.Lock()
         self._log_reports: dict[Path, tuple[int, bytes, dict[str, Any]]] = {}
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        # The dashboard reads the newest scan and 15 alerts. Keep that tail
+        # hot without retaining hours of already persisted scan pages.
+        if os.environ.get("CHIMERA_COMPACT_INDEX_CACHE") == "1":
+            self._conn.execute("PRAGMA cache_size=-192")
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
 

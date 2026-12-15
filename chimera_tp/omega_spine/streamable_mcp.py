@@ -3042,9 +3042,23 @@ class StreamableMcpServer:
         with self._lock:
             self._stats["requests"] += count
 
+    @staticmethod
+    def _probe_services(rt):
+        # Third-party runtimes may still expose only the original hook interface.
+        services = getattr(rt, "probe_services", None)
+        return services if services is not None else getattr(rt, "hooks", None)
+
+    def _record_speculative_hit(self, rt):
+        services = self._probe_services(rt)
+        if hasattr(services, "record_speculative_hit"):
+            services.record_speculative_hit()
+        elif hasattr(services, "_lock") and hasattr(services, "_stats"):
+            with services._lock:
+                services._stats["speculative_hits"] = int(services._stats.get("speculative_hits", 0)) + 1
+
     def _capture_overflow_raw(self, repo: Path, cid: str, tool_name: str, full_json: str) -> str:
         rt_ov = getattr(self, "_runtime_ref", None)
-        hooks_ov = getattr(rt_ov, "hooks", None) if rt_ov is not None else None
+        hooks_ov = self._probe_services(rt_ov)
         if hooks_ov is not None:
             mn_ov = hooks_ov._get_mnemosyne() if hasattr(hooks_ov, "_get_mnemosyne") else None
             if mn_ov is not None:
@@ -3061,6 +3075,9 @@ class StreamableMcpServer:
                         return ref
                 except Exception:
                     pass
+            # Keep the bounded emergency buffer on the hook router. Successful
+            # durable writes never have to instantiate it.
+            hooks_ov = getattr(rt_ov, "hooks", None)
             if hasattr(hooks_ov, "_store_ephemeral_raw_output"):
                 try:
                     return str(
@@ -3667,7 +3684,7 @@ class StreamableMcpServer:
             and os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") != "0"
         ):
             rt = getattr(self, "_runtime_ref", None)
-            hooks = getattr(rt, "hooks", None) if rt is not None else None
+            hooks = self._probe_services(rt)
             if hooks is not None and hasattr(hooks, "build_psychic_trailer"):
                 probe_files: list[str] = []
                 for row in results:
@@ -3815,10 +3832,7 @@ class StreamableMcpServer:
                     if isinstance(cached, dict) and isinstance(cached.get("outline"), dict):
                         cur_sha = _sha256_file(target)
                         if cur_sha and cur_sha == cached.get("file_sha256"):
-                            hooks = getattr(rt, "hooks", None)
-                            if hooks is not None and hasattr(hooks, "_lock") and hasattr(hooks, "_stats"):
-                                with hooks._lock:
-                                    hooks._stats["speculative_hits"] = int(hooks._stats.get("speculative_hits", 0)) + 1
+                            self._record_speculative_hit(rt)
                             return {"index": idx, "op": "outline", "rel_path": rel, "speculative_hit": True, **cached["outline"]}
                 except Exception:
                     pass
@@ -4571,10 +4585,7 @@ class StreamableMcpServer:
                     out_spec["speculative_hit"] = True
                     out_spec["singleflight_hit"] = True
                     out_spec["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
-                    hooks = getattr(rt, "hooks", None)
-                    if hooks is not None and hasattr(hooks, "_lock") and hasattr(hooks, "_stats"):
-                        with hooks._lock:
-                            hooks._stats["speculative_hits"] = int(hooks._stats.get("speculative_hits", 0)) + 1
+                    self._record_speculative_hit(rt)
                     if apply_sb_cap:
                         out_spec = _enforce_surgical_bundle_cap(
                             out_spec,
@@ -5577,26 +5588,31 @@ class StreamableMcpServer:
                     offload_reason = "svhome_unavailable_fallback_local"
 
             if run_res is None:
-                local_cmd = exec_cmd
-                if runner in ("pytest", "unittest"):
-                    # Never import timestamp-only stale bytecode after an equal-size edit.
-                    flags = ["-B"]
-                    if before.has_bytecode or not before.reusable:
-                        # A private cache prefix is necessary only when stale
-                        # project bytecode could exist. Never create it.
-                        prefix = str(repo / (".chimera-pyc-" + os.urandom(12).hex()))
-                        flags.extend(["-X", "pycache_prefix=" + prefix])
-                    local_cmd = [exec_cmd[0], *flags, *exec_cmd[1:]]
-                run_res = self.iron_cage.spawn_caged(
-                    local_cmd,
-                    cwd=repo,
-                    timeout_s=timeout_s,
-                    # Coalesce in-flight work only. The outer receipt owns reuse.
-                    use_singleflight=before.reusable and not force,
-                    fingerprint=digest,
-                    bypass_cache=True,
-                    retain_result=False,
-                )
+                from contextlib import ExitStack
+
+                with ExitStack() as resources:
+                    local_cmd = exec_cmd
+                    if runner in ("pytest", "unittest"):
+                        flags = ["-B"]
+                        if before.has_bytecode or not before.reusable:
+                            # -B still reads stale bytecode and cannot prevent
+                            # explicit py_compile calls. Own only this run's
+                            # private prefix, outside the workspace snapshot.
+                            from tempfile import TemporaryDirectory
+
+                            prefix = resources.enter_context(TemporaryDirectory(prefix="chimera-pyc-"))
+                            flags.extend(["-X", "pycache_prefix=" + prefix])
+                        local_cmd = [exec_cmd[0], *flags, *exec_cmd[1:]]
+                    run_res = self.iron_cage.spawn_caged(
+                        local_cmd,
+                        cwd=repo,
+                        timeout_s=timeout_s,
+                        # Coalesce in-flight work only. The outer receipt owns reuse.
+                        use_singleflight=before.reusable and not force,
+                        fingerprint=digest,
+                        bypass_cache=True,
+                        retain_result=False,
+                    )
             raw_out = str(run_res.get("stdout") or "")
             raw_err = str(run_res.get("stderr") or "")
             out = {
@@ -6615,7 +6631,7 @@ class StreamableMcpServer:
 
         if action == "psychic_trailer_stats":
             rt = getattr(self, "_runtime_ref", None)
-            hr = getattr(rt, "hooks", None) if rt is not None else None
+            hr = self._probe_services(rt)
             if hr is not None and hasattr(hr, "psychic_trailer_stats"):
                 return hr.psychic_trailer_stats()
             return {"ok": True, "enabled": os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") != "0", "loaded": False}
@@ -7680,7 +7696,7 @@ class StreamableMcpServer:
                         if isinstance(r, dict) and isinstance(r.get("content"), str) and len(r["content"]) > 600:
                             r["content"] = r["content"][:600] + "\n...[spill-shield trimmed]"
                 if isinstance(out.get("verify"), dict):
-                    from .hook_router import compact_signal_preserving_output
+                    from .output_digest import compact_signal_preserving_output
                     v_rc = out["verify"].get("exit_code")
                     for fld in ("stdout", "stderr", "output"):
                         raw_v = out["verify"].get(fld)

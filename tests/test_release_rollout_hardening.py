@@ -506,7 +506,9 @@ class TestReleaseRolloutHardening(unittest.TestCase):
             "mcp_tools_count": 6,
         }
 
-        with patch.dict(os.environ, env_override, clear=True), _MockDaemonServer(state) as srv:
+        # urllib reads os.environ. Clearing the actual Windows process environment
+        # loses empty Git credential-reset values when mock restores them.
+        with patch.object(os, "environ", env_override), _MockDaemonServer(state) as srv:
             ok, info = watcher._probe_health(srv.url, "rc2_epoch_ok", timeout_s=1.0, poll_interval_s=0.05)
             self.assertTrue(ok, info)
             self.assertEqual(info["mcp_tools"], 6)
@@ -1079,15 +1081,6 @@ class TestReleaseRolloutHardening(unittest.TestCase):
         mock_launch.assert_called_once()
 
         # 3) auto_soak=True on unhealthy converge (failed gate) must NOT trigger launch_soak_monitor
-        state_bad: dict[str, Any] = {
-            "well_known": {
-                "ok": True,
-                "pid": os.getpid(),
-                "runtime_source_dir": str(rel_root / "old_epoch"),
-                "zero_weight": {"daemon_ram_mb": 95.0},
-            },
-            "mcp_tools_count": 6,
-        }
         with (
             patch.object(watcher, "_is_windows", return_value=True),
             patch.object(watcher, "_apply_windows_schtask", return_value={"ok": True, "superseded_dropins": []}),

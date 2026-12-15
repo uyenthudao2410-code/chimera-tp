@@ -1,6 +1,7 @@
 """Direct urllib connections for daemon traffic with on-demand HTTPS setup."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import urllib.request
 
 
@@ -19,6 +20,46 @@ if hasattr(urllib.request, "HTTPSHandler"):
 
         def https_open(self, req):
             return urllib.request.HTTPSHandler(debuglevel=self._debuglevel).https_open(req)
+
+    class _DaemonHTTPSHandler(_DeferredHTTPSHandler):
+        """Mirror the default opener's shared TLS handler, including redirects."""
+
+        def __init__(self):
+            from threading import Lock
+
+            super().__init__()
+            self._lock = Lock()
+            self._ready = None
+
+        def https_open(self, req):
+            # Construct a single standard handler on first HTTPS, never hold the
+            # initialization lock over a network operation. Failure stays retryable.
+            with self._lock:
+                if self._ready is None:
+                    self._ready = urllib.request.HTTPSHandler(debuglevel=self._debuglevel)
+                handler = self._ready
+            return handler.https_open(req)
+
+
+@contextmanager
+def daemon_urlopen():
+    """Defer the default TLS trust store only for a standalone daemon's lifetime.
+
+    Unlike peer-only direct_opener, retain urllib's normal proxy discovery.
+    Run once before starting listeners. Respect installed custom openers and
+    never discard a replacement installed while the service was running.
+    """
+    request = urllib.request
+    if not hasattr(request, "HTTPSHandler") or getattr(request, "_opener", None) is not None:
+        yield
+        return
+    opener = request.build_opener(_DaemonHTTPSHandler)
+    request.install_opener(opener)
+    try:
+        yield
+    finally:
+        if request._opener is opener:
+            request.install_opener(None)
 
 
 def direct_opener() -> urllib.request.OpenerDirector:

@@ -103,7 +103,8 @@ def test_idle_expiry_and_close_while_in_use():
 
 
 @pytest.mark.skipif(os.name != "nt" or not shutil.which("dotnet"), reason="Windows SDK")
-def test_real_job_reaps_only_its_private_worker(tmp_path):
+@pytest.mark.parametrize("detached", [None, "0", "1"])
+def test_real_job_reaps_only_its_private_worker(tmp_path, monkeypatch, detached):
     import _winapi
 
     dotnet = Path(shutil.which("dotnet"))
@@ -111,11 +112,26 @@ def test_real_job_reaps_only_its_private_worker(tmp_path):
     compiler = dotnet.parent / "sdk" / sdk / "Roslyn" / "bincore" / "VBCSCompiler.exe"
     if not compiler.is_file():
         pytest.skip("Roslyn server unavailable")
+    if detached is None:
+        monkeypatch.delenv("CHIMERA_DOTNET_DETACHED", raising=False)
+    else:
+        monkeypatch.setenv("CHIMERA_DOTNET_DETACHED", detached)
+    flags = []
+    start = subprocess.Popen
+
+    def track(args, **kwargs):
+        if args[0] == str(compiler):
+            flags.append(kwargs["creationflags"])
+        return start(args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", track)
     cages = [IronCage(), IronCage()]
     try:
         first, second = (cage.dotnet_session() for cage in cages)
         with first.borrow("first", compiler) as a, second.borrow("second", compiler) as b:
             assert a.pipe and b.pipe and a.pipe != b.pipe and a.pid != b.pid
+            expected = subprocess.CREATE_NO_WINDOW if detached == "0" else subprocess.DETACHED_PROCESS
+            assert flags == [expected, expected]
             a.verified_build = b.verified_build = "ok"
             one, other = first._worker.process, second._worker.process
         assert first.reap_idle(0) and one.poll() is not None

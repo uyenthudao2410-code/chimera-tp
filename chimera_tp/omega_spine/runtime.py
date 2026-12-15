@@ -48,6 +48,7 @@ class OmegaSpineRuntime:
         self.read_dedup = SessionReadDedupCache()
         self._init_lock = threading.RLock()
         self._hooks = self._speculative_cache = self._quota_shield = None
+        self._probe_services = None
         db_path = (Path(ops_dir) / "omega_akashic.sqlite") if (ephemeral and ops_dir is not None) else None
         self._db_path = db_path
         self._cortex: Any = None
@@ -82,9 +83,20 @@ class OmegaSpineRuntime:
     def speculative_cache(self):
         with self._init_lock:
             if self._speculative_cache is None:
-                from .hook_router import SpeculativeCache
+                from .speculative_cache import SpeculativeCache
                 self._speculative_cache = SpeculativeCache(max_entries=64, ttl_s=45.0)
             return self._speculative_cache
+
+    @property
+    def probe_services(self):
+        with self._init_lock:
+            if self._probe_services is None:
+                from .probe_services import ProbeServices
+                self._probe_services = ProbeServices(
+                    self.sessions, ephemeral=self._ephemeral,
+                    ops_dir=self._ops_dir if self._ephemeral else None,
+                )
+            return self._probe_services
 
     @property
     def hooks(self):
@@ -106,6 +118,7 @@ class OmegaSpineRuntime:
             mnemosyne_provider=lambda: self.mnemosyne,
             guard_provider=lambda: self.guard,
             speculative_cache=self.speculative_cache,
+            probe_services=self.probe_services,
             quota_shield=self.quota_shield,
             read_dedup=self.read_dedup,
             singularity_provider=lambda: self._singularity_zero,
@@ -315,7 +328,7 @@ class OmegaSpineRuntime:
                 self._mnemosyne.close()
             except Exception:
                 pass
-        mn = getattr(self._hooks, "_mnemosyne_ref", None)
+        mn = getattr(self._probe_services, "_mnemosyne_ref", None)
         if mn is not None and hasattr(mn, "close"):
             try:
                 mn.close()
@@ -327,7 +340,7 @@ class OmegaSpineRuntime:
                 prom.close()
             except Exception:
                 pass
-        stigm = getattr(self._hooks, "_stigmergy_ref", None)
+        stigm = getattr(self._probe_services, "_stigmergy_ref", None)
         if stigm is not None and hasattr(stigm, "close"):
             try:
                 stigm.close()

@@ -209,8 +209,14 @@ def test_build_hook_is_a_release_sidecar(tmp_path):
 
     epoch = "test_dotnet_graph"
     relative = "chimera_tp/omega_spine/dotnet_receipt.targets"
-    file = write(tmp_path / epoch / relative, "<Project />")
+    source = tmp_path / "workspace"
+    file = write(source / relative, "<Project />")
+    write(source / "chimera_tp/__init__.py")
     conductor = ReleaseConductor(releases_root=tmp_path)
+    # The sender now requires the same manifest as a local promotion.
+    with pytest.raises(FileNotFoundError):
+        conductor.pack_release_payload(source.name)
+    assert conductor.stage_release(source, epoch=epoch, verify=False)["ok"]
     payload = conductor.pack_release_payload(epoch)
     assert payload["packed_artifacts_sha256"][relative] == hashlib.sha256(file.read_bytes()).hexdigest()
     assert not conductor._preserve_platform_binaries(tmp_path / "new", tmp_path / epoch)

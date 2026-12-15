@@ -94,6 +94,7 @@ class SharedVsaMemoryService:
         self.db_path = None if db_path is None or str(db_path) == ":memory:" else Path(db_path).absolute()
         self._lock = threading.Lock()
         self._items: dict[str, dict[str, Any]] = {}
+        self._last_import = None
         self._queries_served = 0
         self._total_recall_ms = 0.0
         self._conn: sqlite3.Connection | None = None
@@ -215,7 +216,7 @@ class SharedVsaMemoryService:
         ))
         return cursor.rowcount == 1
 
-    def _store_records(self, records, *, skip_unchanged=False):
+    def _store_records(self, records, *, skip_unchanged=False, source=None):
         # Preserve feedback on repeated IDs, including two updates in one submitted batch.
         changed = 0
         with self._lock, self._transaction(write=True):
@@ -226,7 +227,15 @@ class SharedVsaMemoryService:
                         and isinstance(row["payload"], dict) and "_midbrain" not in row["payload"]):
                     row["payload"] = {**row["payload"], "_midbrain": payload["_midbrain"]}
                 changed += self._persist_item(row, skip_unchanged=skip_unchanged)
-            return self._count(), changed
+            total = self._count()
+            if source is not None:
+                from .vsa_receipt import ImportReceipt
+                receipt = ImportReceipt.issue(self._conn, records, *source)
+        if source is not None:
+            # Publish only after COMMIT. A competing writer cannot make a
+            # stale proof valid since every use rechecks the stored bytes.
+            self._last_import = receipt
+        return total, changed
 
     def store(
         self,
@@ -266,6 +275,9 @@ class SharedVsaMemoryService:
         }
 
     def store_batch(self, items: list[dict[str, Any]], *, skip_unchanged: bool = False) -> dict[str, Any]:
+        return self._batch(items, skip_unchanged=skip_unchanged)
+
+    def _batch(self, items, *, skip_unchanged, source=None):
         t0 = time.perf_counter()
         now_iso = datetime.now(timezone.utc).isoformat()
         recs: list[dict[str, Any]] = []
@@ -288,7 +300,7 @@ class SharedVsaMemoryService:
                     "updated_at": now_iso,
                 }
             )
-        total, changed = self._store_records(recs, skip_unchanged=skip_unchanged)
+        total, changed = self._store_records(recs, skip_unchanged=skip_unchanged, source=source)
         caps = v12_native_caps()
         return {
             "ok": True,
@@ -535,6 +547,26 @@ class SharedVsaMemoryService:
             "avg_recall_ms": round(tot_ms / q_cnt, 3) if q_cnt else 0.0,
         }
 
+    def _import_policy(self):
+        # Snapshot the rules as values as well as the active implementations.
+        # Changes to the redactor or projection must invalidate a byte-identical export.
+        guard = EgressDlpGuard
+        coerce = self._coerce_vec
+        return (guard.redact_text, guard.redact_obj, guard._is_encoded_secret, guard._EMAIL_RE,
+                guard._IPV4_RE, tuple(map(tuple, guard._TOKEN_PATTERNS)), guard._B64_CHUNK_RE,
+                frozenset(guard._ALLOWED_IPS), tuple(guard._SECRET_MARKERS),
+                getattr(coerce, "__func__", coerce), encode_text_10k, _token_hypervector,
+                _expand_token, _TOKEN_RE, VSA_BYTES)
+
+    def _verified_import(self, source):
+        receipt = self._last_import
+        if receipt is None or receipt.source != source[0]:
+            return None
+        with self._lock, self._transaction(write=False):
+            if receipt.matches(self._conn, *source):
+                return receipt.size, self._count()
+        return None
+
     def ingest_tquota_thought_briefs(
         self,
         tquota_admin_url: str = "http://127.0.0.1:12504",
@@ -550,11 +582,23 @@ class SharedVsaMemoryService:
         cap = max(1, min(300, int(limit or 300)))
         try:
             with urllib.request.urlopen(f"{base}/api/thought-briefs/export?limit={cap}", timeout=timeout_s) as resp:
-                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                raw_export = resp.read()
+            source = None
+            if self.db_path is not None:
+                source = (hashlib.sha256(raw_export).digest(), self._import_policy())
+                replay = self._verified_import(source)
+                if replay is not None:
+                    size, total = replay
+                    return {"ok": True, "fetched": size, "stored_count": size, "changed_count": 0,
+                            "total_items": total, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 3)}
+            data = json.loads(raw_export.decode("utf-8", errors="ignore"))
+            del raw_export
         except Exception as exc:
             return {"ok": False, "error": str(exc), "stored_count": 0}
 
-        raw_items = list((data or {}).get("items") or []) if isinstance(data, dict) else []
+        raw_items = (data.get("items") or []) if isinstance(data, dict) else []
+        if not isinstance(raw_items, list):
+            return {"ok": False, "error": "invalid_vsa_export", "stored_count": 0}
         clean_items: list[dict[str, Any]] = []
         for raw in raw_items:
             if not isinstance(raw, dict):
@@ -574,10 +618,14 @@ class SharedVsaMemoryService:
                     "vsa_hex": raw.get("vsa_hex"),
                 }
             )
-        res = self.store_batch(clean_items, skip_unchanged=True)
+        fetched = len(raw_items)
+        del data, raw_items
+        if len(clean_items) != fetched:
+            source = None
+        res = self._batch(clean_items, skip_unchanged=True, source=source)
         return {
             "ok": True,
-            "fetched": len(raw_items),
+            "fetched": fetched,
             "stored_count": int(res["stored_count"]),
             "changed_count": int(res["changed_count"]),
             "total_items": res["total_items"],
@@ -820,6 +868,7 @@ class SharedVsaMemoryService:
 
     def close(self) -> None:
         with self._lock:
+            self._last_import = None
             if self._conn is not None:
                 try:
                     self._conn.close()

@@ -9,10 +9,12 @@ from pathlib import Path
 
 if __package__:
     from .check_dotnet_adapter import DAMAGES
+    from .verify_compiler_start import project_exits
     from .verify_dotnet_report import DIRECT, EXTRA_TEST, INDIRECT, check_sdk, require
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from check_dotnet_adapter import DAMAGES
+    from verify_compiler_start import project_exits
     from verify_dotnet_report import DIRECT, EXTRA_TEST, INDIRECT, check_sdk, require
 
 HOST = "90ad05c7f319f7e7b9732007b1af7fee48c7bea45c595f23bc71854674ad93b0"
@@ -23,6 +25,41 @@ RACES = dict(source_race="inputs_changed", product_race="inputs_changed",
 
 def valid_hash(value):
     return isinstance(value, str) and bool(re.fullmatch("[0-9a-f]{64}", value))
+
+
+# ECMA-335 method declarations and observed VSTest inventories are independent
+# evidence. Both must match the fixture. A receipt from an earlier assembly
+# cannot authorize adapter execution in a later transaction.
+_INDEXED_FIXTURES = {
+    "graph": (
+        2, "f19acdf501fb6ab4872df34fc295bbd166864f1d558c207bf3054f1e6b08f0be",
+        "3d54b84fd9859e90e8aa84e96973a1ab6fd1b14056ec9617f370531a28b8dc69",
+    ),
+    "indirect": (
+        1, "4b15bd76bb87ea11b29f0f7bc72132cf14bf81ef237aa0a7b3431a2e481ab23e",
+        "1d1d745477c169cc9fedd767f33bc47ed684e219c9f0b6c6122d75c7734bdf21",
+    ),
+    "external": (
+        3, "62b07fe01bf32e7fec0c95c17878ffe1ca7c879bf8bf4c6cc2ec8b952986eb72",
+        "40a94ccefa27fea83b1a9a777b4135655047cde26c6c10ab97e5b759f4b9910b",
+    ),
+}
+
+
+def indexed_cold(info, fixture):
+    """Validate a first build against its concrete declarations and test inventory."""
+    if not {"fact_index", "declared_facts", "declarations_sha256"}.intersection(info):
+        return False
+    require(fixture in _INDEXED_FIXTURES and info.get("fact_index") == "verified", "unexpected fact index")
+    size, facts, inventory = _INDEXED_FIXTURES[fixture]
+    require(type(info.get("declared_facts")) is int and info["declared_facts"] == size
+            and info.get("declarations_sha256") == facts and info.get("inventory_sha256") == inventory,
+            "fact declarations or inventory")
+    require(info.get("test_runner") == "xunit_adapter" and info.get("compiler_reused") is False
+            and info.get("product_receipt") is False and info.get("sdk_source") == "cli"
+            and info.get("compiled_count") == (3 if fixture == "indirect" else 4),
+            "fact index without a fresh build")
+    return True
 
 
 def check_runner(info, *, adapter, count=2, inventory=None, built=2):
@@ -53,7 +90,8 @@ def check_freshness(data, epoch, fixture):
     for i, (row, value) in enumerate(zip(rows, values, strict=True)):
         info = row["build"]
         check_sdk(info, i == 0)
-        check_runner(info, adapter=bool(i), inventory=first["inventory_sha256"])
+        indexed = indexed_cold(info, None if i else "external")
+        check_runner(info, adapter=bool(i) or indexed, inventory=first["inventory_sha256"])
         passed = value == "3"
         require(row["value"] == value and row["witness"] == values[:i + 1], "fresh execution witness")
         require(row["route"] == ("direct" if i < 3 else "agent") and row["mode"] == "content_graph"
@@ -68,10 +106,13 @@ def check_freshness(data, epoch, fixture):
                 and info["product_receipt"] is bool(i)
                 and info["artifacts_sha256"] == first["artifacts_sha256"]
                 and info["compiler_pid"] == first["compiler_pid"] > 0, "identical tested products")
-        if i:
-            require(sorted(row["commands"]) == [["exec", 0], ["exec", int(not passed)]], "fresh host")
+        exits = project_exits(info, row["commands"])
+        if i or indexed:
+            setup = [] if i else [["--version", 0], ["msbuild.dll", 0]]
+            require(exits[:-2] == setup and sorted(exits[-2:]) ==
+                    [["exec", 0], ["exec", int(not passed)]], "fresh host")
         else:
-            require(row["commands"] == [["--version", 0], ["msbuild.dll", 0], ["vstest.console.dll", 0]],
+            require(exits == [["--version", 0], ["msbuild.dll", 0], ["vstest.console.dll", 0]],
                     "cold inventory")
 
 

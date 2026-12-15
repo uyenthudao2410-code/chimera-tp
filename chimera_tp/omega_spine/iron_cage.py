@@ -960,8 +960,11 @@ class IronCage:
         bypass_cache: bool = False,
         retain_result: bool = True,
         work_conserving: bool = False,
+        detached_stdio: bool = False,
     ) -> dict[str, Any]:
-        """Spawn subprocess with 0 conhost (Windows) or nice/taskset (Linux) inside Iron Cage."""
+        """Keep stdio pipes and the job boundary even without a Windows console."""
+        if detached_stdio and (isinstance(cmd, str) or use_singleflight):
+            raise ValueError("detached stdio requires a direct, uncached executable")
         work_dir = Path(cwd) if cwd is not None else Path.cwd()
 
         if use_singleflight:
@@ -1004,6 +1007,7 @@ class IronCage:
             cpu_rate_pct=cpu_rate_pct,
             max_cores_mask=max_cores_mask,
             work_conserving=work_conserving,
+            detached_stdio=detached_stdio,
         )
 
     def _spawn_caged_direct(
@@ -1016,6 +1020,7 @@ class IronCage:
         cpu_rate_pct: int = 75,
         max_cores_mask: int | None = None,
         work_conserving: bool = False,
+        detached_stdio: bool = False,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         use_shell = isinstance(cmd, str)
@@ -1042,7 +1047,9 @@ class IronCage:
         per_spawn_job = None
 
         if _IS_WIN:
-            kwargs["creationflags"] = _CREATE_NO_WINDOW
+            # CREATE_NO_WINDOW hides the window but can still allocate a
+            # console host. DETACHED_PROCESS is reserved for pipes-only tools.
+            kwargs["creationflags"] = subprocess.DETACHED_PROCESS if detached_stdio else _CREATE_NO_WINDOW
             conhost_avoided = True
             # Interactive verification keeps below-normal priority and the
             # kill-on-close boundary. Let Windows place work on available cores.
@@ -1155,6 +1162,7 @@ class IronCage:
             "pid": pid,
             "caged": cage_res,
             "conhost_avoided": conhost_avoided,
+            "detached_stdio": _IS_WIN and detached_stdio,
             "singleflight_hit": False,
         }
 

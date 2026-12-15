@@ -1870,70 +1870,9 @@ class PlatformSubstrate:
             return 200, unify_status()
 
         if path == "/v1/openai/v1/models":
-            now_m = time.monotonic()
-            with self._openai_models_lock:
-                age_m = now_m - self._openai_models_ts
-                cached_copy = list(self._openai_models_cache) if self._openai_models_cache else []
-                already_refreshing = self._openai_models_refreshing
-            # Fast RAM SWR hit: serve immediately < 2ms when fresh (<60s) or stale (<300s, refresh in background)
-            if cached_copy and age_m < 60.0:
-                return 200, {"object": "list", "data": cached_copy, "chimera_cache": "fresh"}
+            from .gateway_routes import catalog
 
-            def _refresh_models_from_gateways(hdr_snap: dict[str, Any]) -> list[dict[str, Any]]:
-                t_now = time.monotonic()
-                models_out: list[dict[str, Any]] = [
-                    {"id": "chimera-vsa-embed-256", "object": "model", "owned_by": "chimera-vgpu-avx2"},
-                    {"id": "chimera-cuda-embed", "object": "model", "owned_by": "chimera-colab-elastic"},
-                    {"id": "chimera-colab-elastic", "object": "model", "owned_by": "chimera-colab-elastic"},
-                ]
-                gateways = self._discover_openai_gateways(hdr_snap)
-                import urllib.request as _ur
-
-                opener = direct_opener()
-                seen = {m["id"] for m in models_out}
-                for base_url, extra_hdrs in gateways:
-                    murl = f"{base_url}/v1/models" if not base_url.endswith("/v1") else f"{base_url}/models"
-                    # Allow up to 2.5s for slow local relays (e.g., Tquota cold spikes) so models are never dropped
-                    tout = 2.5
-                    try:
-                        req_hdrs = dict(extra_hdrs)
-                        if hdr_snap.get("Authorization"):
-                            req_hdrs["Authorization"] = str(hdr_snap.get("Authorization"))
-                        req = _ur.Request(murl, headers=req_hdrs, method="GET")
-                        with opener.open(req, timeout=tout) as r:
-                            rem = json.loads(r.read().decode("utf-8"))
-                        for item in (rem.get("data") or []):
-                            mid = item.get("id")
-                            if mid:
-                                with self._openai_models_lock:
-                                    self._openai_model_routes[str(mid)] = (base_url, t_now + 180.0)
-                                if mid not in seen:
-                                    models_out.append(item)
-                                    seen.add(mid)
-                    except Exception:
-                        continue
-                with self._openai_models_lock:
-                    if len(models_out) > 3 or not self._openai_models_cache:
-                        self._openai_models_cache = list(models_out)
-                        self._openai_models_ts = time.monotonic()
-                    self._openai_models_refreshing = False
-                return models_out
-
-            hdr_snap = dict(headers.items()) if hasattr(headers, "items") else {}
-            if cached_copy and age_m < 300.0:
-                if not already_refreshing:
-                    with self._openai_models_lock:
-                        self._openai_models_refreshing = True
-                    threading.Thread(
-                        target=_refresh_models_from_gateways,
-                        args=(hdr_snap,),
-                        daemon=True,
-                        name="chimera-models-swr",
-                    ).start()
-                return 200, {"object": "list", "data": cached_copy, "chimera_cache": "stale_revalidating"}
-
-            models = _refresh_models_from_gateways(hdr_snap)
-            return 200, {"object": "list", "data": models, "chimera_cache": "refreshed"}
+            return catalog(self, headers)
 
         if path == "/v1/ghost/status":
             return 200, self.ghost.status()
@@ -6027,65 +5966,9 @@ class PlatformSubstrate:
         *,
         model: str = "",
     ) -> list[tuple[str, dict[str, str]]]:
-        """Discover local & peer OpenAI-compatible gateways declaratively (zero vendor hardcoding)."""
-        is_hop = str(headers.get("X-Chimera-OpenAI-Hop") or "") == "1"
-        gateways: list[tuple[str, dict[str, str]]] = []
-        seen: set[str] = set()
+        from .gateway_routes import discover
 
-        def _add(base_url: str, extra: dict[str, str] | None = None) -> None:
-            b = str(base_url or "").strip().rstrip("/")
-            if not b or b in seen:
-                return
-            seen.add(b)
-            gateways.append((b, dict(extra or {})))
-
-        # 1. Explicit per-request loopback upstream override (strictly loopback-only)
-        override = str(headers.get("X-Chimera-Upstream") or "").strip().rstrip("/")
-        if override and self._is_loopback_http_url(override):
-            _add(override)
-
-        # 2. Cached model -> gateway affinity route
-        if model:
-            now_m = time.monotonic()
-            with self._openai_models_lock:
-                cached = self._openai_model_routes.get(model)
-            if cached and now_m < float(cached[1]):
-                _add(cached[0])
-
-        # 3. Declarative linked/attached apps advertising openai/llm-gateway capability
-        try:
-            for app in self.registry.list_apps():
-                port = int(app.get("port") or 0)
-                if port <= 0:
-                    continue
-                needs = {str(x).lower() for x in (app.get("needs") or [])}
-                caps = {str(x).lower() for x in (app.get("capabilities") or [])}
-                adapter = app.get("adapter") if isinstance(app.get("adapter"), dict) else {}
-                role = str(adapter.get("role") or "").lower()
-                if (
-                    needs.intersection({"openai", "openai-gateway", "llm-gateway"})
-                    or caps.intersection({"openai", "openai-gateway", "llm-gateway"})
-                    or role == "openai_gateway"
-                ):
-                    _add(f"http://127.0.0.1:{port}")
-        except Exception:
-            pass
-
-        # 4. Configured default local relay (e.g. tquota :12500)
-        relay_base = str(getattr(self.daemon.config, "tquota_relay_url", "") or "http://127.0.0.1:12500").rstrip("/")
-        if relay_base:
-            _add(relay_base)
-
-        # 5. Cross-host peer fallback (anti-loop protected)
-        if (not is_hop) and (not self.ephemeral) and getattr(self.daemon.config, "peer_ipv4", ""):
-            try:
-                pbase = (self.daemon.active_edge_peer_base() or "").rstrip("/")
-                if pbase:
-                    _add(f"{pbase}/v1/openai", {"X-Chimera-OpenAI-Hop": "1"})
-            except Exception:
-                pass
-
-        return gateways
+        return discover(self, headers, model)
 
     def openai_conduit_stats(self) -> dict[str, Any]:
         with self._openai_conduit_lock:
@@ -6110,32 +5993,9 @@ class PlatformSubstrate:
 
     @staticmethod
     def _hash_prompt_items(items: list[Any]) -> tuple[list[str], list[dict[str, Any]]]:
-        """Single-pass item digest + compact hash-only metadata (0 raw text retained)."""
-        digests: list[str] = []
-        metas: list[dict[str, Any]] = []
-        for idx, item in enumerate(items):
-            encoded = json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
-                "utf-8", errors="ignore"
-            )
-            digests.append(hashlib.blake2s(encoded, digest_size=8).hexdigest())
-            if idx < 256:
-                if isinstance(item, dict):
-                    fhashes: dict[str, str] = {}
-                    for fk in list(item.keys())[:16]:
-                        fv = json.dumps(item[fk], sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
-                            "utf-8", errors="ignore"
-                        )
-                        fhashes[str(fk)[:32]] = hashlib.blake2s(fv, digest_size=8).hexdigest()
-                    metas.append(
-                        {
-                            "role": str(item.get("role") or item.get("type") or "")[:32],
-                            "est_tokens": max(1, len(encoded) // 4),
-                            "field_hashes": fhashes,
-                        }
-                    )
-                else:
-                    metas.append({"role": "", "est_tokens": max(1, len(encoded) // 4), "field_hashes": {}})
-        return digests, metas
+        from .prompt_json import digest_items
+
+        return digest_items(items)
 
     def _record_turn_state(self, turn_id: str, updates: dict[str, Any]) -> None:
         with self._openai_conduit_lock:
@@ -6164,7 +6024,9 @@ class PlatformSubstrate:
             sub_ep = f"{sub_ep}?{parsed.query}"
 
         try:
-            body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+            from . import prompt_json
+
+            body = prompt_json.loads(raw_body)
             if not isinstance(body, dict):
                 body = {}
         except Exception:
@@ -6181,7 +6043,7 @@ class PlatformSubstrate:
 
         model = str(body.get("model") or "")
         is_stream = bool(body.get("stream", False))
-        no_replay = str(headers.get("X-Chimera-No-Replay") or "").strip() in ("1", "true", "yes")
+        no_replay = str(headers.get("X-Chimera-No-Replay") or "").strip().lower() in ("1", "true", "yes")
         precog_enabled = str(headers.get("X-Chimera-Precog") or "1").strip() not in ("0", "false", "no")
         precog_exec = str(headers.get("X-Chimera-Precog-Exec") or "").strip() in ("1", "true", "yes")
         workspace_root = str(headers.get("X-Chimera-Workspace") or "").strip()
@@ -6199,6 +6061,7 @@ class PlatformSubstrate:
         sticky_key = ""
         session_id = str(headers.get("X-Chimera-Session") or "").strip()
         forensic_diff: dict[str, Any] = {}
+        original_request = raw_body
         turn_key = ""
         items = body.get("messages") if isinstance(body.get("messages"), list) else (
             body.get("input") if isinstance(body.get("input"), list) else []
@@ -6349,14 +6212,12 @@ class PlatformSubstrate:
                         self.pulse.publish("llm.prefix_break", ev_payload, app="hydra-conduit", relay=False)
                     except Exception:
                         pass
-                turn_key = hashlib.blake2s(
-                    f"{sub_ep}\n{model}\n{prefix_root}\n{digests[-1] if digests else ''}".encode("utf-8"),
-                    digest_size=16,
-                ).hexdigest()
             except Exception:
                 pass
-        elif symbiote is not None:
-            turn_key = hashlib.blake2s(raw_body or b"{}", digest_size=16).hexdigest()
+        from . import detached_stream
+
+        if is_stream and not no_replay and symbiote is not None:
+            turn_key = detached_stream.request_key(sub_ep, original_request, raw_body, headers)
 
         self._record_turn_state(
             turn_id,
@@ -6382,49 +6243,11 @@ class PlatformSubstrate:
         except Exception:
             pass
 
-        # 2. Immortal Harvest Replay (ONLY for previously detached aborted turns!)
-        if is_stream and (not no_replay) and turn_key and symbiote is not None:
-            try:
-                hit = symbiote.lookup_immortal(turn_key, require_detached=True, include_bytes=True)
-                if hit.get("found") and hit.get("status") == "completed" and hit.get("sse_b64"):
-                    sse_bytes = base64.b64decode(hit["sse_b64"])
-                    try:
-                        handler.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-                    except OSError:
-                        pass
-                    handler.send_response(200)
-                    handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
-                    handler.send_header("Cache-Control", "no-cache")
-                    handler.send_header("Transfer-Encoding", "chunked")
-                    handler.send_header("Connection", "close")
-                    handler.send_header("X-Chimera-Conduit", "hydra-sse")
-                    handler.send_header("X-Chimera-Immortal", "HIT")
-                    handler.send_header("X-Chimera-Turn-Id", turn_id)
-                    handler.send_header("X-Chimera-Prefix-Clean", "1" if prefix_clean else "0")
-                    if prefix_root:
-                        handler.send_header("X-Chimera-Prefix-Root", prefix_root)
-                    if sticky_key:
-                        handler.send_header("X-Chimera-Prefix-Sticky", sticky_key)
-                    handler.end_headers()
-                    for off in range(0, len(sse_bytes), 16384):
-                        part = sse_bytes[off : off + 16384]
-                        handler.wfile.write(f"{len(part):x}\r\n".encode("ascii") + part + b"\r\n")
-                    handler.wfile.write(b"0\r\n\r\n")
-                    handler.wfile.flush()
-                    # Consume detached entry once replayed so later intentional re-runs hit upstream fresh
-                    with symbiote._lock:
-                        symbiote._immortal.pop(turn_key, None)
-                    with self._openai_conduit_lock:
-                        self._openai_conduit_stats["streams_total"] += 1
-                        self._openai_conduit_stats["immortal_replays"] += 1
-                        self._openai_conduit_stats["bytes_streamed"] += len(sse_bytes)
-                    self._record_turn_state(
-                        turn_id,
-                        {"status": "replayed", "bytes_streamed": len(sse_bytes), "ended_at": datetime.now().astimezone().isoformat(timespec="seconds")},
-                    )
-                    return True
-            except Exception:
-                pass
+        # Once a replay begins, no client error can trigger a second charge.
+        if turn_key and detached_stream.replay(
+            self, symbiote, handler, turn_key, turn_id, prefix_clean, prefix_root, sticky_key,
+        ):
+            return True
 
         # 3. Forward raw_body verbatim (or via Universal Protocol Shim + Self-Healing Conduit Shield)
         from .ct_scanner import anthropic_to_openai_response, classify_http_fault, openai_to_anthropic_request
@@ -6675,25 +6498,32 @@ class PlatformSubstrate:
         except OSError:
             pass
 
-        handler.send_response(200)
-        handler.send_header("Content-Type", ctype)
-        handler.send_header("Cache-Control", "no-cache")
-        handler.send_header("Transfer-Encoding", "chunked")
-        handler.send_header("Connection", "close")
-        handler.send_header("X-Chimera-Conduit", "hydra-sse")
-        handler.send_header("X-Chimera-Immortal", "LIVE")
-        handler.send_header("X-Chimera-Upstream", chosen_base)
-        handler.send_header("X-Chimera-Turn-Id", turn_id)
-        handler.send_header("X-Chimera-Prefix-Clean", "1" if prefix_clean else "0")
-        handler.send_header("X-Chimera-Coalesce-Ms", str(coalesce_ms))
-        if prefix_root:
-            handler.send_header("X-Chimera-Prefix-Root", prefix_root)
-        if sticky_key:
-            handler.send_header("X-Chimera-Prefix-Sticky", sticky_key)
-        if self_healed_tag:
-            handler.send_header("X-Chimera-Self-Healed", self_healed_tag)
-        handler.end_headers()
-        handler.wfile.flush()
+        headers_sent = False
+        try:
+            handler.send_response(200)
+            handler.send_header("Content-Type", ctype)
+            handler.send_header("Cache-Control", "no-cache")
+            handler.send_header("Transfer-Encoding", "chunked")
+            handler.send_header("Connection", "close")
+            handler.send_header("X-Chimera-Conduit", "hydra-sse")
+            handler.send_header("X-Chimera-Immortal", "LIVE")
+            handler.send_header("X-Chimera-Upstream", chosen_base)
+            handler.send_header("X-Chimera-Turn-Id", turn_id)
+            handler.send_header("X-Chimera-Prefix-Clean", "1" if prefix_clean else "0")
+            handler.send_header("X-Chimera-Coalesce-Ms", str(coalesce_ms))
+            if prefix_root:
+                handler.send_header("X-Chimera-Prefix-Root", prefix_root)
+            if sticky_key:
+                handler.send_header("X-Chimera-Prefix-Sticky", sticky_key)
+            if self_healed_tag:
+                handler.send_header("X-Chimera-Self-Healed", self_healed_tag)
+            handler.end_headers()
+            handler.wfile.flush()
+            headers_sent = True
+        except (OSError, ValueError):
+            # The upstream is already running. Allow a bounded detached read
+            # even when the client drops before its first byte of SSE data.
+            handler.close_connection = True
 
         q: _queue.Queue[bytes | None] = _queue.Queue(maxsize=64)
         client_gone = threading.Event()
@@ -6701,8 +6531,7 @@ class PlatformSubstrate:
         harvest_lock = threading.Lock()
         detached_flag = [False]
         reader_done = [False]
-        harvest_buf = bytearray()
-        max_harvest_bytes = 2 * 1024 * 1024
+        harvest = detached_stream.Capture(enabled=bool(turn_key))
         read_err: list[str] = []
 
         precog_tap = None
@@ -6720,33 +6549,41 @@ class PlatformSubstrate:
             with self._openai_conduit_lock:
                 self._openai_conduit_stats["precog_taps"] += 1
 
+        detached_status = ""
+
         def _commit_detached_harvest() -> None:
-            if harvest_buf and symbiote is not None and turn_key:
-                try:
-                    symbiote.complete_immortal(
-                        turn_key,
-                        bytes(harvest_buf),
-                        detached_harvest=True,
-                        cut="completed",
-                        model=model,
-                    )
-                    with self._openai_conduit_lock:
-                        self._openai_conduit_stats["immortal_completed"] += 1
-                    self._record_turn_state(
-                        turn_id,
-                        {"status": "detached_completed", "ended_at": datetime.now().astimezone().isoformat(timespec="seconds")},
-                    )
-                except Exception:
-                    pass
+            nonlocal detached_status
+            status = "error" if read_err else "detached_incomplete"
+            try:
+                if not read_err and not abort_upstream.is_set() and symbiote is not None and turn_key:
+                    content = harvest.finish()
+                    if content is not None:
+                        committed = symbiote.complete_immortal(
+                            turn_key, content, detached_harvest=True, cut="completed",
+                            model=model, require_sse=True,
+                        )
+                        if committed.get("ok"):
+                            with self._openai_conduit_lock:
+                                self._openai_conduit_stats["immortal_completed"] += 1
+                            status = "detached_completed"
+            except Exception:
+                status = "error"
+            with harvest_lock:
+                detached_status = status
+                self._record_turn_state(
+                    turn_id,
+                    {"status": status, "ended_at": datetime.now().astimezone().isoformat(timespec="seconds")},
+                )
 
         def _upstream_reader() -> None:
             try:
                 while not abort_upstream.is_set():
                     chunk = resp.read1(8192)
                     if not chunk:
+                        if getattr(resp, "length", None):
+                            read_err.append("short upstream response")
                         break
-                    if len(harvest_buf) + len(chunk) <= max_harvest_bytes:
-                        harvest_buf.extend(chunk)
+                    harvest.extend(chunk)
                     if not client_gone.is_set():
                         while not client_gone.is_set() and not abort_upstream.is_set():
                             try:
@@ -6764,8 +6601,12 @@ class PlatformSubstrate:
                 read_err.append(str(exc))
             finally:
                 if precog_tap is not None:
-                    hints_here = int(precog_tap.hints_fired)
-                    precog_tap.close()
+                    hints_here = 0
+                    try:
+                        hints_here = int(precog_tap.hints_fired)
+                        precog_tap.close()
+                    except Exception:
+                        pass
                     if hints_here:
                         with self._openai_conduit_lock:
                             self._openai_conduit_stats["precog_hints"] += hints_here
@@ -6773,15 +6614,17 @@ class PlatformSubstrate:
                     reader_done[0] = True
                     should_commit = bool(detached_flag[0])
                 if should_commit:
-                    _commit_detached_harvest()
                     try:
+                        _commit_detached_harvest()
+                    finally:
                         self._detached_harvest_sem.release()
-                    except ValueError:
-                        pass
-                try:
-                    q.put_nowait(None)
-                except _queue.Full:
-                    pass
+                # A full queue at EOF must not turn into a five-minute consumer stall.
+                while not client_gone.is_set() and not abort_upstream.is_set():
+                    try:
+                        q.put(None, timeout=0.1)
+                        break
+                    except _queue.Full:
+                        continue
                 try:
                     conn.close()
                 except Exception:
@@ -6792,11 +6635,24 @@ class PlatformSubstrate:
 
         pending = bytearray()
         first_chunk_sent = False
+        terminal = detached_stream.Terminal()
         saw_done = False
         last_flush = time.monotonic()
         chunks_in = 0
         flushes_out = 0
         bytes_out = 0
+
+        metrics_sent = False
+
+        def _publish_stream_counts() -> None:
+            nonlocal metrics_sent
+            if metrics_sent:
+                return
+            with self._openai_conduit_lock:
+                self._openai_conduit_stats["sse_chunks_in"] += chunks_in
+                self._openai_conduit_stats["sse_flushes_out"] += flushes_out
+                self._openai_conduit_stats["bytes_streamed"] += bytes_out
+            metrics_sent = True
 
         def _flush_pending() -> None:
             nonlocal last_flush, flushes_out, bytes_out
@@ -6804,13 +6660,15 @@ class PlatformSubstrate:
                 return
             frame = bytes(pending)
             pending.clear()
-            handler.wfile.write(f"{len(frame):x}\r\n".encode("ascii") + frame + b"\r\n")
+            detached_stream.write_all(handler.wfile, f"{len(frame):x}\r\n".encode("ascii") + frame + b"\r\n")
             handler.wfile.flush()
             last_flush = time.monotonic()
             flushes_out += 1
             bytes_out += len(frame)
 
         try:
+            if not headers_sent:
+                raise BrokenPipeError("client disconnected during headers")
             while True:
                 if pending and coalesce_s > 0:
                     rem = coalesce_s - (time.monotonic() - last_flush)
@@ -6826,6 +6684,7 @@ class PlatformSubstrate:
                     try:
                         item = q.get(timeout=300.0)
                     except _queue.Empty:
+                        read_err.append("upstream read timed out")
                         break
 
                 if item is None:
@@ -6833,8 +6692,8 @@ class PlatformSubstrate:
                     break
 
                 chunks_in += 1
-                if b"[DONE]" in item:
-                    saw_done = True
+                terminal.feed(item)
+                saw_done = terminal.seen
                 pending.extend(item)
 
                 # Flush immediately on chunk #1 (0ms TTFT penalty), on [DONE], on >=4KB, or when coalescing off
@@ -6842,12 +6701,18 @@ class PlatformSubstrate:
                     _flush_pending()
                     first_chunk_sent = True
 
-            handler.wfile.write(b"0\r\n\r\n")
-            handler.wfile.flush()
+            _publish_stream_counts()
+            if read_err:
+                # An upstream failure cannot be advertised as a clean HTTP EOF.
+                handler.close_connection = True
+            else:
+                detached_stream.write_all(handler.wfile, b"0\r\n\r\n")
+                handler.wfile.flush()
             abort_upstream.set()
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
-            # Client aborted mid-stream -> promote reader thread into Detached Immortal Harvest!
-            if (not saw_done) and symbiote is not None and turn_key:
+        except (OSError, ValueError):
+            # Seeing a terminal event in the input does not prove delivery.
+            handler.close_connection = True
+            if symbiote is not None and turn_key:
                 commit_now = False
                 handed_off = False
                 with harvest_lock:
@@ -6878,11 +6743,26 @@ class PlatformSubstrate:
                 except Exception:
                     pass
         finally:
-            with self._openai_conduit_lock:
-                self._openai_conduit_stats["sse_chunks_in"] += chunks_in
-                self._openai_conduit_stats["sse_flushes_out"] += flushes_out
-                self._openai_conduit_stats["bytes_streamed"] += bytes_out
-            turn_status = "detached" if detached_flag[0] else ("completed" if saw_done or not client_gone.is_set() else "aborted")
+            _publish_stream_counts()
+            with harvest_lock:
+                if detached_status:
+                    turn_status = detached_status
+                elif detached_flag[0]:
+                    turn_status = "detached"
+                elif read_err:
+                    turn_status = "error"
+                else:
+                    turn_status = "aborted" if client_gone.is_set() else "completed"
+                self._record_turn_state(
+                    turn_id,
+                    {
+                        "status": turn_status,
+                        "http_status": 200,
+                        "bytes_streamed": bytes_out,
+                        "saw_done": saw_done,
+                        "ended_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                    },
+                )
             if model:
                 self._dna.record_runtime_outcome(
                     model,
@@ -6890,16 +6770,6 @@ class PlatformSubstrate:
                     latency_ms=(time.perf_counter() - t_req_start) * 1000.0,
                     fault_class=("" if (bytes_out > 0 and not read_err) else ("fake_empty_200" if not read_err else "network")),
                 )
-            self._record_turn_state(
-                turn_id,
-                {
-                    "status": turn_status,
-                    "http_status": 200,
-                    "bytes_streamed": bytes_out,
-                    "saw_done": saw_done,
-                    "ended_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-                },
-            )
             try:
                 self.pulse.publish(
                     "llm.turn_end",

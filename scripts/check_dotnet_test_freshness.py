@@ -16,6 +16,12 @@ import tempfile
 import time
 from pathlib import Path
 
+if __package__:
+    from .verify_compiler_start import project_exits
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from verify_compiler_start import project_exits
+
 
 EXTRA_TEST = """using System.IO;
 using Xunit;
@@ -51,7 +57,7 @@ def exercise(runtime, scratch, case):
 
     def trace(argv, **kwargs):
         result = spawn(argv, **kwargs)
-        commands.append([Path(argv[1]).name.lower(), result["exit_code"]])
+        commands.append([Path(argv[1]).name.lower(), result["exit_code"], result["pid"]])
         return result
 
     cage.spawn_caged = trace
@@ -94,14 +100,22 @@ def exercise(runtime, scratch, case):
                 assert row["mode"] == "content_graph"
                 assert row["build"]["compiled_count"] == (4 if len(rows) == 1 else 0)
                 assert row["build"]["compiler_reused"] is (len(rows) != 1)
+                exits = project_exits(row["build"], commands)
                 if row["build"].get("test_runner") == "xunit_adapter":
-                    assert len(rows) > 1 and sorted(commands) == [["exec", 0], ["exec", int(value == "2")]]
+                    from verify_adapter_evidence import indexed_cold
+
+                    cold = len(rows) == 1
+                    assert indexed_cold(row["build"], "external" if cold else None) is cold
+                    assert exits[:-2] == ([["--version", 0], ["msbuild.dll", 0]] if cold else [])
+                    assert sorted(exits[-2:]) == [["exec", 0], ["exec", int(value == "2")]]
                     assert len(set(row["build"]["test_pids"])) == 2
                     assert row["build"]["inventory_sha256"] == rows[0]["build"]["inventory_sha256"]
                 else:
-                    assert commands[-1] == ["vstest.console.dll", int(value == "2")]
+                    assert exits[-1] == ["vstest.console.dll", int(value == "2")]
+                    if len(rows) == 1:
+                        assert exits[:-1] == [["--version", 0], ["msbuild.dll", 0]]
                     if len(rows) > 1:
-                        assert all(cmd in ("--version", "vstest.console.dll") for cmd, _ in commands)
+                        assert all(cmd in ("--version", "vstest.console.dll") for cmd, _ in exits)
                 if len(rows) > 1:
                     for key in ("artifacts_sha256", "compiler_pid"):
                         assert row["build"][key] == rows[0]["build"][key]

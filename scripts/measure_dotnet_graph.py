@@ -18,6 +18,12 @@ import tempfile
 import time
 from pathlib import Path
 
+if __package__:
+    from .verify_compiler_start import project_commands
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from verify_compiler_start import project_commands
+
 
 def millis(start):
     return round((time.perf_counter() - start) * 1000, 3)
@@ -64,6 +70,7 @@ def measure(release, route, arm, edits):
                              pid=result.get("pid"), singleflight_hit=result.get("singleflight_hit"),
                              assembly=Path(argv[-3]).name if argv[1] == "exec" else "",
                              exit_code=result["exit_code"], timed_out=result["timed_out"],
+                             detached_stdio=result.get("detached_stdio", False),
                              job=status.get("job_attached"), work_conserving=status.get("work_conserving"),
                              priority=status.get("priority_applied"),
                              affinity=status.get("affinity_applied"), eco=status.get("eco_qos_applied")))
@@ -151,13 +158,24 @@ def check_session(session, edits):
         assert sorted(row["tests"]) == row["target"] and len(row["passed"]) == 2
         assert dict(zip(row["tests"], row["passed"])) == dict(zip(row["target"], [1, int(expected)]))
         assert math.isfinite(row["ms"]) and row["ms"] > row["edit_ms"] >= 0
-        commands = row["commands"]
-        assert not any(r["timed_out"] for r in commands)
+        raw = row["commands"]
+        assert not any(r["timed_out"] for r in raw)
+        commands = project_commands(row["build"], raw)
+        if commands is not raw:
+            assert candidate and not i and row["build"]["fact_index"] == "verified"
         parallel = row["build"].get("test_runner") == "xunit_adapter"
+        indexed = not i and parallel
+        if indexed:
+            # These IDs came from an independent standard VSTest run of this exact fixture.
+            assert row["build"]["fact_index"] == "verified" and row["build"]["declared_facts"] == 2
+            assert row["build"]["declarations_sha256"] == "f19acdf501fb6ab4872df34fc295bbd166864f1d558c207bf3054f1e6b08f0be"
+            assert row["build"]["inventory_sha256"] == "3d54b84fd9859e90e8aa84e96973a1ab6fd1b14056ec9617f370531a28b8dc69"
+        if i:
+            assert "fact_index" not in row["build"]
         if parallel:
-            assert candidate and i and len(commands) >= 2
+            assert candidate and len(commands) >= 2
             assert all(0 <= c["start_ms"] < c["end_ms"] <= row["ms"] and
-                       abs(c["ms"] - (c["end_ms"] - c["start_ms"])) < .002 for c in commands)
+                       abs(c["ms"] - (c["end_ms"] - c["start_ms"])) < .002 for c in raw)
             assert all(a["end_ms"] <= b["start_ms"] for a, b in zip(commands[:-2], commands[1:-1]))
             assert min(c["start_ms"] for c in commands[-2:]) >= max((c["end_ms"] for c in commands[:-2]), default=0)
         else:

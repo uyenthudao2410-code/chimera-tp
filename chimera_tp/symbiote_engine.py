@@ -217,12 +217,19 @@ class ChimeraSymbioteEngine:
             codec = entry["codec"]
         return self._decompress_payload(payload, codec)
 
+    def _discard_immortal_locked(self, key: str) -> None:
+        entry = self._immortal.pop(key, None)
+        if entry and entry.get("blob_key"):
+            old = self._blobs.pop(entry["blob_key"], None)
+            if old is not None:
+                self._current_compressed_bytes -= old["comp_len"]
+
     def _prune_immortal_locked(self, now: float) -> None:
         expired = [k for k, v in self._immortal.items() if now >= float(v.get("expires_at") or 0.0)]
         for k in expired:
-            self._immortal.pop(k, None)
+            self._discard_immortal_locked(k)
         while len(self._immortal) > 128:
-            self._immortal.popitem(last=False)
+            self._discard_immortal_locked(next(iter(self._immortal)))
 
     def register_immortal(
         self,
@@ -266,6 +273,7 @@ class ChimeraSymbioteEngine:
                 "expires_at": now + ttl,
             }
             self._immortal.move_to_end(entry_key, last=True)
+            self._prune_immortal_locked(now)
             self._immortal_registered += 1
         return {"ok": True, "turn_key": tk, "step_sig": ss, "status": "inflight", "vault_key": str(vault_key or "")}
 
@@ -281,6 +289,7 @@ class ChimeraSymbioteEngine:
         model: str = "",
         effort: str = "",
         ttl_sec: int = 900,
+        require_sse: bool = False,
     ) -> dict[str, Any]:
         tk = str(turn_key or "").strip()
         if not tk or not sse_bytes:
@@ -289,9 +298,18 @@ class ChimeraSymbioteEngine:
             return {"ok": False, "error": "not_detached_harvest"}
         ss = str(step_sig or "").strip()
         entry_key = f"{tk}::{ss}" if ss else tk
+        content = bytes(sse_bytes)
+        if require_sse:
+            from .platform.detached_stream import complete_sse
+
+            if cut != "completed" or not complete_sse(content):
+                return {"ok": False, "error": "incomplete_stream"}
+        stamp = hashlib.sha256(content).hexdigest()
+        # Separate generations cannot publish each other's payload if two
+        # clients complete the same turn concurrently.
         blob_res = self.put_blob(
-            sse_bytes,
-            key=f"imm_{hashlib.blake2s(entry_key.encode('utf-8'), digest_size=12).hexdigest()}",
+            content,
+            key=f"imm_{uuid.uuid4().hex}",
             ttl_sec=ttl_sec,
             meta={"turn_key": tk, "step_sig": ss, "vault_key": vault_key, "cut": cut, "detached_harvest": True},
         )
@@ -299,12 +317,20 @@ class ChimeraSymbioteEngine:
         ttl = max(30, min(3600, int(ttl_sec or 900)))
         with self._lock:
             self._prune_immortal_locked(now)
+            if blob_res["key"] not in self._blobs:
+                return {"ok": False, "error": "blob_evicted"}
+            self._discard_immortal_locked(entry_key)
+            blob = self._blobs[blob_res["key"]]
             self._immortal[entry_key] = {
                 "turn_key": tk,
                 "step_sig": ss,
                 "vault_key": str(vault_key or ""),
                 "status": "completed",
                 "blob_key": blob_res["key"],
+                "content_sha256": stamp,
+                "sse_verified": require_sse is True,
+                "codec": blob["codec"],
+                "encoded_sha256": hashlib.sha256(blob["data"]).hexdigest(),
                 "cut": str(cut or "completed"),
                 "model": str(model or ""),
                 "effort": str(effort or ""),
@@ -315,6 +341,7 @@ class ChimeraSymbioteEngine:
                 "expires_at": now + ttl,
             }
             self._immortal.move_to_end(entry_key, last=True)
+            self._prune_immortal_locked(now)
             self._immortal_completed += 1
         return {
             "ok": True,
@@ -326,6 +353,51 @@ class ChimeraSymbioteEngine:
             "raw_bytes": blob_res["raw_bytes"],
             "compressed_bytes": blob_res["compressed_bytes"],
         }
+
+    def detached_snapshot(self, key: str):
+        """Read an immutable payload in-process, without a base64/JSON round trip."""
+        now = time.time()
+        with self._lock:
+            self._prune_immortal_locked(now)
+            self._prune_blobs_locked(now)
+            entry = self._immortal.get(key)
+            if (not entry or entry.get("status") != "completed" or entry.get("cut") != "completed"
+                    or entry.get("detached_harvest") is not True or entry.get("sse_verified") is not True):
+                return None
+            blob = self._blobs.get(entry["blob_key"])
+            if blob is None:
+                self._blob_misses += 1
+                return None
+            self._blobs.move_to_end(entry["blob_key"])
+            self._immortal.move_to_end(key)
+            payload, codec = blob["data"], blob["codec"]
+        # Check the encoded length and bytes *before* a codec can allocate the
+        # size in a damaged frame. Check the actual result independently below.
+        if (not isinstance(payload, bytes) or codec != entry["codec"]
+                or len(payload) != entry["compressed_bytes"]
+                or hashlib.sha256(payload).hexdigest() != entry["encoded_sha256"]):
+            return None
+        try:
+            content = self._decompress_payload(payload, codec)
+        except (RuntimeError, ValueError, OSError, OverflowError, IndexError, zlib.error):
+            return None
+        if len(content) != entry["raw_bytes"] or hashlib.sha256(content).hexdigest() != entry["content_sha256"]:
+            return None
+        with self._lock:
+            self._immortal_hits += 1
+            self._blob_hits += 1
+        return content, (entry, blob)
+
+    def consume_detached(self, key: str, ticket) -> None:
+        """Acknowledge only the generation actually sent to the client."""
+        entry, blob = ticket
+        with self._lock:
+            if self._immortal.get(key) is not entry:
+                return
+            self._immortal.pop(key)
+            if self._blobs.get(entry["blob_key"]) is blob:
+                self._blobs.pop(entry["blob_key"])
+                self._current_compressed_bytes -= blob["comp_len"]
 
     def lookup_immortal(
         self,

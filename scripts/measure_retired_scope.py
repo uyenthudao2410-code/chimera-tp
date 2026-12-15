@@ -109,6 +109,8 @@ def main():
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--candidate", type=Path)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--no-baseline-resume", action="store_true",
+                        help="measure a control with CHIMERA_DOTNET_RESUME=0 only in baseline children")
     parser.add_argument("--pairs", type=int, default=4)
     args = parser.parse_args()
     if os.name != "nt" or not __debug__:
@@ -124,12 +126,19 @@ def main():
             arm = ("baseline", "candidate")[index]
             root = getattr(args, arm)
             command = [sys.executable, "-B", str(Path(__file__).resolve()), "--probe", str(root)]
-            run = json.loads(subprocess.check_output(command, timeout=540))
+            child_env = os.environ.copy()
+            if args.no_baseline_resume:
+                if arm == "baseline":
+                    child_env["CHIMERA_DOTNET_RESUME"] = "0"
+                else:
+                    child_env.pop("CHIMERA_DOTNET_RESUME", None)
+            run = json.loads(subprocess.check_output(command, timeout=540, env=child_env))
             runs.append(dict(pair=pair, mode=arm, **run))
             print(pair, arm, [row["ms"] for row in run["rows"]], flush=True)
     summary = {arm: scope.summarize(runs, arm) for arm in ("baseline", "candidate")}
     report = dict(pairs=args.pairs, runs=runs, summary=summary, idle_s=IDLE_SECONDS,
                   fixture=sha(FIXTURE), tool=sha(Path(__file__)), scope_tool=sha(Path(scope.__file__)))
+    report["disable_baseline_resume"] = args.no_baseline_resume
     with args.out.open("x", encoding="utf8") as stream:
         json.dump(report, stream, allow_nan=False)
     print(json.dumps(summary))

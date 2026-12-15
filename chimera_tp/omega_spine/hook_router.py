@@ -31,6 +31,9 @@ from typing import Any, Callable
 
 from .iron_cage import IronCage, compute_workspace_fingerprint, get_iron_cage
 from .precog_tournament import PrecogVerifier, syntax_gate_content
+from .output_digest import compact_signal_preserving_output
+from .probe_services import ProbeServices
+from .speculative_cache import SpeculativeCache, _norm_repo_key, _norm_repo_str
 from .quota_shield import QuotaShieldEngine, detect_reverse_oauth_violation
 from .streamable_mcp import (
     READ_DEDUP_INLINE_MAX_BYTES,
@@ -739,28 +742,6 @@ def _estimate_read_slice_bytes(
     est = min(file_size, int(round(rem_lines * bpl)))
     return (est, False)
 
-_HARD_SIGNAL_LINE_RE = re.compile(
-    r"(?i)(?:traceback \(most recent call last\):|"
-    r"\b(?:assertionerror|syntaxerror|typeerror|valueerror|keyerror|attributeerror|"
-    r"importerror|modulenotfounderror|indexerror|nameerror|runtimeerror|oserror|"
-    r"filenotfounderror|permissionerror|timeouterror|zerodivisionerror|memoryerror|"
-    r"error\[e\d+\]|cs\d{4}|edquot|winerror\s*\d+|panicked at|fatal error|segfault)\b|"
-    r"^\s*(?:e\s{2,}|fail(?:ed|ure)?\b|error\b|===+\s*(?:failures|errors|short test summary))|"
-    r"\b(?:expected|actual)\s*[:=]|"
-    r"\bexit(?:_code| code)?\s*[:=]\s*[1-9]\d*\b|"
-    r"returned non-zero exit status|"
-    r"command exited with code [1-9]\d*)"
-)
-_STACK_FRAME_RE = re.compile(
-    r"^\s*(?:File \"[^\"]+\", line \d+|at\s+\S+\s+\([^)]+:\d+|-->\s+\S+:\d+:\d+|\^\^+|\|\s+\^)"
-)
-_SUMMARY_TAIL_RE = re.compile(
-    r"(?i)(?:\b\d+\s+(?:failed|passed|errors?|skipped)\b|ran\s+\d+\s+tests?|test result:|exit(?:_code|\s+code)?\s*[:=])"
-)
-_LOW_SURPRISE_LINE_RE = re.compile(
-    r"(?i)^\s*(?:ok\b|pass(?:ed)?\b|\.{3,}|compiling\s+|downloading\s+|fetched\s+|"
-    r"[\w./:-]+\s+\.\.\.\s*ok\s*$|\[\s*\d+%\]|^\s*$)"
-)
 
 
 def is_strict_preinvocation_hygiene_enabled() -> bool:
@@ -784,186 +765,6 @@ def birth_time_diet_threshold_bytes() -> int:
             pass
     return BIRTH_TIME_DIET_THRESHOLD_BYTES
 
-
-def compact_signal_preserving_output(
-    text: str,
-    *,
-    exit_code: int | None = None,
-    max_chars: int = 2400,
-    max_lines: int = 44,
-) -> dict[str, Any]:
-    """Compact verbose tool/test output while 100% preserving errors, stack traces, diffs, and exit code."""
-    raw = str(text or "")
-    raw_bytes = len(raw.encode("utf-8", errors="replace"))
-    lines = raw.splitlines()
-    n = len(lines)
-    budget = max(320, int(max_chars))
-
-    if raw_bytes <= budget and n <= max_lines:
-        return {
-            "compacted": False,
-            "text": raw,
-            "raw_bytes": raw_bytes,
-            "compacted_bytes": raw_bytes,
-            "saved_bytes": 0,
-            "saved_pct": 0.0,
-            "lines_in": n,
-            "lines_kept": n,
-            "lines_folded": 0,
-            "signal_lines_preserved": 0,
-            "exit_code": exit_code,
-        }
-
-    # Structured 7-kind birth-time distillation for clean JSON/HTML/Table/Diff outputs
-    if exit_code in (None, 0) and raw_bytes > budget:
-        try:
-            from ..platform.smart_digest import smart_digest as _smart_digest
-
-            sd = _smart_digest(raw, budget_bytes=budget)
-            if sd.get("kind") in ("json", "html", "table", "diff") and sd.get("compressed") and sd["bytes_after"] < raw_bytes:
-                comp_txt = str(sd["text"])
-                comp_bytes = int(sd["bytes_after"])
-                saved = max(0, raw_bytes - comp_bytes)
-                kept_n = len(comp_txt.splitlines())
-                return {
-                    "compacted": True,
-                    "text": comp_txt,
-                    "raw_bytes": raw_bytes,
-                    "compacted_bytes": comp_bytes,
-                    "saved_bytes": saved,
-                    "saved_pct": round((saved / max(1, raw_bytes)) * 100.0, 1),
-                    "lines_in": n,
-                    "lines_kept": kept_n,
-                    "lines_folded": max(0, n - kept_n),
-                    "signal_lines_preserved": kept_n,
-                    "digest_kind": str(sd["kind"]),
-                    "exit_code": exit_code,
-                }
-        except Exception:
-            pass
-
-    # Priority 1: Hard errors, stack-trace blocks, assertion diffs, and failure summaries (NEVER dropped!)
-    hard_idx: set[int] = set()
-    tb_window = 0
-    for idx, ln in enumerate(lines):
-        if "Traceback (most recent call last):" in ln or re.match(r"^\s*(?:====+\s*(?:FAILURES|ERRORS)|FAIL:|ERROR:)", ln):
-            tb_window = 18
-        if _HARD_SIGNAL_LINE_RE.search(ln):
-            hard_idx.add(idx)
-            # Keep 1 line before and up to 4 lines after a hard signal for context/diff continuity
-            if idx > 0:
-                hard_idx.add(idx - 1)
-            for off in range(1, 5):
-                if idx + off < n:
-                    hard_idx.add(idx + off)
-        elif _STACK_FRAME_RE.search(ln):
-            hard_idx.add(idx)
-            if idx + 1 < n:
-                hard_idx.add(idx + 1)
-        elif tb_window > 0:
-            hard_idx.add(idx)
-            tb_window -= 1
-            if not ln.strip():
-                tb_window = min(tb_window, 2)
-        elif _SUMMARY_TAIL_RE.search(ln):
-            hard_idx.add(idx)
-
-    # Priority 2: Head (first 2 lines) and Tail (last 6 lines)
-    anchor_idx: set[int] = set()
-    for idx in range(min(2, n)):
-        anchor_idx.add(idx)
-    for idx in range(max(0, n - 6), n):
-        anchor_idx.add(idx)
-
-    keep_idx = set(hard_idx) | set(anchor_idx)
-
-    # Priority 3: Fill remaining line budget with novel non-boilerplate lines (skip repetitive passing lines)
-    if len(keep_idx) < max_lines:
-        seen_norm: set[str] = set()
-        for idx, ln in enumerate(lines):
-            if idx in keep_idx:
-                continue
-            stripped = ln.strip()
-            if not stripped or _LOW_SURPRISE_LINE_RE.search(ln):
-                continue
-            norm = re.sub(r"\b\d+(?:\.\d+)?\b", "#", stripped)[:80]
-            if norm in seen_norm:
-                continue
-            seen_norm.add(norm)
-            keep_idx.add(idx)
-            if len(keep_idx) >= max_lines:
-                break
-
-    # If still over max_lines, prioritize hard_idx + tail over early anchors
-    if len(keep_idx) > max_lines:
-        tail_set = set(range(max(0, n - 6), n))
-        priority_sorted = sorted(
-            keep_idx,
-            key=lambda i: (
-                0 if i in hard_idx else (1 if i in tail_set else 2),
-                -i if i in hard_idx else i,
-            ),
-        )
-        keep_idx = set(priority_sorted[:max_lines])
-
-    def _render(chosen: set[int]) -> str:
-        ordered = sorted(chosen)
-        out_l: list[str] = []
-        prev = -1
-        for i in ordered:
-            if prev >= 0 and i > prev + 1:
-                out_l.append(f"... [{i - prev - 1} low-surprise lines folded] ...")
-            elif prev < 0 and i > 0:
-                out_l.append(f"... [{i} leading lines folded] ...")
-            out_l.append(lines[i][:260])
-            prev = i
-        if prev >= 0 and prev < n - 1:
-            out_l.append(f"... [{n - 1 - prev} trailing lines folded] ...")
-        body = "\n".join(out_l)
-        if exit_code is not None and f"exit={exit_code}" not in body.lower() and f"exit_code={exit_code}" not in body.lower():
-            body = f"{body}\n[exit_code={exit_code}]" if body else f"[exit_code={exit_code}]"
-        return body
-
-    compacted_text = _render(keep_idx)
-
-    # Enforce byte/char budget by shedding non-hard lines first so hard errors/tracebacks survive intact
-    if len(compacted_text) > budget:
-        non_hard = sorted(i for i in keep_idx if i not in hard_idx and i < n - 3)
-        trimmed_set = set(keep_idx)
-        for drop_i in non_hard:
-            trimmed_set.discard(drop_i)
-            compacted_text = _render(trimmed_set)
-            if len(compacted_text) <= budget:
-                keep_idx = trimmed_set
-                break
-        if len(compacted_text) > budget:
-            # Keep hard-signal tail + explicit exit_code within budget
-            footer = f"\n[exit_code={exit_code}]" if exit_code is not None else ""
-            head_keep = max(120, (budget - len(footer) - 40) // 2)
-            tail_keep = max(120, budget - len(footer) - 40 - head_keep)
-            compacted_text = (
-                compacted_text[:head_keep].rstrip()
-                + "\n... [middle clipped; full raw preserved] ...\n"
-                + compacted_text[-tail_keep:].lstrip()
-                + footer
-            )[:budget]
-
-    comp_bytes = len(compacted_text.encode("utf-8", errors="replace"))
-    saved_bytes = max(0, raw_bytes - comp_bytes)
-    saved_pct = round((saved_bytes / float(max(1, raw_bytes))) * 100.0, 1)
-    return {
-        "compacted": True,
-        "text": compacted_text,
-        "raw_bytes": raw_bytes,
-        "compacted_bytes": comp_bytes,
-        "saved_bytes": saved_bytes,
-        "saved_pct": saved_pct,
-        "lines_in": n,
-        "lines_kept": len(keep_idx),
-        "lines_folded": max(0, n - len(keep_idx)),
-        "signal_lines_preserved": len(hard_idx & keep_idx),
-        "exit_code": exit_code,
-    }
 
 _UNSUPPORTED_SELECT_STRING_FLAGS = frozenset({
     "-context", "-notmatch", "-raw", "-list", "-quiet", "-allmatches",
@@ -2136,21 +1937,6 @@ def _extract_error(payload: dict[str, Any]) -> str:
     return str(err)[:400]
 
 
-def _norm_repo_str(repo: str | Path) -> str:
-    s = str(repo or "").strip()
-    if not s:
-        return ""
-    try:
-        return str(Path(s).expanduser().resolve()).replace("\\", "/")
-    except OSError:
-        return s.replace("\\", "/")
-
-
-def _norm_repo_key(repo: str | Path) -> str:
-    n = _norm_repo_str(repo).rstrip("/")
-    return n.lower() if os.name == "nt" else n
-
-
 def _is_readonly_command(cmd: str) -> bool:
     s = str(cmd or "").strip()
     if not s or _SHELL_META_RE.search(s):
@@ -2222,103 +2008,6 @@ def discover_default_brain_dir() -> str:
     return ""
 
 
-class SpeculativeCache:
-    """Bounded thread-safe LRU cache (default max 64 entries, TTL 45s) for EAGLE pre-warmed bundles/whispers."""
-
-    def __init__(self, *, max_entries: int = 64, ttl_s: float = 45.0) -> None:
-        self.max_entries = max(4, int(max_entries))
-        self.ttl_s = max(1.0, float(ttl_s))
-        self._lock = threading.Lock()
-        self._entries: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
-        self._stats = {
-            "prefetches": 0,
-            "hits": 0,
-            "misses": 0,
-            "evictions": 0,
-            "invalidations": 0,
-        }
-
-    @staticmethod
-    def make_file_key(repo: str | Path, rel_path: str) -> str:
-        return SpeculativeCache._file_key_for_normalized_repo(_norm_repo_str(repo), rel_path)
-
-    @staticmethod
-    def _file_key_for_normalized_repo(repo: str, rel_path: str) -> str:
-        repo = repo.rstrip("/")
-        rel = str(rel_path or "").strip().replace("\\", "/").lstrip("./")
-        if os.name == "nt":
-            repo = repo.lower()
-            rel = rel.lower()
-        return f"file::{repo}::{rel}"
-
-    @staticmethod
-    def make_symbol_key(repo: str | Path, symbol: str) -> str:
-        return f"sym::{_norm_repo_key(repo)}::{str(symbol or '').strip()}"
-
-    def put(self, key: str, value: dict[str, Any], *, ttl_s: float | None = None) -> None:
-        now = time.monotonic()
-        ttl = self.ttl_s if ttl_s is None else max(1.0, float(ttl_s))
-        with self._lock:
-            self._entries[key] = {
-                "value": dict(value),
-                "stored_at": now,
-                "expires_at": now + ttl,
-            }
-            self._entries.move_to_end(key)
-            while len(self._entries) > self.max_entries:
-                self._entries.popitem(last=False)
-                self._stats["evictions"] += 1
-
-    def get(self, key: str) -> dict[str, Any] | None:
-        now = time.monotonic()
-        with self._lock:
-            ent = self._entries.get(key)
-            if ent is None:
-                self._stats["misses"] += 1
-                return None
-            if float(ent.get("expires_at", 0.0)) <= now:
-                self._entries.pop(key, None)
-                self._stats["misses"] += 1
-                return None
-            self._entries.move_to_end(key)
-            self._stats["hits"] += 1
-            return dict(ent["value"])
-
-    def invalidate_file(self, repo: str | Path, rel_path: str) -> bool:
-        key = self.make_file_key(repo, rel_path)
-        with self._lock:
-            removed = self._entries.pop(key, None) is not None
-            if removed:
-                self._stats["invalidations"] += 1
-            return removed
-
-    def record_prefetch(self, count: int = 1) -> None:
-        with self._lock:
-            self._stats["prefetches"] += max(0, int(count))
-
-    def status(self) -> dict[str, Any]:
-        now = time.monotonic()
-        with self._lock:
-            expired = [k for k, v in self._entries.items() if float(v.get("expires_at", 0.0)) <= now]
-            for k in expired:
-                self._entries.pop(k, None)
-            hits = self._stats["hits"]
-            misses = self._stats["misses"]
-            total = hits + misses
-            return {
-                "ok": True,
-                "entries": len(self._entries),
-                "max_entries": self.max_entries,
-                "ttl_s": self.ttl_s,
-                "prefetches": self._stats["prefetches"],
-                "hits": hits,
-                "misses": misses,
-                "evictions": self._stats["evictions"],
-                "invalidations": self._stats["invalidations"],
-                "hit_rate_pct": round((hits / total) * 100.0, 2) if total else 0.0,
-            }
-
-
 class HookRouter:
     """Sub-10ms Antigravity 2.0 6-event lifecycle hook router with Exocortex 2-Slot Injection."""
 
@@ -2341,6 +2030,7 @@ class HookRouter:
         guard: Any = None,
         guard_provider: Callable[[], Any] | None = None,
         speculative_cache: SpeculativeCache | None = None,
+        probe_services: ProbeServices | None = None,
         quota_shield: QuotaShieldEngine | None = None,
         read_dedup: SessionReadDedupCache | None = None,
         singularity_provider: Callable[[], Any] | None = None,
@@ -2381,10 +2071,9 @@ class HookRouter:
         self._session_last_user_input: dict[str, str] = {}
         # Stigmergic Psychic Trailer (lazy-loaded StigmergicEpigenome, Law-6 feedback gated)
         self._ephemeral_mode = ephemeral_ops_dir is not None or bool(getattr(quota_shield, "ephemeral_bios", False))
-        self._stigmergy_ops_dir = ephemeral_ops_dir / "stigmergy_eph" if ephemeral_ops_dir is not None else None
-        self._stigmergy_ref: Any = None
-        self._pending_trailers: dict[str, dict[str, dict[str, Any]]] = {}
-        self._trailer_stats: dict[str, int] = {"emitted": 0, "hits": 0, "misses": 0, "evaporated": 0}
+        self.probe_services = probe_services or ProbeServices(
+            self.sessions, ephemeral=self._ephemeral_mode, ops_dir=ephemeral_ops_dir,
+        )
         # Cerebellar Efference Copy (suppresses self-echo HotSave & duplicate symbol map spam)
         self._self_written_files: dict[str, dict[str, float]] = {}
         self._last_telepathy_sig: dict[str, str] = {}
@@ -2433,9 +2122,6 @@ class HookRouter:
             "phoenix_implants": 0,
             "phoenix_hud_ready": 0,
             "serial_drift_nudges": 0,
-            "psychic_trailers_emitted": 0,
-            "psychic_trailer_hits": 0,
-            "psychic_trailer_misses": 0,
             "efference_copy_suppressions": 0,
             "win1224_atomic_advisories": 0,
             "hygiene_preinv_suppressions": 0,
@@ -2452,7 +2138,6 @@ class HookRouter:
         }
         self._ephemeral_raw_outputs: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._ephemeral_raw_bytes: int = 0
-        self._mnemosyne_ref: Any = None
         self._prometheus_ref: Any = None
 
     def _get_phoenix(self) -> Any | None:
@@ -2467,185 +2152,29 @@ class HookRouter:
         except Exception:
             return None
 
+    @property
+    def _stigmergy_ref(self):
+        return self.probe_services._stigmergy_ref
+
     def _get_stigmergy(self, *, create_if_missing: bool = True) -> Any | None:
-        """Lazy-load the co-edit store; a cold trailer lookup need not initialize an empty one."""
-        if self._stigmergy_ref is not None:
-            return self._stigmergy_ref
-        if os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") == "0":
-            return None
-        try:
-            ops_dir = self._stigmergy_ops_dir
-            if not create_if_missing:
-                if self._ephemeral_mode:
-                    return None
-                if ops_dir is None:
-                    ops_dir = Path(os.environ.get("CHIMERA_HOME") or (Path.home() / ".chimera")) / "bios"
-                if not (ops_dir / "stigmergy.sqlite3").is_file():
-                    return None
-
-            from ..platform.bios.stigmergy import StigmergicEpigenome
-
-            self._stigmergy_ref = StigmergicEpigenome(
-                ops_dir=ops_dir,
-                ephemeral=self._ephemeral_mode,
-            )
-            return self._stigmergy_ref
-        except Exception:
-            return None
+        return self.probe_services._get_stigmergy(create_if_missing=create_if_missing)
 
     def record_stigmergic_coedit(self, repo: str, files: list[str], *, cid: str = "", weight: float = 1.0) -> None:
-        """Passively reinforce co-edit pheromone trails and credit any prior Psychic Trailer hit."""
-        clean_files = [str(f).strip().replace("\\", "/").lstrip("./") for f in (files or []) if f]
-        if cid and clean_files:
-            with self._lock:
-                pend = self._pending_trailers.get(cid)
-                if pend:
-                    for rel in clean_files:
-                        entry = pend.get(rel)
-                        if entry and not entry.get("used"):
-                            entry["used"] = True
-                            self._trailer_stats["hits"] += 1
-                            self._stats["psychic_trailer_hits"] += 1
-        if not repo or len(clean_files) < 2:
-            return
-        st = self._get_stigmergy()
-        if st is None:
-            return
-        try:
-            st.record_coedit(repo, clean_files[:8], weight=weight)
-        except Exception:
-            pass
+        self.probe_services.record_stigmergic_coedit(repo, files, cid=cid, weight=weight)
 
     def _tick_trailer_feedback(self, cid: str, repo: str) -> None:
-        """Law-6 feedback decay: expire unused Psychic Trailers after 3 turns and dampen stale trails."""
-        if not cid:
-            return
-        expired: list[tuple[str, str]] = []
-        with self._lock:
-            pend = self._pending_trailers.get(cid)
-            if not pend:
-                return
-            for comp, info in list(pend.items()):
-                if info.get("used"):
-                    pend.pop(comp, None)
-                    continue
-                info["age_turns"] = int(info.get("age_turns", 0)) + 1
-                if info["age_turns"] >= 3:
-                    pend.pop(comp, None)
-                    self._trailer_stats["misses"] += 1
-                    self._stats["psychic_trailer_misses"] += 1
-                    expired.append((str(info.get("repo") or repo), comp))
-        if expired:
-            st = self._get_stigmergy()
-            if st is not None:
-                try:
-                    # Mild evaporation keeps noisy companions from repeatedly firing
-                    st.evaporate(prune_threshold=0.04)
-                    with self._lock:
-                        self._trailer_stats["evaporated"] += len(expired)
-                except Exception:
-                    pass
+        self.probe_services._tick_trailer_feedback(cid, repo)
 
     def build_psychic_trailer(
-        self,
-        repo: str,
-        rel_path: str,
-        *,
-        cid: str = "",
-        exclude_paths: list[str] | None = None,
-        min_strength: float = 0.35,
-        max_chars: int = 1200,
+        self, repo: str, rel_path: str, *, cid: str = "", exclude_paths: list[str] | None = None,
+        min_strength: float = 0.35, max_chars: int = 1200,
     ) -> dict[str, Any] | None:
-        """Predict top co-edited companion files via CHIMERA-STIGMERGY and bundle a <=1.2 KB outline trailer."""
-        if not repo or not rel_path or os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") == "0":
-            return None
-        st = self._get_stigmergy(create_if_missing=False)
-        if st is None:
-            return None
-        try:
-            preds = st.predict_trail_prefetch(repo, rel_path, top_k=3, min_strength=min_strength)
-        except Exception:
-            return None
-        if not preds:
-            return None
-
-        excluded = {str(p).strip().replace("\\", "/").lstrip("./") for p in (exclude_paths or [])}
-        excluded.add(str(rel_path).strip().replace("\\", "/").lstrip("./"))
-        if cid:
-            for tf in self.sessions.get_touched_files(cid):
-                excluded.add(str(tf).strip().replace("\\", "/").lstrip("./"))
-
-        repo_p = Path(repo)
-        companions: list[dict[str, Any]] = []
-        parts: list[str] = []
-        used = 0
-        for item in preds:
-            comp_rel = str(item.get("path") or item.get("rel_path") or "").strip().replace("\\", "/").lstrip("./")
-            strength = float(item.get("strength") or 0.0)
-            if not comp_rel or comp_rel in excluded or strength < min_strength:
-                continue
-            comp_abs = repo_p / comp_rel
-            if not comp_abs.is_file():
-                continue
-            try:
-                if comp_abs.stat().st_size > 512 * 1024:
-                    continue
-                ol = _call_outline_file(comp_abs)
-            except Exception:
-                continue
-            syms = list(ol.get("symbols") or [])[:10]
-            sym_str = ", ".join(f"{s.get('name')}@L{s.get('start_line')}" for s in syms if s.get("name"))
-            chunk = f"{comp_rel} ({ol.get('lines', 0)}L, co-edit={strength:.2f}): {sym_str or comp_abs.stem}"
-            if used + len(chunk) > max_chars - 64:
-                break
-            used += len(chunk) + 3
-            parts.append(chunk)
-            companions.append({
-                "path": comp_rel,
-                "strength": round(strength, 3),
-                "lines": int(ol.get("lines") or 0),
-                "symbols": [f"{s.get('name')}@L{s.get('start_line')}" for s in syms if s.get("name")],
-            })
-            if len(companions) >= 2:
-                break
-
-        if not companions:
-            return None
-
-        text = ("[CHIMERA PSYCHIC TRAILER — co-edit companions, skip redundant scan] " + " | ".join(parts))[:max_chars]
-        with self._lock:
-            self._trailer_stats["emitted"] += 1
-            self._stats["psychic_trailers_emitted"] += 1
-            if cid:
-                pend = self._pending_trailers.setdefault(cid, {})
-                for c in companions:
-                    pend[c["path"]] = {"repo": repo, "age_turns": 0, "used": False}
-        return {
-            "hit": True,
-            "source_file": rel_path,
-            "companions": companions,
-            "text": text,
-            "chars": len(text),
-        }
+        return self.probe_services.build_psychic_trailer(
+            repo, rel_path, cid=cid, exclude_paths=exclude_paths, min_strength=min_strength, max_chars=max_chars,
+        )
 
     def psychic_trailer_stats(self) -> dict[str, Any]:
-        with self._lock:
-            emitted = int(self._trailer_stats["emitted"])
-            hits = int(self._trailer_stats["hits"])
-            misses = int(self._trailer_stats["misses"])
-            evap = int(self._trailer_stats["evaporated"])
-        denom = hits + misses
-        return {
-            "ok": True,
-            "enabled": os.environ.get("CHIMERA_PSYCHIC_TRAILER", "1") != "0",
-            "stigmergy_loaded": self._stigmergy_ref is not None,
-            "emitted": emitted,
-            "hits": hits,
-            "misses": misses,
-            "evaporated": evap,
-            "hit_rate_pct": round((hits / float(denom)) * 100.0, 1) if denom else None,
-            "law6_policy": {"auto_activated": False, "feedback_decay_turns": 3},
-        }
+        return self.probe_services.psychic_trailer_stats()
 
     def get_session_hot_coords(self, cid: str) -> dict[str, dict[str, Any]]:
         with self._lock:
@@ -3206,19 +2735,12 @@ class HookRouter:
                 self._spec_idle_cv.wait(timeout=rem)
             return True
 
+    @property
+    def _mnemosyne_ref(self):
+        return self.probe_services._mnemosyne_ref
+
     def _get_mnemosyne(self) -> Any | None:
-        with self._service_lock:
-            if self._mnemosyne_ref is None:
-                try:
-                    if self._ephemeral_mode:
-                        from ..platform.mnemosyne import MnemosyneCore
-                        self._mnemosyne_ref = MnemosyneCore(ephemeral=True)
-                    else:
-                        from ..platform.mnemosyne import get_mnemosyne_core
-                        self._mnemosyne_ref = get_mnemosyne_core()
-                except Exception:
-                    return None
-            return self._mnemosyne_ref
+        return self.probe_services._get_mnemosyne()
 
     def _get_prometheus(self) -> Any | None:
         with self._service_lock:
@@ -5549,7 +5071,9 @@ class HookRouter:
 
     def status(self) -> dict[str, Any]:
         rd_st = self.read_dedup.status()
+        probe_counts = self.probe_services.counters()
         with self._lock:
+            probe_counts["speculative_hits"] += self._stats["speculative_hits"]
             return {
                 "ok": True,
                 "strict_preinvocation_hygiene": is_strict_preinvocation_hygiene_enabled(),
@@ -5571,9 +5095,10 @@ class HookRouter:
                 "raw_tool_captures": int(self._stats.get("raw_tool_captures", 0)),
                 "raw_whispers": int(self._stats.get("raw_whispers", 0)),
                 "speculative_prefetches": int(self._stats.get("speculative_prefetches", 0)),
-                "speculative_hits": int(self._stats.get("speculative_hits", 0)),
+                "speculative_hits": probe_counts["speculative_hits"],
                 "stats": {
                     **self._stats,
+                    **probe_counts,
                     "by_event": {k: dict(v) for k, v in self._stats["by_event"].items()},
                 },
                 "genesis_cids_tracked": len(self._genesis_injected_cids),

@@ -35,8 +35,6 @@ import tempfile
 import threading
 import time
 import urllib.request
-import xml.etree.ElementTree as ET
-import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -221,7 +219,7 @@ def _compact_high_surprise(text: str, *, max_chars: int = 1200) -> str:
     if len(text) <= max_chars:
         return text
     try:
-        from ..omega_spine.hook_router import compact_signal_preserving_output
+        from ..omega_spine.output_digest import compact_signal_preserving_output
 
         res = compact_signal_preserving_output(text, max_chars=max_chars)
         if res.get("text"):
@@ -289,7 +287,10 @@ class AkashicRawStore:
             self._conn.execute("PRAGMA journal_mode=WAL;")
             self._conn.execute("PRAGMA synchronous=NORMAL;")
         self._conn.execute("PRAGMA temp_store=MEMORY;")
-        self._conn.execute("PRAGMA cache_size=-4000;")
+        # Bound the resident page cache of long-lived, file-backed readers.
+        # This leaves the WAL, raw contents and in-memory fixtures unchanged.
+        compact = not self._is_memory and os.environ.get("CHIMERA_COMPACT_INDEX_CACHE") == "1"
+        self._conn.execute("PRAGMA cache_size=-256;" if compact else "PRAGMA cache_size=-4000;")
         self._init_schema()
         self._stats = {
             "ingested_chunks": 0,
@@ -551,6 +552,9 @@ class AkashicRawStore:
                 return {"ok": False, "error": f"pdf_extract_error:{exc}"}
         elif ext == ".docx":
             try:
+                import xml.etree.ElementTree as ET
+                import zipfile
+
                 with zipfile.ZipFile(fp, "r") as zf:
                     xml_bytes = zf.read("word/document.xml")
                 root = ET.fromstring(xml_bytes)

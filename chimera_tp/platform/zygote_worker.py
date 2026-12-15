@@ -100,7 +100,7 @@ def purge_process_memory(*, aggressive: bool = False, maintenance: bool = False)
             pass
         try:
             vsa_mod = sys.modules.get("chimera_tp.vsa_memory_service")
-            tok_fn = getattr(vsa_mod, "_token_vec", None) if vsa_mod is not None else None
+            tok_fn = getattr(vsa_mod, "_expand_token", None) if vsa_mod is not None else None
             if tok_fn is not None and hasattr(tok_fn, "cache_clear"):
                 tok_fn.cache_clear()
         except Exception:
@@ -340,7 +340,7 @@ def _execute_zygote_job(job: str, params: dict[str, Any]) -> dict[str, Any]:
                 else:
                     err_buf.write(f"{code}\n")
                     rc = 1
-            except BaseException as exc:
+            except BaseException:
                 import traceback as _tb
                 _tb.print_exc(file=err_buf)
                 rc = 1

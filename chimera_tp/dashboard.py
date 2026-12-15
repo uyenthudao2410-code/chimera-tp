@@ -397,6 +397,14 @@ class _PeerKeepAlivePool:
 _REMOTE_KEEPALIVE_POOL = _PeerKeepAlivePool(max_per_host=4)
 
 
+_GATEWAY_REQUESTS = frozenset((
+    "/v1/openai/v1/models",
+    "/v1/openai/v1/chat/completions",
+    "/v1/openai/v1/responses",
+    "/v1/openai/v1/completions",
+))
+
+
 class _ControlHandler(http.server.BaseHTTPRequestHandler):
     """Count work only between successful header parsing and handler return.
 
@@ -418,7 +426,12 @@ class _ControlHandler(http.server.BaseHTTPRequestHandler):
         if not super().parse_request():
             return False
         if isinstance(self.server, _ThreadingControlServer):
-            self._active_route = self.server.request_started(self.path.partition("?")[0])
+            self._active_route = self.server.request_started(urllib.parse.urlparse(self.path).path)
+            if self._active_route is None:
+                # Refuse before reading a large prompt, even on a reused socket.
+                self.close_connection = True
+                self.server.reject_busy(self.request, "gateway_capacity")
+                return False
         return True
 
 
@@ -426,6 +439,7 @@ def _control_routes(handler) -> dict[str, str]:
     # Retain the canonical literals from the router, never client strings.
     # No eager import of the optional substrate for a minimal HTTP server.
     paths = {"/api/health", "/api/status", "/api/pulse", "/mcp", "/.well-known/chimera.json"}
+    paths.update(_GATEWAY_REQUESTS)
     module = sys.modules.get(__package__ + ".platform.substrate")
     substrate = getattr(module, "PlatformSubstrate", None)
     for owner, names in ((handler, ("do_GET", "do_POST")), (substrate, ("handle_get", "handle_post"))):
@@ -442,6 +456,8 @@ class _ThreadingControlServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
     request_queue_size = 64
+    max_connections = 64
+    max_gateway_requests = 6
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._inflight_lock = threading.Lock()
@@ -452,15 +468,23 @@ class _ThreadingControlServer(http.server.ThreadingHTTPServer):
         self.draining_rejects = 0
         self.unhandled_errors = 0
         self._requests = self._active = self._max_active = 0
+        self._max_inflight = self._gateway_active = self._gateway_peak = 0
+        self._connection_rejects = self._gateway_rejects = 0
         self._busy: dict[str, int] = {}
         self._traffic: dict[str, int] = {}
         super().__init__(*args, **kwargs)
         self._routes = _control_routes(self.RequestHandlerClass)
 
-    def request_started(self, path: str) -> str:
+    def request_started(self, path: str) -> str | None:
         label = self._routes.get(path, "other")
         with self._inflight_lock:
             self._requests += 1
+            if label in _GATEWAY_REQUESTS:
+                if self._gateway_active >= self.max_gateway_requests:
+                    self._gateway_rejects += 1
+                    return None
+                self._gateway_active += 1
+                self._gateway_peak = max(self._gateway_peak, self._gateway_active)
             self._active += 1
             self._max_active = max(self._max_active, self._active)
             self._busy[label] = self._busy.get(label, 0) + 1
@@ -469,6 +493,8 @@ class _ThreadingControlServer(http.server.ThreadingHTTPServer):
 
     def request_finished(self, label: str) -> None:
         with self._inflight_lock:
+            if label in _GATEWAY_REQUESTS:
+                self._gateway_active -= 1
             self._active -= 1
             self._busy[label] -= 1
             if not self._busy[label]:
@@ -502,33 +528,67 @@ class _ThreadingControlServer(http.server.ThreadingHTTPServer):
                 "draining_rejects": int(self.draining_rejects),
                 "unhandled_errors": int(self.unhandled_errors),
                 "inflight": int(self._inflight),
+                "max_inflight": self._max_inflight,
+                "connection_limit": self.max_connections,
+                "connection_rejects": self._connection_rejects,
+                "gateway_active": self._gateway_active,
+                "gateway_peak": self._gateway_peak,
+                "gateway_limit": self.max_gateway_requests,
+                "gateway_rejects": self._gateway_rejects,
                 "draining": bool(self._draining),
             }
 
-    def process_request_thread(self, request: Any, client_address: Any) -> None:
+    @staticmethod
+    def reject_busy(request: Any, reason: str) -> None:
+        body = json.dumps({"ok": False, "error": reason}).encode("ascii")
+        try:
+            # The accept loop must never wait on a slow reader.
+            request.setblocking(False)
+            request.sendall(
+                b"HTTP/1.1 503 Service Unavailable\r\n"
+                b"Content-Type: application/json\r\n"
+                b"Retry-After: 1\r\n"
+                b"Content-Length: %d\r\n"
+                b"Connection: close\r\n\r\n" % len(body) + body
+            )
+        except OSError:
+            pass
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        # ThreadingMixIn starts the thread in process_request. Reserve here so
+        # a burst cannot create unbounded threads or slip past wait_drain().
+        reason = ""
         with self._inflight_cv:
             if self._draining:
                 self.draining_rejects += 1
-                try:
-                    body = b'{"ok": false, "error": "daemon_draining"}'
-                    request.sendall(
-                        b"HTTP/1.1 503 Service Unavailable\r\n"
-                        b"Content-Type: application/json\r\n"
-                        b"Content-Length: %d\r\n"
-                        b"Connection: close\r\n\r\n" % len(body) + body
-                    )
-                except OSError:
-                    pass
-                self.shutdown_request(request)
-                return
-            self._inflight += 1
+                reason = "daemon_draining"
+            elif self._inflight >= self.max_connections:
+                self._connection_rejects += 1
+                reason = "connection_capacity"
+            else:
+                self._inflight += 1
+                self._max_inflight = max(self._max_inflight, self._inflight)
+        if reason:
+            self.reject_busy(request, reason)
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._release_connection()
+            raise
+
+    def _release_connection(self) -> None:
+        with self._inflight_cv:
+            self._inflight -= 1
+            if not self._inflight:
+                self._inflight_cv.notify_all()
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
         try:
             super().process_request_thread(request, client_address)
         finally:
-            with self._inflight_cv:
-                self._inflight = max(0, self._inflight - 1)
-                if self._inflight == 0:
-                    self._inflight_cv.notify_all()
+            self._release_connection()
 
     def handle_error(self, request: Any, client_address: Any) -> None:
         exc = sys.exc_info()[1]

@@ -1,8 +1,8 @@
 """Fresh, isolated xUnit execution for an attested VSTest inventory.
 
-This lane is optional and deliberately narrow. A cold build, an unknown
-adapter, custom settings or an unavailable host all select ordinary VSTest
-before executing any test. Never retry an incomplete or failing execution.
+This lane is optional. A cold build needs a complete set of independently
+indexed plain facts. Other assemblies, unknown adapters or custom settings
+select ordinary VSTest before execution. Never retry a test that has started.
 """
 from __future__ import annotations
 
@@ -72,9 +72,14 @@ class Plan:
             return False
 
 
-def select(sdk, graph, proof, assemblies):
+def select(sdk, graph, proof, assemblies, *, declared=None):
+    if declared is not None:
+        if (proof.inventory or declared.keys() != assemblies.keys()
+                or not all(isinstance(cases, frozenset) and cases for cases in declared.values())):
+            return None
+    elif not proof.inventory.keys() >= assemblies.keys():
+        return None
     if (sdk.name != SDK or graph.framework != "net10.0" or not assemblies
-            or not proof.inventory.keys() >= assemblies.keys()
             or os.environ.get("CHIMERA_DOTNET_ADAPTER") == "0"):
         return None
     if any(name.upper().startswith(("VSTEST", "XUNIT_", "COMPLUS_", "DOTNET_ROLL_FORWARD",
@@ -127,7 +132,7 @@ def _events(directory, run):
     return events
 
 
-def execute(plan, spawn, exe, inventory, info, result):
+def execute(plan, spawn, exe, inventory, info, result, *, declared=None):
     """Run in parallel under one caller deadline, without reusing a test process."""
     from concurrent.futures import ThreadPoolExecutor
 
@@ -151,7 +156,13 @@ def execute(plan, spawn, exe, inventory, info, result):
         if any(run.get("timed_out") for _, run in runs):
             raise VerificationError("timeout", "test")
         suites = {}
+        observed = dict(inventory)
         for (test, assembly), (directory, run) in zip(plan.assemblies.items(), runs, strict=True):
             events = _events(directory, run)
-            suites[test] = read_adapter(directory, test, assembly, run["exit_code"], events, inventory)
+            cases = declared[test] if declared is not None else None
+            suites[test] = read_adapter(directory, test, assembly, run["exit_code"], events, observed,
+                                        declared=cases)
+        if declared is not None:
+            # No partial inventory escapes if one of the independent hosts fails.
+            inventory.update(observed)
         return suites

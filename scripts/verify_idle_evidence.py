@@ -8,13 +8,13 @@ from pathlib import Path
 
 if __package__:
     from . import measure_dotnet_idle as bench
-    from .verify_adapter_evidence import FULL, check_runner, valid_hash
+    from .verify_adapter_evidence import FULL, check_runner, indexed_cold, valid_hash
     from .verify_dotnet_report import DIRECT, EXTRA_TEST, INDIRECT, check_live, check_sdk, require
     from .verify_scope_performance import FIXTURE, INPUTS, _check_timing, distribution, script_hash
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import measure_dotnet_idle as bench
-    from verify_adapter_evidence import FULL, check_runner, valid_hash
+    from verify_adapter_evidence import FULL, check_runner, indexed_cold, valid_hash
     from verify_dotnet_report import DIRECT, EXTRA_TEST, INDIRECT, check_live, check_sdk, require
     from verify_scope_performance import FIXTURE, INPUTS, _check_timing, distribution, script_hash
 
@@ -34,7 +34,8 @@ def _worker(info, resumed, inventory, phase, *, repair=False):
     else:
         require(pid > 0 and "compiler_skipped" not in info, "missing build worker")
     adapter = resumed and (phase not in {"damaged", "untrusted"} or repair)
-    check_runner(info, adapter=adapter, inventory=inventory)
+    indexed = indexed_cold(info, None if resumed else "external")
+    check_runner(info, adapter=adapter or indexed, inventory=inventory)
     compiled = (["Core"] if phase == "edit" else []) if adapter else FULL
     require(info["compiled"] == compiled and info["compiled_count"] == len(compiled)
             and info["reused_count"] == 4 - len(compiled), "unexpected compilation")
@@ -110,9 +111,11 @@ def _trial(run, idle_s, *, historical=False):
 def check_idle(data, epoch):
     historical = epoch == "infra_verified_catalog_20261215_v59b"
     old_tool = "22f9d6d3d7872ba154ceb33a9084965008841dcf1b5a8afb1fe22a527c9e674e"
+    previous_tool = "4d65002e098351989bc7cf3f3e07c81122d1441ee1c558ebf15a86db50153fc7"
+    expected = previous_tool if epoch == "infra_verified_catalog_20261215_v60a" else script_hash(bench.__file__)
     require(data["epoch"] == epoch and data["fixture_sha256"] == FIXTURE
             and data["test_sha256"] == hashlib.sha256(EXTRA_TEST.encode()).hexdigest()
-            and data["tool_sha256"] == (old_tool if historical else script_hash(bench.__file__)),
+            and data["tool_sha256"] == (old_tool if historical else expected),
             "idle provenance")
     runs = data["runs"]
     arms = ("disabled", "enabled") if historical else ("disabled", "enabled", "rebuild")
@@ -158,7 +161,8 @@ def check_live_resume(data, epoch, pid):
     require(42 <= data["idle_exit_s"] <= 52, "unexpected live retirement")
     inventory = rows[0]["build"]["inventory_sha256"]
     for i, row in enumerate(rows):
-        check_runner(row["build"], adapter=i > 0, inventory=inventory)
+        indexed = indexed_cold(row["build"], None if i else "graph")
+        check_runner(row["build"], adapter=i > 0 or indexed, inventory=inventory)
         _check_timing(row)
         require(row["source_sha256"] == INPUTS[row["value"]] and row["cache_hit"] is False,
                 "live fixture differs")

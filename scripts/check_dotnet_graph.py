@@ -331,6 +331,11 @@ def main():
     args = parser.parse_args()
     if not __debug__ or os.name != "nt":
         parser.error("requires Windows, Python assertions and an installed .NET 10 SDK")
+    # This control corrupts VSTest's actual console and TRX evidence. Keep
+    # the reference path explicit even when both optional hosts are installed.
+    # check_dotnet_facts.py and check_dotnet_adapter.py exercise the other paths.
+    os.environ["CHIMERA_DOTNET_ADAPTER"] = "0"
+    os.environ["CHIMERA_DOTNET_FACTS"] = "0"
     root = args.release.resolve()
     sys.path.insert(0, str(root))
     import psutil

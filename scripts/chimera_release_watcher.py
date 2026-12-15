@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import subprocess
@@ -186,7 +187,7 @@ def _probe_health_once(
     base = anchor_url.rstrip("/")
     opener = _loopback_opener()
     with opener.open(f"{base}/.well-known/chimera.json", timeout=request_timeout_s) as r:
-        wk = json.loads(r.read().decode("utf-8"))
+        wk = _strict_object(r.read().decode("utf-8"))
     rt_dir = str(wk.get("runtime_source_dir") or "")
     mcp_req = urllib.request.Request(
         f"{base}/mcp",
@@ -195,8 +196,9 @@ def _probe_health_once(
         method="POST",
     )
     with opener.open(mcp_req, timeout=request_timeout_s) as mr:
-        md = json.loads(mr.read().decode("utf-8"))
-    tools_n = len((md.get("result") or {}).get("tools") or [])
+        md = _strict_object(mr.read().decode("utf-8"))
+    listing = (md.get("result") or {}).get("tools")
+    tools_n = len(listing) if isinstance(listing, list) and not md.get("error") else 0
     rss_mib = _extract_rss_mib(wk)
     pid = wk.get("pid")
 
@@ -207,6 +209,8 @@ def _probe_health_once(
     rss_ok = rss_mib is not None and 0 < rss_mib < float(max_rss_mib)
 
     failures: list[str] = []
+    if wk.get("ok", True) is not True:
+        failures.append("beacon_unhealthy")
     if not epoch_ok:
         failures.append(f"epoch_mismatch:{expected_epoch}")
     if not mcp_tools_ok:
@@ -216,6 +220,7 @@ def _probe_health_once(
 
     info: dict[str, Any] = {
         "pid": pid,
+        "beacon_ok": wk.get("ok") is True,
         "runtime_source_dir": rt_dir,
         "mcp_tools": tools_n,
         "mcp_tools_ok": mcp_tools_ok,
@@ -232,7 +237,7 @@ def _probe_health_once(
         info["gpu_reservation"] = parity["gpu_reservation"]
     if failures:
         info["gate_failures"] = failures
-    return (epoch_ok and mcp_tools_ok and rss_ok), info
+    return not failures, info
 
 
 def _probe_health(
@@ -494,11 +499,19 @@ def audit_windows_schtask(task_name: str = "ChimeraHyperDashboard", timeout_s: f
         return {"ok": True, "supported": False, "task_name": task_name}
     task_lit = _ps_single_quote(task_name)
     ps = (
-        f"$t = Get-ScheduledTask -TaskName {task_lit} -ErrorAction Stop; "
+        f"$t = Get-ScheduledTask -TaskName {task_lit} -TaskPath '\\' -ErrorAction Stop; "
         "$a = $t.Actions[0]; "
+        "$engines = @(); $started = $null; "
+        "try { "
+        "  $s = New-Object -ComObject 'Schedule.Service' -ErrorAction Stop; $s.Connect(); "
+        "  $r = $s.GetFolder('\\').GetTask($t.TaskName); "
+        "  $engines = @($r.GetInstances(0) | ForEach-Object { [int]$_.EnginePID }); "
+        "  $started = ([DateTimeOffset]$r.LastRunTime).ToUnixTimeMilliseconds() "
+        "} catch { $engines = @(); $started = $null }; "
         "[pscustomobject]@{"
         "task_name = [string]$t.TaskName; "
         "state = [string]$t.State; "
+        "action_count = @($t.Actions).Count; engine_pids = $engines; last_run_ms = $started; "
         "logon_type = [string]$t.Principal.LogonType; "
         "user_id = [string]$t.Principal.UserId; "
         "execution_time_limit = [string]$t.Settings.ExecutionTimeLimit; "
@@ -546,6 +559,9 @@ def audit_windows_schtask(task_name: str = "ChimeraHyperDashboard", timeout_s: f
         "working_directory": data.get("working_directory"),
         "execute": data.get("execute"),
         "arguments": data.get("arguments"),
+        "action_count": data.get("action_count"),
+        "engine_pids": data.get("engine_pids"),
+        "last_run_ms": data.get("last_run_ms"),
         "interactive_logon": interactive,
         "unlimited_execution_time": unlimited,
         "warnings": warnings,
@@ -1102,23 +1118,39 @@ def audit_soak_task(task_name: str = _DEFAULT_SOAK_TASK_NAME, timeout_s: float =
     }
 
 
-def _release_record(path: Path) -> dict[str, Any]:
-    """Read a single unambiguous manifest. Never treat damage as an unmanaged node."""
+def _strict_object(text: str) -> dict[str, Any]:
+    def finite(token):
+        result = float(token)
+        if not math.isfinite(result):
+            raise ValueError("non-finite number")
+        return result
+
     def unique(pairs):
         record = dict(pairs)
         if len(record) != len(pairs):
             raise ValueError("duplicate release field")
         return record
 
-    value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    value = json.loads(text, object_pairs_hook=unique, parse_float=finite, parse_constant=finite)
     if not isinstance(value, dict):
-        raise ValueError("expected release record")
+        raise ValueError("expected object")
+    return value
+
+
+def _release_record(path: Path) -> dict[str, Any]:
+    """Read a single unambiguous manifest. Never treat damage as an unmanaged node."""
+    value = _strict_object(path.read_text(encoding="utf-8"))
     epoch = value.get("epoch")
     if (not isinstance(epoch, str) or not epoch.strip() or epoch in (".", "..")
             or epoch != epoch.strip() or re.search(r"[\\/:\x00]", epoch)):
         raise ValueError("invalid release name")
-    if "tree_sha256" in value and not re.fullmatch(r"[0-9a-f]{64}", str(value["tree_sha256"])):
-        raise ValueError("invalid release tree")
+    rollback = value.get("rollback_epoch", "")
+    if (not isinstance(rollback, str) or rollback != rollback.strip() or rollback in (".", "..")
+            or re.search(r"[\\/:\x00]", rollback)):
+        raise ValueError("invalid rollback name")
+    for key in ("tree_sha256", "manifest_sha256"):
+        if key in value and (not isinstance(value[key], str) or not re.fullmatch(r"[0-9a-f]{64}", value[key])):
+            raise ValueError("invalid release digest")
     return value
 
 
@@ -1131,7 +1163,22 @@ def _same_release(root: Path, epoch: str, directory: object) -> bool:
         return False
 
 
-def _receipt_status(root: Path, desired: dict[str, Any], live: dict[str, Any]) -> dict[str, Any]:
+def _checked_stage(root, desired, expected=None):
+    """Rehash managed releases even when the daemon's path and PID look right."""
+    proof = _load_sibling_script("chimera_restart_proof")
+    path = root / "DESIRED_RELEASE.json"
+    raw = path.read_bytes()
+    if _release_record(path) != desired:
+        raise ValueError("desired release changed")
+    digest = proof.verify_stage(root / desired["epoch"], _release_record, desired=desired, expected=expected)
+    if path.read_bytes() != raw:
+        raise ValueError("desired release changed during inspection")
+    return digest
+
+
+def _receipt_status(root: Path, desired: dict[str, Any], live: dict[str, Any], *,
+                    anchor_url: str = "http://127.0.0.1:9780", task_name: str = "ChimeraHyperDashboard",
+                    timeout_s: float = 2.5) -> dict[str, Any]:
     """A successful health probe is independent of the last actual deployment."""
     try:
         prior = _release_record(root / "RELEASE_RECEIPT.json")
@@ -1144,17 +1191,40 @@ def _receipt_status(root: Path, desired: dict[str, Any], live: dict[str, Any]) -
         return {"state": "invalid"}
     pid = previous.get("pid")
     tree_bound = "tree_sha256" in prior and prior["tree_sha256"] == desired.get("tree_sha256")
-    current = (
+    compatible = (
         prior.get("ok") is True and prior.get("rolled_back") is False
         and prior["epoch"] == desired["epoch"]
         and prior.get("rollback_epoch", "") == desired.get("rollback_epoch", "")
         and ("tree_sha256" not in prior or tree_bound)
-        and type(pid) is int and type(live.get("pid")) is int and pid > 0 and pid == live["pid"]
+        and type(pid) is int and type(live.get("pid")) is int and pid > 0 and live["pid"] > 0
         and _same_release(root, desired["epoch"], previous.get("runtime_source_dir"))
         and _same_release(root, desired["epoch"], live.get("runtime_source_dir"))
     )
-    return {"state": "current" if current else "stale", "epoch": prior["epoch"],
-            "pid": pid, "tree_bound": tree_bound}
+    result = {"state": "stale", "epoch": prior["epoch"], "pid": pid, "tree_bound": tree_bound}
+    if not compatible:
+        return result
+    managed = desired.get("schema") == "chimera.desired_release.v1"
+    if managed:
+        try:
+            _checked_stage(root, desired, prior.get("manifest_sha256"))
+        except (OSError, KeyError, TypeError, ValueError, RuntimeError, ImportError) as exc:
+            result["identity_error"] = str(exc) if type(exc) is ValueError else type(exc).__name__
+            return result
+    if _is_windows() and managed and "converged_at" in prior and tree_bound:
+        try:
+            proof = _load_sibling_script("chimera_restart_proof")
+            result.update(proof.classify(
+                root, desired, prior, live, anchor_url=anchor_url, task_name=task_name, timeout_s=timeout_s,
+                read_record=_release_record, probe=_probe_health_once, task_query=audit_windows_schtask,
+                strict_object=_strict_object,
+            ))
+        except Exception as exc:
+            # Missing process access, a disappearing PID or incomplete evidence must never
+            # authorize a rebind. Keep the actual rollout's PID and timestamp intact.
+            result["identity_error"] = str(exc) if type(exc) is ValueError else type(exc).__name__
+    elif pid == live["pid"]:
+        result["state"] = "current"
+    return result
 
 
 def audit_preflight(
@@ -1196,8 +1266,9 @@ def audit_preflight(
     if desired_epoch:
         if live["reachable"] and not _same_release(releases_root, desired_epoch, live.get("runtime_source_dir")):
             findings.append("live:release_mismatch")
-        receipt = _receipt_status(releases_root, desired, live)
-        if receipt["state"] != "current":
+        receipt = _receipt_status(releases_root, desired, live, anchor_url=anchor_url,
+                                  task_name=task_name, timeout_s=timeout_s)
+        if receipt["state"] not in ("current", "verified_restart"):
             findings.append("receipt:" + receipt["state"])
 
     result: dict[str, Any] = {
@@ -1313,6 +1384,14 @@ def converge(
     if not epoch or not (target_dir / "chimera_tp").is_dir():
         return {"ok": False, "error": f"staged_release_missing:{epoch}"}
 
+    managed = desired.get("schema") == "chimera.desired_release.v1"
+    manifest_digest = None
+    if managed:
+        try:
+            manifest_digest = _checked_stage(releases_root, desired)
+        except (OSError, KeyError, TypeError, ValueError, RuntimeError, ImportError) as exc:
+            return {"ok": False, "error": "release_integrity", "epoch": epoch, "detail": str(exc)}
+
     def _maybe_launch_soak() -> dict[str, Any] | None:
         if not auto_soak:
             return None
@@ -1334,8 +1413,18 @@ def converge(
     # Idempotency check: if live daemon already serves this exact epoch + exact 6 MCP tools + RSS < 80 MiB, skip!
     already_ok, live_info = _probe_health(anchor_url, epoch, timeout_s=1.5)
     if already_ok:
+        # The health probe can race a write even if there is no prior receipt.
+        if managed:
+            try:
+                _checked_stage(releases_root, desired, manifest_digest)
+            except (OSError, KeyError, TypeError, ValueError, RuntimeError, ImportError) as exc:
+                return {"ok": False, "error": "release_integrity", "epoch": epoch, "detail": str(exc)}
         res: dict[str, Any] = {"ok": True, "action": "already_converged", "epoch": epoch, "live": live_info}
-        res["receipt"] = _receipt_status(releases_root, desired, live_info)
+        res["receipt"] = _receipt_status(releases_root, desired, live_info, anchor_url=anchor_url,
+                                         task_name=task_name)
+        if managed and res["receipt"].get("identity_error"):
+            res.update(ok=False, error="release_identity")
+            return res
         if not dry_run:
             _record_current(res, releases_root, target_dir, live_info)
         soak_info = _maybe_launch_soak() if res["ok"] else None
@@ -1361,14 +1450,40 @@ def converge(
                 res = _apply_linux_systemd(rel, dropin_dir=dropin_dir)
         return res if isinstance(res, dict) else {"ok": True}
 
+    manifest_path = target_dir / "RELEASE_MANIFEST.json"
+    if managed:
+        # Health polling can take seconds. Check again at the OS boundary.
+        try:
+            _checked_stage(releases_root, desired, manifest_digest)
+        except (OSError, KeyError, TypeError, ValueError, RuntimeError, ImportError) as exc:
+            return {"ok": False, "error": "release_integrity", "epoch": epoch, "detail": str(exc)}
+    elif manifest_path.is_file():
+        manifest_digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
     apply_info = _run_apply(target_dir)
     healthy, info = _probe_health(anchor_url, epoch, timeout_s=12.0)
+    integrity_error = ""
+    if managed and healthy:
+        try:
+            _checked_stage(releases_root, desired, manifest_digest)
+        except (OSError, KeyError, TypeError, ValueError, RuntimeError, ImportError) as exc:
+            healthy = False
+            integrity_error = str(exc) or type(exc).__name__
 
     rolled_back = False
     rollback_apply_info: dict[str, Any] | None = None
     if not healthy and rollback_epoch and rollback_epoch != epoch and (releases_root / rollback_epoch / "chimera_tp").is_dir():
-        rollback_apply_info = _run_apply(releases_root / rollback_epoch)
-        rolled_back, info = _probe_health(anchor_url, rollback_epoch, timeout_s=10.0)
+        fallback = releases_root / rollback_epoch
+        try:
+            if managed:
+                proof = _load_sibling_script("chimera_restart_proof")
+                rollback_digest = proof.verify_stage(fallback, _release_record)
+            rollback_apply_info = _run_apply(fallback)
+            rolled_back, info = _probe_health(anchor_url, rollback_epoch, timeout_s=10.0)
+            if managed and rolled_back:
+                proof.verify_stage(fallback, _release_record, expected=rollback_digest)
+        except (OSError, KeyError, TypeError, ValueError, RuntimeError, ImportError) as exc:
+            rolled_back = False
+            rollback_apply_info = {"ok": False, "error": "rollback_failed", "detail": str(exc)}
 
     receipt: dict[str, Any] = {
         "ok": healthy,
@@ -1383,6 +1498,10 @@ def converge(
     }
     if "tree_sha256" in desired:
         receipt["tree_sha256"] = desired["tree_sha256"]
+    if manifest_digest:
+        receipt["manifest_sha256"] = manifest_digest
+    if integrity_error:
+        receipt.update(error="release_integrity", detail=integrity_error)
     if healthy or rolled_back:
         live_target = releases_root / rollback_epoch if rolled_back else target_dir
         _record_current(receipt, releases_root, live_target, info)

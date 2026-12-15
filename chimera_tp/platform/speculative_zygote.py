@@ -46,12 +46,17 @@ for raw in sys.stdin:
     test_args = list(req.get("pytest_args") or [])
     t0 = time.perf_counter()
     sys.path[:] = [repo, *original_path]
-    os.environ.clear()
-    os.environ.update(original_env)
+    # Rewriting an untouched empty value can drop it from Windows child
+    # environments, including Git's inherited credential-reset settings.
+    for key in os.environ.keys() - original_env.keys():
+        del os.environ[key]
+    for key, value in original_env.items():
+        if os.environ.get(key) != value:
+            os.environ[key] = value
     # -B alone still reads stale timestamp-based bytecode. Use a new,
     # unpopulated location for both normal imports and pytest rewriting.
     sys.dont_write_bytecode = True
-    sys.pycache_prefix = os.path.join(repo, ".chimera-pyc-" + os.urandom(12).hex())
+    sys.pycache_prefix = req["pycache_prefix"]
     repo_prefix = os.path.normcase(os.path.realpath(repo)) + os.sep
     for name, module in list(sys.modules.items()):
         origin = getattr(module, "__file__", None)
@@ -189,17 +194,23 @@ class WindowsPytestZygote:
                 "repo": str(repo_p),
                 "pytest_args": list(pytest_args),
             }
-            proc.stdin.write(json.dumps(payload) + "\n")
-            proc.stdin.flush()
-            line = proc.stdout.readline()
+            from tempfile import TemporaryDirectory
+
+            # Explicit py_compile calls ignore -B. A fresh prefix per attempt
+            # prevents a failed worker leaving behind importable bytecode.
+            def send(worker):
+                with TemporaryDirectory(prefix="chimera-pyc-") as prefix:
+                    worker.stdin.write(json.dumps(dict(payload, pycache_prefix=prefix)) + "\n")
+                    worker.stdin.flush()
+                    return worker.stdout.readline()
+
+            line = send(proc)
             if not line:
                 # Worker died unexpectedly — restart once
                 self._proc = None
                 proc = self._ensure_worker_locked(repo_p)
                 assert proc.stdin is not None and proc.stdout is not None
-                proc.stdin.write(json.dumps(payload) + "\n")
-                proc.stdin.flush()
-                line = proc.stdout.readline()
+                line = send(proc)
             res = json.loads(line) if line else {"ok": False, "rc": 2, "output": "zygote_empty_response"}
             self._stats["zygote_runs"] += 1
             self._stats["last_run_ms"] = float(res.get("elapsed_ms") or 0.0)
