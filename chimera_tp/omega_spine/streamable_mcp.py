@@ -499,6 +499,23 @@ def _call_surgical_bundle(
         return _fallback_surgical_bundle(repo, symbol, max_bytes=max_bytes)
 
 
+def _csharp_paths_from_bundle(bundle: dict[str, Any]) -> list[str]:
+    paths = []
+    for key in ("definitions", "callers", "callees", "tests", "files"):
+        entries = bundle.get(key)
+        if isinstance(entries, str):
+            entries = (entries,)
+        if not isinstance(entries, (list, tuple, dict)):
+            continue
+        for entry in entries:
+            path = entry
+            if isinstance(entry, dict):
+                path = entry.get("file") or entry.get("path") or entry.get("rel_path")
+            if isinstance(path, str) and path.lower().endswith((".cs", ".csproj")):
+                paths.append(path)
+    return paths
+
+
 def _call_impacted_dotnet_tests(repo: Path, changed_files: list[str]) -> dict[str, Any]:
     try:
         from .csharp_xray import impacted_dotnet_tests
@@ -1141,6 +1158,72 @@ def _fast_git_summary(repo_root: Path, iron_cage: IronCage, *, include_status: b
         "dirty_count": len(modified),
         "modified": modified[:24],
     }
+
+
+_BOOTSTRAP_GIT_CACHE_LOCK = threading.Lock()
+_BOOTSTRAP_GIT_CACHE: dict[tuple[str, str, int], tuple[float, dict[str, Any]]] = {}
+_BOOTSTRAP_GIT_INFLIGHT: set[tuple[str, str, int]] = set()
+
+
+def _cached_git_summary(repo_root: Path, iron_cage: IronCage, *, ttl_s: float = 3.0) -> dict[str, Any]:
+    """Return fresh status when available and refresh misses off the bootstrap path."""
+    base = _fast_git_summary(repo_root, iron_cage, include_status=False)
+    if not base.get("is_git"):
+        return dict(base, status_checked=True)
+
+    git_dir = repo_root / ".git"
+    try:
+        if git_dir.is_file():
+            raw = git_dir.read_text(encoding="utf-8", errors="ignore").strip()
+            if raw.lower().startswith("gitdir:"):
+                gd = Path(raw.split(":", 1)[1].strip())
+                git_dir = gd if gd.is_absolute() else (repo_root / gd)
+        if not (git_dir / "HEAD").is_file():
+            return dict(base, status_checked=False, dirty=None, dirty_count=None, modified=[])
+        index_mtime_ns = (git_dir / "index").stat().st_mtime_ns
+    except OSError:
+        if not (git_dir / "HEAD").is_file():
+            return dict(base, status_checked=False, dirty=None, dirty_count=None, modified=[])
+        index_mtime_ns = 0
+    key = (str(repo_root.resolve()), f"{base.get('branch')}:{base.get('head_sha')}", index_mtime_ns)
+
+    with _BOOTSTRAP_GIT_CACHE_LOCK:
+        entry = _BOOTSTRAP_GIT_CACHE.get(key)
+        if entry is not None:
+            ts, cached = entry
+            if time.monotonic() - ts <= ttl_s:
+                return dict(cached, status_checked=True, modified=list(cached.get("modified") or []))
+            del _BOOTSTRAP_GIT_CACHE[key]
+        start_refresh = key not in _BOOTSTRAP_GIT_INFLIGHT
+        if start_refresh:
+            _BOOTSTRAP_GIT_INFLIGHT.add(key)
+
+    def refresh() -> None:
+        try:
+            # The synchronous helper skips status when Git is unavailable.
+            if not shutil.which("git"):
+                return
+            status = _fast_git_summary(repo_root, iron_cage, include_status=True)
+            if status.get("status_checked") is False or not status.get("is_git"):
+                return
+            with _BOOTSTRAP_GIT_CACHE_LOCK:
+                _BOOTSTRAP_GIT_CACHE[key] = (time.monotonic(), dict(status, status_checked=True))
+                if len(_BOOTSTRAP_GIT_CACHE) > 64:
+                    del _BOOTSTRAP_GIT_CACHE[next(iter(_BOOTSTRAP_GIT_CACHE))]
+        except Exception:
+            # Leave status unknown so the next bootstrap can retry.
+            return
+        finally:
+            with _BOOTSTRAP_GIT_CACHE_LOCK:
+                _BOOTSTRAP_GIT_INFLIGHT.discard(key)
+
+    if start_refresh:
+        try:
+            threading.Thread(target=refresh, name="chimera-bootstrap-git", daemon=True).start()
+        except RuntimeError:
+            with _BOOTSTRAP_GIT_CACHE_LOCK:
+                _BOOTSTRAP_GIT_INFLIGHT.discard(key)
+    return dict(base, status_checked=False, dirty=None, dirty_count=None, modified=[])
 
 
 def _repo_tree_preview(repo_root: Path, max_entries: int = 40) -> list[str]:
@@ -3558,7 +3641,7 @@ class StreamableMcpServer:
                         git=git, quick=True, deferred=["git_status", "memory", "leases", "primer", "quota"],
                         elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 2))
 
-        git_info = _fast_git_summary(repo, self.iron_cage, include_status=True)
+        git_info = _cached_git_summary(repo, self.iron_cage)
         leases = self.hive.list_leases(repo=repo)
 
         # Hash modified + touched files for instant fresh capsule recall
@@ -3758,9 +3841,23 @@ class StreamableMcpServer:
             "singleflight_mode": mode,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
-        paths = (row.get("path") or row.get("rel_path") for row in results
-                 if row.get("ok") and row.get("op") in ("file_slice", "outline", "file_hash"))
-        if self._note_csharp_activity(repo, paths):
+
+        def activity_paths():
+            for spec, row in zip(ops, results):
+                if not row.get("ok"):
+                    continue
+                op = row.get("op")
+                if op in ("file_slice", "outline", "file_hash"):
+                    yield row.get("path") or row.get("rel_path")
+                elif op == "regex_search":
+                    yield spec.get("path")
+                    for hit in row.get("hits") or ():
+                        if isinstance(hit, dict):
+                            yield hit.get("file")
+                elif op == "surgical_bundle":
+                    yield from _csharp_paths_from_bundle(row)
+
+        if self._note_csharp_activity(repo, activity_paths()):
             resp_batch["compiler_activity"] = "renewed"
 
         # An explicit false opts out even on single-file calls.
@@ -4342,7 +4439,14 @@ class StreamableMcpServer:
             run = self.iron_cage.spawn_caged(git, cwd=repo, timeout_s=5.0, use_singleflight=False)
             if not run.get("ok") or run.get("exit_code") != 0:
                 return dict(index=idx, op=op_name, ok=False, error="git_failed", exit_code=run.get("exit_code"))
-            data = run["stdout"].removesuffix("\0")
+            raw_out = run.get("stdout") or ""
+            partial = False
+            if op_name == "git_diff_stat":
+                partial = bool(run.get("truncated"))
+                if raw_out and not raw_out.endswith("\0"):
+                    partial = True
+                    raw_out = raw_out.rsplit("\0", 1)[0] + "\0" if "\0" in raw_out else ""
+            data = raw_out.removesuffix("\0")
             fields = data.split("\0") if data else []
             rows = []
             if op_name == "git_log":
@@ -4352,12 +4456,39 @@ class StreamableMcpServer:
                     rows.append(dict(sha=fields[i], timestamp=int(fields[i+1]), subject=fields[i+2][:320]))
                 count = len(fields) // 3
             else:
-                count = len(fields)
-                for record in fields[:limit]:
-                    added, deleted, name = record.split("\t", 2)
-                    rows.append(dict(path=name, added=None if added == "-" else int(added),
-                                     deleted=None if deleted == "-" else int(deleted)))
-            return dict(index=idx, op=op_name, ok=True, rows=rows, count=len(rows), truncated=count > limit)
+                parsed_rows = []
+                i = 0
+                n_fields = len(fields)
+                while i < n_fields:
+                    record = fields[i]
+                    i += 1
+                    parts = record.split("\t", 2)
+                    if len(parts) != 3:
+                        continue
+                    added, deleted, name = parts
+                    if any(value != "-" and not value.isdigit() for value in (added, deleted)):
+                        continue
+                    if not name:
+                        # `git diff --numstat -z` rename/copy emits `added\tdeleted\t\0old\0new\0`.
+                        if i + 1 < n_fields:
+                            old_name, new_name = fields[i], fields[i + 1]
+                            i += 2
+                            name = f"{old_name} -> {new_name}" if old_name and new_name else (new_name or old_name)
+                        else:
+                            partial = True
+                            break
+                    if not name:
+                        continue
+                    try:
+                        parsed_rows.append(dict(path=name, added=None if added == "-" else int(added),
+                                                deleted=None if deleted == "-" else int(deleted)))
+                    except ValueError:
+                        # Some Unicode digits and overlong digit strings cannot be parsed by int().
+                        continue
+                count = len(parsed_rows)
+                rows = parsed_rows[:limit]
+            return dict(index=idx, op=op_name, ok=True, rows=rows, count=len(rows),
+                        truncated=bool(partial or count > limit))
 
         if op_name == "git_status":
             return {"index": idx, "op": "git_status", "ok": True, **_fast_git_summary(repo, self.iron_cage, include_status=True)}
@@ -4706,6 +4837,8 @@ class StreamableMcpServer:
                     out_spec["singleflight_hit"] = True
                     out_spec["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
                     self._record_speculative_hit(rt)
+                    if self._note_csharp_activity(repo, _csharp_paths_from_bundle(out_spec)):
+                        out_spec["compiler_activity"] = "renewed"
                     if apply_sb_cap:
                         out_spec = _enforce_surgical_bundle_cap(
                             out_spec,
@@ -4728,6 +4861,8 @@ class StreamableMcpServer:
         out["speculative_hit"] = False
         out["singleflight_hit"] = mode != "executed"
         out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        if self._note_csharp_activity(repo, _csharp_paths_from_bundle(out)):
+            out["compiler_activity"] = "renewed"
         if apply_sb_cap:
             out = _enforce_surgical_bundle_cap(
                 out,
@@ -5098,7 +5233,7 @@ class StreamableMcpServer:
                     continue
 
                 # Apply non-overlapping same-file ranges strictly bottom-up preserving EOL & untouched lines
-                eol = "\r\n" if "\r\n" in cur_txt else "\n"
+                eol = "\r\n" if "\r\n" in cur_txt else ("\r" if "\r" in cur_txt and "\n" not in cur_txt else "\n")
                 work_lines = list(cur_lines)
                 for _, s_ln, e_ln, new_str in sorted(parsed_ranges, key=lambda r: r[1], reverse=True):
                     tail_eol = _split_line_eol(work_lines[e_ln - 1])[1]
@@ -5107,7 +5242,7 @@ class StreamableMcpServer:
                     else:
                         line_eol = _split_line_eol(cur_lines[s_ln - 1])[1] or tail_eol or eol
                         norm_new = new_str.replace("\r\n", "\n").replace("\r", "\n").replace("\n", line_eol)
-                        if tail_eol and not norm_new.endswith(("\r\n", "\n")):
+                        if tail_eol and not norm_new.endswith(("\r\n", "\n", "\r")):
                             norm_new = norm_new + tail_eol
                         work_lines[s_ln - 1 : e_ln] = [norm_new]
                 staged[target] = "".join(work_lines).encode("utf-8")

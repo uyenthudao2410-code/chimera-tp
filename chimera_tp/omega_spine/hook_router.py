@@ -4096,6 +4096,23 @@ class HookRouter:
             error=err_str,
             diff_hint=diff_hint,
         )
+        if (
+            ok
+            and ws
+            and os.getenv("CHIMERA_DOTNET_ACTIVITY_LEASE") == "1"
+            and tlow in (
+                "read_file", "view_file", "edit_file", "write_file",
+                "replace_file_content", "multi_replace_file_content",
+            )
+            and any(str(p).lower().endswith((".cs", ".csproj")) for p in (*raw_paths, *rel_paths))
+        ):
+            session = getattr(self.iron_cage, "_dotnet_session", None)
+            if session is not None:
+                try:
+                    session.note_csharp_activity(ws)
+                except Exception:
+                    pass
+
         if distilled is not None:
             with self._lock:
                 self._stats["antibodies_distilled"] += 1

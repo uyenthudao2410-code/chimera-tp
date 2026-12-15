@@ -21,6 +21,7 @@ from __future__ import annotations
 import collections
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -1087,6 +1088,7 @@ class ShadowTournament:
                 disqual_reason: str | None = None
 
                 # 20% Blind Holdout + Derived Edge-Case Verification (hidden from candidate prompt!)
+                h_run: dict[str, Any] | None = None
                 if cand_pass and isinstance(holdout_spec, dict):
                     if callable(holdout_spec.get("original_fn")) and callable(holdout_spec.get("candidate_factory")):
                         cand_fn = holdout_spec["candidate_factory"](sandbox_dir)
@@ -1135,6 +1137,20 @@ class ShadowTournament:
                             cand_pass = False
                             disqual_reason = f"aa_gate_{aa_res.verdict.value}"
 
+                measured_runs = [run_res] + ([h_run] if isinstance(h_run, dict) else [])
+                peaks: list[float] = []
+                for r in measured_runs:
+                    val = r.get("peak_rss_mib") if isinstance(r, dict) else None
+                    if (
+                        isinstance(val, (int, float))
+                        and type(val) is not bool
+                        and math.isfinite(float(val))
+                        and float(val) > 0
+                    ):
+                        peaks.append(float(val))
+                    else:
+                        peaks = []
+                        break
                 results.append({
                     "name": cname,
                     "pass": cand_pass,
@@ -1149,6 +1165,7 @@ class ShadowTournament:
                     "exit_code": int(run_res.get("exit_code", -1)),
                     "timed_out": bool(run_res.get("timed_out", False)),
                     "elapsed_ms": float(run_res.get("elapsed_ms", 0.0)),
+                    "peak_rss_mib": (max(peaks) if peaks else None),
                     "isolation": iso_mode,
                     "touched_files": touched,
                     "stdout_tail": (run_res.get("stdout") or "")[-600:],

@@ -14,6 +14,12 @@ from .dotnet_graph import BuildIdentity
 from .iron_cage import _KERNEL32, _create_cpu_rate_job
 
 
+def _same_workspace(a: object, b: object) -> bool:
+    if not a or not b:
+        return False
+    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
 class _Worker:
     def __init__(self, cage, executable: Path):
         self.pipe = "chimera_" + uuid.uuid4().hex
@@ -124,9 +130,9 @@ class CompilerSession:
         with self._lock:
             now = time.monotonic()
             if (self._closed or self._busy or self._receipt is None
-                    or not isinstance(self._key, BuildIdentity) or self._key.workspace != str(repo)
+                    or not isinstance(self._key, BuildIdentity) or not _same_workspace(self._key.workspace, repo)
                     or self._worker is None or not self._worker.alive()
-                    or now - self._last_use >= self._idle_s or self._idle_s != 45.0
+                    or now - self._last_use >= self._idle_s or self._idle_s < 10.0
                     or not 0 < _host_memory_load_pct() < 90):
                 return False
             # At most five minutes from a real verification, even on a flood of
@@ -193,7 +199,7 @@ class CompilerSession:
         with self._lock:
             ticket = self._parked
             if (self._busy or self._closed or ticket is None or ticket.expires <= time.monotonic()
-                    or ticket.key.workspace != str(repo)):
+                    or not _same_workspace(ticket.key.workspace, repo)):
                 return None
             return ticket
 

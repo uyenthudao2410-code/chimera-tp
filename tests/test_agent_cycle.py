@@ -179,6 +179,31 @@ def trial_setup(app):
                 mutations=[variant("wrong", "x-1")])
 
 
+def _mock_trial_runs(monkeypatch, **candidate_peaks):
+    from chimera_tp.omega_spine import agent_trials
+
+    peaks = {name: iter(values) for name, values in candidate_peaks.items()}
+    calls = []
+
+    def fake_run(tournament, repo, specs, oracle, holdout, timeout):
+        calls.append([item["name"] for item in specs])
+        valid = {"pass": True, "value": 42}
+        rows = {}
+        for spec in specs:
+            name = spec["name"]
+            if name == "wrong":
+                row = {"exit_code": 1, "raw_metric": {"pass": False, "assertion": True}}
+            else:
+                row = {"pass": True, "holdout_verified": True, "raw_metric": valid,
+                       "holdout_report": {"raw_metric": valid}, "elapsed_ms": 100}
+            row["peak_rss_mib"] = next(peaks[name]) if name in peaks else 40.0
+            rows[name] = row
+        return rows
+
+    monkeypatch.setattr(agent_trials, "_run", fake_run)
+    return calls
+
+
 def test_trial_contract_stops_unproductive_candidates_and_rejects_invalid_limits(app, monkeypatch):
     import json
     from chimera_tp.omega_spine import agent_trials
@@ -189,26 +214,12 @@ def test_trial_contract_stops_unproductive_candidates_and_rejects_invalid_limits
     opts["candidates"] = opts["candidates"][:1]
     limits = dict(max_files=1, rss_mib=80, min_gain_pct=5)
     root = app[0]
-    monkeypatch.setattr(process_memory, "current_peak_rss_mib", lambda: 60)
-    calls = []
-
-    def fake_run(tournament, repo, specs, oracle, holdout, timeout):
-        calls.append([item["name"] for item in specs])
-        valid = {"pass": True, "value": 42}
-        rows = {}
-        for spec in specs:
-            if spec["name"] == "wrong":
-                row = {"exit_code": 1, "raw_metric": {"pass": False, "assertion": True}}
-            else:
-                row = {"pass": True, "holdout_verified": True, "raw_metric": valid,
-                       "holdout_report": {"raw_metric": valid}, "elapsed_ms": 100}
-            rows[spec["name"]] = row
-        return rows
+    monkeypatch.setattr(process_memory, "current_peak_rss_mib", lambda: 150.0)
+    calls = _mock_trial_runs(monkeypatch)
 
     def run(content, changed=None):
         return agent_trials.trial(None, root, changed or ["pkg/core.py"], dict(opts, content=content))
 
-    monkeypatch.setattr(agent_trials, "_run", fake_run)
     contract = json.dumps(limits)
     assert run(contract, ["pkg/api.py", "pkg/core.py"])["error"] == "trial_file_budget"
     for broken in ("[]", " " * 1025, json.dumps(dict(limits, min_gain_pct=True)),
@@ -220,9 +231,87 @@ def test_trial_contract_stops_unproductive_candidates_and_rejects_invalid_limits
     assert result["rounds"] == 3 and result["requested_rounds"] == 8
     assert result["results"][0]["reason"] == "three_rounds_below_gain_floor"
     assert not result["review"] and len(calls) == 5
-    monkeypatch.setattr(process_memory, "current_peak_rss_mib", lambda: 80)
-    assert run(contract)["error"] == "trial_peak_rss_unavailable_or_over_budget"
-    assert len(calls) == 5
+
+
+@pytest.mark.parametrize("peaks", [
+    (80.0,),
+    (None,),
+    (0.0,),
+    (40.0, 85.0),
+    (12.5, 45.0, 95.0),
+])
+def test_trial_stops_on_first_invalid_candidate_peak_rss(app, monkeypatch, peaks):
+    import json
+    from chimera_tp.omega_spine import agent_trials
+    from chimera_tp.platform import process_memory
+
+    monkeypatch.setattr(process_memory, "current_peak_rss_mib", lambda: 20.0)
+    calls = _mock_trial_runs(monkeypatch, overfit=peaks)
+    opts = trial_setup(app)
+    opts["rounds"] = 8
+    opts["content"] = json.dumps(dict(max_files=1, rss_mib=80, min_gain_pct=5))
+
+    result = agent_trials.trial(None, app[0], ["pkg/core.py"], opts)
+
+    assert not result["ok"] and not result["promoted"]
+    assert result["error"] == "trial_peak_rss_unavailable_or_over_budget"
+    assert sum("overfit" in batch for batch in calls) == len(peaks)
+
+
+def test_trial_memory_budget_is_independent_per_candidate():
+    from chimera_tp.omega_spine.agent_trials import _check_memory
+
+    contract = {"rss_mib": 50}
+    rows = [{"peak_rss_mib": peak} for peak in (12.5, 45.0, 95.0)]
+    _check_memory(contract, rows[:2])  # Each fits even though their sum exceeds 50 MiB.
+    with pytest.raises(ValueError, match="trial_peak_rss_unavailable_or_over_budget"):
+        _check_memory(contract, rows)
+    _check_memory(contract, rows[:2])
+
+
+def test_spawn_caged_reports_child_peak_rss(tmp_path):
+    import math
+    from chimera_tp.omega_spine.iron_cage import IronCage
+
+    result = IronCage().spawn_caged(
+        [sys.executable, "-B", "-c", "x = bytearray(2 * 1024 * 1024); print('ok')"],
+        cwd=tmp_path,
+    )
+
+    assert result["ok"], result
+    assert result["stdout"].strip() == "ok"
+    peak = result["peak_rss_mib"]
+    assert isinstance(peak, float) and math.isfinite(peak) and peak > 0
+
+
+def test_posix_caged_process_captures_wait4_via_internal_poll(monkeypatch):
+    import os
+    from types import SimpleNamespace
+    from chimera_tp.omega_spine.iron_cage import _PosixCagedProcess
+
+    calls = []
+
+    def fake_wait4(pid, flags):
+        calls.append((pid, flags))
+        return pid, 0, SimpleNamespace(ru_maxrss=24576)
+
+    monkeypatch.setattr(os, "wait4", fake_wait4, raising=False)
+    monkeypatch.setattr(sys, "platform", "linux")
+    proc = object.__new__(_PosixCagedProcess)
+    proc.pid = 4242
+    proc.returncode = None
+    proc._handle_exitstatus = lambda sts: setattr(proc, "returncode", sts)
+
+    def fake_super_poll(self, _deadstate=None, _waitpid=None, **kwargs):
+        pid, sts = _waitpid(self.pid, 1)
+        if pid == self.pid:
+            self._handle_exitstatus(sts)
+        return self.returncode
+
+    monkeypatch.setattr(_PosixCagedProcess.__mro__[1], "_internal_poll", fake_super_poll)
+    assert proc._internal_poll() == 0
+    assert calls == [(4242, 1)]
+    assert proc.peak_rss_mib == 24.0
 
 
 def test_isolated_trials_reject_overfit_and_never_promote(app):

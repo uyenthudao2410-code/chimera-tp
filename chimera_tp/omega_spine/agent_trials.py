@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 
 from ..platform.verification_inputs import capture
@@ -74,11 +75,15 @@ def _trial_contract(raw, changed):
     return data
 
 
-def _check_memory(contract):
-    if contract is not None:
-        from ..platform.process_memory import current_peak_rss_mib
-
-        if not 0 < current_peak_rss_mib() < contract["rss_mib"]:
+def _check_memory(contract, rows=None):
+    if contract is None or rows is None:
+        return
+    if not rows:
+        raise ValueError("trial_peak_rss_unavailable_or_over_budget")
+    for row in rows:
+        peak = row.get("peak_rss_mib") if isinstance(row, dict) else None
+        if not (isinstance(peak, (int, float)) and type(peak) is not bool
+                and math.isfinite(float(peak)) and 0.0 < float(peak) < float(contract["rss_mib"])):
             raise ValueError("trial_peak_rss_unavailable_or_over_budget")
 
 
@@ -98,7 +103,6 @@ def trial(tournament, root: Path, changed: list[str], args: dict) -> dict:
     timeout = min(30.0, max(1.0, float(args.get("timeout_s") or 8)))
     try:
         contract = _trial_contract(args.get("content"), changed)
-        _check_memory(contract)
     except ValueError as exc:
         return dict(ok=False, error=str(exc), promoted=False)
     before = capture(root, ["trial", changed, oracle, holdout])
@@ -114,7 +118,7 @@ def trial(tournament, root: Path, changed: list[str], args: dict) -> dict:
         initial = _run(tournament, root, controls, oracle, holdout, timeout)
         if not all(initial[key]["pass"] for key in ("control", "repeat")):
             raise ValueError("baseline_failed")
-        _check_memory(contract)
+        _check_memory(contract, initial.values())
         reference = [_metric(initial["control"], flag) for flag in (False, True)]
         if reference != [_metric(initial["repeat"], flag) for flag in (False, True)]:
             raise ValueError("unstable_baseline")
@@ -134,7 +138,7 @@ def trial(tournament, root: Path, changed: list[str], args: dict) -> dict:
             return dict(ok=False, error="mutation_gate_failed", mutation=mutation_evidence,
                         promoted=False)
 
-        _check_memory(contract)
+        _check_memory(contract, mutation_rows.values())
         comparisons = {v["name"]: {"times": [], "reason": "", "misses": 0} for v in variants}
         originals, repeats = [], []
         for index in range(rounds):
@@ -176,7 +180,7 @@ def trial(tournament, root: Path, changed: list[str], args: dict) -> dict:
                     record["misses"] = record["misses"] + 1 if gain < contract["min_gain_pct"] else 0
                     if record["misses"] >= 3:
                         record["reason"] = "three_rounds_below_gain_floor"
-            _check_memory(contract)
+            _check_memory(contract, rows.values())
         if capture(root, ["trial", changed, oracle, holdout]) != before:
             raise ValueError("inputs_changed")
 

@@ -17,6 +17,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -366,6 +367,33 @@ def _proc_working_set_bytes(handle: Any) -> int:
     if _KERNEL32.K32GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb):
         return int(pmc.WorkingSetSize)
     return 0
+
+
+class _PosixCagedProcess(subprocess.Popen):
+    peak_rss_mib: float | None = None
+
+    def _wait4_reap(self, pid: int, wait_flags: int) -> tuple[int, int]:
+        rpid, status, ru = os.wait4(pid, wait_flags)
+        if rpid == self.pid and ru.ru_maxrss > 0:
+            divisor = 1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0
+            self.peak_rss_mib = round(ru.ru_maxrss / divisor, 3)
+        return rpid, status
+
+    def _try_wait(self, wait_flags: int) -> tuple[int, int]:
+        # Let communicate() drain both pipes and enforce its deadline. Capture
+        # usage when Popen reaps this child, before waitpid would discard it.
+        try:
+            return self._wait4_reap(self.pid, wait_flags)
+        except OSError:
+            # Preserve Popen's fallback for an already-reaped child.
+            return super()._try_wait(wait_flags)
+
+    def _internal_poll(self, _deadstate=None, _waitpid=None, **kwargs):
+        return super()._internal_poll(
+            _deadstate=_deadstate,
+            _waitpid=self._wait4_reap if _waitpid is None else _waitpid,
+            **kwargs,
+        )
 
 
 def compute_worker_affinity_mask(cpu_count: int | None = None) -> int | None:
@@ -1082,10 +1110,12 @@ class IronCage:
         stderr_b = b""
         rc = -1
         pid = 0
+        peak_rss_mib: float | None = None
         cage_res: dict[str, Any] = {}
 
         try:
-            proc = subprocess.Popen(popen_cmd, **kwargs)
+            popen = _PosixCagedProcess if not _IS_WIN and hasattr(os, "wait4") else subprocess.Popen
+            proc = popen(popen_cmd, **kwargs)
             pid = int(proc.pid)
             if conhost_avoided:
                 with self._lock:
@@ -1138,6 +1168,17 @@ class IronCage:
                 except Exception:
                     pass
                 rc = 124
+            if _IS_WIN and _KERNEL32 is not None:
+                pmc = _ProcessMemoryCounters()
+                pmc.cb = ctypes.sizeof(_ProcessMemoryCounters)
+                try:
+                    if (_KERNEL32.K32GetProcessMemoryInfo(int(proc._handle), ctypes.byref(pmc), pmc.cb)
+                            and pmc.PeakWorkingSetSize > 0):
+                        peak_rss_mib = round(pmc.PeakWorkingSetSize / (1024.0 * 1024.0), 3)
+                except (AttributeError, OSError):
+                    pass
+            elif isinstance(proc, _PosixCagedProcess):
+                peak_rss_mib = proc.peak_rss_mib
         except FileNotFoundError as exc:
             stderr_b = str(exc).encode("utf-8", errors="replace")
             rc = 127
@@ -1159,6 +1200,7 @@ class IronCage:
             "stderr": stderr_b.decode("utf-8", errors="replace"),
             "timed_out": timed_out,
             "elapsed_ms": elapsed_ms,
+            "peak_rss_mib": peak_rss_mib,
             "pid": pid,
             "caged": cage_res,
             "conhost_avoided": conhost_avoided,

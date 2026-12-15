@@ -618,3 +618,257 @@ def test_spill_budget_counts_every_stub_and_utf8_byte(tmp_path, monkeypatch, lim
     restored = json.loads(get_xray_overflow_raw(result["overflow_raw_ref"]))
     assert len(restored["results"]) == 40
     assert all(row["content"].count("nội dung") == 160 for row in restored["results"])
+
+
+def test_anchor_edit_preserves_single_final_cr(tmp_path):
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    src = tmp_path / "tail.txt"
+    src.write_bytes(b"a = 1\rb = 2\r")
+    server = StreamableMcpServer()
+    row = server.call_tool("chimera_xray_batch", dict(
+        repo=str(tmp_path), ops=[dict(op="file_slice", path=src.name, anchors=True,
+                                     start_line=1, end_line=2)]))["results"][0]
+    h2 = row["content"].splitlines()[1].split("|")[0]
+    edit = dict(path=src.name, anchor_start=h2, anchor_end=h2,
+                base_sha256=row["base_sha256"], new="b = 99")
+    res = server.call_tool("chimera_atomic_patch", dict(
+        repo=str(tmp_path), edits=[edit], auto_verify=False))
+
+    assert res["ok"] is True
+    assert src.read_bytes() == b"a = 1\rb = 99\r"
+
+    edit = dict(path=src.name, start_line=2, end_line=2, new="b = 100")
+    res = server.call_tool("chimera_atomic_patch", dict(
+        repo=str(tmp_path), edits=[edit], auto_verify=False))
+
+    assert res["ok"] is True
+    assert b"\r\r" not in src.read_bytes()
+    assert src.read_bytes() == b"a = 1\rb = 100\r"
+
+
+@pytest.fixture
+def fake_csharp_session(tmp_path):
+    class FakeSession:
+        def __init__(self):
+            self.calls = []
+
+        def note_csharp_activity(self, repo):
+            self.calls.append(repo)
+            return True
+
+    (tmp_path / "App.cs").write_text(
+        "public class DemoTarget { public int Run() => 1; }\n", encoding="utf-8")
+    (tmp_path / "helper.py").write_text("def demo_py(): return 1\n", encoding="utf-8")
+    return FakeSession()
+
+
+def test_surgical_bundle_csharp_activity_on_live_and_speculative_hits(
+        tmp_path, monkeypatch, fake_csharp_session):
+    from types import SimpleNamespace
+
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    monkeypatch.delenv("CHIMERA_DOTNET_ACTIVITY_LEASE", raising=False)
+    server = StreamableMcpServer()
+    fake = fake_csharp_session
+    server.iron_cage._dotnet_session = fake
+    args = dict(repo=str(tmp_path), symbol="DemoTarget")
+    out = server.call_tool("chimera_surgical_bundle", args)
+    assert out["ok"] is True
+    assert "compiler_activity" not in out
+    assert fake.calls == []
+
+    monkeypatch.setenv("CHIMERA_DOTNET_ACTIVITY_LEASE", "1")
+    out = server.call_tool("chimera_surgical_bundle", args)
+    assert out.get("compiler_activity") == "renewed"
+    assert len(fake.calls) == 1
+
+    class SpeculativeCache:
+        def make_symbol_key(self, repo, sym):
+            return sym
+
+        def get(self, key):
+            assert key == "DemoTarget"
+            return {
+                "source_fp": xray.code_tree_fingerprint(
+                    tmp_path, snapshot=xray._get_repo_snapshot(tmp_path)),
+                "bundle": {
+                    "ok": True,
+                    "bytes": 100,
+                    "definitions": [{"file": "App.cs", "body": "class DemoTarget {}"}],
+                },
+            }
+
+    server._runtime_ref = SimpleNamespace(speculative_cache=SpeculativeCache())
+    out = server.call_tool("chimera_surgical_bundle", args)
+    assert out["speculative_hit"] is True
+    assert out.get("compiler_activity") == "renewed"
+    assert len(fake.calls) == 2
+
+
+def test_xray_csharp_activity_follows_matched_files(tmp_path, monkeypatch, fake_csharp_session):
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    monkeypatch.setenv("CHIMERA_DOTNET_ACTIVITY_LEASE", "1")
+    server = StreamableMcpServer()
+    fake = fake_csharp_session
+    server.iron_cage._dotnet_session = fake
+
+    def query(**op):
+        return server.call_tool("chimera_xray_batch", dict(
+            repo=str(tmp_path), ops=[op]))
+
+    resp = query(op="regex_search", pattern="DemoTarget")
+    assert "App.cs" in str(resp["results"][0])
+    assert resp.get("compiler_activity") == "renewed"
+    assert len(fake.calls) == 1
+
+    resp = query(op="surgical_bundle", symbol="DemoTarget")
+    assert resp.get("compiler_activity") == "renewed"
+    assert len(fake.calls) == 2
+
+    resp = query(op="regex_search", pattern="demo_py")
+    assert resp["results"][0]["ok"] is True
+    assert "helper.py" in str(resp["results"][0])
+    assert "compiler_activity" not in resp
+    assert len(fake.calls) == 2
+
+
+def test_post_tool_use_only_renews_existing_csharp_session(tmp_path, monkeypatch, fake_csharp_session):
+    from chimera_tp.omega_spine.runtime import OmegaSpineRuntime
+
+    monkeypatch.setenv("CHIMERA_DOTNET_ACTIVITY_LEASE", "1")
+    (tmp_path / "App.csproj").write_text("<Project />\n", encoding="utf-8")
+    runtime = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True, enable_dotnet_build=False)
+    cage = runtime.hooks.iron_cage
+
+    def post_tool(name, path):
+        runtime.hooks.handle_event("post_tool_use", {
+            "workspace": str(tmp_path),
+            "toolCall": {"name": name, "arguments": {"Path": str(tmp_path / path)}},
+            "output": "ok",
+        })
+
+    cage._dotnet_session = None
+    post_tool("read_file", "App.cs")
+    assert cage._dotnet_session is None
+
+    fake = fake_csharp_session
+    cage._dotnet_session = fake
+    post_tool("read_file", "App.cs")
+    assert len(fake.calls) == 1
+    post_tool("edit_file", "App.csproj")
+    assert len(fake.calls) == 2
+    post_tool("read_file", "helper.py")
+    assert len(fake.calls) == 2
+
+
+def test_git_diff_stat_truncated_mid_record_keeps_complete_rows(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    server = StreamableMcpServer()
+    monkeypatch.setattr(server.iron_cage, "spawn_caged", lambda *args, **kwargs: {
+        "ok": True,
+        "exit_code": 0,
+        "stdout": "10\t2\ta.py\0-\t-\tbin.dat\0" "5\t",
+        "truncated": False,
+    })
+    row = server.call_tool("chimera_xray_batch", dict(
+        repo=str(tmp_path), ops=[dict(op="git_diff_stat")]))["results"][0]
+    assert row["ok"] is True
+    assert row["truncated"] is True
+    assert row["rows"] == [
+        {"path": "a.py", "added": 10, "deleted": 2},
+        {"path": "bin.dat", "added": None, "deleted": None},
+    ]
+
+
+def test_git_diff_stat_handles_renames_spaces_tabs_and_malformed_records(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    server = StreamableMcpServer()
+    monkeypatch.setattr(server.iron_cage, "spawn_caged", lambda *args, **kwargs: {
+        "ok": True,
+        "exit_code": 0,
+        "stdout": (
+            "3\t1\t\0old dir/a.py\0new dir/b\t1.py\0"
+            "bad\trecord\0"
+            "x\t2\tskip.py\0"
+            "4\t0\tspaced file.py\0"
+            "2\t0\t\0dangling_old.py\0"
+        ),
+        "truncated": False,
+    })
+    row = server.call_tool("chimera_xray_batch", dict(
+        repo=str(tmp_path), ops=[dict(op="git_diff_stat")]))["results"][0]
+    assert row["ok"] is True
+    assert row["truncated"] is True
+    assert row["rows"] == [
+        {"path": "old dir/a.py -> new dir/b\t1.py", "added": 3, "deleted": 1},
+        {"path": "spaced file.py", "added": 4, "deleted": 0},
+    ]
+    for nul_truncated in ("1\t2\t\0", "1\t2\t\0old.cs\0"):
+        monkeypatch.setattr(server.iron_cage, "spawn_caged", lambda *args, out=nul_truncated, **kwargs: {
+            "ok": True,
+            "exit_code": 0,
+            "stdout": out,
+            "truncated": False,
+        })
+        t_row = server.call_tool("chimera_xray_batch", dict(
+            repo=str(tmp_path), ops=[dict(op="git_diff_stat")]))["results"][0]
+        assert t_row["ok"] is True
+        assert t_row["truncated"] is True
+        assert t_row["rows"] == []
+
+
+def test_bootstrap_skips_background_git_refresh_on_stub_git_dir_without_head(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine import streamable_mcp as m
+
+    (tmp_path / ".git").mkdir()
+    server = m.StreamableMcpServer()
+    spawned = []
+    monkeypatch.setattr(server.iron_cage, "spawn_caged", lambda *args, **kwargs: spawned.append(args) or {"ok": True})
+    git = server.call_tool("chimera_bootstrap", {"repo": str(tmp_path)})["git"]
+    assert git["is_git"] is True
+    assert git["status_checked"] is False
+    assert git["dirty"] is None
+    assert spawned == []
+
+
+def test_bootstrap_returns_before_git_status_then_uses_cache(tmp_path, monkeypatch):
+    import shutil
+    import time
+
+    from chimera_tp.omega_spine import streamable_mcp as m
+
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git/HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    server = m.StreamableMcpServer()
+    for name in ("_BOOTSTRAP_GIT_CACHE", "_BOOTSTRAP_GIT_INFLIGHT"):
+        monkeypatch.setattr(m, name, type(getattr(m, name))())
+
+    def slow_git(*args, **kwargs):
+        time.sleep(0.35)
+        return {"ok": True, "exit_code": 0, "stdout": " M a.py\n"}
+
+    monkeypatch.setattr(shutil, "which", lambda cmd: "git")
+    monkeypatch.setattr(server.iron_cage, "spawn_caged", slow_git)
+    args = {"repo": str(tmp_path)}
+    start = time.perf_counter()
+    git = server.call_tool("chimera_bootstrap", args)["git"]
+    elapsed_ms = (time.perf_counter() - start) * 1000
+    assert git["status_checked"] is False
+    assert git["dirty"] is None
+    assert elapsed_ms < 250
+
+    deadline = time.monotonic() + 2
+    while m._BOOTSTRAP_GIT_INFLIGHT or not m._BOOTSTRAP_GIT_CACHE:
+        if time.monotonic() >= deadline:
+            pytest.fail("Git status did not reach the bootstrap cache within 2s")
+        time.sleep(0.01)
+
+    git = server.call_tool("chimera_bootstrap", args)["git"]
+    assert git["status_checked"] is True
+    assert git["dirty"] is True
+    assert git["modified"] == ["a.py"]

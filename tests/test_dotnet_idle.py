@@ -281,3 +281,96 @@ def test_reaper_does_not_resurrect_a_forced_reset(session, tmp_path):
     assert session.reap_idle(0)
     with session.borrow(key(tmp_path), None) as lease:
         assert lease.previous is None and not lease.resumed_bytes
+
+
+def _verify_for_activity(session, tmp_path, monkeypatch, idle_s=12.0):
+    from chimera_tp.omega_spine import dotnet_compiler, iron_cage
+
+    now = [1000.0]
+    monkeypatch.setattr(dotnet_compiler, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setattr(iron_cage, "_host_memory_load_pct", lambda: 70)
+    monkeypatch.setenv("CHIMERA_DOTNET_ACTIVITY_LEASE", "1")
+    session._idle_s = idle_s
+    # HookRouter normalizes workspace separators even on Windows.
+    with session.borrow(key(tmp_path.as_posix()), None) as lease:
+        lease.verified_build = product(tmp_path)
+    now[0] += 1.0
+    return now[0]
+
+
+@pytest.mark.parametrize("idle_s, expected", [(9.9, False), (10.0, True), (12.0, True)])
+def test_csharp_activity_idle_threshold(session, tmp_path, monkeypatch, idle_s, expected):
+    now = _verify_for_activity(session, tmp_path, monkeypatch, idle_s)
+    before = session._last_use
+    assert session.note_csharp_activity(tmp_path.as_posix()) is expected
+    assert session._last_use == (now if expected else before)
+
+
+def _post_file_event(session, workspace, tool, path, **result):
+    from unittest.mock import Mock
+
+    from chimera_tp.omega_spine.hook_router import HookRouter
+
+    router = HookRouter(
+        iron_cage=SimpleNamespace(_dotnet_session=session),
+        precog=Mock(),
+        cortex=Mock(record_tool_outcome=Mock(return_value=None)),
+        hive=Mock(),
+        mnemosyne_provider=lambda: None,
+        quota_shield=Mock(ephemeral_bios=True),
+        probe_services=Mock(),
+    )
+    session._factory = Mock(wraps=session._factory)
+    router.handle_event("PostToolUse", {
+        "cwd": str(workspace),
+        "tool_name": tool,
+        "tool_input": {"path": path},
+        **result,
+    })
+    session._factory.assert_not_called()
+
+
+@pytest.mark.parametrize("tool", ["read_file", "edit_file"])
+@pytest.mark.parametrize("path", ["Unit/Code.cs", "Unit/Unit.csproj"])
+def test_post_tool_use_renews_verified_session(session, tmp_path, monkeypatch, tool, path):
+    now = _verify_for_activity(session, tmp_path, monkeypatch)
+    worker = session._worker
+    _post_file_event(session, tmp_path, tool, path)
+    assert session._last_use == now
+    assert session._worker is worker and worker.alive()
+
+
+@pytest.mark.parametrize("tool", ["read_file", "edit_file"])
+@pytest.mark.parametrize("case", ["error", "wrong_workspace", "python", "disabled"])
+def test_post_tool_use_skips_renewal(session, tmp_path, monkeypatch, tool, case):
+    _verify_for_activity(session, tmp_path, monkeypatch)
+    before = session._last_use
+    workspace = tmp_path / "other" if case == "wrong_workspace" else tmp_path
+    path = "Unit/Code.py" if case == "python" else "Unit/Code.cs"
+    result = {"error": "operation failed"} if case == "error" else {}
+    if case == "disabled":
+        monkeypatch.delenv("CHIMERA_DOTNET_ACTIVITY_LEASE")
+    _post_file_event(session, workspace, tool, path, **result)
+    assert session._last_use == before
+
+
+def test_post_tool_use_read_never_starts_compiler(session, tmp_path, monkeypatch):
+    monkeypatch.setenv("CHIMERA_DOTNET_ACTIVITY_LEASE", "1")
+    session._idle_s = 12.0
+    _post_file_event(session, tmp_path, "read_file", "Unit/Code.cs")
+    assert session._worker is None
+
+
+def test_csharp_activity_matches_native_workspace_with_forward_slashes(session, tmp_path, monkeypatch):
+    from chimera_tp.omega_spine import dotnet_compiler, iron_cage
+
+    now = [1000.0]
+    monkeypatch.setattr(dotnet_compiler, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setattr(iron_cage, "_host_memory_load_pct", lambda: 70)
+    monkeypatch.setenv("CHIMERA_DOTNET_ACTIVITY_LEASE", "1")
+    session._idle_s = 12.0
+    with session.borrow(key(tmp_path), None) as lease:
+        lease.verified_build = product(tmp_path)
+    now[0] += 1.0
+    assert session.note_csharp_activity((tmp_path / "other").as_posix()) is False
+    assert session.note_csharp_activity(tmp_path.as_posix()) is True
