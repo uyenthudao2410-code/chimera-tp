@@ -327,6 +327,32 @@ def test_layout_changed_during_validation_does_not_authorize_reuse(tmp_path, mon
     assert build._warm_sdk(session, plan, exe, "env") is None
 
 
+def test_short_read_cannot_issue_a_full_artifact_digest(tmp_path, monkeypatch):
+    path = write(tmp_path / "early-eof.dll", "payload")
+    original = Path.open
+
+    class Truncated:
+        def __enter__(self):
+            self.file = original(path, "rb", buffering=0)
+            return self
+
+        def fileno(self):
+            return self.file.fileno()
+
+        def read(self, n):
+            return self.file.read(2) if not self.file.tell() else b""
+
+        def __exit__(self, *exc):
+            self.file.close()
+
+    monkeypatch.setattr(Path, "open", lambda file, *a, **kw: (
+        Truncated() if file == path else original(file, *a, **kw)))
+    hashes = graph.FileHashes()
+    with pytest.raises(graph.InvalidBuild, match="artifact"):
+        hashes(path)
+    assert not hashes.values
+
+
 def test_artifact_handle_must_match_requested_path(tmp_path):
     path = write(tmp_path / "payload.dll", "payload")
     folder = tmp_path / "subfolder"

@@ -28,6 +28,7 @@ from typing import Any, Callable
 
 from .. import __version__
 from .iron_cage import IronCage, compute_workspace_fingerprint, get_iron_cage, resolve_console_python
+from .mcp_catalog import EAGER_SUPER_TOOLS, catalog_reply
 from .precog_tournament import PrecogVerifier, ShadowTournament, syntax_gate_content
 from .workspace_paths import _is_chimera_release_dir as _is_chimera_release_dir
 from .workspace_paths import resolve_safe_repo as _resolve_safe_repo
@@ -488,10 +489,12 @@ def _fallback_surgical_bundle(repo: Path, symbol: str, max_bytes: int = 7600) ->
     return packet
 
 
-def _call_surgical_bundle(repo: Path, symbol: str, *, hops: int = 2, max_bytes: int = 7600) -> dict[str, Any]:
+def _call_surgical_bundle(
+    repo: Path, symbol: str, *, hops: int = 2, max_bytes: int = 7600, snapshot=None,
+) -> dict[str, Any]:
     try:
         from .csharp_xray import surgical_bundle
-        return surgical_bundle(repo, symbol, hops=hops, max_bytes=max_bytes)
+        return surgical_bundle(repo, symbol, hops=hops, max_bytes=max_bytes, _snapshot=snapshot)
     except ImportError:
         return _fallback_surgical_bundle(repo, symbol, max_bytes=max_bytes)
 
@@ -1069,391 +1072,6 @@ class OmegaHiveStore:
 
 
 # ---------------------------------------------------------------------------
-# 6 Crisp Eager Super-Tool Schemas
-# ---------------------------------------------------------------------------
-
-EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
-    {
-        "name": "chimera_bootstrap",
-        "description": (
-            "Inspect tree, Git state, leases, capsules, antibodies and runtime_source_dir."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "repo": {"type": "string", "description": "Repo or session root."},
-                "conversation_id": {"type": "string"},
-                "agent_id": {"type": "string"},
-                "max_entries": {"type": "integer", "default": 40},
-            },
-            "required": [],
-        },
-    },
-    {
-        "name": "chimera_xray_batch",
-        "description": (
-            "Run up to 40 read-only probes inside repo. Pipe results via $op."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "repo": {"type": "string", "description": "Repo or session root."},
-                "ops": {
-                    "type": "array",
-                    "description": "{id?, op: outline|ui_map|list_files|regex_search|file_slice|slice_hits|related_tests|outline_from|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|raw_recall|doc_page|cas_query, from?, ...}.",
-                    "items": {"type": "object"},
-                },
-                "conversation_id": {"type": "string"},
-                "max_bytes": {"type": "integer", "description": "Reply cap in bytes (7600)."},
-                "max_response_bytes": {"type": "integer", "description": "Alias of max_bytes."},
-                "bypass_cache": {"type": "boolean", "default": False},
-                "include_psychic_trailer": {"type": "boolean", "default": False},
-            },
-            "required": ["ops"],
-        },
-    },
-    {
-        "name": "chimera_surgical_bundle",
-        "description": (
-            "Find C#/Python/JS definitions, callers, callees, types and tests."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "repo": {"type": "string", "description": "Repo root."},
-                "symbol": {"type": "string", "description": "Type or function name."},
-                "hops": {"type": "integer", "default": 2},
-                "max_bytes": {"type": "integer", "default": 7600},
-                "conversation_id": {"type": "string"},
-            },
-            "required": ["symbol"],
-        },
-    },
-    {
-        "name": "chimera_atomic_patch",
-        "description": (
-            "Edit files atomically with pre-write syntax checks and rollback."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "repo": {"type": "string", "description": "Repo root."},
-                "edits": {
-                    "type": "array",
-                    "description": (
-                        "Edits: [{path,content}|{path,old,new,replace_all?}|{path,start_line,end_line?,new,anchor_first_line?}|"
-                        "{path,delete:true}|{path,regex_sub|line_ops|py_transform}]."
-                    ),
-                    "items": {"type": "object"},
-                },
-                "resume_draft_id": {"type": "string", "description": "Draft ID to resume."},
-                "override_edits": {"type": "array", "items": {"type": "object"}, "description": "Merge by path on resume."},
-                "agent_id": {"type": "string"},
-                "conversation_id": {"type": "string"},
-                "dry_run": {"type": "boolean", "default": False},
-                "auto_verify": {
-                    "type": "boolean",
-                    "default": False,
-                    "description": "Verify patched files immediately.",
-                },
-                "verify_cmd": {"type": "string", "description": "Command for auto_verify."},
-                "verify_timeout_s": {"type": "number", "default": 60},
-                "contract_gate": {
-                    "type": "string",
-                    "default": "advisory",
-                    "description": "AST checks: off | advisory | strict (blocks errors).",
-                },
-            },
-            "required": [],
-        },
-    },
-    {
-        "name": "chimera_commit_verify",
-        "description": (
-            "Check syntax and affected tests, run cmd, or execute a parallel jobs DAG."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "repo": {"type": "string", "description": "Repo root."},
-                "changed_files": {"type": "array", "items": {"type": "string"}},
-                "cmd": {"type": "string"},
-                "cacheable": {"type": "boolean", "description": "Opt in only for deterministic local commands."},
-                "use_cache": {"type": "boolean", "default": True},
-                "jobs": {
-                    "type": "array",
-                    "items": {"type": "object"},
-                    "description": "[{id, argv|cmd, after?, after_any?, query?, find?, timeout_s?, digest_budget?}]",
-                },
-                "fail_fast": {"type": "boolean", "default": False},
-                "digest_budget": {"type": "integer", "default": 8800},
-                "timeout_s": {"type": "number", "default": 60},
-                "force": {"type": "boolean", "default": False},
-                "auto_traceback_slice": {"type": "boolean", "default": True},
-                "strict_svg_gate": {
-                    "type": "boolean",
-                    "default": False,
-                    "description": "Fail on any SVG geometry violation.",
-                },
-                "conversation_id": {"type": "string"},
-            },
-            "required": [],
-        },
-    },
-    {
-        "name": "chimera_hive_cortex",
-        "description": (
-            "Run agent_cycle or manage leases, capsules, workers and releases."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": [
-                        "lease",
-                        "release",
-                        "status",
-                        "put_capsule",
-                        "recall_capsules",
-                        "antibodies",
-                        "tournament_run",
-                        "cage_status",
-                        "release_status",
-                        "release_stage",
-                        "release_replicate",
-                        "blocker_alerts",
-                        "context_hygiene",
-                        "raw_recall",
-                        "raw_ingest",
-                        "raw_slice",
-                        "warm_repl",
-                        "entropy_audit",
-                        "raw_arena",
-                        "swarm_watchdog",
-                        "shell_guard_status",
-                        "mnemosyne_genesis",
-                        "mnemosyne_record",
-                        "mnemosyne_excavate",
-                        "guard_cycle",
-                        "exocortex_status",
-                        "run_pipeline",
-                        "codex_scout",
-                        "codex_fix",
-                        "auto_scout",
-                        "verify_shadow",
-                        "synapse_status",
-                        "vsa_recall",
-                        "vsa_record",
-                        "vsa_status",
-                        "cla_worker",
-                        "turn_transaction",
-                        "agent_cycle",
-                        "quota_radar_status",
-                        "quota_pacer_check",
-                        "stream_continuation",
-                        "trajectory_crystallize",
-                        "prompt_hygiene_report",
-                        "oauth_sovereignty_audit",
-                        "harness_seismograph",
-                        "batch_audit",
-                        "psychic_trailer_stats",
-                        "hook_atp_audit",
-                        "quota_auction",
-                        "contract_check",
-                        "blackboard_post",
-                        "blackboard_read",
-                        "blackboard_sync",
-                        "trinity_sync",
-                        "phoenix_pack",
-                        "phoenix_reincarnate",
-                        "phoenix_claim",
-                        "phoenix_status",
-                        "lineage_search",
-                        "sentinel_status",
-                        "sentinel_sync",
-                        "overdrive_status",
-                        "wire_twin",
-                        "organ_status",
-                        "organ_recall",
-                        "organ_cartridge_query",
-                        "organ_pain_check",
-                        "organ_seal_sign",
-                        "organ_seal_verify",
-                        "organ_trinity_drift",
-                        "silicon_status",
-                        "silicon_evolve",
-                        "harness_status",
-                        "harness_discover",
-                        "harness_exec",
-                        "harness_undo",
-                        "harness_assimilate",
-                        "memory_remember",
-                        "memory_recall",
-                        "memory_timeline",
-                        "memory_supersede",
-                        "memory_graph_status",
-                        "exorcist_status",
-                        "exorcist_enforce",
-                        "exorcist_admit",
-                        "exorcist_exile",
-                        "apex_status",
-                        "apex_autopsy",
-                        "apex_watch_vaccine",
-                        "apex_shadow_verify",
-                        "apex_multiverse_race",
-                        "apex_phoenix_capture",
-                        "apex_phoenix_resurrect",
-                        "apex_crystallize_organ",
-                        "apex_run_organ",
-                        "apex_hardlink_dedup",
-                        "apex_radar_claim",
-                        "apex_radar_check",
-                        "apex_pain_antibody",
-                        "apex_broker_route",
-                        "tala_dispatch",
-                        "scientist_dispatch",
-                        "stability_dispatch",
-                        "akashic_detox_dryrun",
-                        "rem_audit",
-                        "terminal_commit",
-                        "exec_batch",
-                        "exec_batch_stats",
-                        "prewarm_batch",
-                        "web_digest",
-                        "web_digest_stats",
-                        "cas_teleport_stats",
-                    ],
-                },
-                "tala_action": {"type": "string"},
-                "tala_params": {"type": "object"},
-                "scientist_action": {"type": "string"},
-                "scientist_params": {"type": "object"},
-                "stability_action": {"type": "string"},
-                "stability_params": {"type": "object"},
-                "mission": {"type": "string"},
-                "next_steps": {"type": "array", "items": {"type": "string"}},
-                "caller_source": {"type": "string"},
-                "spawn_antigravity": {"type": "boolean"},
-                "archive_old": {"type": "boolean"},
-                "soul_id": {"type": "string"},
-                "lineage_id": {"type": "string"},
-                "title": {"type": "string"},
-                "model": {"type": "string"},
-                "project_id": {"type": "string"},
-                "environment_id": {"type": "string"},
-                "repo": {"type": "string"},
-                "agent_id": {"type": "string"},
-                "files": {"type": "array", "items": {"type": "string"}},
-                "intent": {"type": "string"},
-                "ttl_s": {"type": "number"},
-                "hard_lock": {"type": "boolean"},
-                "rel_path": {"type": "string"},
-                "file_sha256": {"type": "string"},
-                "symbol": {"type": "string"},
-                "summary": {"type": "string"},
-                "invariants": {"type": "array", "items": {"type": "string"}},
-                "line_range": {"type": "string"},
-                "file_hashes": {"type": "object"},
-                "query": {"type": "string"},
-                "limit": {"type": "integer"},
-                "candidates": {"type": "array", "items": {"type": "object"}},
-                "oracle_cmd": {"type": "string"},
-                "tournament_id": {"type": "string"},
-                "promote": {"type": "boolean"},
-                "timeout_s": {"type": "number"},
-                "sweep": {"type": "boolean"},
-                "tier": {"type": "string"},
-                "content": {"type": "string"},
-                "rationale": {"type": "string"},
-                "file_path": {"type": "string"},
-                "symbol_sha256": {"type": "string"},
-                "source": {"type": "string"},
-                "pinned": {"type": "boolean"},
-                "supersedes_id": {"type": "string"},
-                "tags": {"type": "array", "items": {"type": "string"}},
-                "max_chars": {"type": "integer"},
-                "brain_dir": {"type": "string"},
-                "legacy_chimera_dir": {"type": "string"},
-                "tquota_requests": {"type": "array", "items": {"type": "object"}},
-                "codex_endpoint": {"type": "string"},
-                "use_codex_arena": {"type": "boolean"},
-                "steps": {"type": "array", "items": {"type": "object"}},
-                "on_fail": {"type": "string"},
-                "max_result_bytes": {"type": "integer"},
-                "task": {"type": "string"},
-                "goal": {"enum": ["inspect", "verify", "trial", "review"], "description": "agent_cycle"},
-                "previous": {"type": "string", "description": "Prior context_id."},
-                "hypothesis": {"type": "string"},
-                "test_limit": {"type": "integer"},
-                "holdout_cmd": {"type": "string"},
-                "mutations": {"type": "array", "items": {"type": "object"}},
-                "rounds": {"type": "integer"},
-                "symbols": {"type": "array", "items": {"type": "string"}},
-                "relay_url": {"type": "string"},
-                "target_model": {"type": "string"},
-                "tquota_admin_url": {"type": "string"},
-                "error_log": {"type": "string"},
-                "changed_files": {"type": "array", "items": {"type": "string"}},
-                "min_files": {"type": "integer"},
-                "min_log_chars": {"type": "integer"},
-                "reads": {"type": "array", "items": {"type": "object"}},
-                "edits": {"type": "array", "items": {"type": "object"}},
-                "dry_run": {"type": "boolean"},
-                "verify": {"description": "bool or {cmd?, changed_files?, timeout_s?, force?} for turn_transaction."},
-                "rollback_on_verify_fail": {"type": "boolean"},
-                "capsule": {"type": "object"},
-                "requested_workers": {"type": "integer"},
-                "active_workers": {"type": "integer"},
-                "conversation_id": {"type": "string"},
-                "cid": {"type": "string"},
-                "reason": {"type": "string"},
-                "topic": {"type": "string"},
-                "author_agent": {"type": "string"},
-                "origin_node": {"type": "string"},
-                "verify_verdict": {"type": "string"},
-                "peer_url": {"type": "string"},
-                "replicate": {"type": "boolean"},
-                "exclude_agent": {"type": "string"},
-                "since_seq": {"type": "integer"},
-                "ls_address": {"type": "string"},
-                "csrf_token": {"type": "string"},
-                "runtime_shape": {
-                    "type": "string",
-                    "description": "put_capsule shape (<=220 chars).",
-                },
-                "output_tokens": {
-                    "type": "integer",
-                    "description": "stream_continuation token count.",
-                },
-                "stream_calls": {
-                    "type": "integer",
-                    "description": "stream_continuation call count.",
-                },
-                "turns": {
-                    "type": "integer",
-                    "description": "stream_continuation turn count.",
-                },
-                "jobs": {
-                    "type": "array",
-                    "items": {"type": "object"},
-                    "description": "exec_batch jobs as in chimera_commit_verify.",
-                },
-                "fail_fast": {"type": "boolean"},
-                "digest_budget": {"type": "integer"},
-                "url": {"type": "string", "description": "Public HTTP(S) URL for web_digest."},
-                "find": {"type": "string", "description": "Regex/text for web_digest or cas_query."},
-                "bypass_cache": {"type": "boolean"},
-                "use_cache": {"type": "boolean"},
-                "force": {"type": "boolean"},
-            },
-            "required": ["action"],
-        },
-    },
-]
-
-
-# ---------------------------------------------------------------------------
 # Fast Repo Utilities (Confinement, Git Info, File Tree, Search)
 # ---------------------------------------------------------------------------
 
@@ -1506,6 +1124,8 @@ def _fast_git_summary(repo_root: Path, iron_cage: IronCage, *, include_status: b
             cwd=repo_root,
             timeout_s=4.0,
             use_singleflight=True,
+            retain_result=False,
+            bypass_cache=True,
         )
         if res.get("ok"):
             for ln in (res.get("stdout") or "").splitlines():
@@ -2092,7 +1712,7 @@ class SessionReadDedupCache:
     """Bounded in-RAM LRU tracking proved inline complete line ranges per session & file.
 
     Bounds: <= 32 sessions, <= 128 tracked files total, 1,800 s TTL.
-    Keyed by exact session identity + canonical path + (mtime_ns, size) fingerprint.
+    Keyed by session, canonical path, metadata and a digest of the bytes read.
     """
 
     def __init__(
@@ -2164,8 +1784,13 @@ class SessionReadDedupCache:
         size: int,
         start_line: int,
         end_line: int,
+        *,
+        content_sha256: str | None = None,
     ) -> bool:
         if not is_read_dedup_guard_enabled() or not self._is_valid_cid(cid) or not canon_path:
+            return False
+        digest = content_sha256 if content_sha256 is not None else _sha256_file(Path(canon_path))
+        if not digest:
             return False
         s_ln = int(start_line)
         e_ln = int(end_line)
@@ -2184,7 +1809,8 @@ class SessionReadDedupCache:
                 self._sessions.move_to_end(cid)
 
             rec = fmap.get(canon_path)
-            if rec is not None and rec.get("mtime_ns") == mtime_ns and rec.get("size") == size:
+            if (rec is not None and rec.get("mtime_ns") == mtime_ns and rec.get("size") == size
+                    and rec.get("sha256") == digest):
                 rec["ranges"] = self._merge_ranges(list(rec.get("ranges") or []), s_ln, e_ln)
                 rec["updated_mono"] = now
                 fmap.move_to_end(canon_path)
@@ -2193,6 +1819,7 @@ class SessionReadDedupCache:
                     "mtime_ns": int(mtime_ns),
                     "size": int(size),
                     "ranges": [(s_ln, e_ln)],
+                    "sha256": digest,
                     "updated_mono": now,
                 }
                 fmap.move_to_end(canon_path)
@@ -2220,8 +1847,13 @@ class SessionReadDedupCache:
         size: int,
         req_start: int,
         req_end: int,
+        *,
+        content_sha256: str | None = None,
     ) -> tuple[int, int] | None:
         if not is_read_dedup_guard_enabled() or not self._is_valid_cid(cid) or not canon_path:
+            return None
+        digest = content_sha256 if content_sha256 is not None else _sha256_file(Path(canon_path))
+        if not digest:
             return None
         s_ln = int(req_start)
         e_ln = int(req_end)
@@ -2236,7 +1868,8 @@ class SessionReadDedupCache:
             rec = fmap.get(canon_path)
             if rec is None:
                 return None
-            if rec.get("mtime_ns") != int(mtime_ns) or rec.get("size") != int(size):
+            if (rec.get("mtime_ns") != int(mtime_ns) or rec.get("size") != int(size)
+                    or rec.get("sha256") != digest):
                 fmap.pop(canon_path, None)
                 if not fmap:
                     self._sessions.pop(cid, None)
@@ -2825,6 +2458,49 @@ def get_xray_overflow_raw(ref_id: str) -> str | None:
         return _XRAY_OVERFLOW_STORE.get(str(ref_id or ""))
 
 
+def _finalize_xray_batch(shaped: dict[str, Any], cap: int) -> dict[str, Any]:
+    """Fit even when omission notices or a Unicode path exceed the whole budget."""
+    def measure(payload):
+        # The digits of the measured size count towards the size itself.
+        while (actual := _json_utf8_len(payload)) != payload["wire_bytes_after"]:
+            payload["wire_bytes_after"] = actual
+        return actual
+
+    if measure(shaped) <= cap:
+        return shaped
+    ref = shaped.get("overflow_raw_ref")
+    shaped["overflow_hint"] = f"ref={ref}" if ref else "Narrow the query."
+    if measure(shaped) <= cap:
+        return shaped
+
+    # Preserve indexes on the surviving rows. A dropped result cannot be
+    # acknowledged as a successful read, even if it was computed in full.
+    rows = shaped["results"]
+    compact = {key: shaped[key] for key in (
+        "ok", "count", "wire_cap_bytes", "wire_bytes_before", "wire_bytes_after",
+        "wire_shaped", "overflow_raw_ref", "overflow_hint", "overflow_truncated",
+    ) if key in shaped}
+    compact.update(results=[], results_omitted=len(rows))
+    if measure(compact) > cap:
+        # A custom store may supply an arbitrarily long handle.
+        compact.pop("overflow_raw_ref", None)
+        compact["overflow_hint"] = "Narrow the query."
+    room = cap - measure(compact) - 2
+    keep = set()
+    for index in sorted(range(len(rows)), key=lambda i: (
+        bool(rows[i].get("omitted_for_wire_cap")), bool(rows[i].get("truncated")),
+        rows[i].get("op") not in ("file_slice", "slice_hits", "regex_search"),
+    )):
+        cost = _json_utf8_len(rows[index]) + (2 if keep else 0)
+        if cost <= room:
+            room -= cost
+            keep.add(index)
+    compact["results"] = [row for i, row in enumerate(rows) if i in keep]
+    compact["results_omitted"] -= len(keep)
+    measure(compact)
+    return compact
+
+
 def _shape_xray_batch_response(
     resp: dict[str, Any],
     *,
@@ -2851,10 +2527,13 @@ def _shape_xray_batch_response(
             overflow_ref = str(overflow_store_fn(full_json) or "")
         except Exception:
             overflow_ref = ""
+    partial_store = not overflow_ref and raw_bytes > _XRAY_OVERFLOW_MAX_ENTRY_BYTES
     if not overflow_ref:
         overflow_ref = _store_xray_overflow_fallback(full_json)
 
     shaped = dict(resp)
+    if partial_store:
+        shaped["overflow_truncated"] = True
     rows = [dict(r) if isinstance(r, dict) else r for r in (resp.get("results") or [])]
     shaped["results"] = rows
     shaped["wire_shaped"] = True
@@ -2864,8 +2543,8 @@ def _shape_xray_batch_response(
     if overflow_ref:
         shaped["overflow_raw_ref"] = overflow_ref
         shaped["overflow_hint"] = (
-            f"Full output ({raw_bytes}B) saved losslessly as ref={overflow_ref}; "
-            f"narrow file_slice(start_line,end_line) or pass max_bytes."
+            f"Output prefix saved as ref={overflow_ref}. Narrow the query." if partial_store else
+            f"Retrieve {raw_bytes}B with ref={overflow_ref} or narrow file_slice(start_line,end_line)."
         )
 
     # Pass 1: Compact low-priority/verbose metadata & `outline` / `list_files` / `ui_map` FIRST
@@ -2986,8 +2665,11 @@ def _shape_xray_batch_response(
     # Pass 5: Guaranteed hard ceiling loop — strictly enforce serialized UTF-8 bytes <= cap
     _core_ops = frozenset({"file_slice", "slice_hits", "regex_search"})
     target_cap = max(256, cap - 16)
+    # Shrinking one row changes the wire size by exactly the difference in
+    # its encoded lengths. Avoid serializing a 40-op batch on every iteration.
+    row_sizes = [_json_utf8_len(row) for row in rows]
+    cur_bytes = _json_utf8_len(shaped)
     for _ in range(64):
-        cur_bytes = _json_utf8_len(shaped)
         if cur_bytes <= target_cap:
             break
         # Find largest shrinkable row; always shed non-core ops BEFORE core file_slice/regex_search!
@@ -2996,7 +2678,7 @@ def _shape_xray_batch_response(
         for i, row in enumerate(rows):
             if not isinstance(row, dict) or row.get("omitted_for_wire_cap"):
                 continue
-            r_len = _json_utf8_len(row)
+            r_len = row_sizes[i]
             if r_len <= 110:
                 continue
             prio = 0 if str(row.get("op") or "") in _core_ops else 1
@@ -3005,9 +2687,6 @@ def _shape_xray_batch_response(
                 best_score = score
                 best_idx = i
         if best_idx < 0:
-            if len(str(shaped.get("overflow_hint") or "")) > 48:
-                shaped["overflow_hint"] = f"ref={overflow_ref}"
-                continue
             break
 
         row = rows[best_idx]
@@ -3043,15 +2722,10 @@ def _shape_xray_batch_response(
                 "omitted_for_wire_cap": True,
             }
 
-    # Finalize exact wire_bytes_after while preserving strict <= cap guarantee
-    final_bytes = _json_utf8_len(shaped)
-    shaped["wire_bytes_after"] = final_bytes
-    final_bytes = _json_utf8_len(shaped)
-    if final_bytes > cap and isinstance(shaped.get("overflow_hint"), str) and len(shaped["overflow_hint"]) > 24:
-        shaped["overflow_hint"] = f"ref={overflow_ref}"
-        final_bytes = _json_utf8_len(shaped)
-    shaped["wire_bytes_after"] = _json_utf8_len(shaped)
-    return shaped
+        size = _json_utf8_len(rows[best_idx])
+        cur_bytes += size - row_sizes[best_idx]
+        row_sizes[best_idx] = size
+    return _finalize_xray_batch(shaped, cap)
 
 
 _SCOUT_SKIP_DIRS = frozenset({
@@ -3362,6 +3036,11 @@ class StreamableMcpServer:
             "normalized_matches": 0,
             "line_range_edits": 0,
         }
+
+    def record_catalog_requests(self, count: int) -> None:
+        """Account for the stateless listings served before runtime creation."""
+        with self._lock:
+            self._stats["requests"] += count
 
     def _capture_overflow_raw(self, repo: Path, cid: str, tool_name: str, full_json: str) -> str:
         rt_ov = getattr(self, "_runtime_ref", None)
@@ -3714,11 +3393,7 @@ class StreamableMcpServer:
             return (None if is_notification else {"jsonrpc": "2.0", "id": req_id, "result": {}}), session_id
 
         if method == "tools/list":
-            return (
-                None
-                if is_notification
-                else {"jsonrpc": "2.0", "id": req_id, "result": {"tools": EAGER_SUPER_TOOLS}}
-            ), session_id
+            return (None if is_notification else catalog_reply(req_id)), session_id
 
         if method == "tools/call":
             tool_name = str(params.get("name") or "")
@@ -3901,23 +3576,27 @@ class StreamableMcpServer:
             if needs_dedup_bypass:
                 bypass = True
 
-        # Collect explicitly referenced files so workspace fingerprint invalidates immediately on edits
-        ref_files = [
-            str(op.get("path"))
-            for op in ops
-            if isinstance(op, dict) and op.get("path")
-        ]
-        fp = compute_workspace_fingerprint(repo, extra_files=ref_files)
-        if any(
-            isinstance(op, dict) and str(op.get("op", "")).strip().lower() == "surgical_bundle"
-            for op in ops
-        ):
-            from .csharp_xray import code_tree_fingerprint
+        from .source_revisions import batch_key
 
-            fp += ":" + code_tree_fingerprint(repo)
-        canon = json.dumps(ops, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-        sf_suffix = f":cid={dedup_cid}" if (has_file_slice and dedup_cid) else ""
-        sf_key = self.iron_cage.singleflight.make_key(repo, f"xray_batch:{canon}{sf_suffix}", fp)
+        # Capture once so speculation, singleflight and all symbols in the
+        # batch refer to exactly the bytes from which the key was derived.
+        snapshot = None
+        source_fp = ""
+        if any(isinstance(op, dict) and str(op.get("op", "")).strip().lower() == "surgical_bundle"
+               for op in ops):
+            from .csharp_xray import _get_repo_snapshot, code_tree_fingerprint
+
+            snapshot = _get_repo_snapshot(repo)
+            source_fp = code_tree_fingerprint(repo, snapshot=snapshot)
+        proof = None if bypass else batch_key(repo, ops, _confine_path, _SKIP_DIRS, source_fp)
+        read_proofs: dict[int, str] = {}
+        # The shaper can drop or shorten individual rows. Keep tentative
+        # source text local to this call and never attach it to a wire row.
+        pending_deltas: dict[int, tuple[Path, str, int]] = {}
+        if proof is not None:
+            canon = json.dumps(ops, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+            sf_suffix = f":cid={dedup_cid}" if (has_file_slice and dedup_cid) else ""
+            sf_key = self.iron_cage.singleflight.make_key(repo, f"xray_batch:{canon}{sf_suffix}", proof)
 
         def _exec_batch() -> list[dict[str, Any]]:
             out: list[dict[str, Any]] = []
@@ -3938,6 +3617,9 @@ class StreamableMcpServer:
                         prior_results=out,
                         id_index=id_index,
                         dedup_cid=dedup_cid,
+                        snapshot=snapshot,
+                        read_proofs=read_proofs,
+                        pending_deltas=pending_deltas,
                     )
                     if op_id:
                         row["id"] = op_id
@@ -3955,9 +3637,21 @@ class StreamableMcpServer:
                 except Exception:
                     # A telemetry failure must not replay the completed batch.
                     pass
+            # Do not publish a response under the pre-read key if an editor
+            # changed an explicit input during the batch.
+            if proof is not None and batch_key(repo, ops, _confine_path, _SKIP_DIRS, source_fp) == proof:
+                self.iron_cage.singleflight.put(sf_key, out)
             return out
 
-        results, mode = self.iron_cage.singleflight.run_or_join(sf_key, _exec_batch, bypass_cache=bypass)
+        if proof is None:
+            results, mode = _exec_batch(), "executed"
+        else:
+            results, mode = self.iron_cage.singleflight.run_or_join(sf_key, _exec_batch, retain_result=False)
+            if mode != "executed":
+                # Git can change independently of the files in a mixed batch.
+                for row in results:
+                    if row.get("op") == "git_status":
+                        row.update(_fast_git_summary(repo, self.iron_cage, include_status=True))
         resp_batch: dict[str, Any] = {
             "ok": True,
             "repo": str(repo).replace("\\", "/"),
@@ -4029,10 +3723,22 @@ class StreamableMcpServer:
                     or row.get("truncated")
                     or row.get("omitted_for_wire_cap")
                     or row.get("dedup_cached_in_context")
+                    or row.get("index") not in read_proofs
                 ):
                     continue
                 content_s = row.get("content")
                 if not isinstance(content_s, str):
+                    continue
+                if row.get("delta_read"):
+                    preview = pending_deltas.pop(row["index"], None)
+                    if preview is not None and content_s == results[row["index"]].get("content"):
+                        from .read_delta import shared_delta
+
+                        original_path, new_text, _ = preview
+                        shared_delta.record_snapshot(
+                            dedup_cid, original_path, text=new_text,
+                            start_line=row["start_line"], end_line=row["end_line"],
+                        )
                     continue
                 if "[trimmed;" in content_s or "[wire-shaped" in content_s or "...[ref=" in content_s:
                     continue
@@ -4051,21 +3757,23 @@ class StreamableMcpServer:
                                 st_f.st_size,
                                 r_start,
                                 r_end,
+                                content_sha256=read_proofs[row["index"]],
                             )
                             # S10A Diff-Delta Read snapshot + Markov prewarm touch
                             if not row.get("delta_read"):
                                 try:
                                     from .hyper_retrieval import get_hyper_retrieval_core
                                     hc = get_hyper_retrieval_core()
-                                    hc.delta_engine.record_snapshot(
-                                        dedup_cid,
-                                        t_p,
-                                        text=content_s,
-                                        start_line=r_start,
-                                        end_line=r_end,
-                                        mtime_ns=st_f.st_mtime_ns,
-                                        size=st_f.st_size,
-                                    )
+                                    if os.environ.get("CHIMERA_DIFF_DELTA_READ", "1") != "0":
+                                        hc.delta_engine.record_snapshot(
+                                            dedup_cid,
+                                            t_p,
+                                            text=content_s,
+                                            start_line=r_start,
+                                            end_line=r_end,
+                                            mtime_ns=st_f.st_mtime_ns,
+                                            size=st_f.st_size,
+                                        )
                                     hc.prewarmer.record_touch(dedup_cid, repo, rel_p)
                                 except Exception:
                                     pass
@@ -4090,6 +3798,9 @@ class StreamableMcpServer:
         prior_results: list[dict[str, Any]] | None = None,
         id_index: dict[str, int] | None = None,
         dedup_cid: str | None = None,
+        snapshot=None,
+        read_proofs: dict[int, str] | None = None,
+        pending_deltas: dict[int, tuple[Path, str, int]] | None = None,
     ) -> dict[str, Any]:
         if op_name == "outline":
             target, rel = _confine_path(repo, str(spec.get("path") or ""))
@@ -4205,11 +3916,11 @@ class StreamableMcpServer:
             base, rel_base = _confine_path(repo, str(spec.get("path") or "."))
             pattern = str(spec.get("glob") or "*")
             max_files = max(1, min(500, int(spec.get("max_files") or 100)))
-            # S10B L0 VRAM Live Twin fast path (0 filesystem os.walk when mounted!)
+            # A mounted mirror can lag disk. Use it only for explicit snapshot reads.
             try:
                 from ..platform.vram_live_twin import get_vram_live_twin
                 twin_lf = get_vram_live_twin()
-                if twin_lf.is_mounted_for(repo):
+                if spec.get("allow_snapshot") and twin_lf.is_mounted_for(repo):
                     l0_files = twin_lf.list_files(glob_pat=pattern, prefix="" if rel_base == "." else rel_base)
                     if l0_files is not None:
                         trunc_l0 = len(l0_files) > max_files
@@ -4262,7 +3973,8 @@ class StreamableMcpServer:
             out_rx: dict[str, Any] | None = None
             twin_loader = None
             # S10B L0 VRAM Live Twin fast path for plain literal repo searches (0 B SSD read!)
-            if glob_pat == "*" and len(pat_str) >= 3 and not any(ch in pat_str for ch in r"^$.*+?()[]{}|\\"):
+            if (spec.get("allow_snapshot") and glob_pat == "*" and len(pat_str) >= 3
+                    and not any(ch in pat_str for ch in r"^$.*+?()[]{}|\\")):
                 try:
                     from ..platform.vram_live_twin import get_vram_live_twin
                     twin_rx = get_vram_live_twin()
@@ -4333,30 +4045,38 @@ class StreamableMcpServer:
             try:
                 from ..platform.vram_live_twin import get_vram_live_twin
                 twin_fs = get_vram_live_twin()
-                if twin_fs.is_mounted_for(repo):
+                if spec.get("allow_snapshot") and twin_fs.is_mounted_for(repo):
                     l0_txt = twin_fs.read_file_text(rel)
                     if l0_txt is not None:
                         l0_used = twin_fs._backend
             except Exception:
                 l0_txt = None
+            hasher = hashlib.sha256() if dedup_cid and is_read_dedup_guard_enabled() and l0_txt is None else None
             if l0_txt is not None:
                 all_lns = l0_txt.splitlines()
                 total_lines = len(all_lns)
                 sliced = all_lns[start - 1 : end]
                 slice_bytes = sum(len(ln.encode("utf-8", errors="replace")) + 1 for ln in sliced)
             else:
-                with target.open("r", encoding="utf-8", errors="replace", newline=None) as fh:
+                # Preserve original line endings and undecodable bytes in the
+                # proof, while keeping the decoded presentation unchanged.
+                with target.open("r", encoding="utf-8", errors="surrogateescape", newline="") as fh:
                     for lno, raw_line in enumerate(fh, start=1):
                         total_lines = lno
-                        if start <= lno <= end:
-                            clean_ln = raw_line.rstrip("\r\n")
-                            sliced.append(clean_ln)
-                            slice_bytes += len(raw_line.encode("utf-8", errors="replace"))
+                        if hasher is not None or start <= lno <= end:
+                            raw = raw_line.encode("utf-8", errors="surrogateescape")
+                            if hasher is not None:
+                                hasher.update(raw)
+                            if start <= lno <= end:
+                                sliced.append(raw.rstrip(b"\r\n").decode("utf-8", errors="replace"))
+                                slice_bytes += len(raw)
+                if read_proofs is not None and hasher is not None:
+                    read_proofs[idx] = hasher.hexdigest()
             end_clamped = min(total_lines, end)
             # Wave 7A Read-Dedup: return compact stub if unchanged & subsumed in same session (>= 1,500 B), unless force=true
             if (
                 dedup_cid
-                and is_read_dedup_guard_enabled()
+                and hasher is not None
                 and not bool(spec.get("force", False))
                 and end_clamped >= start
                 and slice_bytes >= READ_DEDUP_MIN_BYTES
@@ -4370,6 +4090,7 @@ class StreamableMcpServer:
                         st_f.st_size,
                         start,
                         end_clamped,
+                        content_sha256=hasher.hexdigest(),
                     )
                     if subsumed is not None:
                         est_tok = self._get_quota_shield().estimate_billed_tokens(
@@ -4393,19 +4114,24 @@ class StreamableMcpServer:
                             ),
                         }
                     # S10A Diff-Delta Read Engine: if file was edited slightly since last read, emit compact unified diff!
-                    if os.environ.get("CHIMERA_DIFF_DELTA_READ", "1") != "0":
-                        from .hyper_retrieval import get_hyper_retrieval_core
-                        delta = get_hyper_retrieval_core().delta_engine.compute_delta(
+                    if (os.environ.get("CHIMERA_DIFF_DELTA_READ", "1") != "0"
+                            and pending_deltas is not None
+                            and slice_bytes + sum(t[2] for t in pending_deltas.values()) <= 512 * 1024):
+                        from .read_delta import shared_delta
+
+                        new_text = "\n".join(sliced)
+                        delta = shared_delta.compute_delta(
                             dedup_cid,
                             target,
-                            new_text="\n".join(sliced),
+                            new_text=new_text,
                             start_line=start,
                             end_line=end_clamped,
                             rel_path=rel,
-                            mtime_ns=st_f.st_mtime_ns,
-                            size=st_f.st_size,
+                            refresh=False,
                         )
                         if delta is not None:
+                            if delta["delta_mode"] == "unified_diff":
+                                pending_deltas[idx] = (target, new_text, slice_bytes)
                             return {
                                 "index": idx,
                                 "op": "file_slice",
@@ -4508,7 +4234,7 @@ class StreamableMcpServer:
                 raise ValueError("surgical_bundle op requires `symbol`")
             hops = max(1, min(4, int(spec.get("hops") or 2)))
             max_bytes = max(512, min(65536, int(spec.get("max_bytes") or default_xray_max_bytes())))
-            bundle = _call_surgical_bundle(repo, symbol, hops=hops, max_bytes=max_bytes)
+            bundle = _call_surgical_bundle(repo, symbol, hops=hops, max_bytes=max_bytes, snapshot=snapshot)
             row_b = {"index": idx, "op": "surgical_bundle", **bundle}
             return _enforce_surgical_bundle_cap(row_b, max_bytes)
 
@@ -4819,9 +4545,10 @@ class StreamableMcpServer:
 
         # The Git index and repository directory alone miss nested editor
         # writes. Speculation and singleflight must agree on the source tree.
-        from .csharp_xray import code_tree_fingerprint
+        from .csharp_xray import _get_repo_snapshot, code_tree_fingerprint
 
-        source_fp = code_tree_fingerprint(repo)
+        snapshot = _get_repo_snapshot(repo)
+        source_fp = code_tree_fingerprint(repo, snapshot=snapshot)
         rt = getattr(self, "_runtime_ref", None)
         spec_cache = getattr(rt, "speculative_cache", None) if rt is not None else None
         if spec_cache is not None and hops == 2:
@@ -4862,7 +4589,7 @@ class StreamableMcpServer:
         sf_key = self.iron_cage.singleflight.make_key(repo, f"surgical_bundle:{symbol}:{hops}:{max_bytes}", fp)
         bundle, mode = self.iron_cage.singleflight.run_or_join(
             sf_key,
-            lambda: _call_surgical_bundle(repo, symbol, hops=hops, max_bytes=max_bytes),
+            lambda: _call_surgical_bundle(repo, symbol, hops=hops, max_bytes=max_bytes, snapshot=snapshot),
         )
         out = dict(bundle) if isinstance(bundle, dict) else {"ok": True, "data": bundle}
         out.setdefault("ok", True)
@@ -5668,6 +5395,12 @@ class StreamableMcpServer:
             changed_files = list(git_st.get("modified") or [])[:32]
 
         custom_cmd = args.get("cmd") or args.get("command")
+        if not isinstance(args.get("typecheck", False), bool):
+            return {"ok": False, "error": "invalid_typecheck", "cache_hit": False}
+        if args.get("typecheck"):
+            from .polyglot_impact import language
+            if custom_cmd or not any(language(f) == "node" for f in changed_files):
+                return {"ok": False, "error": "invalid_typecheck", "cache_hit": False}
 
         selection = None
         # Choose verification command
@@ -7854,7 +7587,7 @@ class StreamableMcpServer:
             if isinstance(verify_spec, dict):
                 if verify_spec.get("cmd"):
                     v_args["cmd"] = verify_spec["cmd"]
-                for key in ("_selected_tests", "_source_digest", "test_limit", "offload",
+                for key in ("_selected_tests", "_source_digest", "test_limit", "offload", "typecheck",
                             "auto_harvest", "use_cache", "cacheable"):
                     if key in verify_spec:
                         v_args[key] = verify_spec[key]

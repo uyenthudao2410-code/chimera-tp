@@ -19,7 +19,7 @@ import time
 import urllib.parse
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Literal
 
 from .. import __version__
 from ..autopilot import get_zero_weight_status
@@ -41,19 +41,8 @@ from .flight_recorder import DisklessSecretVault, FlightRecorderBlackBox
 from .folded_cavity_rlnc import CristaeFoldedCavityRLNC
 from .ghost_bubble import GhostBubbleEngine
 from .hybrid_search import HybridPlatformSearch
-from .ct_scanner import (
-    ModelDnaRegistry,
-    anthropic_to_openai_response,
-    audit_instruction_durability,
-    classify_http_fault,
-    classify_response,
-    ct_scan,
-    openai_to_anthropic_request,
-    sanitize_prompt,
-)
 from .immortal_jobs import ImmortalJobEngine
 from .peer_guard import fast_egress_fuse
-from .precog_conduit import PrecognitionStreamTap, PrecogWarmupPool, TurnTimeMachine
 from .spore import QuarantineGuard, SporeAutopoieticWatcher, SporeEngine
 from .pulse_bus import PulseBus
 from .browser_grid import SharedBrowserGrid
@@ -207,7 +196,9 @@ class PlatformSubstrate:
         self._exile_handoff = None
         self._telemetry_ring = None
         self._peer_apps_lock = threading.Lock()
-        self._peer_apps_ts: float = 0.0
+        self._peer_apps_ts = float("-inf")
+        self._peer_apps_retry = 0.0
+        self._peer_apps_refresh: threading.Event | None = None
         self._peer_apps_cache: list[dict[str, Any]] = []
         self._openai_models_lock = threading.Lock()
         self._openai_models_ts: float = 0.0
@@ -235,21 +226,10 @@ class PlatformSubstrate:
         self._detached_harvest_sem = threading.Semaphore(4)
         self._turn_ledger: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._fallback_symbiote: Any = None
-        self._precog_pool = PrecogWarmupPool(
-            egress_getter=lambda: self.egress,
-            pulse_getter=lambda: self.pulse,
-            allowed_roots_getter=(
-                (lambda: self.daemon._allowed_roots())
-                if hasattr(daemon, "_allowed_roots")
-                else None
-            ),
-        )
-        self._turn_tm = TurnTimeMachine(
-            state_dir=(Path(daemon.ops_dir) / "timemachine") if self.ephemeral else None,
-        )
-        self._dna = ModelDnaRegistry(
-            path=(Path(daemon.ops_dir) / "model_dna.json") if self.ephemeral else None,
-        )
+        # Leave the model registry and turn history cold on control-only nodes.
+        self._model_registry = None
+        self._stream_warmups = None
+        self._turn_history = None
         self._spore = SporeEngine(
             chimera_dir=(Path(daemon.ops_dir) / "chimera_spore_home") if self.ephemeral else None,
             ops_dir=Path(daemon.ops_dir),
@@ -266,6 +246,7 @@ class PlatformSubstrate:
         self._unify_active_cache: bool = False
         self._pulse_cache_lock = threading.Lock()
         self._pulse_cache_ts: float = 0.0
+        self._pulse_refresh: threading.Event | None = None
         self._pulse_cache_val: dict[str, Any] | None = None
         self._agent_bus: Any = None
         self._prometheus: Any = None
@@ -325,6 +306,48 @@ class PlatformSubstrate:
             else:
                 self._frontier = get_default_frontier(state_path=state_path)
         return self._frontier
+
+    @property
+    def _dna(self) -> Any:
+        with self._engine_lock:
+            if self._engines_closed:
+                raise RuntimeError("substrate_closed")
+            if self._model_registry is None:
+                from .ct_scanner import ModelDnaRegistry
+
+                path = Path(self.daemon.ops_dir) / "model_dna.json" if self.ephemeral else None
+                self._model_registry = ModelDnaRegistry(path=path)
+            return self._model_registry
+
+    @property
+    def _turn_tm(self) -> Any:
+        with self._engine_lock:
+            if self._engines_closed:
+                raise RuntimeError("substrate_closed")
+            if self._turn_history is None:
+                from .precog_conduit import TurnTimeMachine
+
+                root = Path(self.daemon.ops_dir) / "timemachine" if self.ephemeral else None
+                self._turn_history = TurnTimeMachine(state_dir=root)
+            return self._turn_history
+
+    @property
+    def _precog_pool(self) -> Any:
+        with self._engine_lock:
+            if self._engines_closed:
+                raise RuntimeError("substrate_closed")
+            if self._stream_warmups is None:
+                from .precog_conduit import PrecogWarmupPool
+
+                self._stream_warmups = PrecogWarmupPool(
+                    egress_getter=lambda: self.egress,
+                    pulse_getter=lambda: self.pulse,
+                    allowed_roots_getter=(
+                        (lambda: self.daemon._allowed_roots())
+                        if hasattr(self.daemon, "_allowed_roots") else None
+                    ),
+                )
+            return self._stream_warmups
 
     @property
     def genesis(self):
@@ -660,14 +683,17 @@ class PlatformSubstrate:
 
     @property
     def agent_bus(self) -> Any:
-        if self._agent_bus is None:
-            from .agent_probe import AgentHyperBus
+        with self._engine_lock:
+            if self._engines_closed:
+                raise RuntimeError("substrate_closed")
+            if self._agent_bus is None:
+                from .agent_probe import AgentHyperBus
 
-            self._agent_bus = AgentHyperBus(
-                symbiont_db_path=(Path(self.daemon.ops_dir) / "agent_symbiont.sqlite") if self.ephemeral else None,
-                ephemeral=self.ephemeral,
-            )
-        return self._agent_bus
+                self._agent_bus = AgentHyperBus(
+                    symbiont_db_path=(Path(self.daemon.ops_dir) / "agent_symbiont.sqlite") if self.ephemeral else None,
+                    ephemeral=self.ephemeral,
+                )
+            return self._agent_bus
 
     def _load_cartridge_config(self) -> None:
         try:
@@ -858,6 +884,9 @@ class PlatformSubstrate:
         else:
             self._high_rss_streak = 0
 
+    def _scan_coroner(self) -> Any:
+        return self._agent_bus.symbiont.coroner.scan(auto_seed_immune=True)
+
     def _sample_frame(self) -> dict[str, Any]:
         zw = get_zero_weight_status()
         ram_mb = float(zw.get("daemon_ram_mb", 0.0))
@@ -867,7 +896,7 @@ class PlatformSubstrate:
             try:
                 coroner_cb = None
                 if self._agent_bus is not None and hasattr(self._agent_bus, "symbiont"):
-                    coroner_cb = lambda: self._agent_bus.symbiont.coroner.scan(auto_seed_immune=True)
+                    coroner_cb = self._scan_coroner
                 self._spore_watcher.tick_if_due(
                     coroner_fn=coroner_cb,
                     node_name=str(self.daemon.config.node_name),
@@ -921,8 +950,8 @@ class PlatformSubstrate:
                 self.hyper_desk.start_autonomic()
             try:
                 noo = self.agent_bus.symbiont.noosphere
-                peer_getter = lambda: self.daemon.active_edge_peer_base()
-                peer_auth = lambda req: self.daemon.authenticate_peer_request(req)
+                peer_getter = self.daemon.active_edge_peer_base
+                peer_auth = self.daemon.authenticate_peer_request
                 noo.attach_peer_transport(
                     peer_base_getter=peer_getter,
                     peer_auth_fn=peer_auth,
@@ -1008,7 +1037,11 @@ class PlatformSubstrate:
             return self._exile_handoff
 
     def close(self) -> None:
-        self._precog_pool.close()
+        with self._engine_lock:
+            self._engines_closed = True
+            warmups = self._stream_warmups
+        if warmups is not None:
+            warmups.close()
         self.blackbox.close()
         self.egress.close()
         self.search.close()
@@ -1018,7 +1051,6 @@ class PlatformSubstrate:
         self.ghost.close()
         self.hyper_desk.close()
         with self._engine_lock:
-            self._engines_closed = True
             if self._genesis is not None:
                 self._genesis.close()
             if self._cosmos is not None:
@@ -1045,28 +1077,60 @@ class PlatformSubstrate:
         self.evidence.flush_traffic()
         self.colab.close()
 
+    def _peer_apps(self) -> list[dict[str, Any]]:
+        """Share one bounded discovery request even during an outage."""
+        with self._peer_apps_lock:
+            now = time.monotonic()
+            # Keep at most two missed 10-second refreshes. The local
+            # registry remains authoritative if the peer stays unavailable.
+            if now - self._peer_apps_ts >= 30.0 and self._peer_apps_cache:
+                self._peer_apps_cache = []
+            cached = self._peer_apps_cache
+            if now - self._peer_apps_ts < 10.0 or now < self._peer_apps_retry:
+                return cached
+            pending = self._peer_apps_refresh
+            if pending is None:
+                self._peer_apps_refresh = event = threading.Event()
+            elif cached:
+                return cached
+
+        if pending is not None:
+            pending.wait(1.5)
+            with self._peer_apps_lock:
+                return self._peer_apps_cache
+
+        found = None
+        try:
+            base = self.daemon.active_edge_peer_base().rstrip("/")
+            if base:
+                with direct_opener().open(f"{base}/v1/apps/list?view=registry", timeout=1.5) as response:
+                    data = response.read(1048577)
+                if len(data) <= 1048576:
+                    doc = json.loads(data)
+                    apps = doc.get("apps") if isinstance(doc, dict) else None
+                    if (isinstance(apps, list) and doc.get("ok", True) is True
+                            and all(isinstance(a, dict) and isinstance(a.get("app"), str) for a in apps)):
+                        found = apps
+        except Exception:
+            # A transport error must not invalidate local discovery.
+            pass
+        finally:
+            with self._peer_apps_lock:
+                if found is not None:
+                    self._peer_apps_cache = found
+                    self._peer_apps_ts = time.monotonic()
+                else:
+                    self._peer_apps_retry = time.monotonic() + 1.0
+                self._peer_apps_refresh = None
+                event.set()
+        return found if found is not None else cached
+
     def merged_apps(self) -> list[dict[str, Any]]:
         """Merge local app registry with live ONLINE apps from peer node (e.g. svhome radar/tqouta visible on Windows)."""
         local = self.registry.list_apps()
         if self.ephemeral or not self.daemon.config.peer_ipv4:
             return local
-        now = time.monotonic()
-        with self._peer_apps_lock:
-            cached = list(self._peer_apps_cache)
-            stale = (now - self._peer_apps_ts) >= 10.0
-        if stale:
-            try:
-                pbase = self.daemon.active_edge_peer_base().rstrip("/")
-                if pbase:
-                    opener = direct_opener()
-                    with opener.open(f"{pbase}/v1/apps/list", timeout=1.5) as r:
-                        rem = json.loads(r.read().decode("utf-8"))
-                    cached = list(rem.get("apps") or [])
-                    with self._peer_apps_lock:
-                        self._peer_apps_cache = cached
-                        self._peer_apps_ts = now
-            except Exception:
-                pass
+        cached = self._peer_apps()
         by_name = {a["app"]: dict(a) for a in local}
         peer_label = self.daemon.config.peer_name or "peer"
         for ra in cached:
@@ -1318,15 +1382,43 @@ class PlatformSubstrate:
             "apps_online": sum(1 for app in apps if app.get("online")),
         }
 
-    def pulse_summary(self) -> dict[str, Any]:
-        now_m = time.monotonic()
+    def _invalidate_pulse(self) -> None:
         with self._pulse_cache_lock:
-            if self._pulse_cache_val is not None and (now_m - self._pulse_cache_ts) < 2.0:
-                cached = dict(self._pulse_cache_val)
-                self._pulse_beat += 1
-                cached["heartbeat"] = self._pulse_beat
-                return cached
-        self._pulse_beat += 1
+            self._pulse_cache_ts = self._mycelium_pulse_ts = 0.0
+            self._pulse_cache_val = None
+            if self._pulse_refresh is not None:
+                self._pulse_refresh.set()
+                self._pulse_refresh = None
+
+    def pulse_summary(self) -> dict[str, Any]:
+        """One collector per generation, with a distinct heartbeat per response."""
+        while True:
+            with self._pulse_cache_lock:
+                now = time.monotonic()
+                if self._pulse_cache_val is not None and now - self._pulse_cache_ts < 2.0:
+                    self._pulse_beat += 1
+                    return {**self._pulse_cache_val, "heartbeat": self._pulse_beat}
+                pending = self._pulse_refresh
+                if pending is None:
+                    self._pulse_refresh = event = threading.Event()
+            if pending is not None:
+                pending.wait()
+                continue
+            try:
+                metrics = self._collect_pulse(now)
+                with self._pulse_cache_lock:
+                    if self._pulse_refresh is event:
+                        self._pulse_cache_val = metrics
+                        self._pulse_cache_ts = time.monotonic()
+                        self._pulse_beat += 1
+                        return {**metrics, "heartbeat": self._pulse_beat}
+            finally:
+                with self._pulse_cache_lock:
+                    if self._pulse_refresh is event:
+                        self._pulse_refresh = None
+                    event.set()
+
+    def _collect_pulse(self, now_m: float) -> dict[str, Any]:
         apps = self.merged_apps()
         eg = self.egress.stats()
         vg = self.vgpu.routing_status()
@@ -1558,9 +1650,8 @@ class PlatformSubstrate:
             except Exception:
                 pass
 
-        out = {
+        return {
             "version": "27.0.0",
-            "heartbeat": self._pulse_beat,
             "organism": org_data,
             "prism": prism_data,
             "mycelium": myc_data,
@@ -1631,10 +1722,6 @@ class PlatformSubstrate:
             },
             "cartridges": dict(self._cartridge_enabled),
         }
-        with self._pulse_cache_lock:
-            self._pulse_cache_ts = now_m
-            self._pulse_cache_val = dict(out)
-        return out
 
     def handle_get(
         self,
@@ -1685,6 +1772,8 @@ class PlatformSubstrate:
 
         if path == "/v1/apps/list":
             apps = self.registry.list_apps()
+            if qs.get("view") == ["registry"]:
+                return 200, {"ok": True, "apps": apps}
             known_ports = {int(self.daemon.http_addr[1]), int(self.egress.addr[1])}
             known_ports |= {int(a.get("port") or 0) for a in apps if int(a.get("port") or 0) > 0}
             return 200, {
@@ -3193,7 +3282,7 @@ class PlatformSubstrate:
                     if w_act in ("tick", "sync", "sync_now"):
                         coroner_cb = None
                         if bool(body.get("run_coroner", True)) and self._agent_bus is not None and hasattr(self._agent_bus, "symbiont"):
-                            coroner_cb = lambda: self._agent_bus.symbiont.coroner.scan(auto_seed_immune=True)
+                            coroner_cb = self._scan_coroner
                         return 200, self._spore_watcher.tick_if_due(
                             force=bool(body.get("force", True)),
                             coroner_fn=coroner_cb,
@@ -3252,6 +3341,8 @@ class PlatformSubstrate:
                 return 400, {"error": str(exc)}
 
         if path in ("/v1/dna/scan", "/v1/dna/classify", "/v1/dna/sanitize", "/v1/dna/durability"):
+            from .ct_scanner import audit_instruction_durability, classify_response, ct_scan, sanitize_prompt
+
             if path == "/v1/dna/classify":
                 return 200, classify_response(str(body.get("text") or ""), marker=str(body.get("marker") or ""))
             if path == "/v1/dna/sanitize":
@@ -4836,8 +4927,7 @@ class PlatformSubstrate:
                 res_m = mm.dispatch(act_m, **body)
             else:
                 return 404, {"ok": False, "error": f"unknown_topology_route:{path}"}
-            self._pulse_cache_ts = 0.0
-            self._mycelium_pulse_ts = 0.0
+            self._invalidate_pulse()
             try:
                 op_lbl = f"MYCELIUM_{act_m.upper()}"
                 det = str(
@@ -5774,8 +5864,10 @@ class PlatformSubstrate:
         raw_path: str,
         headers: Any,
         raw_body: bytes = b"",
-    ) -> tuple[int, str, bytes] | None:
-        """Transparent *.chimera.local Host-header reverse proxy (local port first, then peer via PHANTOM)."""
+        *,
+        response_writer: Callable[[Any], None] | None = None,
+    ) -> tuple[int, str, bytes] | Literal[True] | None:
+        """A tuple for buffered callers, True after streaming, None for non-virtual hosts."""
         host_hdr = str(headers.get("Host") or "").strip().lower()
         hostname = host_hdr.split(":", 1)[0]
         if not hostname.endswith(".chimera.local"):
@@ -5829,19 +5921,24 @@ class PlatformSubstrate:
                     headers=hdrs,
                     method=method,
                 )
-                with opener.open(req, timeout=8.0) as r:
-                    ct = r.headers.get("Content-Type", "application/octet-stream")
-                    return r.status, ct, r.read()
-            except urllib.error.HTTPError as e:
-                with e:
-                    ct = e.headers.get("Content-Type", "application/octet-stream") if e.headers else "application/json"
-                    return e.code, ct, e.read()
+                response = opener.open(req, timeout=8.0)
+            except urllib.error.HTTPError as exc:
+                response = exc
             except (OSError, http.client.HTTPException, ValueError) as exc:
                 last_err = str(exc)
                 # A write may be retried on a peer only after a refusal to
                 # connect. The local app may already have processed it otherwise.
                 if method not in ("GET", "HEAD") and not isinstance(getattr(exc, "reason", exc), ConnectionRefusedError):
                     break
+                continue
+            # Do not retry an upstream operation once a reply has been handed
+            # to a downstream connection, even on a broken pipe partway through.
+            with response as stream:
+                if response_writer is not None:
+                    response_writer(stream)
+                    return True
+                ct = stream.headers.get("Content-Type", "application/octet-stream") if stream.headers else "application/json"
+                return stream.status, ct, stream.read()
         return 502, "application/json", json.dumps({"error": f"chimera_local_proxy_failed:{hostname}:{last_err}"}).encode("utf-8")
 
     def _resolve_peer_egress_proxy(self) -> str | None:
@@ -6330,6 +6427,8 @@ class PlatformSubstrate:
                 pass
 
         # 3. Forward raw_body verbatim (or via Universal Protocol Shim + Self-Healing Conduit Shield)
+        from .ct_scanner import anthropic_to_openai_response, classify_http_fault, openai_to_anthropic_request
+
         t_req_start = time.perf_counter()
         self_heal = str(headers.get("X-Chimera-Self-Heal") or "1").strip() not in ("0", "false", "no")
         dna_entry = self._dna.get(model) if model else None
@@ -6606,8 +6705,10 @@ class PlatformSubstrate:
         max_harvest_bytes = 2 * 1024 * 1024
         read_err: list[str] = []
 
-        precog_tap: PrecognitionStreamTap | None = None
+        precog_tap = None
         if precog_enabled:
+            from .precog_conduit import PrecognitionStreamTap
+
             precog_tap = PrecognitionStreamTap(
                 self._precog_pool,
                 turn_id=turn_id,

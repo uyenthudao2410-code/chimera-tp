@@ -21,7 +21,45 @@ def request(route, message=None):
         return json.load(response)
 
 
-def run(epoch):
+def _resume(daemon, worker, root, source, original, stat, cold, request_id):
+    """First foreground edit after a real 45-second compiler retirement."""
+    import psutil
+
+    assert not worker.is_running()
+    data = original.replace(b"=> 2;", b"=> 3;")
+    params = dict(repo=str(root), changed_files=["Core/Calc.cs"], offload="local",
+                  timeout_s=90, auto_harvest=False)
+    msg = dict(jsonrpc="2.0", id=request_id, method="tools/call",
+               params=dict(name="chimera_commit_verify", arguments=params))
+    started = time.perf_counter()
+    source.write_bytes(data)
+    os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    result = request("mcp", msg)["result"]["structuredContent"]
+    elapsed = round((time.perf_counter() - started) * 1000, 3)
+    idle = time.monotonic()
+    info = result["build"]
+    renewed = psutil.Process(info["compiler_pid"])
+    assert renewed.ppid() == daemon.pid and renewed.name().casefold() == "vbcscompiler.exe"
+    assert renewed.create_time() > worker.create_time()
+    assert info["compiler_reused"] is False and info["sdk_source"] == "cli"
+    assert info["product_receipt"] is True and 0 < info["resumed_receipt_bytes"] <= 262144
+    assert info["compiled"] == ["Core"] and info["replay"] == "verified"
+    assert info["test_runner"] == "xunit_adapter" and len(set(info["test_pids"])) == 2
+    assert info["inventory_sha256"] == cold["build"]["inventory_sha256"]
+    assert source.stat().st_mtime_ns == stat.st_mtime_ns and source.read_bytes() == data
+    counts = {entry["tests"][0]: entry["passed"] for entry in result["suites"]}
+    assert result["ok"] and not result.get("error") and result["cache_hit"] is False
+    assert sorted(result["selection"]["tests"]) == cold["target"] and len(result["suites"]) == 2
+    assert counts == dict.fromkeys(cold["target"], 1)
+    print("resume", elapsed, info["compiled"], info["resumed_receipt_bytes"], flush=True)
+    renewed.wait(timeout=60)
+    return dict(ms=elapsed, source_sha256=hashlib.sha256(data).hexdigest(), mtime_ns=stat.st_mtime_ns,
+                ok=result["ok"], error=result.get("error"), counts=counts, build=info, cache_hit=result["cache_hit"],
+                created=renewed.create_time(), previous_created=worker.create_time(),
+                worker_closed=not renewed.is_running(), idle_exit_s=round(time.monotonic() - idle, 3))
+
+
+def run(epoch, *, resume=False):
     import psutil
     fixture = runpy.run_path(str(Path(__file__).with_name("measure_polyglot_verification.py")))
     sample = runpy.run_path(str(Path(__file__).with_name("measure_agent_residency.py")))
@@ -79,6 +117,8 @@ def run(epoch):
         worker.wait(timeout=60)
         report["idle_exit_s"] = round(time.monotonic() - idle, 3)
         report["worker_closed"] = not worker.is_running()
+        if resume:
+            report["resume"] = _resume(daemon, worker, root, source, original, stat, report["rows"][0], 7)
         beacon = request(".well-known/chimera.json")
         assert daemon.is_running() and beacon["pid"] == daemon.pid
         report["after"] = sample["memory"](daemon, beacon)
@@ -88,15 +128,18 @@ def run(epoch):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--epoch", required=True)
+    parser.add_argument("--resume", action="store_true", help="prove receipt revalidation after idle expiry")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if not __debug__ or sys.platform != "win32" or args.out.exists():
         parser.error("requires Windows, Python assertions and a fresh output file")
-    report = run(args.epoch)
+    report = run(args.epoch, resume=args.resume)
     with args.out.open("x", encoding="utf-8") as stream:
         json.dump(report, stream, allow_nan=False)
     print(json.dumps({k: v for k, v in report.items() if k != "rows"}))
     if not report["worker_closed"] or any(r["ms"] >= 5000 for r in report["rows"] if r["phase"] == "edit"):
+        raise SystemExit(1)
+    if args.resume and (not report["resume"]["worker_closed"] or report["resume"]["ms"] >= 5000):
         raise SystemExit(1)
 
 

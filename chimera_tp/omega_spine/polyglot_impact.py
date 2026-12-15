@@ -67,6 +67,7 @@ def _sources(repo, groups, warnings):
         warnings.add("unreadable_paths")
 
 
+_LINE_END = re.compile(r"[\r\n\u2028\u2029]")
 _TOKEN = re.compile(r"""//|/\*|['"\x60]|[\w$]+|[^\s]""")
 _TEMPLATE_DELIMITER = re.compile(r"\\[\s\S]|\x60|\$\{")
 
@@ -81,11 +82,16 @@ def _tokens(source):
         token = match[0]
         pos = match.end()
         if token in ("//", "/*"):
-            end = "\n" if token == "//" else "*/"
-            stop = source.find(end, pos)
-            if stop < 0:
-                return
-            pos = stop + len(end)
+            if token == "//":
+                end = _LINE_END.search(source, pos)
+                if end is None:
+                    return
+                pos = end.end()
+            else:
+                stop = source.find("*/", pos)
+                if stop < 0:
+                    raise ValueError("unterminated comment")
+                pos = stop + 2
         elif token == "\x60" or (token == "}" and expressions and expressions[-1] == 0):
             literal = token == "\x60"
             if not literal:
@@ -135,6 +141,14 @@ def _imports(source):
     recent = deque(maxlen=3)
     pending = None
     for token, value in _tokens(source):
+        # A loader used as a value can be rebound anywhere, even in another
+        # module. Without binding analysis the only sound choice is all suites.
+        if ((recent and recent[-1] == "require" and token != "(")
+                or (recent and recent[-1] == "module" and token == "[")
+                or token == "createRequire"
+                or (token is None and value in {"require", "createRequire"}
+                    and recent and recent[-1] == "[")):
+            yield ""
         if pending is not None:
             # A quoted prefix plus an expression is not a literal specifier.
             yield pending if token in (")", ",") else ""
@@ -148,11 +162,11 @@ def _imports(source):
             else:
                 yield spec
         recent.append(token)
-    if pending is not None:
+    if pending is not None or (recent and recent[-1] == "require"):
         yield ""
 
 
-def _aliases(path, raw, aliases, warnings):
+def _aliases(path, raw, aliases, mains, warnings):
     """Index local package names and literal compilerOptions.paths entries."""
     folder = posixpath.dirname(path)
     if len(raw) > 256 * 1024:
@@ -162,12 +176,17 @@ def _aliases(path, raw, aliases, warnings):
         doc = json.loads(raw.decode("utf-8-sig"))
         if posixpath.basename(path).lower() == "package.json":
             name = doc.get("name")
+            entries = list(dict.fromkeys(doc[key] for key in ("main", "module", "source") if doc.get(key)))
+            if any(not isinstance(item, str) or len(item) > 1024 for item in entries):
+                raise ValueError("package entry")
+            if doc.get("main"):
+                mains[posixpath.normpath(folder)] = posixpath.join(folder, doc["main"])
             if name:
-                entry = doc.get("source") or doc.get("module") or doc.get("main") or "index"
-                if len(aliases) >= 127 or len(name) + len(entry) > 1024:
+                if not isinstance(name, str) or len(name) > 1024 or len(aliases) + max(1, len(entries)) + 1 > 128:
                     warnings.add("graph_limit")
                     return
-                aliases.append((name, posixpath.join(folder, entry)))
+                for entry in entries or ["index"]:
+                    aliases.append((name, posixpath.join(folder, entry)))
                 aliases.append((name + "/*", posixpath.join(folder, "*")))
                 if doc.get("exports"):
                     warnings.add("package_exports")
@@ -190,8 +209,8 @@ def _aliases(path, raw, aliases, warnings):
         warnings.add("unresolved_config")
 
 
-def _targets(path, spec, known, warnings, aliases):
-    if not spec:
+def _targets(path, spec, known, warnings, aliases, mains):
+    if not spec or spec.lower().startswith(("file:", "data:")):
         warnings.add("dynamic_or_alias")
         return
     if spec.startswith("node:"):
@@ -209,6 +228,12 @@ def _targets(path, spec, known, warnings, aliases):
         if not bases and spec.startswith(("@/", "~/", "#", "/")):
             warnings.add("dynamic_or_alias")
     found = set()
+    # CommonJS resolves a folder through package.json before index.*.
+    # Record both if a decoy index and an explicit entry point coexist.
+    for name in tuple(bases):
+        main = mains.get(posixpath.normpath(name))
+        if main:
+            bases.append(main)
     for name in bases:
         base = posixpath.normpath(name)
         stem, ext = posixpath.splitext(base)
@@ -236,8 +261,17 @@ def reverse_paths(changed, callers):
 
 
 def _node_graph(items, changed, warnings):
-    files, aliases, config_warnings = items
+    repo, files, aliases, mains, config_warnings = items
     warnings.update(config_warnings)
+    for name in changed:
+        try:
+            if (repo / name).stat().st_nlink > 1 or (name.lower().endswith(NODE) and name not in files):
+                warnings.add("dynamic_or_alias")
+        except FileNotFoundError:
+            # Retain the graph edge for a deleted file.
+            pass
+        except OSError:
+            warnings.add("unreadable_paths")
     known = set(files).union(changed)
     callers = defaultdict(set)
     tests = set()
@@ -247,7 +281,7 @@ def _node_graph(items, changed, warnings):
                      path, re.IGNORECASE):
             tests.add(path)
         for spec in imports:
-            for target in _targets(path, spec, known, warnings, aliases):
+            for target in _targets(path, spec, known, warnings, aliases, mains):
                 callers[target].add(path)
                 edges += 1
                 if edges > 32000:
@@ -258,59 +292,181 @@ def _node_graph(items, changed, warnings):
     return tests, reverse_paths(changed, callers)
 
 
-def _projects(projects, changed, warnings):
+def _projects(projects, changed, warnings, *, repo, files):
+    """Prefer exact graph edges. Unmodelled evaluation widens the entire test set."""
     callers = defaultdict(set)
     owners = defaultdict(set)
     tests = set()
-    index = {path.casefold(): path for path in projects}
-    for path, (is_test, refs, linked) in projects.items():
+    if any(name.lower().endswith((".props", ".targets")) for name in files):
+        warnings.add("project_scope_unknown")
+    try:
+        if any((parent / name).exists() for parent in repo.parents
+               for name in ("Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props")):
+            warnings.update(("project_scope_unknown", "test_inventory_unknown"))
+    except OSError:
+        warnings.update(("project_scope_unknown", "test_inventory_unknown"))
+
+    # Use spelling only as an index. In particular, Linux can have both
+    # Core and core, and NTFS can enable case sensitivity per directory.
+    folded = defaultdict(list)
+    for name in files:
+        folded[name.casefold()].append(name)
+
+    def canonical(name):
+        if name in files:
+            return name
+        if (name.startswith(("/", "../")) or ":" in name
+                or any(mark in name for mark in ("*", "?", "$", "@(", ";", "%"))):
+            return None
+        try:
+            for candidate in folded.get(name.casefold(), ()):
+                if (repo / candidate).samefile(repo / name):
+                    return candidate
+        except OSError:
+            pass
+        return None
+
+    for path, (is_test, refs, linked, imported) in projects.items():
         owners[posixpath.dirname(path)].add(path)
+        if imported:
+            warnings.add("project_scope_unknown")
         for source in linked:
-            if any(mark in source for mark in ("*", "?", "$", "@(", ";")):
+            target = canonical(source)
+            if target is None:
                 warnings.add("project_scope_unknown")
             else:
-                callers[source].add(path)
+                callers[target].add(path)
         if is_test:
             tests.add(path)
         for ref in refs:
-            dest = index.get(ref.casefold())
-            if dest:
+            dest = canonical(ref)
+            if dest in projects:
                 callers[dest].add(path)
             else:
                 warnings.add("unresolved_reference")
     for path in changed:
-        if path in projects:
-            continue
-        folder = posixpath.dirname(path)
-        while folder and folder not in owners:
-            parent = posixpath.dirname(folder)
-            if folder == parent:
-                break
-            folder = parent
-        if (folder not in owners and not callers.get(path)) or not path.lower().endswith(".cs"):
+        target = canonical(path)
+        if target is None:
+            # An absent file could have been a linked input or project.
             warnings.add("project_scope_unknown")
-        callers[path].update(owners.get(folder, ()))
+            continue
+        if path != target:
+            callers[path].add(target)
+        try:
+            if (repo / target).stat().st_nlink > 1:
+                warnings.add("project_scope_unknown")
+        except OSError:
+            warnings.add("project_scope_unknown")
+        if target in projects:
+            continue
+        folder = posixpath.dirname(target)
+        # An SDK's default Compile glob may include a nested project.
+        while True:
+            callers[target].update(owners.get(folder, ()))
+            if not folder:
+                break
+            folder = posixpath.dirname(folder)
+        if not callers[target] or not target.lower().endswith(".cs"):
+            warnings.add("project_scope_unknown")
     return tests, reverse_paths(changed, callers)
+
+
+_TEST_PACKAGES = {
+    "microsoft.net.test.sdk", "microsoft.testing.platform", "xunit", "xunit.v3", "xunit.runner.visualstudio",
+    "nunit", "nunit3testadapter", "mstest.testadapter", "mstest.testframework", "mstest",
+}
 
 
 def _project(path, source):
     from xml.etree import ElementTree
     root = ElementTree.fromstring(source)
     is_test = bool(re.search(r"(?:^|[./_-])(?:\w*tests?|specs?)\.csproj$", path, re.I))
-    refs, linked = [], []
+    sdks = root.get("Sdk", "").lower().split(";")
+    is_test |= any(name.strip().split("/")[0] == "mstest.sdk" for name in sdks)
+    refs, linked, imports = [], [], []
+    imported = unknown = False
     for element in root.iter():
-        tag = element.tag.rsplit("}", 1)[-1]
+        tag = element.tag.rsplit("}", 1)[-1].lower()
         inc = element.get("Include", "").replace("\\", "/")
-        if tag == "ProjectReference":
+        if tag in ("import", "importgroup", "target", "usingtask"):
+            imported = True
+        if tag == "import":
+            imports.append(element.get("Project", "").replace("\\", "/"))
+        if tag == "projectreference":
             refs.append(posixpath.normpath(posixpath.join(posixpath.dirname(path), inc)))
-        if tag == "Compile" and inc:
+        if tag == "compile" and inc:
             linked.append(posixpath.normpath(posixpath.join(posixpath.dirname(path), inc)))
-        if tag == "IsTestProject" and (element.text or "").strip().lower() == "true":
+        if tag == "sdk":
+            is_test |= element.get("Name", "").lower() == "mstest.sdk"
+        if tag in ("istestproject", "istestingplatformapplication"):
+            value = (element.text or "").strip().lower()
+            is_test |= value == "true"
+            unknown |= value not in {"true", "false"}
+        if tag == "packagereference":
+            is_test |= inc.lower() in _TEST_PACKAGES
+            unknown |= any(mark in inc for mark in ("$", "@", "%", ";"))
+        if tag == "target" and element.get("Name", "").lower() == "vstest":
             is_test = True
-        if tag == "PackageReference" and inc.lower() in {
-                "microsoft.net.test.sdk", "xunit", "xunit.v3", "nunit", "mstest.testframework", "mstest"}:
-            is_test = True
-    return is_test, refs, linked
+    return is_test, refs, linked, imported, imports, unknown
+
+
+def _inventory(repo, projects, hashes, warnings):
+    """Include test markers supplied by local MSBuild imports.
+
+    Widening the graph alone is insufficient if an import is the only thing
+    declaring a project as a suite. Treat conditional declarations as possible
+    tests and require actual TRX evidence. Never evaluate an MSBuild expression.
+    """
+    shared = {path for path in hashes if posixpath.basename(path).lower() in
+              {"directory.build.props", "directory.build.targets", "directory.packages.props"}}
+    parsed = {}
+    budget = 4 << 20
+
+    def visit(name, parents):
+        nonlocal budget
+        if name in parents or len(parents) >= 16:
+            raise ValueError("cyclic or deep import")
+        if name in parsed:
+            return parsed[name]
+        path = repo / name
+        if (not name or len(parsed) >= 128 or name.startswith(("/", "../"))
+                or any(mark in name for mark in (":", "$", "@", "%", "*", "?", ";"))
+                or any(part in _SKIP for part in path.relative_to(repo).parts)
+                or path.resolve(strict=True) != path or not path.is_file()):
+            raise ValueError("external or dynamic import")
+        with path.open("rb") as stream:
+            raw = stream.read(min(budget, 1 << 20) + 1)
+        if len(raw) > min(budget, 1 << 20):
+            raise ValueError("large import")
+        budget -= len(raw)
+        sha = hashlib.sha256(raw).hexdigest()
+        if hashes.setdefault(name, sha) != sha:
+            raise ValueError("import changed")
+        test, _, _, _, imports, unknown = _project(name, raw)
+        if unknown:
+            raise ValueError("dynamic test declaration")
+        for item in imports:
+            child = posixpath.normpath(posixpath.join(posixpath.dirname(name), item))
+            test |= visit(child, parents | {name})
+        parsed[name] = test
+        return test
+
+    result = {}
+    for path, (test, refs, linked, imported, imports, unknown) in projects.items():
+        if unknown:
+            warnings.add("test_inventory_unknown")
+        try:
+            folder = posixpath.dirname(path)
+            names = {posixpath.normpath(posixpath.join(folder, item)) for item in imports}
+            names.update(name for name in shared if not posixpath.dirname(name)
+                         or path.startswith(posixpath.dirname(name) + "/"))
+            for name in sorted(names):
+                test |= visit(name, set())
+            imported |= bool(names)
+        except (OSError, ValueError, RuntimeError, SyntaxError, LookupError):
+            warnings.add("test_inventory_unknown")
+        result[path] = test, refs, linked, imported
+    return result
 
 
 def impact(repo, changed, *, limit=12, previous_failures=()):
@@ -323,7 +479,7 @@ def impact(repo, changed, *, limit=12, previous_failures=()):
 
     warnings = set()
     hashes, nodes, projects = {}, {}, {}
-    aliases, config_warnings = [], set()
+    aliases, mains, config_warnings = [], {}, set()
     edges = 0
     if "" in groups:
         warnings.add("unsupported_input")
@@ -344,21 +500,24 @@ def impact(repo, changed, *, limit=12, previous_failures=()):
                 nodes[path] = imports
             elif (language(path) == "node" and path.lower().endswith(".json")
                   and not path.lower().endswith("package-lock.json")):
-                _aliases(path, raw, aliases, config_warnings)
+                _aliases(path, raw, aliases, mains, config_warnings)
             elif path.lower().endswith(".csproj"):
                 projects[path] = _project(path, raw)
-        except (UnicodeError, SyntaxError, ValueError):
+        except (UnicodeError, SyntaxError, ValueError, LookupError):
             warnings.add("unparsed_source")
 
+    if projects:
+        projects = _inventory(repo, projects, hashes, warnings)
     evidence = []
     discovered = 0
     prior = set(previous_failures)
-    node_inputs = (nodes, aliases, config_warnings)
+    node_inputs = (repo, nodes, aliases, mains, config_warnings)
     for kind, graph, items in (("node", _node_graph, node_inputs), ("dotnet", _projects, projects)):
         if kind not in groups:
             continue
         issues = set()
-        tests, parents = graph(items, groups[kind], issues)
+        extra = dict(repo=repo, files=hashes) if kind == "dotnet" else {}
+        tests, parents = graph(items, groups[kind], issues, **extra)
         discovered += len(tests)
         if not tests:
             warnings.add("no_" + kind + "_tests")

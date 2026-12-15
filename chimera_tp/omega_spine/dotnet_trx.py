@@ -1,9 +1,11 @@
 """Join VSTest results to the exact assemblies selected by the build graph."""
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 from collections import Counter
 from pathlib import Path
-import re
 from xml.etree import ElementTree as xml
 
 
@@ -16,7 +18,7 @@ def _require(condition, message):
         raise EvidenceError(message)
 
 
-def _parse(path, owners):
+def _parse(path, owners, records=None):
     definitions, entries, results = {}, {}, {}
     executions = set()
     summary = counters = None
@@ -80,6 +82,8 @@ def _parse(path, owners):
     for test, (execution, outcome) in results.items():
         owner, declared = definitions[test]
         _require(declared == entries[test] == execution, "execution mismatch")
+        if records is not None:
+            records[owner][test] = outcome
         suites[owner][outcome] += 1
         totals[outcome] += 1
     failed, passed = totals["Failed"], totals["Passed"]
@@ -95,7 +99,7 @@ def _parse(path, owners):
 
 _SUMMARY = re.compile(
     r"^.*? - Failed:\s*(\d+),\s*Passed:\s*(\d+),\s*Skipped:\s*(\d+),\s*Total:\s*(\d+),"
-    r".*? - (.+?\.dll) \([^()]*\)\s*$"
+    r".*? - (.+?\.dll) \(([^()]*)\)\s*$"
 )
 
 
@@ -121,25 +125,137 @@ def _check_console(stdout, assemblies, counts):
             _require(test in observed, "missing VSTest console summary")
 
 
-def read_suites(directory: Path, assemblies: dict[str, Path], exit_code: int, stdout=""):
-    """Require a single complete TRX. Each project must execute at least one test."""
+def _inventory(events):
+    """Keep only membership and the declared skip mask. Never cache a verdict."""
+    rows = sorted((key, outcome == "NotExecuted") for key, outcome in events.items())
+    return hashlib.sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
+
+
+def _read(directory, assemblies, exit_code, stdout, ledger=None, known=None):
     owners = {dll: test for test, dll in assemblies.items()}
     _require(owners and len(owners) == len(assemblies), "ambiguous assemblies")
+    records = {test: {} for test in assemblies}
     try:
         reports = directory.glob("*.trx")
         path = next(reports, None)
         _require(path is not None and next(reports, None) is None, "expected one TRX")
-        counts, failed = _parse(path, owners)
-        _check_console(stdout, assemblies, counts)
+        counts, failed = _parse(path, owners, records)
+        if ledger is None:
+            _check_console(stdout, assemblies, counts)
+        else:
+            _require(records == ledger, "adapter and TRX events disagree")
     except EvidenceError:
         raise
     except (OSError, ValueError, xml.ParseError, LookupError, OverflowError) as exc:
         raise EvidenceError("invalid TRX") from exc
     _require(exit_code == int(failed), "runner status mismatch")
-    suites = {}
+    suites, inventories = {}, {}
     for test, outcomes in counts.items():
         passed, failures = outcomes["Passed"], outcomes["Failed"]
         error = "tests_failed" if failures else ("" if passed else "no_tests_run")
         suites[test] = dict(tests=[test], passed=passed, failed=failures, skipped=outcomes["NotExecuted"],
                             ok=not error, exit_code=int(bool(failures)), error=error)
+        inventories[test] = _inventory(records[test])
+        if known is not None:
+            _require(known.get(test) == inventories[test], "test inventory or skip mask changed")
+    return suites, inventories
+
+
+def read_suites(directory: Path, assemblies: dict[str, Path], exit_code: int, stdout="", *, inventory=None):
+    """Seed a fresh build once. A verified build must retain its suite membership.
+
+    A console summary can agree with a shortened TRX. Falling back from the
+    adapter must still enforce the same inventory and skip mask on reuse.
+    """
+    suites, observed = _read(directory, assemblies, exit_code, stdout, known=inventory or None)
+    if inventory is not None:
+        inventory.update(observed)
     return suites
+
+
+def read_adapter(directory, test, assembly, exit_code, events, inventory):
+    """One fresh process per DLL, with a second event stream instead of console counters."""
+    suites, _ = _read(directory, {test: assembly}, exit_code, "", {test: events}, inventory)
+    return suites[test]
+
+
+# Ordinary 'dotnet test' can run several target frameworks and writes one
+# report per testhost. Bind each one to a target from this invocation's
+# full build, instead of accepting arbitrary reports in the result folder.
+_BUILD_TARGET = re.compile(r"^\s*(.+?)\s+->\s+(.+?\.dll)\s*$", re.I)
+_RUN_TARGET = re.compile(r"^\s*Test run for (.+?\.dll) \([^\r\n]+\)\s*$", re.I)
+
+
+def project_outputs(project: Path, stdout: str):
+    """Extract the built assembly set. Ambiguous or truncated output is not proof."""
+    try:
+        root = xml.fromstring(project.read_bytes())
+        declared = set()
+        for node in root.iter():
+            if node.tag.rsplit("}", 1)[-1] in {"TargetFramework", "TargetFrameworks"}:
+                declared.update(part.strip().casefold() for part in (node.text or "").split(";")
+                                if part.strip() and "$" not in part)
+        targets = {}
+        for line in stdout.splitlines():
+            match = _BUILD_TARGET.fullmatch(line)
+            if not match or match[1] != project.stem:
+                continue
+            path = Path(match[2])
+            _require(path.is_absolute() and path.is_relative_to(project.parent)
+                     and path.resolve(strict=True) == path and path.is_file(), "unexpected project output")
+            tfms = declared.intersection(part.casefold() for part in path.parts)
+            _require(len(tfms) <= 1, "ambiguous target framework")
+            key = next(iter(tfms), "")
+            _require(key not in targets and path not in targets.values(), "duplicate project output")
+            targets[key] = path
+        _require(targets and len(targets) <= 24, "missing or excessive project outputs")
+        if declared and (len(declared) > 1 or "" not in targets):
+            _require(declared == targets.keys(), "missing target framework")
+        elif len(declared) == 1:
+            targets = {next(iter(declared)): targets[""]}
+        return targets
+    except EvidenceError:
+        raise
+    except (OSError, ValueError, RuntimeError, xml.ParseError, LookupError) as exc:
+        raise EvidenceError("invalid project output") from exc
+
+
+def read_project(directory: Path, project: str, targets: dict[str, Path], exit_code: int, stdout: str):
+    """Validate the independent build, runner and testhost manifests as a set."""
+    owners = {path: tfm for tfm, path in targets.items()}
+    _require(owners and len(owners) == len(targets), "ambiguous project assemblies")
+    started, summaries, outcomes = set(), {}, {}
+    try:
+        for line in stdout.splitlines():
+            run = _RUN_TARGET.fullmatch(line)
+            if run:
+                path = Path(run[1])
+                _require(path in owners and path not in started, "unexpected testhost target")
+                started.add(path)
+            summary = _SUMMARY.fullmatch(line)
+            if summary:
+                tfm = summary[6].casefold() if "" not in targets else ""
+                _require(tfm in targets and tfm not in summaries, "unexpected console framework")
+                summaries[tfm] = line
+        _require(started == owners.keys(), "testhost target missing")
+        _require(summaries.keys() == targets.keys(), "console framework missing")
+        for i, report in enumerate(directory.glob("*.trx")):
+            _require(i < len(targets), "extra test report")
+            counts, _ = _parse(report, owners)
+            observed = [key for key, values in counts.items() if values]
+            _require(len(observed) == 1 and observed[0] not in outcomes, "missing or duplicate testhost")
+            tfm = observed[0]
+            outcomes[tfm] = counts[tfm]
+            _check_console(summaries[tfm], {tfm: targets[tfm]}, {tfm: counts[tfm]})
+        _require(outcomes.keys() == targets.keys(), "missing test report")
+        total = sum(outcomes.values(), Counter())
+        _require(exit_code == int(bool(total["Failed"])), "runner status mismatch")
+        _require(all(row["Passed"] or row["Failed"] for row in outcomes.values()), "empty framework")
+        failed = total["Failed"]
+        return dict(tests=[project], passed=total["Passed"], failed=failed, skipped=total["NotExecuted"],
+                    frameworks=sorted(outcomes), ok=not failed, exit_code=exit_code,
+                    error="tests_failed" if failed else "")
+    except EvidenceError:
+        raise
+    except (OSError, ValueError, xml.ParseError, LookupError, OverflowError) as exc:
+        raise EvidenceError("invalid project TRX") from exc

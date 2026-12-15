@@ -14,6 +14,39 @@ from typing import BinaryIO, NamedTuple
 
 
 BLOCK_BYTES = 64 * 1024
+_WORD = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
+_SPACE = b" \t\n\r\v\f"
+
+
+def declaration_hint(raw: bytes, name: bytes, pattern: re.Pattern[bytes], span: int) -> bool:
+    """Search around exact occurrences of a declaration's last literal.
+
+    Both callers use a keyword of at most nine bytes, arbitrary whitespace,
+    up to span intervening bytes and a final word boundary. In the type
+    pattern an optional 'struct' or 'class' is itself a valid first keyword.
+    Search the original bytes so start offsets never change word boundaries.
+    """
+    if not name or name[-1] not in _WORD:
+        return pattern.search(raw) is not None
+    cursor = 0
+    for _ in range(64):
+        pos = raw.find(name, cursor)
+        if pos == -1:
+            return False
+        cursor = pos + 1
+        end = pos + len(name)
+        # A regex endpos synthesizes a word boundary. Confirm the real one.
+        if end < len(raw) and raw[end] in _WORD:
+            continue
+        start = max(0, pos - span)
+        while start and raw[start - 1] in _SPACE:
+            start -= 1
+            if pos - start > 1024:
+                return pattern.search(raw) is not None
+        if pattern.search(raw, max(0, start - 9), end):
+            return True
+    # Dense or overlapping names favor one pass through the original regex.
+    return pattern.search(raw) is not None
 
 
 class PackedOutlineText:
@@ -91,11 +124,13 @@ class SourceBlocks:
         self._extents: dict[bytes, Extent] = {}
         self._read_lock = threading.Lock()
 
-    def capture(self, stream: BinaryIO) -> BlockSource:
+    def capture(self, stream: BinaryIO, *, content_hash=None) -> BlockSource:
         """Runs only while constructing the snapshot, before concurrent readers see it."""
         blocks = []
         size = 0
         while chunk := stream.read(BLOCK_BYTES):
+            if content_hash is not None:
+                content_hash.update(chunk)
             digest = sha256(chunk).digest()
             extent = self._extents.get(digest)
             if extent is None:
@@ -119,6 +154,28 @@ class SourceBlocks:
             if len(data) != size:
                 raise OSError("incomplete source snapshot")
             yield data
+
+    def first_group(self, source: BlockSource, groups: tuple[tuple[bytes, ...], ...]) -> int | None:
+        """Read the spill once. Later blocks can still beat a lower-priority hit."""
+        best = next((i for i, terms in enumerate(groups) if b"" in terms), None)
+        candidates = [(i, term) for i, terms in enumerate(groups[:best])
+                      for term in terms if len(term) <= source.size]
+        if not candidates:
+            return best
+        overlap = max(len(term) for _, term in candidates) - 1
+        tail = b""
+        for chunk in self.chunks(source):
+            window = tail + chunk
+            for priority, term in candidates:
+                if term in window:
+                    best = priority
+                    candidates = [(p, t) for p, t in candidates if p < best]
+                    if not candidates:
+                        return best
+                    overlap = max(len(t) for _, t in candidates) - 1
+                    break
+            tail = window[-overlap:] if overlap else b""
+        return best
 
     def contains_any(self, source: BlockSource, needles: tuple[bytes, ...]) -> bool:
         if not needles:

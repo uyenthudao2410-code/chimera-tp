@@ -13,6 +13,25 @@ chimera_tp/**/*.py text eol=lf
 chimera_tp/omega_spine/dotnet_receipt.targets text eol=lf
 scripts/measure_polyglot_verification.py text eol=lf
 docs/reports/CHIMERA_DOTNET_GRAPH_2026-12-14.json text eol=lf
+# Fixture, build and report hashes must survive a Windows checkout.
+chimera_genesis.py text eol=lf
+scripts/measure_source_rewrites.py text eol=lf
+native/chimera_testhost/Program.cs text eol=lf
+scripts/measure_dotnet_scope.py text eol=lf
+scripts/measure_dotnet_idle.py text eol=lf
+scripts/measure_retired_scope.py text eol=lf
+scripts/measure_source_queries.py text eol=lf
+scripts/measure_mcp_catalog.py text eol=lf
+scripts/measure_read_delivery.py text eol=lf
+scripts/measure_resident_demand.py text eol=lf
+scripts/measure_peer_refresh.py text eol=lf
+scripts/chimera_release_watcher.py text eol=lf
+scripts/measure_control_status.py text eol=lf
+scripts/measure_web_live.py text eol=lf
+scripts/measure_verification_tree.py text eol=lf
+scripts/measure_node_groups.py text eol=lf
+scripts/measure_typescript_guest.py text eol=lf
+docs/reports/CHIMERA_VERIFIED_SCOPE_*.json text eol=lf
 tests/test_v4_hyperos.py text eol=lf
 scripts/measure_code_search_updates.py text eol=lf
 

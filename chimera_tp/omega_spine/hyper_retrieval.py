@@ -21,259 +21,16 @@ from __future__ import annotations
 
 import ast
 import collections
-import difflib
 import json
-import os
 import re
 import subprocess
 import threading
 import time
-import zlib
 from pathlib import Path
 from typing import Any
 
-# Try native LZ4 for ultra-fast snapshot compression, fall back cleanly to zlib level 1.
-try:
-    from ..native import lz4_compress as _lz4_c, lz4_decompress as _lz4_d
-    _HAS_LZ4 = True
-except Exception:
-    _lz4_c = None
-    _lz4_d = None
-    _HAS_LZ4 = False
-
-
-def _snap_compress(data: bytes) -> tuple[bytes, str]:
-    if _HAS_LZ4 and _lz4_c is not None:
-        try:
-            return _lz4_c(data), "lz4"
-        except Exception:
-            pass
-    return zlib.compress(data, level=1), "zlib1"
-
-
-def _snap_decompress(comp: bytes, codec: str, orig_len: int) -> bytes:
-    if codec == "lz4" and _HAS_LZ4 and _lz4_d is not None:
-        try:
-            return _lz4_d(comp)
-        except TypeError:
-            return _lz4_d(comp, orig_len)
-    return zlib.decompress(comp)
-
-
-def norm_win_key(path: str | Path) -> str:
-    """Case-insensitive canonical Windows path key (kills `e:\\` vs `E:\\` cache misses)."""
-    try:
-        p = os.path.abspath(str(path))
-    except Exception:
-        p = str(path)
-    p = os.path.normcase(os.path.normpath(p)).replace("\\", "/")
-    return p
-
-
-# ---------------------------------------------------------------------------
-# 1. Diff-Delta Read Engine
-# ---------------------------------------------------------------------------
-
-class DiffDeltaReadEngine:
-    """Bounded compressed snapshot LRU returning compact unified diffs after small edits."""
-
-    def __init__(
-        self,
-        *,
-        max_sessions: int = 32,
-        max_files_total: int = 96,
-        max_file_bytes: int = 512 * 1024,
-        max_delta_ratio: float = 0.42,
-        min_slice_bytes: int = 1200,
-    ) -> None:
-        self._lock = threading.Lock()
-        self._max_sessions = max(4, int(max_sessions))
-        self._max_files_total = max(16, int(max_files_total))
-        self._max_file_bytes = max(32768, int(max_file_bytes))
-        self._max_delta_ratio = float(max_delta_ratio)
-        self._min_slice_bytes = int(min_slice_bytes)
-        # cid -> OrderedDict[norm_key, dict]
-        self._snaps: collections.OrderedDict[str, collections.OrderedDict[str, dict[str, Any]]] = collections.OrderedDict()
-        self._stats = {
-            "snapshots_stored": 0,
-            "delta_hits": 0,
-            "unchanged_hits": 0,
-            "bytes_before": 0,
-            "bytes_after": 0,
-            "bytes_saved": 0,
-        }
-
-    def _evict_if_needed_locked(self) -> None:
-        while len(self._snaps) > self._max_sessions:
-            self._snaps.popitem(last=False)
-        total = sum(len(fm) for fm in self._snaps.values())
-        while total > self._max_files_total and self._snaps:
-            oldest_cid, fmap = next(iter(self._snaps.items()))
-            if fmap:
-                fmap.popitem(last=False)
-                total -= 1
-            if not fmap:
-                self._snaps.pop(oldest_cid, None)
-
-    def record_snapshot(
-        self,
-        cid: str,
-        path: str | Path,
-        *,
-        text: str,
-        start_line: int,
-        end_line: int,
-        mtime_ns: int = 0,
-        size: int = 0,
-    ) -> bool:
-        cid_s = str(cid or "").strip()
-        if not cid_s or cid_s in ("default", "mcp", "mcp-client"):
-            return False
-        raw = text.encode("utf-8", errors="replace")
-        if not raw or len(raw) > self._max_file_bytes:
-            return False
-        key = norm_win_key(path)
-        comp, codec = _snap_compress(raw)
-        with self._lock:
-            fmap = self._snaps.get(cid_s)
-            if fmap is None:
-                fmap = collections.OrderedDict()
-                self._snaps[cid_s] = fmap
-            else:
-                self._snaps.move_to_end(cid_s)
-            fmap[key] = {
-                "comp": comp,
-                "codec": codec,
-                "orig_len": len(raw),
-                "start_line": int(start_line),
-                "end_line": int(end_line),
-                "mtime_ns": int(mtime_ns),
-                "size": int(size),
-                "ts": time.monotonic(),
-            }
-            fmap.move_to_end(key)
-            self._stats["snapshots_stored"] += 1
-            self._evict_if_needed_locked()
-        return True
-
-    def compute_delta(
-        self,
-        cid: str,
-        path: str | Path,
-        *,
-        new_text: str,
-        start_line: int,
-        end_line: int,
-        rel_path: str = "",
-        mtime_ns: int = 0,
-        size: int = 0,
-        context_lines: int = 2,
-    ) -> dict[str, Any] | None:
-        """Return compact diff-delta dict if `new_text` overlaps prior snapshot and diff < ratio."""
-        cid_s = str(cid or "").strip()
-        if not cid_s or cid_s in ("default", "mcp", "mcp-client"):
-            return None
-        new_bytes = len(new_text.encode("utf-8", errors="replace"))
-        if new_bytes < self._min_slice_bytes:
-            return None
-        key = norm_win_key(path)
-        with self._lock:
-            fmap = self._snaps.get(cid_s)
-            if not fmap or key not in fmap:
-                return None
-            rec = fmap[key]
-            # Must cover same/subsumed range so the agent truly has baseline lines in context.
-            old_s = int(rec["start_line"])
-            old_e = int(rec["end_line"])
-            if start_line < old_s or end_line > old_e + 60:
-                return None
-            comp = rec["comp"]
-            codec = rec["codec"]
-            orig_len = rec["orig_len"]
-
-        try:
-            old_text = _snap_decompress(comp, codec, orig_len).decode("utf-8", errors="replace")
-        except Exception:
-            return None
-
-        old_all = old_text.splitlines()
-        new_all = new_text.splitlines()
-        # Align sub-slice if previous read covered a wider starting line.
-        offset_s = max(0, start_line - old_s)
-        old_slice = old_all[offset_s : offset_s + max(len(new_all) + 20, end_line - start_line + 1)]
-        if old_slice == new_all:
-            stub = (
-                f"[CHIMERA DELTA-READ UNCHANGED -100% | {rel_path or key} L{start_line}-{end_line} "
-                f"matches prior context exactly; pass force=true for full text]"
-            )
-            stub_b = len(stub.encode("utf-8"))
-            with self._lock:
-                self._stats["unchanged_hits"] += 1
-                self._stats["bytes_before"] += new_bytes
-                self._stats["bytes_after"] += stub_b
-                self._stats["bytes_saved"] += max(0, new_bytes - stub_b)
-            return {
-                "delta_mode": "unchanged",
-                "raw_bytes": new_bytes,
-                "delta_bytes": stub_b,
-                "saved_pct": round((1.0 - stub_b / max(1, new_bytes)) * 100.0, 2),
-                "content": stub,
-                "hunks": 0,
-            }
-
-        diff_lines = list(
-            difflib.unified_diff(
-                old_slice,
-                new_all,
-                fromfile=f"prev:{rel_path or Path(key).name}@L{start_line}",
-                tofile=f"curr:{rel_path or Path(key).name}@L{start_line}",
-                n=context_lines,
-                lineterm="",
-            )
-        )
-        hunk_count = sum(1 for ln in diff_lines if ln.startswith("@@ "))
-        diff_body = "\n".join(diff_lines)
-        header = (
-            f"[CHIMERA DELTA-READ | {rel_path or key} L{start_line}-{end_line} "
-            f"hunks={hunk_count} raw={new_bytes}B -> delta={len(diff_body)}B | all other lines unchanged]"
-        )
-        combined = f"{header}\n{diff_body}"
-        delta_bytes = len(combined.encode("utf-8"))
-        if delta_bytes >= int(new_bytes * self._max_delta_ratio):
-            return None
-
-        # Refresh snapshot to the new text so subsequent reads diff against latest state.
-        self.record_snapshot(
-            cid_s,
-            path,
-            text=new_text,
-            start_line=start_line,
-            end_line=end_line,
-            mtime_ns=mtime_ns,
-            size=size,
-        )
-        saved_pct = round((1.0 - delta_bytes / max(1, new_bytes)) * 100.0, 2)
-        with self._lock:
-            self._stats["delta_hits"] += 1
-            self._stats["bytes_before"] += new_bytes
-            self._stats["bytes_after"] += delta_bytes
-            self._stats["bytes_saved"] += max(0, new_bytes - delta_bytes)
-        return {
-            "delta_mode": "unified_diff",
-            "raw_bytes": new_bytes,
-            "delta_bytes": delta_bytes,
-            "saved_pct": saved_pct,
-            "hunks": hunk_count,
-            "content": combined,
-        }
-
-    def stats(self) -> dict[str, Any]:
-        with self._lock:
-            return {
-                **self._stats,
-                "active_sessions": len(self._snaps),
-                "tracked_files": sum(len(fm) for fm in self._snaps.values()),
-            }
+from .read_delta import _HAS_LZ4, DiffDeltaReadEngine, shared_delta
+from .read_delta import norm_win_key as norm_win_key
 
 
 # ---------------------------------------------------------------------------
@@ -743,8 +500,8 @@ def ast_git_diff(repo: Path, rel_path: str | None = None, *, max_files: int = 12
 class HyperRetrievalCore:
     """Unified singleton for S10A Diff-Delta Read + Markov Pre-Warm."""
 
-    def __init__(self) -> None:
-        self.delta_engine = DiffDeltaReadEngine()
+    def __init__(self, *, delta_engine: DiffDeltaReadEngine | None = None) -> None:
+        self.delta_engine = delta_engine if delta_engine is not None else DiffDeltaReadEngine()
         self.prewarmer = MarkovPrewarmer()
 
     def status(self) -> dict[str, Any]:
@@ -764,5 +521,5 @@ def get_hyper_retrieval_core() -> HyperRetrievalCore:
     global _GLOBAL_HYPER_CORE
     with _GLOBAL_HYPER_LOCK:
         if _GLOBAL_HYPER_CORE is None:
-            _GLOBAL_HYPER_CORE = HyperRetrievalCore()
+            _GLOBAL_HYPER_CORE = HyperRetrievalCore(delta_engine=shared_delta)
         return _GLOBAL_HYPER_CORE

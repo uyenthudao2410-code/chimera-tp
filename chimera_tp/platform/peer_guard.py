@@ -74,6 +74,13 @@ class AdmissionDeferred(RuntimeError):
                 "health": self.details}
 
 
+def _finite(value):
+    try:
+        return type(value) in (float, int) and math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _config(policy):
     incoming = {} if policy is None else dict(policy)
     unknown = set(incoming) - set(DEFAULTS) - {"disk_path"}
@@ -83,7 +90,7 @@ def _config(policy):
     for key, default in DEFAULTS.items():
         value = settings[key]
         if type(default) in (float, int):
-            if (type(value) not in (float, int) or not math.isfinite(value) or value <= 0
+            if (not _finite(value) or value <= 0
                     or (type(default) is int and type(value) is not int)):
                 raise ValueError(f"{key} must be a finite positive {type(default).__name__}")
     if not isinstance(settings["require_io_cap"], bool):
@@ -268,7 +275,37 @@ def _temperature():
     return max(readings)
 
 
-def _service_p95(url, cfg, started):
+def _unique_fields(pairs):
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("ambiguous health document")
+    return out
+
+
+def _check_service_body(url, mime, payload):
+    """Never record response bodies. JSON readiness must explicitly be true."""
+    if mime in ("text/plain", "") and payload.strip().lower() in (b"ok", b"ready", b"healthy", b"up", b"pong"):
+        return
+    if mime != "application/json" and not mime.endswith("+json"):
+        raise AdmissionDeferred("service_unverified", {"endpoint": url})
+
+    def number(value):
+        parsed = float(value)
+        if not math.isfinite(parsed):
+            raise ValueError("non-finite health value")
+        return parsed
+
+    try:
+        health = json.loads(payload, object_pairs_hook=_unique_fields, parse_constant=number, parse_float=number)
+    except (ValueError, RecursionError) as exc:
+        raise AdmissionDeferred("service_unverified", {"endpoint": url}) from exc
+    if not isinstance(health, dict) or not isinstance(health.get("ok"), bool):
+        raise AdmissionDeferred("service_unverified", {"endpoint": url})
+    if not health["ok"]:
+        raise AdmissionDeferred("service_unhealthy", {"endpoint": url})
+
+
+def _service_timing(url, cfg, started):
     parts = urlsplit(url)
     path = (parts.path or "/") + ("?" + parts.query if parts.query else "")
     spans = []
@@ -279,27 +316,39 @@ def _service_p95(url, cfg, started):
         connection = http.client.HTTPConnection(parts.hostname, parts.port,
                                                 timeout=min(cfg["service_timeout_s"], remaining))
         try:
-            tick = time.monotonic()
+            tick = time.perf_counter()
             connection.request("GET", path, headers={"Connection": "close"})
             with connection.getresponse() as response:
                 if not 200 <= response.status < 300:
                     raise AdmissionDeferred("service_unhealthy", {"endpoint": url, "status": response.status})
-                received = 0
+                mime = response.getheader("Content-Type", "").partition(";")[0].strip().lower()
+                declared = response.length
+                payload = bytearray()
                 while True:
                     if time.monotonic() - started >= cfg["max_sample_age_s"]:
                         raise AdmissionDeferred("stale_sample", {"endpoint": url})
                     chunk = response.read1(16 * 1024)
                     if not chunk:
                         break
-                    received += len(chunk)
-                    if received > 256 * 1024:
+                    if len(payload) + len(chunk) > 256 * 1024:
                         raise AdmissionDeferred("service_probe_oversize", {"endpoint": url})
-            spans.append((time.monotonic() - tick) * 1000)
+                    payload.extend(chunk)
+                if declared is not None and len(payload) != declared:
+                    raise AdmissionDeferred("service_unverified", {"endpoint": url})
+                _check_service_body(url, mime, payload)
+            spans.append((time.perf_counter() - tick) * 1000)
         except (OSError, http.client.HTTPException) as exc:
             raise AdmissionDeferred("service_unavailable", {"endpoint": url, "error": type(exc).__name__}) from exc
         finally:
             connection.close()
-    return sorted(spans)[math.ceil(0.95 * len(spans)) - 1]
+    spans.sort()
+    return {"samples": len(spans), "p50": spans[math.ceil(.50 * len(spans)) - 1],
+            "p95": spans[math.ceil(.95 * len(spans)) - 1],
+            "p99": spans[math.ceil(.99 * len(spans)) - 1], "max": spans[-1]}
+
+
+def _service_p95(url, cfg, started):
+    return _service_timing(url, cfg, started)["p95"]
 
 
 def _snapshot(cfg, root):
@@ -334,7 +383,9 @@ def _snapshot(cfg, root):
     except FileNotFoundError:
         controllers = []
     fields["user_controllers"] = sorted(controllers)
-    fields["service_p95_ms"] = {url: _service_p95(url, cfg, started) for url in cfg["service_urls"]}
+    timings = {url: _service_timing(url, cfg, started) for url in cfg["service_urls"]}
+    fields["service_timing_ms"] = timings
+    fields["service_p95_ms"] = {url: row["p95"] for url, row in timings.items()}
     fields["samples_per_service"] = cfg["service_samples"]
     fields["sample_age_s"] = time.monotonic() - started
     fields["measured_at"] = time.time()
@@ -342,37 +393,54 @@ def _snapshot(cfg, root):
 
 
 def _decision(cfg, health, require_limits):
-    if health["sample_age_s"] > cfg["max_sample_age_s"]:
+    def valid(value):
+        return _finite(value) and value >= 0
+
+    if not valid(health.get("sample_age_s")) or health["sample_age_s"] > cfg["max_sample_age_s"]:
         return "stale_sample"
-    if health["available_ram_mib"] < cfg["ram_reserve_mib"] + cfg["job_memory_mib"]:
+    if (not valid(health.get("available_ram_mib"))
+            or health["available_ram_mib"] < cfg["ram_reserve_mib"] + cfg["job_memory_mib"]):
         return "ram_reserve"
-    if health["available_disk_mib"] < cfg["disk_reserve_mib"] + cfg["job_disk_mib"]:
+    if (not valid(health.get("available_disk_mib"))
+            or health["available_disk_mib"] < cfg["disk_reserve_mib"] + cfg["job_disk_mib"]):
         return "disk_reserve"
     load1 = health.get("load1")
-    if type(load1) not in (int, float) or not math.isfinite(load1) or load1 < 0:
+    if not valid(load1):
         return "load_unavailable"
     if load1 > cfg["max_load1"]:
         return "host_load"
-    if health["temp_c"] >= cfg["max_temp_c"]:
+    if not valid(health.get("temp_c")) or not 0 < health["temp_c"] < cfg["max_temp_c"]:
         return "temperature"
-    for kind, pressure in health["psi_some_avg10"].items():
-        if pressure >= cfg[f"psi_{kind}_pct"]:
+    pressures = health.get("psi_some_avg10")
+    if not isinstance(pressures, dict) or pressures.keys() != {"memory", "cpu", "io"}:
+        return "pressure_unavailable"
+    for kind, pressure in pressures.items():
+        if not valid(pressure) or pressure >= cfg[f"psi_{kind}_pct"]:
             return f"{kind}_pressure"
-    if any(ms > cfg["service_p95_ms"] for ms in health["service_p95_ms"].values()):
+    services = health.get("service_p95_ms")
+    if (not isinstance(services, dict) or services.keys() != set(cfg["service_urls"])
+            or type(health.get("samples_per_service")) is not int
+            or health["samples_per_service"] != cfg["service_samples"]
+            or not all(valid(ms) for ms in services.values())):
+        return "service_unverified"
+    if any(ms > cfg["service_p95_ms"] for ms in services.values()):
         return "service_latency"
-    limits = health["limits"]
+    limits = health.get("limits")
+    controllers = health.get("user_controllers", ())
+    if not isinstance(limits, dict) or not isinstance(controllers, (list, tuple, set)):
+        return "limits_unavailable"
     if cfg["require_io_cap"]:
-        rate = limits["io_write_bps"]
-        if rate is None or rate > cfg["io_write_bps"]:
-            if require_limits or "io" not in health["user_controllers"]:
+        rate = limits.get("io_write_bps")
+        if not valid(rate) or rate > cfg["io_write_bps"]:
+            if require_limits or "io" not in controllers:
                 return "io_cap_unavailable"
     needed = (("memory", "memory_max", cfg["job_memory_mib"] * _MIB),
               ("memory", "memory_high", cfg["job_memory_mib"] * _MIB * 4 // 5),
               ("memory", "swap_max", 0), ("cpu", "cpu_quota_pct", cfg["cpu_quota_pct"]),
               ("pids", "tasks_max", cfg["max_tasks"]))
     for controller, key, ceiling in needed:
-        if limits[key] is None or limits[key] > ceiling:
-            if require_limits or controller not in health["user_controllers"]:
+        if not valid(limits.get(key)) or limits[key] > ceiling:
+            if require_limits or controller not in controllers:
                 return key + "_unbounded"
     return None
 
@@ -432,6 +500,13 @@ def in_verified_slot() -> bool:
     return bool(slot and slot["active"] and slot["pid"] == os.getpid())
 
 
+def verified_cpu_quota_pct() -> float | None:
+    """Return the measured cgroup ceiling only while the receiver lease is active."""
+    if not in_verified_slot():
+        return None
+    return _guest_slot.get()["cpu_quota_pct"]
+
+
 @contextlib.contextmanager
 def slot_resource(factory):
     """Keep a closeable worker local to the current lease, including copied contexts.
@@ -479,6 +554,7 @@ def _acquire(root, request, require_limits):
         if reason:
             raise AdmissionDeferred(reason, health)
         slot = {"active": require_limits, "pid": os.getpid(), "lock": threading.RLock(),
+                "cpu_quota_pct": health["limits"].get("cpu_quota_pct") if require_limits else None,
                 "resources": {}, "stack": stack}
         token = _guest_slot.set(slot)
         try:

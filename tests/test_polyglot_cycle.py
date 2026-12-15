@@ -9,7 +9,8 @@ import pytest
 from chimera_tp.omega_spine import OmegaSpineRuntime
 from chimera_tp.omega_spine.csharp_xray import impacted_dotnet_tests
 from chimera_tp.omega_spine.polyglot_impact import impact
-from chimera_tp.omega_spine.polyglot_verify import _node_count, _trx_count
+from chimera_tp.omega_spine.dotnet_trx import EvidenceError, read_suites
+from chimera_tp.omega_spine.polyglot_verify import _node_count
 from chimera_tp.platform import peer_guard
 
 
@@ -164,9 +165,19 @@ def test_batched_js_gate_and_real_template_dependency(mcp, repo, monkeypatch):
         result = verify(mcp, repo, changed)
         assert result["ok"] is (value == 3), result
         assert result["selection"]["tests"] == ["direct.test.cjs", "indirect.test.cjs"]
-        assert len(commands) == 3 and "--eval" in commands[0]
-        assert all("--test" in argv for argv in commands[1:])
-        assert result["suites"][1]["ok"] is (value == 3)
+        assert len(commands) == 2 and "--eval" in commands[0]
+        assert "--test" in commands[1] and "--test-concurrency=1" in commands[1]
+        assert commands[1][-2:] == ["./direct.test.cjs", "./indirect.test.cjs"]
+        assert result["checks"]["node_launches"] == 1
+        assert result["checks"]["node_files_verified"] == 2
+        assert result["suites"][0]["ok"] and result["suites"][1]["ok"] is (value == 3)
+        commands.clear()
+        with monkeypatch.context() as single:
+            single.setenv("CHIMERA_NODE_BATCH", "0")
+            serial = verify(mcp, repo, changed)
+        assert len(commands) == 3 and all("--test" in argv for argv in commands[1:])
+        assert serial["checks"]["node_launches"] == serial["checks"]["node_files_verified"] == 2
+        assert serial["ok"] is result["ok"] and serial["suites"] == result["suites"]
     for file, invalid in [("unused file.js", "return 1;"), ("entry.mjs", "const x = ;"),
                           ("strict/file.js", "export const n = 1;"), ("core.cjs", "import x from 'x';")]:
         commands.clear()
@@ -199,13 +210,16 @@ def test_mixed_languages_and_budgets(mcp, repo):
 def test_empty_tap_skips_and_trx_do_not_count(repo):
     assert _node_count("# Subtest: x.test.ts\n# pass 1\n# fail 0\n", "x.test.ts") == 0
     assert _node_count("# Subtest: todo\n# pass 0\n# fail 0\n", "x.test.ts") == 0
-    assert _node_count("# Subtest: real\n# pass 2\n# fail 0\n", "x.test.ts") == 2
-    assert _trx_count(repo) == 0
+    assert _node_count("# Subtest: real\n# pass 2\n# fail 0\n", "x.test.ts") == 0
+    with pytest.raises(EvidenceError):
+        read_suites(repo, {"Suite": repo / "Suite.dll"}, 0)
     p = write(repo, "results.trx", "<TestRun/>")
-    assert _trx_count(repo) == 0
+    with pytest.raises(EvidenceError):
+        read_suites(repo, {"Suite": repo / "Suite.dll"}, 0)
     for outcome in ("Passed", "NotExecuted", "Failed"):
         p.write_text(f'<TestRun><UnitTestResult outcome="{outcome}"/></TestRun>')
-        assert _trx_count(repo) == int(outcome == "Passed")
+        with pytest.raises(EvidenceError):
+            read_suites(repo, {"Suite": repo / "Suite.dll"}, 0)
         p.rename(repo / "closed")
         (repo / "closed").rename(p)
 
@@ -311,6 +325,27 @@ test('typed export', () => assert.equal(x, 1));
         assert failure["stage"] == "syntax_gate" and not failure["suites"]
         assert len(commands) == 1
         (repo / path).write_bytes(before)
+
+
+@pytest.mark.parametrize("stdout", ["", "Chimera syntax 1", "Chimera syntax 2\nextra"])
+def test_incomplete_syntax_batch_stops_before_execution(mcp, repo, monkeypatch, stdout):
+    if not guarded():
+        pytest.skip("requires receiver admission")
+    write(repo, "a.js", "module.exports = 1;")
+    write(repo, "b.js", "module.exports = 2;")
+    write(repo, "ok.spec.js", "require('./a.js')")
+    monkeypatch.setattr(shutil, "which", lambda exe: sys.executable)
+
+    def execute(argv, **kwargs):
+        assert "--eval" in argv and "--test" not in argv
+        assert kwargs["bypass_cache"] and not kwargs["use_singleflight"]
+        if os.name == "nt":
+            assert kwargs["work_conserving"] and kwargs["cpu_rate_pct"] == 100
+        return dict(ok=True, exit_code=0, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(mcp.iron_cage, "spawn_caged", execute)
+    row = verify(mcp, repo, ["a.js", "b.js"])
+    assert not row["ok"] and not row["suites"] and row["stage"] == "syntax_gate"
 
 
 def test_inputs_changed_during_execution(mcp, repo, monkeypatch):

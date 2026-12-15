@@ -134,9 +134,10 @@ def test_worker_never_outlives_the_receiver_lease(monkeypatch, tmp_path):
 
     monkeypatch.setattr(guard, "_slot", lambda root: contextlib.nullcontext(None))
     monkeypatch.setattr(guard, "_receiver_policy", lambda directory, request: {})
-    monkeypatch.setattr(guard, "_snapshot", lambda cfg, root: {})
+    monkeypatch.setattr(guard, "_snapshot", lambda cfg, root: {"limits": {"cpu_quota_pct": 75.0}})
     monkeypatch.setattr(guard, "_decision", lambda cfg, health, require_limits: None)
     with guard.reserve(tmp_path):
+        assert guard.verified_cpu_quota_pct() == 75.0
         stale = contextvars.copy_context()
         with guard.slot_resource(workers.SyntaxWorker) as worker:
             response = worker.request("x=1", "sample.py")
@@ -145,6 +146,7 @@ def test_worker_never_outlives_the_receiver_lease(monkeypatch, tmp_path):
             assert again is worker and response["worker"]["pid"] == proc.pid
     assert proc.poll() is not None
     assert not stale.run(guard.in_verified_slot)
+    assert stale.run(guard.verified_cpu_quota_pct) is None
     with pytest.raises(guard.AdmissionDeferred):
         stale.run(guard.slot_resource(workers.SyntaxWorker).__enter__)
 

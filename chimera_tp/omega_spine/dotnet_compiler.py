@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from .dotnet_graph import BuildIdentity
 from .iron_cage import _KERNEL32, _create_cpu_rate_job
 
 
@@ -66,6 +67,8 @@ class Lease:
     reused: bool = False
     previous: object = None
     verified_build: object = None
+    resumed_bytes: int = 0
+    test_only: bool = False
 
 
 class CompilerSession:
@@ -79,6 +82,8 @@ class CompilerSession:
     def __init__(self, cage, *, idle_s=45.0, factory=_Worker):
         self._cage = cage
         self._idle_s = idle_s
+        self._retention_s = 600.0
+        self._parked = None
         self._factory = factory
         self._lock = threading.Lock()
         self._key = self._worker = self._receipt = self._timer = None
@@ -86,6 +91,7 @@ class CompilerSession:
         self._last_use = 0.0
 
     def _drop(self):
+        self._parked = None
         if self._timer:
             self._timer.cancel()
         worker = self._worker
@@ -93,43 +99,116 @@ class CompilerSession:
         if worker is not None:
             worker.close()
 
+    def _schedule_idle(self, delay):
+        self._timer = threading.Timer(delay, self.reap_idle, args=(self._idle_s,))
+        self._timer.name = "chimera-roslyn-idle"
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _expire_receipt(self, parked):
+        with self._lock:
+            if self._parked is parked:
+                self._drop()
+
     def reap_idle(self, seconds):
         with self._lock:
-            if self._busy or self._worker is None or time.monotonic() - self._last_use < seconds:
+            if self._busy:
                 return False
+            if self._worker is None:
+                if seconds <= 0:
+                    self._drop()
+                return False
+            remaining = seconds - (time.monotonic() - self._last_use)
+            if remaining > 0:
+                # Timer.wait and monotonic may have different resolutions.
+                # Rearm only the still-current callback, never a cancelled
+                # timer or a request from the background sweeper.
+                if self._timer is threading.current_thread():
+                    self._schedule_idle(max(.01, remaining))
+                return False
+            # A forced reset, failed lease or unexpected exit discards all state.
+            # Stop the compiler before spending any time compacting its receipt.
+            key, proof = self._key, self._receipt
+            keep = seconds > 0 and isinstance(key, BuildIdentity) and self._worker.alive()
             self._drop()
+            if keep:
+                from .dotnet_idle import ParkedBuild
+
+                parked = ParkedBuild.pack(key, proof, self._retention_s)
+                if parked is not None:
+                    self._parked = parked
+                    delay = max(0.0, parked.expires - time.monotonic())
+                    self._timer = threading.Timer(delay, self._expire_receipt, args=(parked,))
+                    self._timer.name = "chimera-receipt-expiry"
+                    self._timer.daemon = True
+                    self._timer.start()
             return True
 
     def verified_key(self):
+        return self.verified_state()[0]
+
+    def verified_state(self):
         """A hint only. A borrower must still check the actual lease."""
         with self._lock:
             if (self._closed or self._busy or self._receipt is None or self._worker is None
                     or time.monotonic() - self._last_use >= self._idle_s or not self._worker.alive()):
-                return None
-            return self._key
+                return None, None
+            return self._key, self._receipt
 
-    def _acquire(self, key, executable):
+    def parked_hint(self, repo):
+        """An immutable, non-renewable hint. No I/O while the session is locked."""
+        with self._lock:
+            ticket = self._parked
+            if (self._busy or self._closed or ticket is None or ticket.expires <= time.monotonic()
+                    or ticket.key.workspace != str(repo)):
+                return None
+            return ticket
+
+    def _acquire(self, key, executable, *, ticket=None, test_only=False):
         with self._lock:
             if self._closed or self._busy:
                 return None
+            if ticket is not None and self._parked is not ticket:
+                return None
+            if test_only:
+                # Keep the original expiry timer. A repeated test must neither
+                # extend the retention window nor wake Roslyn just to exit.
+                proof = ticket.restore(key) if ticket is not None else None
+                if proof is None:
+                    return None
+                self._busy = True
+                return Lease(previous=proof, resumed_bytes=len(ticket.data), test_only=True)
             if self._timer:
                 self._timer.cancel()
                 self._timer = None
-            if (self._key != key or time.monotonic() - self._last_use >= self._idle_s
-                    or self._worker is None or not self._worker.alive()):
+            compatible = self._key == key or (
+                isinstance(self._key, BuildIdentity) and isinstance(key, BuildIdentity)
+                and self._key.worker == key.worker and self._key.workspace == key.workspace
+            )
+            reused = (compatible and time.monotonic() - self._last_use < self._idle_s
+                      and self._worker is not None and self._worker.alive())
+            parked = self._parked
+            if not reused:
                 self._drop()
                 try:
                     self._worker = self._factory(self._cage, executable)
                 except (OSError, subprocess.SubprocessError):
                     return None
-                self._key = key
+            # Never inherit products across different restores or selected
+            # graphs. Only the private compiler process can cross that boundary.
+            previous = self._receipt if self._key == key else None
+            resumed_bytes = 0
+            if not reused and parked is not None:
+                previous = parked.restore(key)
+                if previous is not None:
+                    resumed_bytes = len(parked.data)
+            self._key, self._receipt = key, None
             self._busy = True
-            previous, self._receipt = self._receipt, None
-            return Lease(self._worker.pipe, self._worker.pid, previous is not None, previous)
+            return Lease(self._worker.pipe, self._worker.pid, reused, previous, resumed_bytes=resumed_bytes)
 
     @contextmanager
-    def borrow(self, key, executable):
-        lease = self._acquire(key, executable)
+    def borrow(self, key, executable, *, ticket=None, test_only=False):
+        lease = self._acquire(key, executable, ticket=ticket, test_only=test_only)
         if lease is None:
             yield Lease()
             return
@@ -140,15 +219,17 @@ class CompilerSession:
         finally:
             with self._lock:
                 self._busy = False
-                if self._closed or not success or not self._worker.alive():
+                if lease.test_only:
+                    # A failed final validation invalidates the receipt. Expiry
+                    # or close during the test cannot resurrect it on exit.
+                    if not success or lease.verified_build != lease.previous:
+                        self._drop()
+                elif self._closed or not success or not self._worker.alive():
                     self._drop()
                 else:
                     self._receipt = lease.verified_build
                     self._last_use = time.monotonic()
-                    self._timer = threading.Timer(self._idle_s, self.reap_idle, args=(self._idle_s,))
-                    self._timer.name = "chimera-roslyn-idle"
-                    self._timer.daemon = True
-                    self._timer.start()
+                    self._schedule_idle(self._idle_s)
 
     def close(self):
         with self._lock:

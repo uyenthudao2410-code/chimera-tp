@@ -22,7 +22,7 @@ import time
 import zlib
 from typing import Any, NamedTuple
 
-from .source_blocks import PackedOutlineText
+from .source_blocks import PackedOutlineText, declaration_hint
 from .workspace_paths import _is_chimera_release_dir as _is_chimera_release_dir
 from .workspace_paths import resolve_safe_repo as resolve_safe_repo
 
@@ -361,7 +361,7 @@ class _CachedOutline(NamedTuple):
 # Retain small outlines directly. Pack larger source buffers between requests.
 # Law 7 (< 80 MiB RSS) tight resident caps prevent concurrent multi-repo bursts from spiking RAM.
 _OUTLINE_CACHE_LOCK = threading.Lock()
-_SourceVersion = tuple[int, int, int]
+_SourceVersion = tuple[int, int, int] | tuple[int, int, int, bytes]
 _OutlineKey = tuple[str, _SourceVersion | bytes]
 _OUTLINE_CACHE: OrderedDict[_OutlineKey, _CachedOutline] = OrderedDict()
 _OUTLINE_LOADING: dict[_OutlineKey, Future[_CachedOutline]] = {}
@@ -1810,7 +1810,12 @@ def _outline_entry(
             version = hashlib.sha256(raw_bytes).digest()
             snapshot = None
         else:
-            version = _source_version(p.stat())
+            # Bind direct requests to the exact bytes the parser consumes.
+            # Timestamp resolution and the meaning of ctime vary by volume.
+            with p.open("rb") as stream:
+                stat = os.fstat(stream.fileno())
+                raw_bytes = stream.read()
+            version = (*_source_version(stat), hashlib.sha256(raw_bytes).digest())
     except OSError as exc:
         return _CachedOutline(
             {
@@ -1979,20 +1984,19 @@ def _iter_code_files(repo: Path) -> list[Path]:
 
 
 def _code_versions(repo: Path) -> Iterator[tuple[str, _SourceVersion]]:
-    for entry in _iter_code_entries(repo):
-        try:
-            yield entry.path, _source_version(entry.stat(follow_symlinks=False))
-        except OSError:
-            continue
+    from .source_revisions import versions
+
+    yield from versions(repo, _iter_code_entries)
 
 
-def code_tree_fingerprint(repo: Path) -> str:
-    """Version outer MCP caches on nested source edits, additions and removals."""
-    digest = hashlib.blake2s(digest_size=16)
-    for path, version in _code_versions(repo):
+def code_tree_fingerprint(repo: Path, *, snapshot=None) -> str:
+    """Bind cache keys to captured bytes, including nested edits and renames."""
+    digest = hashlib.sha256()
+    versions = snapshot["raw"]._versions.items() if snapshot is not None else _code_versions(repo)
+    for path, version in sorted(versions):
         digest.update(os.fsencode(path))
         digest.update(b"\0")
-        digest.update(str(version).encode("ascii"))
+        digest.update(version[-1])
     return digest.hexdigest()
 
 
@@ -2059,6 +2063,8 @@ class _SnapshotSources(Mapping[Path, bytes]):
 
     _INLINE_FILE = 128 * 1024
     _INLINE_BUDGET = 1 * 1024 * 1024
+    _LARGE_FILES = 150
+    _LARGE_INLINE_BUDGET = 256 * 1024
 
     _MAX_GENERATIONS = 8
 
@@ -2076,8 +2082,14 @@ class _SnapshotSources(Mapping[Path, bytes]):
         # hold their own pool, never a chain of old snapshot dictionaries.
         blocks: SourceBlocks | None = None
         pools: set[SourceBlocks] = set()
-        remaining = self._INLINE_BUDGET
-        compress = len(files) >= _REPO_CACHE_MIN_FILES
+        # Scanning hundreds of files used to compress many entries that
+        # could not fit and inflate the survivors once per query phase.
+        # Keep only small uncompressed files inline on a large snapshot.
+        large = len(files) >= self._LARGE_FILES
+        budget = self._LARGE_INLINE_BUDGET if large else self._INLINE_BUDGET
+        inline = min(self._INLINE_FILE, 16383) if large else self._INLINE_FILE
+        remaining = budget
+        compress = not large and len(files) >= _REPO_CACHE_MIN_FILES
         reused: set[Path] = set()
         if previous is not None and versions is not None:
             for path in files:
@@ -2093,9 +2105,9 @@ class _SnapshotSources(Mapping[Path, bytes]):
                         pools.add(entry.owner)
             # Small edits and replacing a file's sole backing pool do not
             # consume another generation. Compact only at the handle limit.
-            if len(pools) >= self._MAX_GENERATIONS:
+            if len(pools) >= self._MAX_GENERATIONS or remaining < 0:
                 reused.clear()
-                remaining = self._INLINE_BUDGET
+                remaining = budget
 
         for path in files:
             if path in reused:
@@ -2108,10 +2120,10 @@ class _SnapshotSources(Mapping[Path, bytes]):
                 continue
             with stream:
                 st = os.fstat(stream.fileno())
-                self._versions[str(path)] = _source_version(st)
-                if st.st_size <= self._INLINE_FILE and remaining:
-                    raw = stream.read(self._INLINE_FILE + 1)
-                    if len(raw) <= self._INLINE_FILE:
+                version = _source_version(st)
+                if st.st_size <= inline and (compress or st.st_size <= remaining) and remaining:
+                    raw = stream.read(inline + 1)
+                    if len(raw) <= inline:
                         entry = raw
                         if compress and len(raw) >= 16384:
                             packed = zlib.compress(raw, level=1)
@@ -2120,12 +2132,15 @@ class _SnapshotSources(Mapping[Path, bytes]):
                         cost = len(entry) if isinstance(entry, bytes) else len(entry[1])
                         if cost <= remaining:
                             self._entries[path] = entry
+                            self._versions[str(path)] = (*version, hashlib.sha256(raw).digest())
                             remaining -= cost
                             continue
                     stream.seek(0)
                 if blocks is None:
                     blocks = SourceBlocks()
-                self._entries[path] = blocks.capture(stream)
+                content_hash = hashlib.sha256()
+                self._entries[path] = blocks.capture(stream, content_hash=content_hash)
+                self._versions[str(path)] = (*version, content_hash.digest())
         if blocks is not None:
             blocks.finish()
 
@@ -2155,8 +2170,19 @@ class _SnapshotSources(Mapping[Path, bytes]):
             return len(entry)
         return entry[0] if isinstance(entry, tuple) else entry.size
 
+    def first_group(self, path: Path, groups: tuple[tuple[bytes, ...], ...]) -> int | None:
+        entry = self._entries[path]
+        if not any(groups):
+            return None
+        if isinstance(entry, (bytes, tuple)):
+            raw = self[path]
+            return next((i for i, terms in enumerate(groups) if any(t in raw for t in terms)), None)
+        return entry.owner.first_group(entry, groups)
+
     def contains_any(self, path: Path, terms) -> bool:
         entry = self._entries[path]
+        if not terms:
+            return False
         if isinstance(entry, (bytes, tuple)):
             raw = self[path]
             return any(term in raw for term in terms)
@@ -2304,7 +2330,7 @@ def _callgraph_slice_with_snapshot(
         is_t = 1 if test_flags[f] else 0
         stem = f.stem.lower()
         # Definitions & filename matches come first!
-        has_def_hint = 0 if def_hint_re.search(raw_map[f]) else 1
+        has_def_hint = 0 if declaration_hint(raw_map[f], needle_bytes, def_hint_re, 80) else 1
         name_boost = 0 if (t_low in stem or (c_low and c_low in stem)) else 1
         candidate_files.append((is_t, name_boost, has_def_hint, f))
 
@@ -2475,19 +2501,16 @@ def _callgraph_slice_with_snapshot(
         if not rem_set or budget_files <= 0:
             return found
 
-        # 3. Fast raw-bytes prefilter over remaining non-test repo files
-        hits: list[Path] = []
+        # Keep the original stable ranking, but stop reading when the
+        # candidate budget is spent. Keep the set of search terms fixed.
         active_bytes = [rem_bytes[nm] for nm in list(rem_set)[:14]]
-        for f in all_files:
-            if f in checked or test_flags[f]:
-                continue
-            if raw_map.contains_any(f, active_bytes):
-                hits.append(f)
-        hits.sort(key=lambda p: raw_map.byte_length(p))
-
-        for f in hits[:budget_files]:
-            if not rem_set:
+        candidates = (f for f in all_files if f not in checked and not test_flags[f])
+        for f in sorted(candidates, key=raw_map.byte_length):
+            if not rem_set or not budget_files:
                 break
+            if not raw_map.contains_any(f, active_bytes):
+                continue
+            budget_files -= 1
             out = get_parsed(f).result
             rel = rel_map[f]
             for sym in out.get("symbols", []):
@@ -2551,15 +2574,16 @@ def _callgraph_slice_with_snapshot(
             for p in parsed_cache:
                 if raw_map.contains_any(p, hop1_bytes):
                     hop2_parsed_first.append(p)
-            extra_hits: list[Path] = []
-            for f in all_files:
-                if f in parsed_cache:
-                    continue
-                if raw_map.contains_any(f, hop1_bytes):
-                    extra_hits.append(f)
-            extra_hits.sort(key=lambda p: (1 if test_flags[p] else 0, raw_map.byte_length(p)))
             extra_cap = min(10, max(4, max_files // 4))
-            hop2_candidates = hop2_parsed_first + extra_hits[:extra_cap]
+            extras = [f for f in all_files if f not in parsed_cache]
+            extras.sort(key=lambda p: (test_flags[p], raw_map.byte_length(p)))
+            hop2_candidates = hop2_parsed_first
+            for f in extras:
+                if raw_map.contains_any(f, hop1_bytes):
+                    hop2_candidates.append(f)
+                    extra_cap -= 1
+                    if not extra_cap:
+                        break
 
             hop2_added = 0
             for f in hop2_candidates:
@@ -2746,7 +2770,7 @@ def _find_related_types(
         if not raw_map.contains_any(f, tuple(name_bytes[nm] for nm in pending)):
             continue
         raw = raw_map[f]
-        hit_nms = [nm for nm in pending if name_bytes[nm] in raw and decl_res[nm].search(raw)]
+        hit_nms = [nm for nm in pending if declaration_hint(raw, name_bytes[nm], decl_res[nm], 0)]
         del raw
         if hit_nms:
             matched_files.append(f)
@@ -2805,14 +2829,11 @@ def _find_matching_tests(
     cont_bytes = [t.encode("utf-8") for t, p in search_terms if p == 3]
 
     matched_test_files: list[tuple[int, int, Path]] = []
+    groups = ((sym_bytes,), tuple(caller_bytes), tuple(cont_bytes))
     for tf in test_files:
-        size = raw_map.byte_length(tf)
-        if raw_map.contains_any(tf, (sym_bytes,)):
-            matched_test_files.append((0, size, tf))
-        elif raw_map.contains_any(tf, caller_bytes):
-            matched_test_files.append((1, size, tf))
-        elif raw_map.contains_any(tf, cont_bytes):
-            matched_test_files.append((2, size, tf))
+        priority = raw_map.first_group(tf, groups)
+        if priority is not None:
+            matched_test_files.append((priority, raw_map.byte_length(tf), tf))
 
     # Prioritize direct symbol hits, then caller hits; smaller test files first after priority
     matched_test_files.sort(key=lambda item: (item[0], item[1]))
@@ -2884,6 +2905,7 @@ def surgical_bundle(
     max_bytes: int = 8192,
     *,
     hops: int = 2,
+    _snapshot: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Return ONE compact surgical packet (<= max_bytes serialized JSON):
     target definition body, requested caller/callee depth + file:line anchors,
@@ -2892,7 +2914,7 @@ def surgical_bundle(
     t0 = time.perf_counter()
     max_bytes = max(512, int(max_bytes))
     repo_path = Path(repo).resolve()
-    snap = _get_repo_snapshot(repo_path)
+    snap = _snapshot if _snapshot is not None else _get_repo_snapshot(repo_path)
 
     # Every candidate file, including previously unrelated callers, was checked
     # before this revision was returned. Never retag old data with a live stat.

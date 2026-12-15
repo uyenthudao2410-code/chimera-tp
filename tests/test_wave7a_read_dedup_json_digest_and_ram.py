@@ -193,7 +193,7 @@ class TestWave7AReadDedupJsonDigestAndRam(unittest.TestCase):
                 "conversationId": cid,
                 "workspace": str(self.repo),
                 "toolCall": {"name": "read_file", "arguments": {"Path": str(eng), "StartLine": 1, "EndLine": 120}},
-                "output": "120 lines, 3800 bytes",
+                "output": "".join(eng.read_text(encoding="utf-8").splitlines(keepends=True)[:120]),
                 "exitCode": 0,
             },
         )
@@ -278,7 +278,7 @@ class TestWave7AReadDedupJsonDigestAndRam(unittest.TestCase):
                 "conversationId": cid,
                 "workspace": str(self.repo),
                 "toolCall": {"name": "read_file", "arguments": {"Path": str(eng), "StartLine": 1, "EndLine": 120}},
-                "output": "120 lines, 3800 bytes",
+                "output": "".join(eng.read_text(encoding="utf-8").splitlines(keepends=True)[:120]),
             },
         )
         with mock.patch.dict(os.environ, {"CHIMERA_READ_DEDUP_GUARD": "0"}):
@@ -331,6 +331,7 @@ class TestWave7AReadDedupJsonDigestAndRam(unittest.TestCase):
         # 3) Misleading / partial / error / spill / ByteOffset PostToolUse MUST NOT record!
         bad_posts = [
             {"output": "The tool's output was truncated -> .system_generated/steps/9/output.txt"},
+            {"output": "90 lines, 2800 bytes"},  # no verifiable payload
             {"output": "20 lines, 500 bytes"},  # reported fewer lines than requested 90!
             {"output": "ok", "truncated": True},
             {"output": "ok", "error": "read error"},
@@ -362,7 +363,7 @@ class TestWave7AReadDedupJsonDigestAndRam(unittest.TestCase):
                 "conversationId": cid_a,
                 "workspace": str(self.repo),
                 "toolCall": {"name": "read_file", "arguments": {"Path": str(eng), "StartLine": 1, "EndLine": 120}},
-                "output": "120 lines, 3800 bytes",
+                "output": "".join(eng.read_text(encoding="utf-8").splitlines(keepends=True)[:120]),
             },
         )
         pre_b = self.rt.hooks.handle_event(

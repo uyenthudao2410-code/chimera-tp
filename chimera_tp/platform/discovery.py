@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 import json
 import os
-import platform
 import re
 import secrets
 import socket
@@ -272,9 +271,11 @@ class AppRegistry:
                     age = now - float(lv.get("last_seen_epoch", 0.0))
                     pid = int(lv.get("pid", 0))
                     alive = age <= stale_after_s and (pid <= 0 or _pid_alive(pid))
+                basis = "heartbeat" if alive else "none"
                 if not alive and name in leases:
                     lv = leases[name]
                     alive = True
+                    basis = "process_lease"
                 item = {
                     "app": name,
                     "domain": (lv or {}).get("domain") or lnk.get("domain") or f"{name}.chimera.local",
@@ -283,7 +284,11 @@ class AppRegistry:
                     "qos": (lv or {}).get("qos") or lnk.get("qos") or "interactive",
                     "needs": (lv or {}).get("needs") or lnk.get("needs") or ["egress", "pulse"],
                     "linked": bool(lnk),
+                    # Existing clients use online for process presence. A lease
+                    # is not an HTTP probe and must never count as readiness.
                     "online": alive,
+                    "presence_basis": basis,
+                    "http_ready": None,
                     "pid": int((lv or {}).get("pid") or 0) if alive else 0,
                     "attach_mode": (lv or {}).get("attach_mode") or ("linked" if lnk else "unknown"),
                     "last_seen": (lv or {}).get("last_seen") or lnk.get("updated_at") or "",

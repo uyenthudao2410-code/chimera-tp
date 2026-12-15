@@ -67,7 +67,7 @@ def _check_path(path: Path, stream):
         actual = "\\\\" + actual[8:]
     elif actual.startswith("\\\\?\\"):
         actual = actual[4:]
-    require(Path(actual) == path, "redirected artifact")
+    require(actual == str(path) or Path(actual) == path, "redirected artifact")
 
 
 class FileHashes:
@@ -78,22 +78,33 @@ class FileHashes:
         self.remaining = 256 << 20
 
     def __call__(self, path: Path):
-        if path not in self.values:
-            require(path.is_absolute(), "redirected artifact")
-            info = path.stat()
-            require(stat.S_ISREG(info.st_mode) and info.st_size <= self.remaining
-                    and len(self.values) < 4096, "artifact limit")
+        value = self.values.get(path)
+        if value is not None:
+            return value
+        require(path.is_absolute(), "redirected artifact")
+        require(len(self.values) < 4096, "artifact limit")
+        # The Windows CRT handle denies delete/replace until close. Get both
+        # measurements on that very handle, avoiding an extra lookup (and
+        # its path/open race). POSIX still needs an identity check by name.
+        with path.open("rb", buffering=0) as stream:
+            fd = stream.fileno()
+            info = os.fstat(fd)
+            require(stat.S_ISREG(info.st_mode) and info.st_size <= self.remaining, "artifact limit")
+            _check_path(path, stream)
             h = hashlib.sha256()
-            with path.open("rb") as stream:
-                _check_path(path, stream)
-                while chunk := stream.read(131072):
-                    self.remaining -= len(chunk)
-                    require(self.remaining >= 0, "artifact limit")
-                    h.update(chunk)
-                after = os.fstat(stream.fileno())
+            remaining = info.st_size
+            while chunk := stream.read(131072):
+                remaining -= len(chunk)
+                require(remaining >= 0, "artifact grew during read")
+                h.update(chunk)
+            require(remaining == 0, "short artifact read")
+            self.remaining -= info.st_size
+            after = os.fstat(fd)
             require((info.st_size, info.st_mtime_ns, info.st_ino) ==
                     (after.st_size, after.st_mtime_ns, after.st_ino), "artifact changed during read")
-            self.values[path] = h.hexdigest()
+            if os.name != "nt":
+                require(os.path.samestat(after, path.stat()), "artifact replaced during read")
+        self.values[path] = h.hexdigest()
         return self.values[path]
 
 
@@ -326,8 +337,18 @@ def _restore_assets(project, framework):
         raise RestoreRequired(f"Run dotnet restore for {project.path.name}") from exc
 
 
+@dataclass(frozen=True)
+class BuildIdentity:
+    """A process can be compatible even when none of its products are."""
+
+    worker: str
+    products: str
+    tests: tuple[str, ...]
+    workspace: str = ""
+
+
 def configuration(graph, exe, compiler, env):
-    """Bind compiler reuse to the SDK, restore graph and workspace configuration."""
+    """Keep the workspace and toolchain boundary independent of the suite subset."""
     sdk = compiler.parents[2]
     paths = [Path(exe).resolve(), Path(__file__).with_name("dotnet_receipt.targets"),
              compiler, compiler.with_suffix(".dll"), sdk / "MSBuild.dll", sdk / "Microsoft.Build.dll",
@@ -335,16 +356,19 @@ def configuration(graph, exe, compiler, env):
              sdk / "vstest.console.dll",
              sdk / "Roslyn" / "Microsoft.CSharp.Core.targets", sdk / "Microsoft.Common.CurrentVersion.targets",
              compiler.parent / "Microsoft.CodeAnalysis.dll", compiler.parent / "Microsoft.CodeAnalysis.CSharp.dll"]
-    restore = {}
-    for name, project in graph.projects.items():
-        obj = project.path.parent / "obj"
-        restore[name] = _restore_assets(project, graph.framework)
-        paths.extend([obj / (project.path.name + ".nuget.g.props"),
-                      obj / (project.path.name + ".nuget.g.targets")])
     single = single_sdk(graph.repo, exe)
     if single is not None:
         paths.extend(single[1])
     hashes = FileHashes()
-    return digest(["sdk-graph-v4", env, str(graph.repo), graph.metadata, graph.tests, restore,
-                   single[0] if single else None,
-                   [(str(p), hashes(p)) for p in paths]])
+    worker = digest(["roslyn-worker-v1", env, str(graph.repo), graph.metadata,
+                     single[0] if single else None, [(str(p), hashes(p)) for p in paths]])
+    restore = {}
+    generated = []
+    for name, project in graph.projects.items():
+        obj = project.path.parent / "obj"
+        restore[name] = _restore_assets(project, graph.framework)
+        generated.extend([obj / (project.path.name + ".nuget.g.props"),
+                          obj / (project.path.name + ".nuget.g.targets")])
+    products = digest(["sdk-graph-v5", worker, graph.tests, restore,
+                       [(str(p), hashes(p)) for p in sorted(generated)]])
+    return BuildIdentity(worker, products, graph.tests, str(graph.repo))

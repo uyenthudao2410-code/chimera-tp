@@ -6,7 +6,7 @@ import os
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..platform.agent_workspace import LeaseBusy, file_lock
@@ -51,13 +51,25 @@ def _command(exe, sdk, folder, lease, rebuild):
             *flags]
 
 
-def _build(spawn, exe, sdk, graph, lease, info, stable=None):
+def _joined(proof, graph, check, *args):
+    """Hash two disjoint input sets concurrently, scoped to one checkpoint."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="sdk-hash") as pool:
+        future = pool.submit(check, *args)
+        unchanged = proof.unchanged(graph)
+        return unchanged, future.result()
+
+
+def _build(spawn, exe, sdk, graph, lease, info, stable=None, *, checked=None):
     previous = lease.previous
-    rebuild = previous is not None and not previous.unchanged(graph)
+    rebuild = previous is not None and previous is not checked and not previous.unchanged(graph)
     if rebuild:
         previous = None
         info["recovery"] = "artifacts_changed"
     dirty = graph.dirty(previous.inputs if previous else None)
+    if getattr(lease, "test_only", False) and (dirty or previous is None):
+        raise VerificationError("inputs_changed", "build", "test-only lease is no longer valid")
     if not dirty and previous is not None:
         # Reuse verified products only. VSTest still runs below.
         return previous, set(), dirty
@@ -102,13 +114,17 @@ class Batch:
     lease: object
     exe: str
     compiler: Path
-    configuration: str
+    configuration: graph_api.BuildIdentity
+    adapter: object = None
 
     def publish(self, env):
         """Publish only after the entire transaction rechecks the input snapshot."""
         try:
-            if (self.products.unchanged(self.graph)
-                    and self.configuration == graph_api.configuration(self.graph, self.exe, self.compiler, env)):
+            if self.adapter is not None and not self.adapter.current():
+                return False
+            unchanged, current = _joined(self.products, self.graph, graph_api.configuration,
+                                         self.graph, self.exe, self.compiler, env)
+            if unchanged and self.configuration == current:
                 if all(row["error"] != "no_tests_run" for row in self.suites.values()):
                     self.lease.verified_build = self.products
                 return True
@@ -149,6 +165,80 @@ def _warm_sdk(session, graph, exe, env):
     return None
 
 
+def _warm_scope(session, requested, manifest, exe, env, state=None):
+    """Keep an attested superset for publication, never for test selection.
+
+    A narrower edit can reuse its predecessor's dependency fan-out. Reject
+    the hint if an unrequested project, its restore or any product changed.
+    No additional checkout is touched and no test result is retained.
+    """
+    if os.environ.get("CHIMERA_DOTNET_SCOPE") == "0":
+        return None
+    key, proof = state if state is not None else session.verified_state()
+    if (not isinstance(key, graph_api.BuildIdentity) or proof is None
+            or (key.workspace and key.workspace != str(requested.repo))
+            or not set(requested.tests) < set(key.tests)):
+        return None
+    try:
+        wide = graph_api.discover(requested.repo, key.tests, manifest)
+        if wide.dirty(proof.inputs).difference(requested.projects):
+            return None
+        valid, warm = _joined(proof, wide, _warm_sdk, session, wide, exe, env)
+        if valid and warm and warm[1] == key:
+            return wide, warm
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return None
+
+
+@dataclass(frozen=True)
+class _RetiredScope:
+    graph: graph_api.Graph
+    key: graph_api.BuildIdentity
+    ticket: object
+    proof: artifacts.Proof
+    test_only: bool
+    repair: artifacts.CopyRepair | None = None
+
+
+def _retired_scope(session, requested, manifest, exe, compiler, env):
+    """Validate an idle superset or a test-only run after a fresh CLI probe.
+
+    An exact graph with real edits already has a cold-compiler replay path.
+    Discard this hint if a wider graph would build an unrelated project.
+    """
+    if os.environ.get("CHIMERA_DOTNET_RETIRED_SCOPE") == "0":
+        return None
+    ticket = session.parked_hint(requested.repo)
+    if ticket is None:
+        return None
+    key = ticket.key
+    wider = requested.tests != key.tests
+    if wider and (os.environ.get("CHIMERA_DOTNET_SCOPE") == "0"
+                  or not set(requested.tests) < set(key.tests)):
+        return None
+    try:
+        proof = ticket.restore(key)
+        if proof is None:
+            return None
+        graph = graph_api.discover(requested.repo, key.tests, manifest) if wider else requested
+        dirty = graph.dirty(proof.inputs)
+        if dirty and (not wider or dirty.difference(requested.projects)):
+            return None
+        valid, current = _joined(proof, graph, graph_api.configuration, graph, exe, compiler, env)
+        if valid and current == key:
+            return _RetiredScope(graph, key, ticket, proof, not dirty)
+        if not valid and not dirty and not wider and current == key:
+            # Only plan here. The session must still own this exact ticket
+            # under the build lease when the file is actually replaced.
+            repair = artifacts.plan_copy_repair(graph, proof)
+            if repair is not None:
+                return _RetiredScope(graph, key, ticket, proof, True, repair)
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return None
+
+
 def run(stack, cage, spawn, repo, exe, tests, manifest, env, stable, result):
     """Return None only before starting an unsupported plan. Never hide failures."""
     _acquire(stack, repo)
@@ -157,12 +247,30 @@ def run(stack, cage, spawn, repo, exe, tests, manifest, env, stable, result):
         return None
     started = time.perf_counter()
     try:
-        graph = graph_api.discover(repo, tests, manifest)
+        requested = graph_api.discover(repo, tests, manifest)
         session = cage.dotnet_session()
-        warm = _warm_sdk(session, graph, exe, env)
+        state = session.verified_state()
+        hint = _warm_scope(session, requested, manifest, exe, env, state)
+        old, checked = state
+        if hint:
+            graph, warm = hint
+        else:
+            graph = requested
+            if (isinstance(old, graph_api.BuildIdentity) and old.workspace == str(repo)
+                    and old.tests == graph.tests and checked is not None):
+                valid, warm = _joined(checked, graph, _warm_sdk, session, graph, exe, env)
+                if not valid:
+                    checked = None
+            else:
+                checked = None
+                warm = _warm_sdk(session, graph, exe, env)
+        retired = None
         if warm is None:
             compiler = graph_api.toolchain(exe, _probe_sdk(spawn, exe))
+            retired = _retired_scope(session, requested, manifest, exe, compiler, env)
             key = None
+            if retired is not None:
+                graph, key = retired.graph, retired.key
         else:
             compiler, key = warm
         sdk = compiler.parents[2]
@@ -171,14 +279,30 @@ def run(stack, cage, spawn, repo, exe, tests, manifest, env, stable, result):
         return None
 
     result["build_mode"] = "content_graph"
-    info = result["build"] = dict(sdk=version, sdk_source="cli", projects=len(graph.projects))
+    info = result["build"] = dict(sdk=version, sdk_source="cli", projects=len(graph.projects),
+                                  requested_projects=len(requested.projects), selected_suites=len(tests),
+                                  build_suites=len(graph.tests), scope_reused=graph.tests != requested.tests)
     try:
         try:
             if key is None:
                 key = graph_api.configuration(graph, exe, compiler, env)
         except graph_api.RestoreRequired as exc:
             raise VerificationError("restore_required", "restore", str(exc)) from exc
-        lease = stack.enter_context(session.borrow(key, compiler))
+        if retired is not None:
+            lease = stack.enter_context(session.borrow(
+                key, compiler, ticket=retired.ticket, test_only=retired.test_only,
+            ))
+            if (not lease.resumed_bytes or lease.previous != retired.proof
+                    or lease.test_only != retired.test_only):
+                raise VerificationError("build_busy", "build", "idle receipt expired, retry selection")
+            if lease.test_only:
+                info["compiler_skipped"] = "verified_products"
+        else:
+            lease = stack.enter_context(session.borrow(key, compiler))
+        if hint and lease.previous is not checked:
+            # A lease can expire while hashing the candidate. Never compile
+            # a wider scope on the strength of an expired publication.
+            raise VerificationError("build_busy", "build", "build scope expired, retry selection")
         if warm is not None:
             if lease.reused:
                 info["sdk_source"] = "verified_layout"
@@ -189,12 +313,24 @@ def run(stack, cage, spawn, repo, exe, tests, manifest, env, stable, result):
                         raise VerificationError("inputs_changed", "sdk")
                 except graph_api.Unsupported as exc:
                     raise VerificationError("inputs_changed", "sdk") from exc
-        info.update(compiler_pid=lease.pid, compiler_reused=lease.reused)
+        if getattr(lease, "resumed_bytes", 0):
+            # Only the exact receipt re-hashed during this transaction may
+            # skip another identical read. Ordinary replay always rechecks.
+            checked = lease.previous if retired is not None else None
+            info["resumed_receipt_bytes"] = lease.resumed_bytes
+        info.update(compiler_pid=lease.pid, compiler_reused=lease.reused,
+                    product_receipt=lease.previous is not None)
 
         def current():
             return stable() and key == graph_api.configuration(graph, exe, compiler, env)
 
-        proof, compiled, dirty = _build(spawn, exe, sdk, graph, lease, info, current)
+        if retired is not None and retired.repair is not None:
+            try:
+                info["repair"] = retired.repair.publish(graph, lease.previous, current)
+            except (OSError, ValueError, RuntimeError) as exc:
+                raise VerificationError("inputs_changed", "build", str(exc)) from exc
+            info["recovery"] = "verified_dependency_copy"
+        proof, compiled, dirty = _build(spawn, exe, sdk, graph, lease, info, current, checked=checked)
     finally:
         info["build_ms"] = _elapsed(started)
     info.update(forced=_names(dirty), compiled=_names(compiled), compiled_count=len(compiled),
@@ -204,22 +340,37 @@ def run(stack, cage, spawn, repo, exe, tests, manifest, env, stable, result):
             raise VerificationError("inputs_changed", "build")
     except (OSError, graph_api.RestoreRequired, graph_api.InvalidBuild) as exc:
         raise VerificationError("inputs_changed", "build") from exc
-    assemblies = proof.assemblies(graph)
+    assemblies = proof.assemblies(requested)
     started = time.perf_counter()
-    with tempfile.TemporaryDirectory(prefix="chimera-trx-") as directory:
-        run = spawn([exe, str(sdk / "vstest.console.dll"), *map(str, assemblies.values()), "--Parallel",
-                     "--logger:trx", "--ResultsDirectory:" + directory])
+    plan = None
+    info["test_runner"] = "vstest"
+    try:
+        if proof.inventory and os.environ.get("CHIMERA_DOTNET_ADAPTER") != "0":
+            from . import dotnet_adapter
+
+            plan = dotnet_adapter.select(sdk, graph, proof, assemblies)
+        if plan:
+            info["test_runner"] = "xunit_adapter"
+            suites = dotnet_adapter.execute(plan, spawn, exe, proof.inventory, info, result)
+        else:
+            with tempfile.TemporaryDirectory(prefix="chimera-trx-") as directory:
+                run = spawn([exe, str(sdk / "vstest.console.dll"), *map(str, assemblies.values()), "--Parallel",
+                             "--logger:trx", "--ResultsDirectory:" + directory])
+                result["stdout"] = str(run.get("stdout") or "")[-4000:]
+                result["stderr"] = str(run.get("stderr") or "")[-2000:]
+                if run.get("timed_out"):
+                    raise VerificationError("timeout", "test")
+                rc = run.get("exit_code")
+                if bool(run.get("ok")) != (rc == 0):
+                    raise EvidenceError("inconsistent VSTest status")
+                inventory = dict(proof.inventory)
+                suites = read_suites(Path(directory), assemblies, rc, run.get("stdout") or "",
+                                     inventory=inventory)
+                proof = replace(proof, inventory=inventory)
+        info["inventory_sha256"] = graph_api.digest(sorted((p, proof.inventory[p]) for p in assemblies))
+    except EvidenceError as exc:
+        error = "tests_failed" if not plan and not run.get("ok") else "no_tests_run"
+        raise VerificationError(error, "test_evidence", str(exc)) from exc
+    finally:
         info["test_ms"] = _elapsed(started)
-        result["stdout"] = str(run.get("stdout") or "")[-4000:]
-        result["stderr"] = str(run.get("stderr") or "")[-2000:]
-        if run.get("timed_out"):
-            raise VerificationError("timeout", "test")
-        try:
-            rc = run.get("exit_code")
-            if bool(run.get("ok")) != (rc == 0):
-                raise EvidenceError("inconsistent VSTest status")
-            suites = read_suites(Path(directory), assemblies, rc, run.get("stdout") or "")
-        except EvidenceError as exc:
-            raise VerificationError("no_tests_run" if run.get("ok") else "tests_failed",
-                                    "test_evidence", str(exc)) from exc
-    return Batch(suites, graph, proof, lease, exe, compiler, key)
+    return Batch(suites, graph, proof, lease, exe, compiler, key, plan)

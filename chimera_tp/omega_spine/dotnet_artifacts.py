@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, replace
+import os
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from xml.etree import ElementTree as xml
 
@@ -38,6 +39,7 @@ class Proof:
     stamp: str
     files: dict[Path, str]
     commands: dict[str, tuple[str, ...]]
+    inventory: dict[str, str] = field(default_factory=dict)
 
     def assemblies(self, graph):
         return {path: self.products[Path(path).stem].target for path in graph.tests}
@@ -135,7 +137,123 @@ def check_publication(graph, previous, changes):
     """Every file outside the verified DLL/PDB fan-out must be byte-identical."""
     proof = _measure(graph, previous.products, previous.commands)
     require(proof.files == {**previous.files, **changes}, "unexpected build output change")
-    return proof
+    # Only a library's verified DLL/PDB fan-out can take this path. A fresh
+    # MSBuild collection above starts without inventories, even on a rebuild.
+    require(all(proof.files[path] == previous.files[path] for path in proof.assemblies(graph).values()),
+            "test assembly changed during replay")
+    return replace(proof, inventory=previous.inventory.copy())
+
+
+@dataclass(frozen=True)
+class CopyRepair:
+    """One invalid test-local dependency. No cached executable bytes or verdicts."""
+
+    dependency: str
+    consumer: str
+    original: Path
+    destination: Path
+    size: int
+    identity: tuple[int, int]
+    expected: str
+    damaged: str
+
+    def publish(self, graph, proof, stable):
+        """Use the checked compiler output, then attest the entire graph before tests."""
+        import shutil
+        import tempfile
+
+        dest = self.destination
+        with tempfile.TemporaryDirectory(prefix="chimera-repair-", dir=dest.parent) as temp:
+            stage, backup = Path(temp) / "candidate", Path(temp) / "prior"
+            # A writer can grow either path after planning. Bound the staging
+            # I/O even on that path and never follow a new link for output.
+            for source, copied in ((self.original, stage), (dest, backup)):
+                with source.open("rb") as stream:
+                    payload = stream.read(self.size + 1)
+                require(len(payload) == self.size, "dependency size changed during staging")
+                with copied.open("xb") as output:
+                    require(output.write(payload) == self.size, "short dependency write")
+                del payload
+            shutil.copystat(dest, backup)
+            require(FileHashes()(stage) == self.expected and FileHashes()(backup) == self.damaged,
+                    "dependency copy changed during staging")
+            require(stable() and plan_copy_repair(graph, proof) == self,
+                    "dependency copy plan invalidated")
+            require(FileHashes()(dest) == self.damaged and dest.stat().st_nlink == 1,
+                    "dependency copy replaced before publication")
+            staged = stage.stat()
+            os.replace(stage, dest)
+            try:
+                require(check_publication(graph, proof, {}) == proof, "dependency proof changed")
+            except BaseException:
+                # Never replace a writer's newer file, even with identical content.
+                if os.path.samestat(staged, dest.stat()) and FileHashes()(dest) == self.expected:
+                    os.replace(backup, dest)
+                raise
+        return dict(dependency=self.dependency, consumer=self.consumer, bytes=self.size,
+                    sha256=self.expected, replaced_sha256=self.damaged)
+
+
+def plan_copy_repair(graph: Graph, proof: Proof) -> CopyRepair | None:
+    """Only a single recursive dependency copy under a selected test's bin is eligible.
+
+    The publish target and compiler intermediate of the producing project must
+    both match the parked receipt. Any other discrepancy requires an SDK build.
+    This read-only check runs again inside the lease just before replacement.
+    """
+    if (os.environ.get("CHIMERA_DOTNET_COPY_REPAIR") == "0" or not proof.files
+            or not graph.tests or set(graph.tests) != proof.inventory.keys()
+            or graph.inputs() != proof.inputs or proof.products.keys() != graph.projects.keys()
+            or digest(sorted((str(p), h) for p, h in proof.files.items())) != proof.stamp):
+        return None
+    try:
+        hashes = FileHashes()
+        changed = None
+        for path, expected in proof.files.items():
+            if hashes(path) != expected:
+                if changed is not None:
+                    return None
+                changed = path
+        if changed is None or changed.suffix.lower() != ".dll" or not changed.is_relative_to(graph.repo):
+            return None
+        tests = {Path(test).stem for test in graph.tests}
+        repair = None
+        for name in tests:
+            project = graph.projects[name]
+            directory = proof.products[name].target.parent
+            if (not project.path.is_relative_to(graph.repo)
+                    or not directory.is_relative_to(project.path.parent / "bin")):
+                return None
+            if any(p not in proof.files for p in directory.glob("*.dll")):
+                return None
+            if changed.parent != directory:
+                continue
+            for dep in project.dependencies - tests:
+                item = proof.products[dep]
+                if changed != directory / item.target.name:
+                    continue
+                good = proof.binaries[dep]
+                base = graph.projects[dep].path.parent
+                if (repair is not None or proof.files[changed] != good or not base.is_relative_to(graph.repo)
+                        or not item.intermediate.is_relative_to(base / "obj")
+                        or not item.target.is_relative_to(base / "bin")
+                        or item.target.name != dep + ".dll" or item.intermediate.name != item.target.name
+                        or any(proof.files.get(p) != good for p in (item.intermediate, item.target))
+                        or changed.with_suffix(".pdb").exists() != (changed.with_suffix(".pdb") in proof.files)):
+                    return None
+                status = changed.stat()
+                if (not 0 < status.st_size <= 4 << 20 or status.st_nlink != 1
+                        or not os.access(changed, os.W_OK)):
+                    return None
+                for path in (item.intermediate, item.target):
+                    original = path.stat()
+                    if original.st_size != status.st_size or original.st_nlink != 1:
+                        return None
+                repair = CopyRepair(dep, name, item.intermediate, changed, status.st_size,
+                                    (status.st_dev, status.st_ino), good, hashes(changed))
+        return repair
+    except (OSError, InvalidBuild, KeyError, RuntimeError):
+        return None
 
 
 def _commands(folder, graph, previous, compiled, digests):
@@ -144,7 +262,7 @@ def _commands(folder, graph, previous, compiled, digests):
     commands = {}
     budget = 512 << 10
     for name, project in graph.projects.items():
-        if project.references or project.packages:
+        if project.packages:
             continue
         if name not in compiled and previous is not None:
             args = previous.commands.get(name, ())

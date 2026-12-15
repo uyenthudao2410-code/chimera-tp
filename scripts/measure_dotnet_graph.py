@@ -58,7 +58,11 @@ def measure(release, route, arm, edits):
         t0 = time.perf_counter()
         result = spawn(argv, **kwargs)
         status = result.get("caged") or {}
-        commands.append(dict(command=Path(argv[1]).name.lower(), ms=millis(t0),
+        stopped = time.perf_counter()
+        commands.append(dict(command=Path(argv[1]).name.lower(), ms=round(1000 * (stopped - t0), 3),
+                             start_ms=round(1000 * (t0 - origin), 3), end_ms=round(1000 * (stopped - origin), 3),
+                             pid=result.get("pid"), singleflight_hit=result.get("singleflight_hit"),
+                             assembly=Path(argv[-3]).name if argv[1] == "exec" else "",
                              exit_code=result["exit_code"], timed_out=result["timed_out"],
                              job=status.get("job_attached"), work_conserving=status.get("work_conserving"),
                              priority=status.get("priority_applied"),
@@ -91,7 +95,7 @@ def measure(release, route, arm, edits):
                     tool = "chimera_hive_cortex"
                     args.update(action="agent_cycle", goal="verify", previous=previous)
                 data = original.replace(b"2", str(value).encode())
-                t0 = time.perf_counter()
+                origin = t0 = time.perf_counter()
                 core.write_bytes(data)
                 os.utime(core, ns=(stat.st_atime_ns, stat.st_mtime_ns))
                 st = core.stat()
@@ -130,7 +134,7 @@ def measure(release, route, arm, edits):
 
 def check_session(session, edits):
     rows = session["rows"]
-    candidate = session["arm"] == "candidate"
+    candidate = session["arm"] == "candidate" or session.get("graph_baseline") is True
     assert len(rows) == edits + 2 and len({r["mtime_ns"] for r in rows}) == 1
     assert len({r["bytes"] for r in rows}) == 1 and len({r["source_sha256"] for r in rows}) == 2
     stamps, inputs = {}, {}
@@ -149,7 +153,15 @@ def check_session(session, edits):
         assert math.isfinite(row["ms"]) and row["ms"] > row["edit_ms"] >= 0
         commands = row["commands"]
         assert not any(r["timed_out"] for r in commands)
-        assert 0 < sum(c["ms"] for c in commands) <= row["ms"] + .01
+        parallel = row["build"].get("test_runner") == "xunit_adapter"
+        if parallel:
+            assert candidate and i and len(commands) >= 2
+            assert all(0 <= c["start_ms"] < c["end_ms"] <= row["ms"] and
+                       abs(c["ms"] - (c["end_ms"] - c["start_ms"])) < .002 for c in commands)
+            assert all(a["end_ms"] <= b["start_ms"] for a, b in zip(commands[:-2], commands[1:-1]))
+            assert min(c["start_ms"] for c in commands[-2:]) >= max((c["end_ms"] for c in commands[:-2]), default=0)
+        else:
+            assert 0 < sum(c["ms"] for c in commands) <= row["ms"] + .01
         if candidate:
             info = row["build"]
             assert row["mode"] == "content_graph" and info["projects"] == 4
@@ -169,8 +181,19 @@ def check_session(session, edits):
                 assert row["compiler_priority"] == 0x4000 and all(c["priority"] for c in commands)
             assert source == "cli" or (source == "verified_layout" and i and info["compiler_reused"])
             probe = ["--version"] if source == "cli" else []
-            assert [c["command"] for c in commands] == [*probe, *builds, "vstest.console.dll"]
-            assert [c["exit_code"] for c in commands] == [0] * (len(probe) + len(builds)) + [int(not expected)]
+            if parallel:
+                assert [c["command"] for c in commands] == [*probe, *builds, "exec", "exec"]
+                assert all(c["exit_code"] == 0 for c in commands[:-2])
+                assert {c["assembly"]: c["exit_code"] for c in commands[-2:]} == {
+                    "Direct.Tests.dll": 0, "Indirect.Tests.dll": int(not expected)}
+                assert all(c["pid"] > 0 and c["singleflight_hit"] is False for c in commands)
+                assert len(set(info["test_pids"])) == 2
+                assert set(info["test_pids"]) == {c["pid"] for c in commands[-2:]}
+                assert info["inventory_sha256"] == rows[0]["build"]["inventory_sha256"]
+                assert info["test_ms"] >= max(c["ms"] for c in commands[-2:]) - .01
+            else:
+                assert [c["command"] for c in commands] == [*probe, *builds, "vstest.console.dll"]
+                assert [c["exit_code"] for c in commands] == [0] * (len(probe) + len(builds)) + [int(not expected)]
         else:
             assert [c["command"] for c in commands] == ["--version", "build", "test", "test"]
             assert [c["exit_code"] for c in commands] == [
@@ -205,11 +228,17 @@ def main():
             if (i + pair) % 2:
                 order.reverse()
             for arm in order:
-                command = [sys.executable, "-B", __file__, str(args.baseline), str(args.candidate),
-                           "--edits", str(args.edits), "--probe", route, arm]
+                # A graph-capable baseline (v47+) must satisfy the same
+                # compiler/assembly assertions as the candidate.
+                graph = (getattr(args, arm) / "chimera_tp/omega_spine/dotnet_build.py").is_file()
+                subject = getattr(args, arm)
+                command = [sys.executable, "-B", __file__, str(subject), str(subject),
+                           "--edits", str(args.edits), "--probe", route, "candidate" if graph else arm]
                 output = subprocess.check_output(command, timeout=120 + 100 * (args.edits + 2))
                 session = json.loads(output)
                 session["pair"] = pair
+                session["arm"] = arm
+                session["graph_baseline"] = arm == "baseline" and graph
                 sessions.append(session)
                 print(pair, route, arm, [r["ms"] for r in session["rows"]], flush=True)
     summary = summarize(sessions)

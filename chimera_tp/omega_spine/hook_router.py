@@ -396,6 +396,8 @@ def _measure_file_range_on_disk(
     *,
     snapshot: bytes | None = None,
     expected: os.stat_result | None = None,
+    content_hash=None,
+    captured: bytearray | None = None,
 ) -> tuple[int, int, int, int] | None:
     """Return `(req_s, req_e, total_lines, slice_bytes)` from a verified read or disk."""
     try:
@@ -407,9 +409,19 @@ def _measure_file_range_on_disk(
         slice_bytes = 0
         with (io.BytesIO(snapshot) if snapshot is not None else path.open("rb")) as fh:
             for lno, raw_ln in enumerate(fh, start=1):
+                if content_hash is not None:
+                    content_hash.update(raw_ln)
+                # This iterator is LF-based. Do not certify line numbers if a
+                # lone CR would be parsed as a line break by MCP.
+                if content_hash is not None and b"\r" in raw_ln.removesuffix(b"\r\n"):
+                    return None
                 total_lines = lno
                 if lno >= s_req and (e_req is None or lno <= e_req):
                     slice_bytes += len(raw_ln)
+                    if captured is not None:
+                        if slice_bytes > READ_DEDUP_INLINE_MAX_BYTES:
+                            return None
+                        captured.extend(raw_ln)
             if expected is not None and snapshot is None:
                 if _file_observation(os.fstat(fh.fileno())) != _file_observation(expected):
                     return None
@@ -427,13 +439,18 @@ def _is_post_tool_read_proved_inline(
     body: dict[str, Any],
     combined_out_txt: str,
     *,
+    captured: bytearray,
     req_s: int,
     req_e: int,
     total_lines: int,
     slice_bytes: int,
     byte_offset: int | None,
 ) -> bool:
-    """Return True ONLY when PostToolUse(read_file/view_file) proves an untruncated inline read."""
+    """Require the actual logical lines delivered by the successful native tool.
+
+    A file can change between the native read and the hook, even with identical
+    timestamps and byte counts. A status summary cannot attest to the contents.
+    """
     if byte_offset is not None and byte_offset != 0:
         return False
     for flag_k in ("truncated", "spilled", "isError", "is_error", "omitted", "partial"):
@@ -460,13 +477,16 @@ def _is_post_tool_read_proved_inline(
     for txt in inspect_texts:
         if _READ_DEDUP_UNSAFE_OUT_RE.search(txt):
             return False
-        m_sum = _READ_DEDUP_LINE_SUMMARY_RE.match(txt.strip())
-        if m_sum:
-            rep_lines = int(m_sum.group(1))
-            rep_bytes = int(m_sum.group(2))
-            if rep_lines < span or rep_bytes > READ_DEDUP_INLINE_MAX_BYTES:
-                return False
-    return True
+        if _READ_DEDUP_LINE_SUMMARY_RE.fullmatch(txt.strip()):
+            return False
+    if not combined_out_txt or len(captured) != slice_bytes:
+        return False
+    try:
+        expected = captured.decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError:
+        return False
+    delivered = combined_out_txt.replace("\r\n", "\n")
+    return delivered == expected or delivered == expected.removesuffix("\n")
 
 
 class _JsonDigestSecretAbort(Exception):
@@ -3082,6 +3102,12 @@ class HookRouter:
                     except Exception:
                         pass  # Optional sink. A usable outline still has value.
                     self._get_prometheus()
+                    # A speculative read warms the compressed sink only. The
+                    # retrieval engine and difflib are unnecessary on this path.
+                    if is_read_dedup_guard_enabled() and os.environ.get("CHIMERA_DIFF_DELTA_READ", "1") != "0":
+                        from importlib import import_module
+
+                        import_module(".read_delta", __package__)
                 key = self.speculative_cache.make_file_key(nrepo, rel)
                 self.speculative_cache.put(
                     key,
@@ -3100,12 +3126,15 @@ class HookRouter:
                 warmed_files += 1
 
             if clean_syms:
-                from .csharp_xray import code_tree_fingerprint
+                from .csharp_xray import _get_repo_snapshot, code_tree_fingerprint
 
-                source_fp = code_tree_fingerprint(repo_resolved)
+                source_snapshot = _get_repo_snapshot(repo_resolved)
+                source_fp = code_tree_fingerprint(repo_resolved, snapshot=source_snapshot)
             for sym in clean_syms:
                 try:
-                    bundle = _call_surgical_bundle(repo_p, sym, hops=2, max_bytes=4096)
+                    bundle = _call_surgical_bundle(
+                        repo_resolved, sym, hops=2, max_bytes=4096, snapshot=source_snapshot,
+                    )
                 except Exception:
                     bundle = {"ok": False, "symbol": sym}
                 whisper_s: dict[str, Any] | None = None
@@ -3466,7 +3495,7 @@ class HookRouter:
                 pass
 
         leases = self.hive.list_leases(repo=ws) if ws else []
-        sibling_leases = [l for l in leases if l.get("agent_id") != cid]
+        sibling_leases = [lease for lease in leases if lease.get("agent_id") != cid]
         capsules = self.cortex.recall_for_files(ws, file_hashes, limit=4) if (ws and file_hashes) else []
         has_abs = bool(cst.get("active_antibodies_count") or cst.get("active_antibodies"))
         raw_antibodies = self.cortex.match_antibodies(ws, limit=8) if (ws and has_abs) else []
@@ -3483,8 +3512,8 @@ class HookRouter:
             parts.append(f"Git branch: {branch} (top entries: {top_count})")
         if sibling_leases:
             lsum = "; ".join(
-                f"{l['agent_id']}({','.join((l.get('files') or [])[:3]) or 'repo'})"
-                for l in sibling_leases[:4]
+                f"{lease['agent_id']}({','.join((lease.get('files') or [])[:3]) or 'repo'})"
+                for lease in sibling_leases[:4]
             )
             parts.append(f"Active sibling Hive leases: {lsum}")
         if capsules:
@@ -4286,7 +4315,10 @@ class HookRouter:
                 st = os.stat(abs_p)
             except OSError:
                 continue
-            measured = _measure_file_range_on_disk(abs_p, start_line, end_line)
+            content_hash = hashlib.sha256()
+            measured = _measure_file_range_on_disk(
+                abs_p, start_line, end_line, expected=st, content_hash=content_hash,
+            )
             if measured is None:
                 continue
             req_s, req_e, _, slice_bytes = measured
@@ -4301,6 +4333,7 @@ class HookRouter:
                 st.st_size,
                 req_s,
                 req_e,
+                content_sha256=content_hash.hexdigest(),
             )
             if subsumed is None:
                 continue
@@ -4549,7 +4582,8 @@ class HookRouter:
 
         # Transparent Native-Tool Hijacking: PostToolUse(read_file / view_file)
         # Wave 7A Read-Dedup: record proved inline complete line ranges for exact session & workspace file
-        if post_read is not None and tlow in _READ_DEDUP_NATIVE_TOOLS and is_read_dedup_guard_enabled():
+        if (post_read is not None and tlow in _READ_DEDUP_NATIVE_TOOLS and is_read_dedup_guard_enabled()
+                and isinstance(base_out, str) and base_out and not stderr_txt.strip()):
             explicit_cid = _extract_explicit_conversation_id(body)
             if explicit_cid and ws:
                 rd_start = _parse_optional_int(args, "StartLine", "start_line", "startLine")
@@ -4564,8 +4598,11 @@ class HookRouter:
                     snapshot = post_read.snapshot(abs_rd, st_rd)
                     if st_rd.st_size <= _POST_READ_SNAPSHOT_BYTES and snapshot is None:
                         continue
+                    content_hash = hashlib.sha256()
+                    captured = bytearray()
                     measured_rd = _measure_file_range_on_disk(
                         abs_rd, rd_start, rd_end, snapshot=snapshot, expected=st_rd,
+                        content_hash=content_hash, captured=captured,
                     )
                     if measured_rd is None:
                         continue
@@ -4573,6 +4610,7 @@ class HookRouter:
                     if _is_post_tool_read_proved_inline(
                         body,
                         combined_out_txt,
+                        captured=captured,
                         req_s=m_s,
                         req_e=m_e,
                         total_lines=m_tot,
@@ -4586,14 +4624,15 @@ class HookRouter:
                             st_rd.st_size,
                             m_s,
                             m_e,
+                            content_sha256=content_hash.hexdigest(),
                         )
                         # S10A Diff-Delta Read snapshot for subsequent small-edit re-reads
-                        if snapshot is not None:
+                        if os.environ.get("CHIMERA_DIFF_DELTA_READ", "1") != "0":
                             try:
-                                from .hyper_retrieval import get_hyper_retrieval_core
-                                snap_lines = snapshot.decode("utf-8", errors="replace").splitlines()
-                                slice_txt = "\n".join(snap_lines[max(0, m_s - 1) : m_e])
-                                get_hyper_retrieval_core().delta_engine.record_snapshot(
+                                from .read_delta import shared_delta
+
+                                slice_txt = captured.decode("utf-8").replace("\r\n", "\n").removesuffix("\n")
+                                shared_delta.record_snapshot(
                                     explicit_cid,
                                     abs_rd,
                                     text=slice_txt,

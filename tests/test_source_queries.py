@@ -1,0 +1,518 @@
+"""Check accelerators against the raw byte searches they replace."""
+from __future__ import annotations
+
+import os
+import random
+import re
+
+import pytest
+
+from chimera_tp.omega_spine import csharp_xray as xray
+from chimera_tp.omega_spine import source_blocks as blocks
+
+
+def test_declaration_windows_match_the_original_search():
+    rng = random.Random(577)
+    white = [b"", b" ", b"\r\n\t", b"\f" * 300, b"\x0b \t", b"\xc2\xa0"]
+    for word in (b"XY", b"FooBar", b"_target", b"123", b"word$", "Mỡ".encode(), b""):
+        escaped = re.escape(word)
+        declaration = re.compile(rb"(?:class|struct|record|interface|enum)\s+"
+                                 rb"(?:(?:class|struct)\s+)?" + escaped + rb"\b")
+        definition = re.compile(rb"(?:class|struct|record|interface|enum|def|function|void|static|"
+                                rb"public|private|internal|protected)\s+[^\n;]{0,80}\b" + escaped + rb"\b")
+        for _ in range(250):
+            raw = b"".join((
+                rng.choice((b"X", b" ", word * 65, b"\r\n", b"")) + rng.choice(
+                    (b"interface", b"record", b"struct", b"protected", b"def", b"not_a_class", b"class")),
+                rng.choice(white), rng.choice((b"", b"struct", b"class", b"ok\n", b"foo;")),
+                rng.choice(white), rng.choice((b"", b"% " * 40, b"~" * 81, b"")),
+                word, rng.choice((b"", b"Z", b".", b"\n", b"_", b"1", b"\xff")),
+            ))
+            for regex, span in ((declaration, 0), (definition, 80)):
+                assert blocks.declaration_hint(raw, word, regex, span) == bool(regex.search(raw))
+
+
+@pytest.mark.parametrize("spill", [False, True])
+def test_priorities_are_decided_by_the_whole_file_not_the_first_block(tmp_path, monkeypatch, spill):
+    content = b"low" + b"-" * (blocks.BLOCK_BYTES - 5) + b"middle high"
+    path = tmp_path / "dense.py"
+    path.write_bytes(content)
+    monkeypatch.setattr(xray, "_REPO_CACHE_MIN_FILES", 1)
+    if spill:
+        monkeypatch.setattr(xray._SnapshotSources, "_INLINE_FILE", 1)
+    snapshot = xray._SnapshotSources([path])
+    assert snapshot.first_group(path, ((b"high",), (b"middle",), (b"low",))) == 0
+    assert snapshot.first_group(path, ((), (b"miss", b"middle"), (b"low",))) == 1
+    assert snapshot.first_group(path, ((b"absent",), (), (b"low",))) == 2
+    assert snapshot.first_group(path, ((), (), ())) is None
+    assert snapshot.first_group(path, ((content + b"!",), (b"",))) == 1
+    assert snapshot.first_group(path, ((b"unknown",), (content,))) == 1
+
+
+def test_absent_groups_never_require_an_inflate(tmp_path, monkeypatch):
+    path = tmp_path / "z.py"
+    path.write_bytes(b"pass\n" * 7000)
+    monkeypatch.setattr(xray, "_REPO_CACHE_MIN_FILES", 1)
+    snapshot = xray._SnapshotSources([path])
+    assert isinstance(snapshot._entries[path], tuple)
+    monkeypatch.setattr(xray.zlib, "decompress", lambda *_: pytest.fail("unnecessary decompression"))
+    assert not snapshot.contains_any(path, ())
+    assert snapshot.first_group(path, ((), (), ())) is None
+
+
+def _same_stamp(path, stamp, number):
+    path.write_bytes(f"def proof():\n    return {number:03d}\n".encode())
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert (path.stat().st_size, path.stat().st_mtime_ns) == (stamp.st_size, stamp.st_mtime_ns)
+
+
+def test_exact_rewrites_change_content_in_outline_snapshot_and_fingerprint(tmp_path, monkeypatch):
+    monkeypatch.setattr(xray, "_REPO_CACHE_MIN_FILES", 1)
+    path = tmp_path / "source.py"
+    path.write_bytes(b"def proof():\n    return 111\n")
+    stamp = path.stat()
+    old = xray._get_repo_snapshot(tmp_path)
+    original = xray._outline_entry(path)
+    keys = {xray.code_tree_fingerprint(tmp_path)}
+    for number in range(112, 152):
+        _same_stamp(path, stamp, number)
+        key = xray.code_tree_fingerprint(tmp_path)
+        assert key not in keys
+        keys.add(key)
+        current = xray.surgical_bundle(tmp_path, "proof")
+        assert f"return {number}" in current["definitions"][0]["body"]
+        assert f"return {number}" in xray._outline_entry(path).source_text()
+        assert xray._outline_entry(path, snapshot=old["raw"]) is original
+    assert "return 111" in original.source_text()
+
+
+def test_speculation_and_outer_mcp_cache_do_not_survive_an_exact_rewrite(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine.hook_router import OmegaSpineRuntime
+
+    monkeypatch.setattr(xray, "_REPO_CACHE_MIN_FILES", 1)
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = root / "leaf.py"
+    target.write_bytes(b"def proof():\n    return 111\n")
+    stamp = target.stat()
+    rt = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True, enable_dotnet_build=False)
+    try:
+        call = rt.mcp.call_tool
+        params = dict(repo=str(root), symbol="proof")
+        batch = dict(repo=str(root), ops=[dict(op="surgical_bundle", symbol="proof")])
+        rt.ingest_speculation(str(root), symbols=["proof"], paths=[], sync=True)
+        assert call("chimera_surgical_bundle", params)["speculative_hit"]
+        assert "return 111" in call("chimera_xray_batch", batch)["results"][0]["definitions"][0]["body"]
+        _same_stamp(target, stamp, 222)
+        reply = call("chimera_surgical_bundle", params)
+        assert not reply["speculative_hit"] and "return 222" in reply["definitions"][0]["body"]
+        assert "return 222" in call("chimera_xray_batch", batch)["results"][0]["definitions"][0]["body"]
+        assert call("chimera_surgical_bundle", params)["singleflight_hit"]
+    finally:
+        rt.close()
+
+
+def test_large_snapshot_avoids_speculative_compression_and_unbounded_heap(tmp_path, monkeypatch):
+    files = []
+    for i in range(160):
+        path = tmp_path / f"generated{i}.js"
+        path.write_bytes((b"const someVariable = 'abcdefgh';\n" * 750) + str(i).encode())
+        files.append(path)
+    monkeypatch.setattr(xray.zlib, "compress", lambda *a, **k: pytest.fail("speculative compression"))
+    snap = xray._SnapshotSources(files)
+    assert len(snap) == len(files)
+    assert sum(len(e) for e in snap._entries.values() if isinstance(e, bytes)) <= 512 * 1024
+    assert all(snap[path] == path.read_bytes() for path in files)
+
+
+@pytest.mark.parametrize("remove_alias", [False, True])
+def test_a_link_created_after_capture_can_edit_outside_the_watched_tree(tmp_path, monkeypatch, remove_alias):
+    monkeypatch.setattr(xray, "_REPO_CACHE_MIN_FILES", 1)
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = root / "leaf.py"
+    target.write_bytes(b"def proof():\n    return 111\n")
+    stamp = target.stat()
+    other = tmp_path / "outside.py"
+    before = xray.code_tree_fingerprint(root)
+    old = xray._get_repo_snapshot(root)
+    os.link(target, other)
+    _same_stamp(other, stamp, 222)
+    if remove_alias:
+        other.unlink()
+    assert xray.code_tree_fingerprint(root) != before
+    assert b"return 222" in xray._get_repo_snapshot(root)["raw"][target]
+    assert b"return 111" in old["raw"][target]
+
+
+def _batch(root, **params):
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    server = StreamableMcpServer()
+    return lambda *ops: server.call_tool("chimera_xray_batch", dict(repo=str(root), ops=list(ops), **params))
+
+
+@pytest.mark.parametrize("directory", [False, True])
+def test_mixed_batch_proves_exact_bytes_even_without_a_bundle(tmp_path, directory):
+    import hashlib
+
+    sub = tmp_path / "nested"
+    sub.mkdir()
+    target = sub / "leaf.py"
+    target.write_bytes(b"def first():\n    return 111\n")
+    stamp = target.stat()
+    read = _batch(tmp_path)
+    rel = "nested/leaf.py"
+    ops = [
+        dict(op="file_slice", path=rel), dict(op="file_hash", paths=[rel]),
+        dict(op="outline", path=rel), dict(op="regex_search", path="." if directory else rel, pattern="return"),
+    ]
+    assert "return 111" in read(*ops)["results"][0]["content"]
+    assert read(*ops)["singleflight_hit"]
+    target.write_bytes(b"def final():\n    return 222\n")
+    os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    reply = read(*ops)
+    assert not reply["singleflight_hit"]
+    sliced, hashed, outline, search = reply["results"]
+    assert "return 222" in sliced["content"]
+    assert hashed["hashes"][rel]["sha256"] == hashlib.sha256(target.read_bytes()).hexdigest()
+    assert outline["symbols"][0]["name"] == "final"
+    assert "return 222" in search["hits"][0]["text"]
+
+
+def test_batch_tracks_last_file_all_hash_paths_and_directory_membership(tmp_path):
+    import hashlib
+
+    folder = tmp_path / "lib"
+    folder.mkdir()
+    names = [f"lib/p{index:02d}.txt" for index in range(40)]
+    for name in names:
+        (tmp_path / name).write_bytes(b"present")
+    target = tmp_path / names[-1]
+    stamp = target.stat()
+    read = _batch(tmp_path, raw_unshaped=True)
+    probes = [dict(op="file_slice", path=p) for p in names]
+    multi = dict(op="sha256", paths=names)
+    assert read(*probes)["results"][-1]["content"] == "present"
+    assert read(multi)["results"][0]["count"] == 40
+    target.write_bytes(b"updated")
+    os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert read(*probes)["results"][-1]["content"] == "updated"
+    sha = read(multi)["results"][0]["hashes"][names[-1]]["sha256"]
+    assert sha == hashlib.sha256(b"updated").hexdigest()
+    listing = dict(op="list_files", path=".", id="src")
+    assert read(listing)["results"][0]["count"] == 40
+    (folder / "a.txt").write_text("new", encoding="utf8")
+    assert read(listing)["results"][0]["count"] == 41
+    piped = dict(op="file_slice", path="$src.files[0]")
+    assert read(listing, piped)["results"][1]["content"] == "new"
+    (folder / "a.txt").write_text("now", encoding="utf8")
+    assert read(listing, piped)["results"][1]["content"] == "now"
+
+
+def test_dedup_requires_the_content_of_the_original_inline_response(tmp_path, monkeypatch):
+    monkeypatch.setenv("CHIMERA_READ_DEDUP_GUARD", "1")
+    monkeypatch.setenv("CHIMERA_DIFF_DELTA_READ", "0")
+    path = tmp_path / "rows.txt"
+    path.write_bytes(b"old line\n" * 190)
+    stamp = path.stat()
+    read = _batch(tmp_path, conversation_id="test-cid", raw_unshaped=True)
+    op = dict(op="file_slice", path=path.name, start_line=1, end_line=190)
+    assert "old line" in read(op)["results"][0]["content"]
+    assert read(op)["results"][0]["dedup_cached_in_context"]
+    path.write_bytes(b"new line\n" * 190)
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert "new line" in read(op)["results"][0]["content"]
+
+
+def test_one_snapshot_per_bundle_batch(tmp_path, monkeypatch):
+    from unittest.mock import patch
+
+    monkeypatch.setattr(xray, "_REPO_CACHE_MIN_FILES", 1)
+    (tmp_path / "lib.py").write_bytes(b"def a1(): pass\ndef b2(): pass\n")
+    read = _batch(tmp_path)
+    ops = [dict(op="surgical_bundle", symbol=name) for name in ("a1", "b2")]
+    with patch.object(xray, "_get_repo_snapshot", wraps=xray._get_repo_snapshot) as capture:
+        assert all(r["definitions"] for r in read(*ops)["results"])
+        assert capture.call_count == 1
+        assert read(*ops)["singleflight_hit"]
+        assert capture.call_count == 2
+
+
+def test_hook_and_mcp_share_one_content_proof_across_crlf_rewrites(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine.hook_router import OmegaSpineRuntime
+
+    monkeypatch.setenv("CHIMERA_READ_DEDUP_GUARD", "1")
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = root / "rows.txt"
+    target.write_bytes(b"first row\r\n" * 180)
+    stamp = target.stat()
+    cid = "same-size-rewrite"
+    rt = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True, enable_dotnet_build=False)
+    try:
+        event = dict(conversationId=cid, workspace=str(root), toolCall=dict(
+            name="read_file", arguments=dict(Path=str(target), StartLine=1, EndLine=180),
+        ))
+
+        def pre():
+            return rt.hooks.handle_event("pre_tool_use", event, strict_wire=True)["decision"]
+
+        rt.hooks.handle_event("session_start", dict(workspace=str(root), conversationId=cid))
+        op = dict(op="file_slice", path=target.name, start_line=1, end_line=180)
+        args = dict(repo=str(root), ops=[op], conversation_id=cid, raw_unshaped=True)
+        reply = rt.mcp.call_tool("chimera_xray_batch", args)
+        assert "first row" in reply["results"][0]["content"]
+        assert pre() == "deny"
+        target.write_bytes(b"final row\r\n" * 180)
+        os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        assert pre() == "allow"
+        rt.hooks.handle_event("post_tool_use", dict(event, output="final row\r\n" * 180))
+        assert rt.mcp.call_tool("chimera_xray_batch", args)["results"][0]["dedup_cached_in_context"]
+        target.write_bytes(b"other row\r\n" * 180)
+        os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        assert "other row" in rt.mcp.call_tool("chimera_xray_batch", args)["results"][0]["content"]
+    finally:
+        rt.close()
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_post_read_delta_does_not_require_the_retrieval_stack(tmp_path, monkeypatch, enabled):
+    import sys
+
+    from chimera_tp.omega_spine.hook_router import OmegaSpineRuntime
+    from chimera_tp.omega_spine.read_delta import shared_delta
+
+    monkeypatch.setenv("CHIMERA_READ_DEDUP_GUARD", "1")
+    monkeypatch.setenv("CHIMERA_DIFF_DELTA_READ", "1" if enabled else "0")
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = root / "sample.py"
+    text = "".join(f"item_{i:03d} = {i:04d}\n" for i in range(120))
+    target.write_bytes(text.encode())
+    stamp = target.stat()
+    cid = f"delta-{tmp_path.name}"
+    runtime = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True)
+    try:
+        event = dict(conversationId=cid, workspace=str(root), output=text, toolCall=dict(
+            name="read_file", arguments=dict(Path=str(target), StartLine=1, EndLine=120),
+        ))
+        runtime.hooks.handle_event("session_start", dict(workspace=str(root), conversationId=cid))
+        with monkeypatch.context() as stripped:
+            stripped.setitem(sys.modules, "chimera_tp.omega_spine.hyper_retrieval", None)
+            stripped.setitem(sys.modules, "difflib", None)
+            prior = shared_delta.stats()["snapshots_stored"]
+            runtime.hooks.handle_event("post_tool_use", event)
+            assert shared_delta.stats()["snapshots_stored"] == prior + int(enabled)
+
+        from chimera_tp.omega_spine.hyper_retrieval import HyperRetrievalCore, get_hyper_retrieval_core
+
+        assert get_hyper_retrieval_core().delta_engine is shared_delta
+        assert HyperRetrievalCore().delta_engine is not shared_delta
+        target.write_bytes(text.replace("item_027 = 0027", "item_027 = 9999").encode())
+        os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        assert target.stat().st_size == stamp.st_size
+        args = dict(repo=str(root), conversation_id=cid, raw_unshaped=True,
+                    ops=[dict(op="file_slice", path=target.name, start_line=1, end_line=120)])
+        result = runtime.mcp.call_tool("chimera_xray_batch", args)["results"][0]
+        assert result["ok"] and not result.get("dedup_cached_in_context")
+        assert bool(result.get("delta_read")) is enabled
+        if enabled:
+            assert "-item_027 = 0027" in result["content"]
+            assert "+item_027 = 9999" in result["content"]
+        else:
+            assert "item_027 = 9999" in result["content"]
+            assert shared_delta.stats()["snapshots_stored"] == prior
+    finally:
+        runtime.close()
+
+
+def test_proof_budget_and_racing_editor_never_publish_under_the_wrong_key(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine import source_revisions as revisions
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    target = tmp_path / "source.py"
+    target.write_bytes(b"def proof():\n    return 111\n")
+    stamp = target.stat()
+    server = StreamableMcpServer()
+    args = dict(repo=str(tmp_path), ops=[dict(op="file_slice", path=target.name)])
+
+    def read():
+        return server.call_tool("chimera_xray_batch", args)
+
+    original = server._run_xray_op
+
+    def rewrite(*args, **kwargs):
+        _same_stamp(target, stamp, 222)
+        return original(*args, **kwargs)
+
+    with monkeypatch.context() as scope:
+        scope.setattr(server, "_run_xray_op", rewrite)
+        assert "return 222" in read()["results"][0]["content"]
+    _same_stamp(target, stamp, 111)
+    assert "return 111" in read()["results"][0]["content"]
+    assert read()["singleflight_hit"]
+    monkeypatch.setattr(revisions, "_MAX_FILE", 12)
+    monkeypatch.setattr(revisions, "_hashes", lambda *_: pytest.fail("over-budget proof"))
+    assert not read()["singleflight_hit"]
+    _same_stamp(target, stamp, 333)
+    assert "return 333" in read()["results"][0]["content"]
+
+
+@pytest.mark.parametrize("size", (0, 1, 65535, 65536, 65537, 270113))
+def test_portable_digests_stream_every_byte_across_short_reads(monkeypatch, size):
+    import hashlib
+    import io
+    from chimera_tp.omega_spine import source_revisions as versions
+
+    content = random.Random(size).randbytes(size)
+    reads = []
+
+    class Short(io.BytesIO):
+        def readinto(self, buffer):
+            reads.append(id(buffer))
+            return super().readinto(memoryview(buffer)[:331])
+
+    monkeypatch.setattr(versions, "open", lambda *_args, **_kw: Short(content), raising=False)
+    monkeypatch.setenv("CHIMERA_NATIVE_XRAY_DISABLE", "1")
+    observed = versions._hashes(["a", "b"])
+    assert observed == [(hashlib.sha256(content).hexdigest(), size)] * 2
+    assert len(set(reads)) == 1
+
+
+def test_hash_batch_does_not_confuse_missing_and_empty_files(tmp_path):
+    import hashlib
+    from chimera_tp.omega_spine import source_revisions as versions
+
+    empty = tmp_path / "empty.py"
+    empty.touch()
+    missing = tmp_path / "absent.py"
+    assert versions._hashes([str(missing), str(empty)]) == [
+        ("", -1), (hashlib.sha256(b"").hexdigest(), 0),
+    ]
+
+
+@pytest.mark.parametrize("limit", [512, 1200, 1800])
+def test_only_a_delivered_delta_advances_read_history(tmp_path, monkeypatch, limit):
+    from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
+
+    monkeypatch.setenv("CHIMERA_READ_DEDUP_GUARD", "1")
+    monkeypatch.setenv("CHIMERA_DIFF_DELTA_READ", "1")
+    monkeypatch.setenv("CHIMERA_XRAY_ANTISPILL", "1")
+    path = tmp_path / "sample.py"
+    old = "".join(f"item_{i:04d} = {i:04d}\n" for i in range(420))
+    path.write_bytes(old.encode())
+    stamp = path.stat()
+    server = StreamableMcpServer()
+    op = dict(op="file_slice", path=path.name, start_line=1, end_line=420)
+
+    def request(cap, count=1):
+        args = dict(repo=str(tmp_path), ops=[op] * count, max_bytes=cap,
+                    conversation_id=f"spill-delta-{limit}")
+        return server.call_tool("chimera_xray_batch", args)
+
+    assert request(64000)["results"][0]["content"] == old.rstrip("\n")
+    new = old
+    for i in range(50, 390, 25):
+        new = new.replace(f"item_{i:04d} = {i:04d}", f"item_{i:04d} = 9999")
+    path.write_bytes(new.encode())
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    spill = request(limit)
+    row = spill["results"][0]
+    assert spill["wire_shaped"] and (row.get("omitted_for_wire_cap") or row.get("truncated"))
+    # Both operations must use the last response actually visible to this session.
+    rows = request(64000, 2)["results"]
+    assert len(rows) == 2
+    for result in rows:
+        assert result.get("delta_mode") == "unified_diff"
+        assert result["content"].count(" = 9999") == 14
+    repeat = request(64000)["results"][0]
+    assert repeat.get("dedup_cached_in_context") or repeat.get("delta_mode") == "unchanged"
+
+
+def test_diff_of_a_subrange_does_not_delete_lines_outside_the_request(tmp_path):
+    from chimera_tp.omega_spine.read_delta import DiffDeltaReadEngine
+
+    engine = DiffDeltaReadEngine()
+    path = tmp_path / "narrow.py"
+    lines = [f"value_{i:04d} = {i:04d}" for i in range(420)]
+    lines[91] += "  # a\u2028b"
+    assert engine.record_snapshot("narrow", path, text="\n".join(lines), start_line=1, end_line=420)
+    lines[109] = "value_0109 = 9999"
+    reply = engine.compute_delta("narrow", path, new_text="\n".join(lines[40:360]),
+                                 start_line=41, end_line=360)
+    assert reply["delta_mode"] == "unified_diff"
+    assert reply["content"].count("-value_") == 1 and "-value_0109" in reply["content"]
+    assert "+value_0109 = 9999" in reply["content"] and "value_0360" not in reply["content"]
+    assert "@@ -68,5 +68,5 @@" in reply["content"]
+
+
+@pytest.mark.parametrize("proof", ["absent", "summary", "partial", "stale", "stderr", "bad_utf8"])
+def test_native_hook_cannot_claim_unseen_content(tmp_path, monkeypatch, proof):
+    from chimera_tp.omega_spine.hook_router import OmegaSpineRuntime
+
+    monkeypatch.setenv("CHIMERA_READ_DEDUP_GUARD", "1")
+    monkeypatch.setenv("CHIMERA_DIFF_DELTA_READ", "1")
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = root / "view.txt"
+    current = "final row\r\n" * 180
+    target.write_bytes(current.encode() if proof != "bad_utf8" else b"\xffinal row\r\n" * 180)
+    cid = f"unproved-native-{proof}"
+    runtime = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True, enable_dotnet_build=False)
+    try:
+        event = dict(conversationId=cid, workspace=str(root), toolCall=dict(
+            name="read_file", arguments=dict(Path=str(target), StartLine=1, EndLine=180),
+        ))
+        event.update({
+            "absent": {}, "summary": {"output": "180 lines, 1980 bytes"},
+            "partial": {"output": current[:-11]}, "stale": {"output": "first row\r\n" * 180},
+            "stderr": {"stderr": current}, "bad_utf8": {"output": "\ufffdinal row\r\n" * 180},
+        }[proof])
+        runtime.hooks.handle_event("session_start", dict(workspace=str(root), conversationId=cid))
+        runtime.hooks.handle_event("post_tool_use", event)
+        args = dict(repo=str(root), conversation_id=cid, raw_unshaped=True,
+                    ops=[dict(op="file_slice", path=target.name, start_line=1, end_line=180)])
+        row = runtime.mcp.call_tool("chimera_xray_batch", args)["results"][0]
+        assert not row.get("dedup_cached_in_context") and not row.get("delta_read")
+        assert row["content"] == "\n".join(target.read_text(encoding="utf-8", errors="replace").splitlines())
+    finally:
+        runtime.close()
+
+
+def test_delta_bound_counts_compressed_bytes_on_replacement_and_eviction(tmp_path):
+    from chimera_tp.omega_spine.read_delta import DiffDeltaReadEngine
+
+    engine = DiffDeltaReadEngine(max_compressed_bytes=4096)
+    rng = random.Random(37)
+    for index in range(64):
+        text = rng.randbytes(1050).hex()
+        path = tmp_path / f"file-{index // 2}.py"
+        assert engine.record_snapshot("bounded", path, text=text, start_line=1, end_line=1)
+        stats = engine.stats()
+        assert 0 < stats["compressed_bytes"] <= 4096
+        assert stats["compressed_bytes"] == sum(len(row["comp"]) for rows in engine._snaps.values()
+                                                for row in rows.values())
+    assert engine.compute_delta("bounded", path, new_text=text, start_line=1, end_line=1)["delta_mode"] == "unchanged"
+    assert engine.compute_delta("bounded", tmp_path / "file-0.py", new_text=text, start_line=1, end_line=1) is None
+
+
+@pytest.mark.parametrize("limit", [512, 1024, 3800, 7600])
+def test_spill_budget_counts_every_stub_and_utf8_byte(tmp_path, monkeypatch, limit):
+    import json
+
+    from chimera_tp.omega_spine.streamable_mcp import get_xray_overflow_raw
+
+    monkeypatch.setenv("CHIMERA_XRAY_ANTISPILL", "1")
+    monkeypatch.setenv("CHIMERA_READ_DEDUP_GUARD", "1")
+    path = tmp_path / ("nguồn-" + "đ" * 74 + ".txt")
+    path.write_bytes(("nội dung\n" * 160).encode())
+    read = _batch(tmp_path, conversation_id=f"budget-{limit}", max_bytes=limit)
+    op = dict(op="file_slice", path=path.name, start_line=1, end_line=160)
+    result = read(*([op] * 40))
+    assert result["wire_shaped"] and result["count"] == 40
+    assert len(json.dumps(result, ensure_ascii=False).encode()) == result["wire_bytes_after"] <= limit
+    assert len(result["results"]) + result.get("results_omitted", 0) == 40
+    restored = json.loads(get_xray_overflow_raw(result["overflow_raw_ref"]))
+    assert len(restored["results"]) == 40
+    assert all(row["content"].count("nội dung") == 160 for row in restored["results"])

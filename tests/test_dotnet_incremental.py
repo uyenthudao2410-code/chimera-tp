@@ -90,6 +90,149 @@ def cold(current, folder):
     return proof
 
 
+def _damaged_copy(graph, tmp_path):
+    proof = cold(graph, tmp_path / "initial")
+    proof.inventory[graph.tests[0]] = "7" * 64
+    path = graph.repo / "Suite.Tests/bin/Core.dll"
+    before = path.read_bytes()
+    stamp = path.stat()
+    changed = before[:-1] + bytes([before[-1] ^ 1])
+    path.write_bytes(changed)
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert not proof.unchanged(graph)
+    return proof, path, before, changed
+
+
+def test_exact_repair_never_waives_product_or_inventory_checks(checkout, tmp_path):
+    proof, path, expected, damaged = _damaged_copy(checkout, tmp_path)
+    plan = artifacts.plan_copy_repair(checkout, proof)
+    assert plan is not None and path.read_bytes() == damaged
+    receipt = plan.publish(checkout, proof, lambda: True)
+    assert receipt == {
+        "dependency": "Core", "consumer": "Suite.Tests", "bytes": len(expected),
+        "sha256": hashlib.sha256(expected).hexdigest(),
+        "replaced_sha256": hashlib.sha256(damaged).hexdigest(),
+    }
+    assert path.read_bytes() == expected and proof.unchanged(checkout)
+    assert artifacts.plan_copy_repair(checkout, proof) is None
+    assert list(path.parent.glob("chimera-repair-*")) == []
+
+
+@pytest.mark.parametrize("case", [
+    "source", "compiler", "original", "second_copy", "adapter", "extra_dll", "pdb", "target", "deleted",
+    "hardlink", "skip_mask", "proof", "different_size", "disabled", "new_reference",
+])
+def test_copy_repair_declines_ambiguous_damage(case, checkout, tmp_path, monkeypatch):
+    proof, path, _, damaged = _damaged_copy(checkout, tmp_path)
+    if case == "source":
+        put(source(checkout.repo, "Core"), "9")
+        checkout = plan(checkout.repo)
+    elif case == "compiler":
+        put(proof.products["Core"].intermediate, "changed")
+    elif case == "original":
+        put(proof.products["Core"].target, "changed")
+    elif case == "second_copy":
+        put(checkout.repo / "Api/bin/Core.dll", "changed")
+    elif case == "adapter":
+        put(path.parent / "adapter.dll", "changed")
+    elif case == "extra_dll":
+        put(path.parent / "unlisted.dll", "changed")
+    elif case == "pdb":
+        put(path.with_suffix(".pdb"), "unexpected")
+    elif case == "target":
+        put(proof.products["Suite.Tests"].target, "changed")
+    elif case == "deleted":
+        path.rename(tmp_path / "saved.dll")
+    elif case == "hardlink":
+        os.link(path, tmp_path / "alias.dll")
+    elif case == "skip_mask":
+        proof.inventory.clear()
+    elif case == "proof":
+        proof.files[path] = "d" * 64
+    elif case == "different_size":
+        path.write_bytes(damaged + b"1")
+    elif case == "disabled":
+        monkeypatch.setenv("CHIMERA_DOTNET_COPY_REPAIR", "0")
+    elif case == "new_reference":
+        put(reference(checkout.repo, "Core"), "changed")
+    assert artifacts.plan_copy_repair(checkout, proof) is None
+    assert not proof.unchanged(checkout)
+    if case not in {"deleted", "different_size"}:
+        assert path.read_bytes() == damaged
+
+
+@pytest.mark.parametrize("case", ["dest", "compiler", "unstable", "publish", "concurrent_edit"])
+def test_copy_repair_fails_closed_during_publication(case, checkout, tmp_path, monkeypatch):
+    proof, path, _, damaged = _damaged_copy(checkout, tmp_path)
+    repair = artifacts.plan_copy_repair(checkout, proof)
+    other = b"X" * len(damaged)
+
+    def stable():
+        if case == "dest":
+            path.write_bytes(other)
+        if case == "compiler":
+            proof.products["Core"].intermediate.write_bytes(other)
+        return case != "unstable"
+
+    def fail(*args):
+        if case == "concurrent_edit":
+            path.write_bytes(other)
+        raise graph.InvalidBuild("publication invalidated")
+
+    if case in {"publish", "concurrent_edit"}:
+        monkeypatch.setattr(artifacts, "check_publication", fail)
+    with pytest.raises(graph.InvalidBuild):
+        repair.publish(checkout, proof, stable)
+    assert path.read_bytes() == (other if case in {"dest", "concurrent_edit"} else damaged)
+    assert not list(path.parent.glob("chimera-repair-*"))
+
+
+@pytest.mark.parametrize("mutation", [
+    "eligible", "different_sdk", "source_edit", "expired", "scope_off", "switch_off", "lost_inventory",
+])
+def test_retired_copy_uses_only_an_exact_live_ticket(checkout, tmp_path, monkeypatch, mutation):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from chimera_tp.omega_spine.dotnet_idle import ParkedBuild
+
+    proof, path, _, damaged = _damaged_copy(checkout, tmp_path)
+    key = graph.BuildIdentity("worker", "sdk", checkout.tests, str(checkout.repo))
+    if mutation == "lost_inventory":
+        proof.inventory.clear()
+    ticket = ParkedBuild.pack(key, proof, 10)
+    if mutation == "expired":
+        ticket = replace(ticket, expires=0)
+    if mutation == "source_edit":
+        put(source(checkout.repo, "Api"), "3")
+        checkout = plan(checkout.repo)
+    if mutation == "scope_off":
+        monkeypatch.setenv("CHIMERA_DOTNET_RETIRED_SCOPE", "0")
+    if mutation == "switch_off":
+        monkeypatch.setenv("CHIMERA_DOTNET_COPY_REPAIR", "0")
+    current = replace(key, products="different") if mutation == "different_sdk" else key
+    monkeypatch.setattr(graph, "configuration", lambda *_: current)
+    session = SimpleNamespace(parked_hint=lambda repo: ticket)
+    hint = build._retired_scope(session, checkout, {}, "dotnet", None, "env")
+    assert path.read_bytes() == damaged
+    if mutation == "eligible":
+        assert hint.ticket is ticket and hint.proof == proof and hint.test_only
+        assert hint.repair.destination == path
+    else:
+        assert hint is None
+
+
+@pytest.mark.parametrize("which", ["original", "destination"])
+def test_late_size_change_does_not_publish_or_leave_partial_files(checkout, tmp_path, which):
+    proof, path, _, damaged = _damaged_copy(checkout, tmp_path)
+    repair = artifacts.plan_copy_repair(checkout, proof)
+    getattr(repair, which).write_bytes(damaged + b"x")
+    with pytest.raises(graph.InvalidBuild, match="size changed"):
+        repair.publish(checkout, proof, lambda: True)
+    assert path.read_bytes() == (damaged if which == "original" else damaged + b"x")
+    assert not list(path.parent.glob("chimera-repair-*"))
+
+
 def test_body_change_and_public_constant(checkout, tmp_path):
     first = cold(checkout, tmp_path / "cold")
     put(source(checkout.repo, "Core"), "3")

@@ -502,7 +502,6 @@ class TelemetryStore:
         for r in rows:
             gid = str(r["genome_id"])
             c_pulls = int(r["c_pulls"])
-            g_pulls = max(1, int(r["g_pulls"]))
             c_avg = float(r["c_avg"])
             g_avg = float(r["g_avg"])
             if c_pulls == 0:
@@ -849,6 +848,14 @@ class TelemetryStore:
         payload = json.dumps(summary, ensure_ascii=False)
         with self._lock, self._conn:
             self._conn.execute("UPDATE runs SET summary_json=? WHERE id=?", (payload, summary["run_id"]))
+
+    def latest_event(self) -> dict[str, Any] | None:
+        """Read the pulse event without decoding a run or scanning other tables."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT id, ts_local, level, category, message FROM events ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        return dict(row) if row is not None else None
 
     def get_dashboard_state(self, limit: int = 30) -> dict[str, Any]:
         with self._lock:

@@ -94,9 +94,15 @@ def exercise(runtime, scratch, case):
                 assert row["mode"] == "content_graph"
                 assert row["build"]["compiled_count"] == (4 if len(rows) == 1 else 0)
                 assert row["build"]["compiler_reused"] is (len(rows) != 1)
-                assert commands[-1] == ["vstest.console.dll", int(value == "2")]
+                if row["build"].get("test_runner") == "xunit_adapter":
+                    assert len(rows) > 1 and sorted(commands) == [["exec", 0], ["exec", int(value == "2")]]
+                    assert len(set(row["build"]["test_pids"])) == 2
+                    assert row["build"]["inventory_sha256"] == rows[0]["build"]["inventory_sha256"]
+                else:
+                    assert commands[-1] == ["vstest.console.dll", int(value == "2")]
+                    if len(rows) > 1:
+                        assert all(cmd in ("--version", "vstest.console.dll") for cmd, _ in commands)
                 if len(rows) > 1:
-                    assert all(cmd in ("--version", "vstest.console.dll") for cmd, _ in commands)
                     for key in ("artifacts_sha256", "compiler_pid"):
                         assert row["build"][key] == rows[0]["build"][key]
     finally:

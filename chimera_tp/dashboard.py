@@ -48,6 +48,38 @@ from .listener_activation import http_listener, service_reader_thread, verify_al
 from .native import v12_native_caps, v9_native_caps
 
 
+from .edge_proxy import EdgeGateway, LocalEdgeProxy, edge_fetch_remote as edge_fetch_remote
+from .fabric import BeamServer, beam_send
+from .ghost_fs import GhostFsEngine
+from .http_transport import direct_opener, stream_proxy_reply
+from .ghost_pty import GhostPtyManager
+from .host_governor import HostYieldGovernor
+from .overmind_cortex import OvermindCortex
+from .trinity_bridge import TrinityCommandBridge
+from .holo_backup import (
+    create_holo_backup,
+    list_holo_backups,
+    restore_holo_backup,
+    sanitize_backup_id,
+    store_received_shard,
+)
+from .hyper_wire import HedgedRpcServer, ImmortalMultiPathReceiver, ImmortalMultiPathSender
+from .medic import MedicEngine
+from .merkle_sync import (
+    ShadowMerkleIndex,
+    diff_manifests,
+    merkle_beam_sync,
+    sanitize_workspace_id,
+)
+from .nat_buster import NatPunchResponder, attempt_direct_punch, discover_nat_profile
+from .native import cpu_caps
+from .phantom_tunnel import PhantomTunnelClient, PhantomTunnelServer
+from .platform import PlatformSubstrate
+from .sentinel import SentinelEngine
+from .telepathy import DomainDictionary, TelepathicStore, train_domain_dictionary
+from .warp import WarpServer
+
+
 # Phantom-Demand Lazy Loader: keeps cold v6-v12 lab modules out of RAM until explicitly invoked!
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "build_kolmogorov_packed_html": (".universe_ui", "build_kolmogorov_packed_html"),
@@ -124,39 +156,9 @@ class _LazyRef:
 
 for _lname, (_lmod, _lattr) in _LAZY_EXPORTS.items():
     globals()[_lname] = _LazyRef(_lname, _lmod, _lattr)
-from .edge_proxy import EdgeGateway, LocalEdgeProxy, edge_fetch_remote as edge_fetch_remote
-from .fabric import BeamServer, beam_send
-from .ghost_fs import GhostFsEngine
-from .http_transport import direct_opener
-from .ghost_pty import GhostPtyManager
-from .host_governor import HostYieldGovernor
-from .overmind_cortex import OvermindCortex
-from .trinity_bridge import TrinityCommandBridge
-from .holo_backup import (
-    create_holo_backup,
-    list_holo_backups,
-    restore_holo_backup,
-    sanitize_backup_id,
-    store_received_shard,
-)
-from .hyper_wire import HedgedRpcServer, ImmortalMultiPathReceiver, ImmortalMultiPathSender
-from .medic import MedicEngine
-from .merkle_sync import (
-    ShadowMerkleIndex,
-    diff_manifests,
-    merkle_beam_sync,
-    sanitize_workspace_id,
-)
-from .nat_buster import NatPunchResponder, attempt_direct_punch, discover_nat_profile
-from .native import cpu_caps
-from .phantom_tunnel import PhantomTunnelClient, PhantomTunnelServer
-from .platform import PlatformSubstrate
-from .sentinel import SentinelEngine
-from .telepathy import DomainDictionary, TelepathicStore, train_domain_dictionary
-from .warp import WarpServer
+
 
 if TYPE_CHECKING:
-    from .http_handoff import ManagedHttpListeners
     from .apex_synergy import (
         ApexSynergyEngine as ApexSynergyEngine,
     )
@@ -395,6 +397,47 @@ class _PeerKeepAlivePool:
 _REMOTE_KEEPALIVE_POOL = _PeerKeepAlivePool(max_per_host=4)
 
 
+class _ControlHandler(http.server.BaseHTTPRequestHandler):
+    """Count work only between successful header parsing and handler return.
+
+    Connection lifetime includes idle keep-alive time and partial reads. Never
+    keep a header, query, arbitrary path, request object or client address in
+    the aggregate counters.
+    """
+
+    def handle_one_request(self) -> None:
+        self._active_route = None
+        try:
+            super().handle_one_request()
+        finally:
+            if self._active_route is not None:
+                self.server.request_finished(self._active_route)
+                self._active_route = None
+
+    def parse_request(self) -> bool:
+        if not super().parse_request():
+            return False
+        if isinstance(self.server, _ThreadingControlServer):
+            self._active_route = self.server.request_started(self.path.partition("?")[0])
+        return True
+
+
+def _control_routes(handler) -> dict[str, str]:
+    # Retain the canonical literals from the router, never client strings.
+    # No eager import of the optional substrate for a minimal HTTP server.
+    paths = {"/api/health", "/api/status", "/api/pulse", "/mcp", "/.well-known/chimera.json"}
+    module = sys.modules.get(__package__ + ".platform.substrate")
+    substrate = getattr(module, "PlatformSubstrate", None)
+    for owner, names in ((handler, ("do_GET", "do_POST")), (substrate, ("handle_get", "handle_post"))):
+        for name in names:
+            code = getattr(getattr(owner, name, None), "__code__", None)
+            for value in getattr(code, "co_consts", ()):
+                if (isinstance(value, str) and value.startswith(("/api/", "/v1/", "/remote/"))
+                        and len(value) <= 96 and value.isascii() and "?" not in value and " " not in value):
+                    paths.add(value)
+    return {name: name for name in paths}
+
+
 class _ThreadingControlServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
@@ -408,7 +451,28 @@ class _ThreadingControlServer(http.server.ThreadingHTTPServer):
         self.client_resets_suppressed = 0
         self.draining_rejects = 0
         self.unhandled_errors = 0
+        self._requests = self._active = self._max_active = 0
+        self._busy: dict[str, int] = {}
+        self._traffic: dict[str, int] = {}
         super().__init__(*args, **kwargs)
+        self._routes = _control_routes(self.RequestHandlerClass)
+
+    def request_started(self, path: str) -> str:
+        label = self._routes.get(path, "other")
+        with self._inflight_lock:
+            self._requests += 1
+            self._active += 1
+            self._max_active = max(self._max_active, self._active)
+            self._busy[label] = self._busy.get(label, 0) + 1
+            self._traffic[label] = self._traffic.get(label, 0) + 1
+        return label
+
+    def request_finished(self, label: str) -> None:
+        with self._inflight_lock:
+            self._active -= 1
+            self._busy[label] -= 1
+            if not self._busy[label]:
+                del self._busy[label]
 
     def begin_drain(self) -> None:
         with self._inflight_cv:
@@ -425,9 +489,15 @@ class _ThreadingControlServer(http.server.ThreadingHTTPServer):
                 self._inflight_cv.wait(timeout=rem)
             return True
 
-    def shield_stats(self) -> dict[str, int | bool]:
+    def shield_stats(self) -> dict[str, Any]:
         with self._inflight_lock:
+            top = sorted(self._traffic.items(), key=lambda pair: -pair[1])[:10]
             return {
+                "requests": self._requests,
+                "active": self._active,
+                "max_active": self._max_active,
+                "busy": dict(self._busy),
+                "top": dict(top),
                 "client_resets_suppressed": int(self.client_resets_suppressed),
                 "draining_rejects": int(self.draining_rejects),
                 "unhandled_errors": int(self.unhandled_errors),
@@ -440,12 +510,12 @@ class _ThreadingControlServer(http.server.ThreadingHTTPServer):
             if self._draining:
                 self.draining_rejects += 1
                 try:
+                    body = b'{"ok": false, "error": "daemon_draining"}'
                     request.sendall(
                         b"HTTP/1.1 503 Service Unavailable\r\n"
                         b"Content-Type: application/json\r\n"
-                        b"Content-Length: 39\r\n"
-                        b"Connection: close\r\n\r\n"
-                        b'{"ok": false, "error": "daemon_draining"}'
+                        b"Content-Length: %d\r\n"
+                        b"Connection: close\r\n\r\n" % len(body) + body
                     )
                 except OSError:
                     pass
@@ -570,6 +640,9 @@ class ChimeraDaemon:
         self._scheduler_lock = threading.Lock()
         self._ephemeral_mode = int(self.config.beam_port) == 0 and int(self.config.query_port) == 0
         self._status_cache_lock = threading.Lock()
+        self._status_refresh: threading.Event | None = None
+        self._status_gzip_lock = threading.Lock()
+        self._status_gzip_data: bytes | None = None
         self._status_cache_ts: float = 0.0
         self._status_cache_data: tuple[dict[str, Any], bytes, str] | None = None
         self._last_nat_result: dict[str, Any] | None = None
@@ -630,6 +703,29 @@ class ChimeraDaemon:
         self.platform = PlatformSubstrate(self)
         self._omega_spine_lock = threading.Lock()
         self._omega_spine: Any = None
+        self._catalog_requests = 0
+
+    def _mcp_post(self, raw: bytes, headers: Any) -> tuple[int, Any, dict[str, str]]:
+        """A stateless tools/list probe needs neither sessions nor a process sweeper."""
+        if self._omega_spine is None and len(raw) <= 4096 and b"tools/list" in raw:
+            with self._omega_spine_lock:
+                if self._omega_spine is None:
+                    from .omega_spine.mcp_catalog import stateless_listing
+
+                    reply = stateless_listing(raw, headers)
+                    if reply is not None:
+                        self._catalog_requests += 1
+                        return 200, reply, {}
+        return self.omega_spine.mcp.handle_post(raw, headers)
+
+    def _install_omega_spine(self, runtime: Any) -> None:
+        """Publish under the same lock as discovery and hot reload, after initialization."""
+        if not self._ephemeral_mode:
+            runtime.iron_cage.start_sweeper(interval_s=4.0)
+        if self._catalog_requests:
+            runtime.mcp.record_catalog_requests(self._catalog_requests)
+            self._catalog_requests = 0
+        self._omega_spine = runtime
 
     @property
     def omega_spine(self) -> Any:
@@ -638,15 +734,14 @@ class ChimeraDaemon:
                 if self._omega_spine is None:
                     from .omega_spine.runtime import OmegaSpineRuntime
 
-                    self._omega_spine = OmegaSpineRuntime(
+                    runtime = OmegaSpineRuntime(
                         ops_dir=self.ops_dir,
                         ephemeral=self._ephemeral_mode,
                         on_activity=self.platform.evidence.activity_observer(
                             self.config.node_name, synthetic=self._ephemeral_mode
                         ),
                     )
-                    if not self._ephemeral_mode:
-                        self._omega_spine.iron_cage.start_sweeper(interval_s=4.0)
+                    self._install_omega_spine(runtime)
         return self._omega_spine
 
     def hot_reload_omega_spine(self, *, dry_run: bool = False) -> dict[str, Any]:
@@ -665,6 +760,7 @@ class ChimeraDaemon:
             "polyglot_impact",
             "polyglot_verify",
             "agent_cycle",
+            "mcp_catalog",
             "streamable_mcp",
             "runtime",
             "hook_router",
@@ -763,9 +859,7 @@ class ChimeraDaemon:
                         leases_restored += 1
                 except Exception:
                     pass
-            if not self._ephemeral_mode:
-                new_rt.iron_cage.start_sweeper(interval_s=4.0)
-            self._omega_spine = new_rt
+            self._install_omega_spine(new_rt)
 
         if old_rt is not None:
             try:
@@ -1161,16 +1255,12 @@ class ChimeraDaemon:
         daemon_ref = self
         host_b = host_b.strip("[]") or "127.0.0.1"
 
-        class Handler(http.server.BaseHTTPRequestHandler):
+        class Handler(_ControlHandler):
             protocol_version = "HTTP/1.1"
             timeout = 15.0
 
-            def setup(self) -> None:
-                try:
-                    self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-                except Exception:
-                    pass
-                super().setup()
+            # StreamRequestHandler sets TCP_NODELAY after binding self.connection.
+            disable_nagle_algorithm = True
 
             def _accepts_gzip(self) -> bool:
                 encodings = (self.headers.get("Accept-Encoding") or "").lower()
@@ -1323,12 +1413,25 @@ class ChimeraDaemon:
                 self._send_json(403, {"error": "peer_auth_required"}, {"Connection": "close"})
                 return False
 
+            def _proxy_virtual_host(self) -> bool:
+                hostname = str(self.headers.get("Host") or "").strip().lower().partition(":")[0]
+                if not hostname.endswith(".chimera.local"):
+                    return False
+                result = daemon_ref.platform.handle_host_proxy(
+                    self.command, self.path, self.headers,
+                    self._read_body() if self.command == "POST" else b"",
+                    response_writer=lambda upstream: stream_proxy_reply(
+                        self, upstream, accepts_gzip=self._accepts_gzip(),
+                    ),
+                )
+                if result is None:
+                    return False
+                if result is not True:
+                    self._send_bytes(*result)
+                return True
+
             def do_GET(self) -> None:
-                if not self._allow_management_request():
-                    return
-                host_prox = daemon_ref.platform.handle_host_proxy("GET", self.path, self.headers)
-                if host_prox is not None:
-                    self._send_bytes(host_prox[0], host_prox[1], host_prox[2])
+                if not self._allow_management_request() or self._proxy_virtual_host():
                     return
                 parsed = urllib.parse.urlparse(self.path)
                 if parsed.path == "/mcp":
@@ -2018,7 +2121,7 @@ class ChimeraDaemon:
                 if parsed.path == "/api/pulse":
                     _, _, etag = daemon_ref.get_cached_status()
                     sent_st = daemon_ref.sentinel.latest_status() or {}
-                    recent_ev = daemon_ref.store.get_dashboard_state(limit=1).get("events", [])
+                    latest_event = daemon_ref.store.latest_event()
                     self._send_json(
                         200,
                         {
@@ -2029,7 +2132,7 @@ class ChimeraDaemon:
                             "phantom": daemon_ref.phantom_status(),
                             "sentinel_status": sent_st.get("status", "PENDING"),
                             "sentinel_services": sent_st.get("services", []),
-                            "latest_event": recent_ev[0] if recent_ev else None,
+                            "latest_event": latest_event,
                             "portal_count": len(daemon_ref.drop_portal.list_items()),
                             "pty_sessions": len(daemon_ref.ghost_pty.list_sessions()),
                             "status_etag": etag,
@@ -2490,11 +2593,13 @@ class ChimeraDaemon:
                         self.send_header("Content-Length", "0")
                         self.end_headers()
                         return
+                    compress = len(raw_json) >= 512 and self._accepts_gzip()
                     self._send_bytes(
                         200,
                         "application/json; charset=utf-8",
-                        raw_json,
+                        daemon_ref._gzip_status(raw_json) if compress else raw_json,
                         extra_headers={"ETag": etag, "Cache-Control": "no-cache"},
+                        gzip_encoded=compress,
                     )
                     return
                 if parsed.path == "/api/cluster/report":
@@ -2547,13 +2652,8 @@ class ChimeraDaemon:
                 self._send_json(404, {"error": "Not found"})
 
             def do_POST(self) -> None:
-                if not self._allow_management_request():
+                if not self._allow_management_request() or self._proxy_virtual_host():
                     return
-                if str(self.headers.get("Host") or "").lower().split(":", 1)[0].endswith(".chimera.local"):
-                    host_prox = daemon_ref.platform.handle_host_proxy("POST", self.path, self.headers, self._read_body())
-                    if host_prox is not None:
-                        self._send_bytes(host_prox[0], host_prox[1], host_prox[2])
-                        return
                 parsed = urllib.parse.urlparse(self.path)
                 if parsed.path == "/remote/fs/upload":
                     from .platform import file_beam as _fb
@@ -2697,7 +2797,7 @@ class ChimeraDaemon:
                     self._send_json(200 if res_in.get("ok") else 400, res_in, extra_headers={"Cache-Control": "no-store"})
                     return
                 if parsed.path == "/mcp":
-                    code, resp_obj, hdrs = daemon_ref.omega_spine.mcp.handle_post(self._read_body(), self.headers)
+                    code, resp_obj, hdrs = daemon_ref._mcp_post(self._read_body(), self.headers)
                     if resp_obj is None:
                         self.send_response(code)
                         for hk, hv in hdrs.items():
@@ -5567,20 +5667,58 @@ class ChimeraDaemon:
         with self._status_cache_lock:
             self._status_cache_ts = 0.0
             self._status_cache_data = None
+            self._status_gzip_data = None
+            pending = self._status_refresh
+            self._status_refresh = None
+            if pending is not None:
+                pending.set()
 
     def get_cached_status(self, ttl_s: float = 15.0) -> tuple[dict[str, Any], bytes, str]:
-        now = time.monotonic()
-        with self._status_cache_lock:
-            if self._status_cache_data is not None and (now - self._status_cache_ts) < ttl_s:
-                return self._status_cache_data
-        payload = self.status_payload()
-        raw_json = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        etag = f'"{hashlib.blake2s(raw_json, digest_size=8).hexdigest()}"'
-        entry = (payload, raw_json, etag)
-        with self._status_cache_lock:
-            self._status_cache_data = entry
-            self._status_cache_ts = time.monotonic()
-        return entry
+        # An event belongs to exactly one generation. Invalidation can wake a
+        # burst immediately, even when a previous reader is blocked on SQLite.
+        while True:
+            with self._status_cache_lock:
+                if self._status_cache_data is not None and time.monotonic() - self._status_cache_ts < ttl_s:
+                    return self._status_cache_data
+                pending = self._status_refresh
+                if pending is None:
+                    owner = threading.Event()
+                    self._status_refresh = owner
+            if pending is not None:
+                pending.wait()
+                continue
+
+            try:
+                payload = self.status_payload()
+                raw_json = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                etag = f'"{hashlib.blake2s(raw_json, digest_size=8).hexdigest()}"'
+                entry = (payload, raw_json, etag)
+                with self._status_cache_lock:
+                    if self._status_refresh is owner:
+                        self._status_cache_data = entry
+                        self._status_cache_ts = time.monotonic()
+                        self._status_gzip_data = None
+                        return entry
+            finally:
+                with self._status_cache_lock:
+                    if self._status_refresh is owner:
+                        self._status_refresh = None
+                    owner.set()
+            # Invalidated while building. Rejoin the current generation.
+
+    def _gzip_status(self, raw: bytes) -> bytes:
+        # Serialize compression only. A slow client, cache hit or invalidation
+        # never needs to wait for a socket write or for zlib under the main lock.
+        with self._status_gzip_lock:
+            with self._status_cache_lock:
+                if (self._status_cache_data is not None and self._status_cache_data[1] is raw
+                        and self._status_gzip_data is not None):
+                    return self._status_gzip_data
+            encoded = gzip.compress(raw, compresslevel=5, mtime=0)
+            with self._status_cache_lock:
+                if self._status_cache_data is not None and self._status_cache_data[1] is raw:
+                    self._status_gzip_data = encoded
+            return encoded
 
     def status_payload(self) -> dict[str, Any]:
         return {

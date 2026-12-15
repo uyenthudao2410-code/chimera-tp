@@ -1,0 +1,126 @@
+"""Stateless discovery must preserve the protocol, sessions and request accounting."""
+from __future__ import annotations
+
+import concurrent.futures
+import hashlib
+import http.client
+import json
+import threading
+
+import pytest
+
+from chimera_tp.dashboard import ChimeraDaemon, OpsConfig
+from chimera_tp.omega_spine import mcp_catalog
+
+EXPECTED_SHA = "d3ade6ed0d87f39b2c59b7ddfb134ea2ef8f8fa6ecbbcbcf7d152581ac258019"
+
+
+def body(request_id, method="tools/list"):
+    return json.dumps(dict(jsonrpc="2.0", id=request_id, method=method, params={})).encode()
+
+
+@pytest.fixture
+def daemon(tmp_path, monkeypatch):
+    monkeypatch.setenv("CHIMERA_AKASHIC_DB", str(tmp_path / "akashic.sqlite3"))
+    config = OpsConfig(
+        role="server", node_name="catalog-test", dashboard_bind="127.0.0.1:0",
+        beam_port=0, rpc_v4_port=0, rpc_v6_port=-1, query_port=0, warp_port=-1, edge_proxy_port=-1,
+        allowed_query_roots=[str(tmp_path)], search_roots=[], edge_targets={}, phantom_enabled=False,
+    )
+    app = ChimeraDaemon(config=config, ops_dir=tmp_path / "ops", auto_seed_on_empty=False)
+    try:
+        yield app
+    finally:
+        app.close()
+
+
+def test_catalog_schema_is_the_original_byte_contract():
+    from chimera_tp.omega_spine.streamable_mcp import EAGER_SUPER_TOOLS
+
+    assert EAGER_SUPER_TOOLS is mcp_catalog.EAGER_SUPER_TOOLS
+    assert len(EAGER_SUPER_TOOLS) == len({t["name"] for t in EAGER_SUPER_TOOLS}) == 6
+    canonical = json.dumps(EAGER_SUPER_TOOLS, sort_keys=True, separators=(",", ":")).encode()
+    assert hashlib.sha256(canonical).hexdigest() == EXPECTED_SHA
+    assert len(json.dumps(EAGER_SUPER_TOOLS).encode()) == 10744
+
+
+@pytest.mark.parametrize("request_id", [0, None, -1, 2**62 + 1, "query-λ"])
+def test_cold_and_warm_have_identical_replies(daemon, request_id):
+    before = daemon._mcp_post(body(request_id), {})
+    assert daemon._omega_spine is None and daemon._catalog_requests == 1
+    assert before == (200, {"jsonrpc": "2.0", "id": request_id,
+                            "result": {"tools": mcp_catalog.EAGER_SUPER_TOOLS}}, {})
+    runtime = daemon.omega_spine
+    assert runtime.mcp.status()["stats"]["requests"] == 1
+    assert daemon._mcp_post(body(request_id), {}) == before
+    assert daemon._catalog_requests == 0 and runtime.mcp.status()["stats"]["requests"] == 2
+
+
+@pytest.mark.parametrize("message", [
+    b"", b"not-json", b'{"method":"tools/list",', b'{"method":"tools/list","id":1}',
+    b'{"jsonrpc":"2.0","method":"tools/list"}',
+    b'{"jsonrpc":"2.0","method":"tools/list","id":1,"method":"tools/call"}',
+    b'{"jsonrpc":"2.0","method":"tools/list","id":"\xff"}',
+    b"[" + body(1) + b"]", body(1) + b" " * 4096, body(2, "initialize"),
+    body(3, "ping"), body(4, "tools/call"), body(5, "notifications/initialized"),
+])
+def test_stateful_invalid_and_batch_messages_use_the_dispatcher(message):
+    assert mcp_catalog.stateless_listing(message, {}) is None
+
+
+@pytest.mark.parametrize("header", ["mcp-session-id", "Mcp-Session-Id"])
+def test_session_header_forces_dispatch_and_is_echoed(daemon, header):
+    status, reply, headers = daemon._mcp_post(body(12), {header: "already-attached"})
+    assert status == 200 and reply == mcp_catalog.catalog_reply(12)
+    assert headers == {"Mcp-Session-Id": "already-attached"}
+    assert daemon._omega_spine is not None and daemon._catalog_requests == 0
+    assert daemon.omega_spine.mcp.status()["stats"]["requests"] == 1
+
+
+def test_concurrent_discovery_and_first_session_count_once(daemon):
+    count = 16
+    barrier = threading.Barrier(count)
+
+    def run(index):
+        barrier.wait(timeout=15)
+        return daemon._mcp_post(body(index, "initialize" if index == 7 else "tools/list"), {})
+
+    assert daemon._mcp_post(body(-1), {})[0] == 200 and daemon._omega_spine is None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=count) as pool:
+        results = list(pool.map(run, range(count)))
+    for index, (code, reply, headers) in enumerate(results):
+        assert code == 200 and reply["id"] == index
+        if index == 7:
+            assert headers["Mcp-Session-Id"].startswith("mcp_")
+        else:
+            assert headers == {} and reply == mcp_catalog.catalog_reply(index)
+    report = daemon.omega_spine.mcp.status()
+    assert report["active_mcp_sessions"] == 1 and daemon._catalog_requests == 0
+    assert report["stats"]["requests"] == count + 1 and report["stats"]["tool_calls"] == 0
+
+
+def test_real_http_keep_alive_then_initialize_and_notify(daemon):
+    daemon.start()
+    conn = http.client.HTTPConnection("127.0.0.1", daemon.http_addr[1], timeout=8)
+
+    def send(payload, **headers):
+        conn.request("POST", "/mcp", payload, {"Content-Type": "application/json", **headers})
+        with conn.getresponse() as response:
+            return response.status, response.read(), response.getheader("Mcp-Session-Id")
+
+    try:
+        for request_id in range(3):
+            status, raw, sid = send(body(request_id))
+            assert status == 200 and sid is None and json.loads(raw) == mcp_catalog.catalog_reply(request_id)
+            assert daemon._omega_spine is None
+        status, _, sid = send(body(4, "initialize"))
+        assert status == 200 and sid.startswith("mcp_")
+        session = {"Mcp-Session-Id": sid}
+        notification = b'{"jsonrpc":"2.0","method":"notifications/initialized"}'
+        code, raw, _ = send(notification, **session)
+        assert code == 202 and raw == b""
+        status, raw, current = send(body(5), **session)
+        assert status == 200 and current == sid and json.loads(raw) == mcp_catalog.catalog_reply(5)
+        assert daemon.omega_spine.mcp.status()["stats"]["requests"] == 6
+    finally:
+        conn.close()

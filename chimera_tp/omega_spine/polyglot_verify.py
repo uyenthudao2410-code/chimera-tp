@@ -10,7 +10,7 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from ..platform.verification_inputs import capture, environment_id
+from ..platform.verification_inputs import VerificationTree, capture, environment_id
 from .polyglot_impact import impact, language
 
 
@@ -72,6 +72,7 @@ for (const name of process.argv.slice(1)) {
         break;
     }
 }
+if (!process.exitCode) console.log('Chimera syntax', process.argv.length - 1);
 """
 
 
@@ -101,46 +102,13 @@ def _node_checks(exe, repo, changed):
 
 
 def _node_count(text, path):
-    # Node reports an empty file as a single passing subtest named after
-    # the file. Require the final TAP summary and an actual named test.
-    totals = re.findall(r"(?m)^# pass (\d+)\s*$", text)
-    names = re.findall(r"(?m)^# Subtest: (.+)$", text)
-    if not totals or not names or not re.search(r"(?m)^# fail 0\s*$", text):
-        return 0
-    name = names[0].strip().replace("\\", "/").removeprefix("./")
-    if len(names) == 1 and (name == path or name.endswith("/" + path)):
-        return 0
-    return int(totals[-1])
-
-
-def _trx_count(folder):
-    from xml.etree import ElementTree
-    passed = 0
-    for path in folder.glob("*.trx"):
-        if path.is_symlink() or path.stat().st_size > 16 * 1024 * 1024:
-            return 0
-        count = 0
-        try:
-            # Early exit on a failure must also close the Windows file handle.
-            with path.open("rb") as stream:
-                for _, node in ElementTree.iterparse(stream):
-                    if node.tag.rsplit("}", 1)[-1] == "UnitTestResult":
-                        outcome = node.get("outcome")
-                        if outcome not in ("Passed", "NotExecuted"):
-                            return 0
-                        count += outcome == "Passed"
-                    node.clear()
-        except (ElementTree.ParseError, OSError):
-            return 0
-        if not count:
-            return 0
-        passed += count
-    return passed
+    from .node_tap import count
+    return count(text, path)
 
 
 def _build_dotnet(spawn, exe, repo, tests):
     """Rebuild shared references once when the selected SDK supports SLNX."""
-    flags = ["--no-incremental", "--no-restore", "--nologo", "-v:q",
+    flags = ["--no-incremental", "--no-restore", "--nologo", "-v:minimal",
              "-p:UseSharedCompilation=false", "-nodeReuse:false"]
     if len(tests) > 1 and len({Path(t).stem.casefold() for t in tests}) == len(tests):
         version = spawn([exe, "--version"])
@@ -153,20 +121,44 @@ def _build_dotnet(spawn, exe, repo, tests):
             with tempfile.TemporaryDirectory(prefix="chimera-build-") as directory:
                 path = Path(directory) / "Selected.slnx"
                 xml.ElementTree(solution).write(path, encoding="utf-8")
-                return spawn([exe, "build", str(path), *flags]), "solution"
+                built = spawn([exe, "build", str(path), *flags])
+                return built, "solution", dict.fromkeys(tests, built.get("stdout", ""))
+    outputs = {}
     for test in tests:
         built = spawn([exe, "build", "./" + test, *flags])
-        if not built.get("ok"):
-            return built, "project"
-    return built, "project"
+        if not built.get("ok") or built.get("exit_code") != 0 or built.get("timed_out"):
+            return built, "project", {}
+        outputs[test] = built.get("stdout", "")
+    return built, "project", outputs
 
 
-def _run_dotnet(spawn, exe, test):
+def _run_dotnet(spawn, exe, test, targets):
+    from .dotnet_trx import EvidenceError, read_project
+
+
     flags = ["./" + test, "--no-restore", "--nologo"]
     with tempfile.TemporaryDirectory(prefix="chimera-trx-") as folder:
         run = spawn([exe, "test", *flags, "--no-build", "--logger", "trx",
                      "--results-directory", folder])
-        return run, _trx_count(Path(folder))
+        if run.get("timed_out"):
+            return run, None
+        rc = run.get("exit_code")
+        if bool(run.get("ok")) != (rc == 0):
+            raise EvidenceError("inconsistent runner status")
+        return run, read_project(Path(folder), test, targets, rc, run.get("stdout") or "")
+
+
+def _output_hashes(projects):
+    from .dotnet_graph import FileHashes
+
+    hashes = FileHashes()
+    for targets in projects.values():
+        for dll in targets.values():
+            hashes(dll)
+            symbols = dll.with_suffix(".pdb")
+            if symbols.is_file():
+                hashes(symbols)
+    return hashes.values
 
 
 def verify(server, repo, changed, args, timeout):
@@ -188,14 +180,18 @@ def _verify(server, repo, changed, args, timeout, stack):
     result = dict(ok=False, repo=repo.as_posix(), runner=runner, changed_files=changed,
                   execution_node="local", cache_hit=False, suites=[], timeout_s=timeout,
                   stdout="", stderr="", exit_code=1, timed_out=False)
-    policy = [runner, changed, timeout, sorted(tools.items())]
+    check_types = args.get("typecheck") is True
+    checks = result["checks"] = dict(syntax_verified=False, types_verified=False, tests_verified=False)
+    policy = [runner, changed, timeout, sorted(tools.items()), check_types]
     generated = {"node_modules"} if "node" in kinds else set()
     if "dotnet" in kinds:
         generated.update(("obj", "bin", "TestResults"))
 
+    tree = VerificationTree()
+
     def snapshot(manifest=None):
         return capture(repo, policy, executables=tuple(p for p in tools.values() if p),
-                       generated_dirs=frozenset(generated), content_hashes=manifest)
+                       generated_dirs=frozenset(generated), content_hashes=manifest, tree=tree)
 
     def stable():
         return environment_id() == env and snapshot() == before
@@ -206,6 +202,8 @@ def _verify(server, repo, changed, args, timeout, stack):
     result["blake2s"] = before.key
 
     def finish(error="", detail=""):
+        checks["tests_verified"] = bool(not error and result["suites"])
+        checks.update(directories_scanned=tree.scanned, directory_hashes_reused=tree.reused)
         result.update(ok=not error, elapsed_ms=round((time.perf_counter() - started) * 1000, 2),
                       receipt=before.receipt(reason=error or "external_toolchain"))
         if error:
@@ -216,6 +214,8 @@ def _verify(server, repo, changed, args, timeout, stack):
             result["exit_code"] = 0
         return result
 
+    if not isinstance(args.get("typecheck", False), bool) or (check_types and "node" not in kinds):
+        return finish("invalid_typecheck")
     if args.get("offload") == "svhome":
         return finish("remote_inputs_unverified", "Run this plan inside a verified receiver slot.")
     if any(not exe for exe in tools.values()):
@@ -256,9 +256,13 @@ def _verify(server, repo, changed, args, timeout, stack):
         if remaining <= 0:
             return dict(ok=False, timed_out=True, exit_code=-1, stdout="", stderr="verification timeout")
         scheduling = {}
-        if sys.platform == "win32" and argv[0] == tools.get("dotnet"):
+        if sys.platform == "win32" and (argv[0] == tools.get("dotnet") or (
+                argv[0] == tools.get("node") and os.environ.get("CHIMERA_NODE_WORK_CONSERVING") != "0")):
+            # Preserve the per-launch job and below-normal priority. Allow
+            # the scheduler to place short-lived verification workers.
             scheduling.update(cpu_rate_pct=100, work_conserving=True)
-            if len(argv) > 1 and Path(argv[1]).name == "vstest.console.dll":
+        if argv[0] == tools.get("dotnet"):
+            if len(argv) > 1 and Path(argv[1]).name in ("vstest.console.dll", "test", "build"):
                 # The independent per-assembly counters are part of the proof.
                 # Scope the console language to this child, never the daemon.
                 scheduling["env"] = dict(os.environ, DOTNET_CLI_UI_LANGUAGE="en-US")
@@ -275,14 +279,63 @@ def _verify(server, repo, changed, args, timeout, stack):
                 result.update(stage="syntax_gate", timed_out=bool(gate.get("timed_out")))
                 error = "runner_unavailable" if gate.get("exit_code") == 78 else "syntax_error"
                 return finish("timeout" if result["timed_out"] else error, gate.get("stderr") or argv[-1])
+            if "--eval" in argv:
+                expected_count = len(argv) - argv.index("--") - 1
+                if str(gate.get("stdout")).splitlines() != [f"Chimera syntax {expected_count}"]:
+                    result.update(stage="syntax_gate")
+                    return finish("unsupported_syntax", "incomplete Node syntax check")
+
+        syntax = [path for path in changed if path.lower().endswith(
+            (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts")) and (repo / path).is_file()]
+        extra = [path for path in syntax if path.lower().endswith((".jsx", ".tsx"))]
+        if extra or check_types:
+            from .typescript_gate import VERSION, commands, completed
+
+            sources = syntax if check_types else extra
+            try:
+                for argv in commands(tools["node"], repo, sources, check_types=check_types):
+                    gate = spawn(argv)
+                    if gate.get("timed_out"):
+                        result.update(stage="type_gate" if check_types else "syntax_gate", timed_out=True)
+                        return finish("timeout")
+                    code = gate.get("exit_code")
+                    if not gate.get("ok") or code != 0:
+                        result["stage"] = "type_gate" if check_types and code in (2, 79) else "syntax_gate"
+                        error = {78: "unsupported_syntax", 79: "incomplete_typecheck",
+                                 2: "type_error"}.get(code, "syntax_error")
+                        return finish(error, gate.get("stderr") or error)
+                    if not completed(argv, gate.get("stdout")):
+                        result["stage"] = "type_gate" if check_types else "syntax_gate"
+                        return finish("incomplete_typecheck" if check_types else "unsupported_syntax",
+                                      "missing TypeScript completion for the requested files")
+            except (OSError, ValueError) as exc:
+                result.update(stage="type_gate" if check_types else "syntax_gate")
+                return finish("incomplete_typecheck" if check_types else "unsupported_syntax", str(exc))
+            checks.update(typescript=VERSION, types_verified=check_types)
+        checks.update(syntax_verified=bool(syntax), syntax_files=len(syntax))
 
     failed = []
-    batches = [[t] for t in tests if not t.endswith(".py")]
+    batches = []
+    remaining = [t for t in tests if not t.endswith(".py")]
+    if "node" in kinds:
+        from itertools import groupby
+
+        from . import node_tap
+
+        checks.update(node_launches=0, node_files_verified=0)
+        for kind, group in groupby(remaining, language):
+            if kind == "node" and os.environ.get("CHIMERA_NODE_BATCH") != "0":
+                batches.extend(node_tap.groups(group))
+            else:
+                batches.extend([test] for test in group)
+    else:
+        batches = [[test] for test in remaining]
     py = [t for t in tests if t.endswith(".py")]
     if py:
         batches.append(py)
     projects = [path for path in tests if language(path) == "dotnet"]
     dotnet = None
+    fallback = {}
     if projects:
         from . import dotnet_build
         try:
@@ -297,11 +350,19 @@ def _verify(server, repo, changed, args, timeout, stack):
             result.update(stage="build")
             return finish("unverified_build", str(exc))
         if dotnet is None:
-            build, result["build_mode"] = _build_dotnet(spawn, tools["dotnet"], repo, projects)
+            from .dotnet_trx import EvidenceError, project_outputs
+
+            build, result["build_mode"], logs = _build_dotnet(spawn, tools["dotnet"], repo, projects)
             if not build.get("ok") or build.get("exit_code") != 0 or build.get("timed_out"):
                 result.update(stage="build", timed_out=bool(build.get("timed_out")))
                 return finish("timeout" if result["timed_out"] else "build_failed",
                               str(build.get("stdout", "")) + str(build.get("stderr", "")))
+            try:
+                fallback = {p: project_outputs(repo / p, logs[p]) for p in projects}
+                built_hashes = _output_hashes(fallback)
+            except (OSError, ValueError, RuntimeError) as exc:
+                result.update(stage="build_evidence")
+                return finish("unverified_build", str(exc))
     for batch in batches:
         test = batch[0]
         kind = language(test)
@@ -316,10 +377,43 @@ def _verify(server, repo, changed, args, timeout, stack):
             continue
         count = None
         if kind == "dotnet":
-            run, count = _run_dotnet(spawn, tools["dotnet"], test)
+            try:
+                run, suite = _run_dotnet(spawn, tools["dotnet"], test, fallback[test])
+            except EvidenceError as exc:
+                result.update(stage="test_evidence")
+                result["suites"].append(dict(tests=batch, passed=0, ok=False, exit_code=1,
+                                             error="no_tests_run"))
+                return finish("no_tests_run", str(exc))
+            if suite:
+                result["suites"].append(suite)
+                if suite["error"]:
+                    failed.append(suite["error"])
+                    result["stderr"] = (result["stderr"] + "\n" + test + ": "
+                                        + str(run.get("stderr") or ""))[-2000:]
+                result["stdout"] = (result["stdout"] + "\n" + str(run.get("stdout") or ""))[-4000:]
+                continue
         elif kind == "node":
-            run = spawn([tools["node"], "--test", "--test-reporter=tap", "./" + test])
-            count = _node_count(run.get("stdout") or "", test)
+            run, evidence = node_tap.execute_group(spawn, tools["node"], repo, batch)
+            checks["node_launches"] += 1
+            checks["node_files_verified"] += len(evidence)
+            if evidence:
+                # The CLI orders its input paths. Return file receipts in
+                # the impact planner's order, with independent test outcomes.
+                for path in batch:
+                    data = evidence[path]
+                    error = "tests_failed" if data["failed"] else ""
+                    result["suites"].append(dict(tests=[path], passed=data["passed"], failed=data["failed"],
+                                                 skipped=data["skipped"], todo=data["todo"], ok=not error,
+                                                 exit_code=int(bool(error)), error=error))
+                    if error:
+                        failed.append(error)
+                result["stdout"] = (result["stdout"] + "\n" + str(run.get("stdout") or ""))[-4000:]
+                if not run.get("ok"):
+                    result["stderr"] = (result["stderr"] + "\n" + str(run.get("stderr") or "")
+                                        + "\n" + str(run.get("stdout") or ""))[-2000:]
+                continue
+            result["stage"] = "test_evidence"
+            count = 0
         else:
             run = server._tool_commit_verify(dict(
                 repo=str(repo), changed_files=[p for p in changed if language(p) == "python"],
@@ -345,7 +439,11 @@ def _verify(server, repo, changed, args, timeout, stack):
 
     # A complete content snapshot covers the source files and graph metadata.
     # Comparing it also covers non-source inputs such as test fixtures.
-    if not stable() or (dotnet is not None and not dotnet.publish(env)):
+    try:
+        outputs_changed = bool(fallback and _output_hashes(fallback) != built_hashes)
+    except (OSError, ValueError, RuntimeError):
+        outputs_changed = True
+    if outputs_changed or not stable() or (dotnet is not None and not dotnet.publish(env)):
         result["retryable"] = True
         return finish("inputs_changed")
     return finish(failed[0] if failed else "")

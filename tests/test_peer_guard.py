@@ -26,7 +26,8 @@ def healthy(config=None):
     }
     return {"sample_age_s": 0.1, "available_ram_mib": 6000, "available_disk_mib": 30000,
             "load1": 0.5, "temp_c": 50, "psi_some_avg10": {"cpu": 0, "memory": 0, "io": 0},
-            "service_p95_ms": {"beacon": 1}, "limits": limits, "user_controllers": ["cpu", "memory", "pids"]}
+            "service_p95_ms": dict.fromkeys(cfg["service_urls"], 1), "samples_per_service": cfg["service_samples"],
+            "limits": limits, "user_controllers": ["cpu", "memory", "pids"]}
 
 
 class TestPeerGuard(unittest.TestCase):
@@ -53,7 +54,15 @@ class TestPeerGuard(unittest.TestCase):
             ({"load1": None}, "load_unavailable"),
             ({"load1": float("nan")}, "load_unavailable"),
             ({"temp_c": 70}, "temperature"),
-            ({"service_p95_ms": {"api": 151}}, "service_latency"),
+            ({"service_p95_ms": dict.fromkeys(cfg["service_urls"], 151)}, "service_latency"),
+            ({"service_p95_ms": {"wrong-endpoint": 1}}, "service_unverified"),
+            ({"samples_per_service": 0}, "service_unverified"),
+            ({"samples_per_service": None}, "service_unverified"),
+            ({"temp_c": float("nan")}, "temperature"),
+            ({"sample_age_s": -1}, "stale_sample"),
+            ({"psi_some_avg10": {"cpu": 0}}, "pressure_unavailable"),
+            ({"available_disk_mib": float("nan")}, "disk_reserve"),
+            ({"available_ram_mib": float("inf")}, "ram_reserve"),
         ]
         for kind in ("cpu", "memory", "io"):
             pressure = healthy()["psi_some_avg10"]

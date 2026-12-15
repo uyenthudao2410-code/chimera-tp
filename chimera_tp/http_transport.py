@@ -31,3 +31,82 @@ def direct_opener() -> urllib.request.OpenerDirector:
     if hasattr(urllib.request, "HTTPSHandler"):
         return urllib.request.build_opener(proxy, _DeferredHTTPSHandler)
     return urllib.request.build_opener(proxy)
+
+
+def stream_proxy_reply(handler, response, *, accepts_gzip: bool) -> None:
+    """Copy one urllib reply with bounded reads, including on the HTTPError path.
+
+    urllib removes transfer framing, but retains content coding. Forward that
+    coding as-is. Only encode known-size representations ourselves so an
+    unknown-length event stream can deliver its first bytes immediately.
+    """
+    import http.client
+    import zlib
+
+    code = response.status
+    headers = response.headers or {}
+    content_type = headers.get("Content-Type") or "application/octet-stream"
+    coding = headers.get("Content-Encoding", "").strip()
+    length = headers.get("Content-Length", "").strip()
+    remaining = None
+    if not headers.get("Transfer-Encoding") and length.isascii() and length.isdigit() and len(length) < 20:
+        remaining = int(length)
+
+    empty = code in (204, 205, 304) or 100 <= code < 200
+    http11 = handler.request_version == "HTTP/1.1"
+    compress = (
+        http11 and not empty and not coding and accepts_gzip and (remaining or 0) >= 512
+        and not content_type.lower().startswith(
+            ("image/", "video/", "audio/", "multipart/", "application/octet-stream", "text/event-stream")
+        )
+    )
+    # Bound zlib state per concurrent reply as well as the application buffer.
+    encoder = zlib.compressobj(level=5, wbits=31, memLevel=6) if compress else None
+    chunked = http11 and not empty and (remaining is None or compress)
+
+    def emit(block: bytes) -> None:
+        if not block:
+            return
+        if chunked:
+            handler.wfile.write(b"%x\r\n" % len(block) + block + b"\r\n")
+        else:
+            handler.wfile.write(block)
+
+    try:
+        handler.send_response(code)
+        handler.send_header("Content-Type", content_type)
+        handler.send_header("Vary", "Accept-Encoding")
+        if empty:
+            if code == 205:
+                handler.send_header("Content-Length", "0")
+            handler.end_headers()
+            return
+        if coding or compress:
+            handler.send_header("Content-Encoding", coding or "gzip")
+        if chunked:
+            handler.send_header("Transfer-Encoding", "chunked")
+        elif remaining is not None:
+            handler.send_header("Content-Length", str(remaining))
+        else:
+            handler.send_header("Connection", "close")
+            handler.close_connection = True
+        handler.end_headers()
+        read = getattr(response, "read1", response.read)
+        while remaining is None or remaining > 0:
+            block = read(65536 if remaining is None else min(65536, remaining))
+            if not block:
+                if remaining:
+                    handler.close_connection = True
+                    return
+                break
+            if remaining is not None:
+                remaining -= len(block)
+            emit(encoder.compress(block) if encoder is not None else block)
+        if encoder is not None:
+            emit(encoder.flush())
+        if chunked:
+            handler.wfile.write(b"0\r\n\r\n")
+    except (OSError, http.client.HTTPException, zlib.error):
+        # Headers are committed. EOF without the terminator tells a client
+        # that this response was incomplete. Never retry it on another node.
+        handler.close_connection = True

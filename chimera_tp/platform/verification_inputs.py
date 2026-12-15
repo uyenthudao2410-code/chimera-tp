@@ -20,7 +20,7 @@ from typing import Any
 # reusable verifier for individual values. Receipts never cross processes.
 _ENV_KEY = os.urandom(32)
 _MAX_FILES = 4096
-_MAX_BYTES = 32 * 1024 * 1024
+_MAX_BYTES = 128 * 1024 * 1024
 _IGNORED = frozenset({".git", "__pycache__", ".pytest_cache"})
 CACHE_TTL = 60.0
 
@@ -75,11 +75,71 @@ class Inputs:
                     reusable=self.reusable and not reason, reason=reason or self.reason or "stable")
 
 
+class VerificationTree:
+    """Optional per-transaction directory receipts. No source or file stat cache.
+
+    A short-lived owner may pass this object through successive captures. Even
+    a complete directory hit requires hashing every child file again. A missed
+    watcher event, a preserved mtime or an untracked edit cannot certify reuse.
+    """
+
+    def __init__(self):
+        self._nodes = {}
+        self.scanned = self.reused = 0
+
+    def _measure(self, directories):
+        updated = {}
+        reused = 0
+        # Entries are sorted at enumeration. Every parent was enumerated
+        # before its children so reverse insertion order is a post-order.
+        for prefix in reversed(directories):
+            members = tuple(
+                (name, mode, size, value if value is not None else updated[prefix + name + "/"][1])
+                for name, mode, size, value in directories[prefix]
+            )
+            cached = self._nodes.get(prefix)
+            if cached is not None and cached[0] == members:
+                updated[prefix] = cached
+                reused += 1
+            else:
+                updated[prefix] = members, hashlib.sha256(_encode(members)).hexdigest()
+        return updated, reused
+
+    def _publish(self, nodes, reused):
+        self._nodes = nodes
+        self.scanned, self.reused = len(nodes), reused
+
+
+def _content(entry, info, buffer):
+    with open(entry.path, "rb", buffering=0) as src:
+        # Windows DirEntry.stat omits dev/ino. Check the actual descriptor
+        # across the entire read and reject partial, short or growing files.
+        opened = _version(os.fstat(src.fileno()))
+        expected = _version(info)
+        if opened[2:] != expected[2:] or (info.st_ino and opened != expected):
+            raise _Incomplete("unstable_read")
+        if info.st_size <= len(buffer):
+            count = src.readinto(buffer[:info.st_size + 1])
+            digest = hashlib.sha256(buffer[:count])
+        else:
+            count = 0
+            digest = hashlib.sha256()
+            while length := src.readinto(buffer):
+                count += length
+                if count > info.st_size:
+                    raise _Incomplete("unstable_read")
+                digest.update(buffer[:length])
+        if count != info.st_size or opened != _version(os.fstat(src.fileno())):
+            raise _Incomplete("unstable_read")
+    return digest.hexdigest()
+
+
 def capture(
     root: Path, policy: Any, *, executables: tuple[str, ...] = (),
     disabled: str = "", max_entries: int = _MAX_FILES, max_bytes: int = _MAX_BYTES,
     generated_dirs: frozenset[str] = frozenset(),
     content_hashes: dict[str, str] | None = None,
+    tree: VerificationTree | None = None,
 ) -> Inputs:
     """Hash the full bounded tree and optionally export a complete file manifest."""
     manifest = None
@@ -94,12 +154,16 @@ def capture(
         root = root.resolve()
         env = environment_id()
         digest = hashlib.sha256(_encode([
-            "chimera-local-verify-2", str(root), policy, env, sys.version, sorted(generated_dirs),
+            "chimera-local-verify-3", str(root), policy, env, sys.version, sorted(generated_dirs),
             sys.prefix, _tools(root, executables),
         ]))
+        active = tree if tree is not None else VerificationTree()
+        directories = {}
+        buffer = memoryview(bytearray(131072))
         stack = [(str(root), "")]
         while stack:
             dirname, prefix = stack.pop()
+            members = directories[prefix] = []
             listing = []
             with os.scandir(dirname) as children:
                 for child in children:
@@ -116,36 +180,26 @@ def capture(
                 if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
                     raise _Incomplete("linked_input")
                 if stat.S_ISDIR(info.st_mode):
-                    digest.update(_encode(["dir", rel, info.st_mode]))
+                    members.append((child.name, info.st_mode, -1, None))
                     stack.append((child.path, rel + "/"))
                     continue
                 if not stat.S_ISREG(info.st_mode):
                     raise _Incomplete("special_input")
                 if size + info.st_size > max_bytes:
                     raise _Incomplete("byte_limit")
-                h = hashlib.sha256()
-                with open(child.path, "rb") as src:
-                    # Windows DirEntry.stat omits dev/ino. Compare the open
-                    # descriptor with itself across the read on all systems.
-                    opened = _version(os.fstat(src.fileno()))
-                    if opened[2:] != _version(info)[2:] or (info.st_ino and opened != _version(info)):
-                        raise _Incomplete("unstable_read")
-                    while chunk := src.read(131072):
-                        size += len(chunk)
-                        if size > max_bytes:
-                            raise _Incomplete("byte_limit")
-                        h.update(chunk)
-                    if opened != _version(os.fstat(src.fileno())):
-                        raise _Incomplete("unstable_read")
-                file_hash = h.hexdigest()
+                file_hash = _content(child, info, buffer)
+                size += info.st_size
                 if manifest is not None:
                     manifest[rel] = file_hash
-                digest.update(_encode(["file", rel, info.st_mode, info.st_size, file_hash]))
+                members.append((child.name, info.st_mode, info.st_size, file_hash))
                 files += 1
+        updated, reused = active._measure(directories)
+        digest.update(bytes.fromhex(updated[""][1]))
         if env != environment_id():
             raise _Incomplete("unstable_environment")
         if content_hashes is not None:
             content_hashes.update(manifest)
+        active._publish(updated, reused)
         return Inputs(digest.hexdigest(), files, size, has_bytecode=has_bytecode)
     except _Incomplete as exc:
         reason = str(exc)

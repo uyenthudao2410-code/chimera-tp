@@ -39,9 +39,10 @@ def _path(base, text):
     return Path(os.path.abspath(base / text))
 
 
-def bind(project, product, args, folder):
+def bind(project, product, args, folder, *, references=()):
     """Require an exact source set, including the SDK-generated source files."""
-    if (project.packages or project.dependencies or not args or args[0] != "/noconfig"
+    remaining = set(references)
+    if (project.packages or len(remaining) != len(project.dependencies) or not args or args[0] != "/noconfig"
             or not _MANDATORY.issubset(args) or any(c in str(folder) + str(product.intermediate) for c in ',="')):
         return None
     base = project.path.parent
@@ -60,9 +61,12 @@ def bind(project, product, args, folder):
             arg = f'/{flag}:"{dest}"'
         elif arg.startswith(("/reference:", "/analyzer:", "/analyzerconfig:")):
             path = _path(base, arg.split(":", 1)[1])
-            if path not in supplementary:
+            if arg.startswith("/reference:") and path in remaining:
+                remaining.remove(path)
+            elif path in supplementary:
+                supplementary.remove(path)
+            else:
                 return None
-            supplementary.discard(path)
         elif arg in _FLAGS or _VALUES.fullmatch(arg):
             pass
         else:
@@ -71,7 +75,7 @@ def bind(project, product, args, folder):
                 return None
             sources.remove(path)
         bound.append(arg)
-    if sources or output or supplementary:
+    if sources or output or supplementary or remaining:
         return None
     # Keep the original PDB path in the deterministic PE debug directory.
     bound.append(f'/pathmap:"{folder}={product.intermediate.parent}"')
@@ -154,7 +158,15 @@ def replay(spawn, exe, sdk, graph, lease, name, stable, info):
     # compilation, source stability and API compatibility are established.
     with tempfile.TemporaryDirectory(prefix="chimera-csc-", dir=product.intermediate.parent) as work:
         folder = Path(work)
-        options = bind(project, product, args, folder)
+        # The previous publication already covers each reference and its
+        # compiler-side refint. Consume exactly this set, as /reference only.
+        references = set()
+        for dep in project.dependencies:
+            reference = previous.products[dep].reference
+            if previous.files.get(reference) != previous.references[dep]:
+                return None
+            references.add(reference)
+        options = bind(project, product, args, folder, references=references)
         if not options:
             info["replay"] = "input_shape"
             return None
@@ -164,29 +176,37 @@ def replay(spawn, exe, sdk, graph, lease, name, stable, info):
             return None
         (folder / "refint").mkdir()
         response = folder / "compiler.rsp"
-        response.write_text("\n".join(options) + "\n", encoding="utf-8-sig")
+        expected_args = ("\n".join(options) + "\n").encode("utf-8-sig")
+        response.write_bytes(expected_args)
         result = spawn([exe, str(sdk / "Roslyn" / "bincore" / "csc.dll"), "/noconfig",
                         "/shared:" + lease.pipe, "@" + str(response)], cwd=project.path.parent)
         if result.get("timed_out") or not result.get("ok") or result.get("exit_code") != 0:
             from .dotnet_build import VerificationError
             raise VerificationError("timeout" if result.get("timed_out") else "build_failed", "build",
                                     str(result.get("stdout", "")) + str(result.get("stderr", "")))
+        require(response.stat().st_size == len(expected_args) and response.read_bytes() == expected_args,
+                "compiler response mismatch")
         if not stable():
             from .dotnet_build import VerificationError
             raise VerificationError("inputs_changed", "build")
         reference = folder / "refint" / product.target.name
         if FileHashes()(reference) != previous.references[name]:
+            require(previous.unchanged(graph), "concurrent build during Roslyn replay")
             info["replay"] = "reference_changed"
             return None
-        if not previous.unchanged(graph):
-            raise InvalidBuild("concurrent build during Roslyn replay")
         from .dotnet_symbols import attest
 
         dll = folder / product.target.name
         if any(path.stat().st_size > 4 << 20 for path in (dll, dll.with_suffix(".pdb"))):
+            require(previous.unchanged(graph), "concurrent build during Roslyn replay")
             info["replay"] = "output_size"
             return None
         attested = attest(graph.repo, project, product, dll)
+        # _publish checks every replaced byte before each swap, then
+        # check_publication measures the entire graph while rollback is
+        # still possible. Only a declined publication needs a separate pass.
         proof = _publish(graph, previous, folder, targets, attested)
+        if proof is None:
+            require(previous.unchanged(graph), "concurrent build during Roslyn replay")
         info["replay"] = "verified" if proof else "output_shape"
         return proof

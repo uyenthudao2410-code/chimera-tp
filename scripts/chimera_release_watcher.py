@@ -1102,6 +1102,61 @@ def audit_soak_task(task_name: str = _DEFAULT_SOAK_TASK_NAME, timeout_s: float =
     }
 
 
+def _release_record(path: Path) -> dict[str, Any]:
+    """Read a single unambiguous manifest. Never treat damage as an unmanaged node."""
+    def unique(pairs):
+        record = dict(pairs)
+        if len(record) != len(pairs):
+            raise ValueError("duplicate release field")
+        return record
+
+    value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    if not isinstance(value, dict):
+        raise ValueError("expected release record")
+    epoch = value.get("epoch")
+    if (not isinstance(epoch, str) or not epoch.strip() or epoch in (".", "..")
+            or epoch != epoch.strip() or re.search(r"[\\/:\x00]", epoch)):
+        raise ValueError("invalid release name")
+    if "tree_sha256" in value and not re.fullmatch(r"[0-9a-f]{64}", str(value["tree_sha256"])):
+        raise ValueError("invalid release tree")
+    return value
+
+
+def _same_release(root: Path, epoch: str, directory: object) -> bool:
+    if not isinstance(directory, str) or not directory:
+        return False
+    try:
+        return Path(directory).resolve() == root.resolve() / epoch
+    except (ValueError, RuntimeError, OSError):
+        return False
+
+
+def _receipt_status(root: Path, desired: dict[str, Any], live: dict[str, Any]) -> dict[str, Any]:
+    """A successful health probe is independent of the last actual deployment."""
+    try:
+        prior = _release_record(root / "RELEASE_RECEIPT.json")
+    except FileNotFoundError:
+        return {"state": "missing"}
+    except (OSError, ValueError, RecursionError):
+        return {"state": "invalid"}
+    previous = prior.get("live")
+    if not isinstance(previous, dict):
+        return {"state": "invalid"}
+    pid = previous.get("pid")
+    tree_bound = "tree_sha256" in prior and prior["tree_sha256"] == desired.get("tree_sha256")
+    current = (
+        prior.get("ok") is True and prior.get("rolled_back") is False
+        and prior["epoch"] == desired["epoch"]
+        and prior.get("rollback_epoch", "") == desired.get("rollback_epoch", "")
+        and ("tree_sha256" not in prior or tree_bound)
+        and type(pid) is int and type(live.get("pid")) is int and pid > 0 and pid == live["pid"]
+        and _same_release(root, desired["epoch"], previous.get("runtime_source_dir"))
+        and _same_release(root, desired["epoch"], live.get("runtime_source_dir"))
+    )
+    return {"state": "current" if current else "stale", "epoch": prior["epoch"],
+            "pid": pid, "tree_bound": tree_bound}
+
+
 def audit_preflight(
     releases_root: Path,
     *,
@@ -1114,12 +1169,15 @@ def audit_preflight(
 ) -> dict[str, Any]:
     """Strictly read-only pre-flight audit of OS supervisor config, live daemon health & session parity."""
     desired_path = releases_root / "DESIRED_RELEASE.json"
-    desired_epoch: str | None = None
-    if desired_path.is_file():
-        try:
-            desired_epoch = str(json.loads(desired_path.read_text(encoding="utf-8")).get("epoch") or "").strip() or None
-        except Exception:
-            desired_epoch = None
+    findings: list[str] = []
+    try:
+        desired = _release_record(desired_path)
+    except FileNotFoundError:
+        desired = {}
+    except (OSError, ValueError, RecursionError):
+        desired = {}
+        findings.append("desired:invalid")
+    desired_epoch = desired.get("epoch")
 
     live: dict[str, Any]
     try:
@@ -1128,10 +1186,19 @@ def audit_preflight(
     except Exception as exc:
         live = {"reachable": False, "healthy": False, "error": str(exc)}
 
-    findings: list[str] = []
-    if live.get("reachable"):
-        for fail in live.get("gate_failures") or []:
+    if not live.get("reachable"):
+        findings.append("live:unreachable")
+    elif not live.get("healthy"):
+        for fail in live.get("gate_failures") or ["unhealthy"]:
             findings.append(f"live:{fail}")
+
+    receipt = {"state": "unknown" if "desired:invalid" in findings else "unmanaged"}
+    if desired_epoch:
+        if live["reachable"] and not _same_release(releases_root, desired_epoch, live.get("runtime_source_dir")):
+            findings.append("live:release_mismatch")
+        receipt = _receipt_status(releases_root, desired, live)
+        if receipt["state"] != "current":
+            findings.append("receipt:" + receipt["state"])
 
     result: dict[str, Any] = {
         "ok": True,
@@ -1139,6 +1206,7 @@ def audit_preflight(
         "os": os.name,
         "releases_root": str(releases_root),
         "desired_epoch": desired_epoch,
+        "receipt": receipt,
         "anchor_url": anchor_url,
         "live": live,
     }
@@ -1235,8 +1303,11 @@ def converge(
     if not desired_path.is_file():
         return {"ok": True, "action": "noop", "reason": "no_desired_manifest"}
 
-    desired = json.loads(desired_path.read_text(encoding="utf-8"))
-    epoch = str(desired.get("epoch") or "").strip()
+    try:
+        desired = _release_record(desired_path)
+    except (OSError, ValueError, RecursionError) as exc:
+        return {"ok": False, "error": f"invalid_desired_manifest:{exc}"}
+    epoch = desired["epoch"]
     rollback_epoch = str(desired.get("rollback_epoch") or "").strip()
     target_dir = releases_root / epoch
     if not epoch or not (target_dir / "chimera_tp").is_dir():
@@ -1264,6 +1335,7 @@ def converge(
     already_ok, live_info = _probe_health(anchor_url, epoch, timeout_s=1.5)
     if already_ok:
         res: dict[str, Any] = {"ok": True, "action": "already_converged", "epoch": epoch, "live": live_info}
+        res["receipt"] = _receipt_status(releases_root, desired, live_info)
         if not dry_run:
             _record_current(res, releases_root, target_dir, live_info)
         soak_info = _maybe_launch_soak() if res["ok"] else None
@@ -1309,6 +1381,8 @@ def converge(
         "rollback_apply": rollback_apply_info,
         "live": info,
     }
+    if "tree_sha256" in desired:
+        receipt["tree_sha256"] = desired["tree_sha256"]
     if healthy or rolled_back:
         live_target = releases_root / rollback_epoch if rolled_back else target_dir
         _record_current(receipt, releases_root, live_target, info)

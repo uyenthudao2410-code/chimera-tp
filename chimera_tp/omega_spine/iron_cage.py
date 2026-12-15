@@ -1049,6 +1049,9 @@ class IronCage:
             per_spawn_job = _create_cpu_rate_job(cpu_rate_pct, kill_on_close=True,
                                                   work_conserving=work_conserving)
         else:
+            # Own a separate process group. Node and test runners can leave
+            # workers holding stdout open after the group leader exits.
+            kwargs["start_new_session"] = True
             # On Linux (e.g. svhome), apply nice + taskset where available
             if not use_shell and isinstance(popen_cmd, list):
                 prefix: list[str] = []
@@ -1095,15 +1098,32 @@ class IronCage:
                 rc = int(proc.returncode if proc.returncode is not None else -1)
             except subprocess.TimeoutExpired:
                 timed_out = True
+                stopped = False
                 if _IS_WIN and _KERNEL32 is not None and per_spawn_job and cage_res.get("job_attached"):
                     try:
-                        _KERNEL32.TerminateJobObject(per_spawn_job, 124)
-                    except Exception:
+                        if _KERNEL32.TerminateJobObject(per_spawn_job, 124):
+                            # Job termination is asynchronous. A racing Popen.kill()
+                            # can cache an exit code before the process is signalled.
+                            # Wait on our original handle, never a recycled PID.
+                            proc.wait(timeout=2.0)
+                            stopped = True
+                    except (OSError, subprocess.TimeoutExpired):
                         pass
-                try:
-                    proc.kill()
-                except Exception:
-                    pass
+                elif kwargs.get("start_new_session") and proc.returncode is None:
+                    # The unreaped leader reserves its PID until wait(). Only
+                    # signal the group we created, never the daemon's group.
+                    import signal
+
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                        stopped = True
+                    except OSError:
+                        pass
+                if not stopped:
+                    try:
+                        proc.kill()
+                    except OSError:
+                        pass
                 try:
                     out_p, err_p = proc.communicate(timeout=2.0)
                     stdout_b = out_p or b""

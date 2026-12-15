@@ -170,14 +170,31 @@ def run_cycle(server, repo: Path, args: dict):
     if goal == "trial":
         from .agent_trials import trial
         return trial(server.tournament, repo, changed, args)
+    cid = str(args.get("conversation_id") or "agent-cycle")
+    if len(cid) > 128:
+        return {"ok": False, "error": "invalid_conversation_id"}
+    token = str(args.get("previous") or "")
+    prior = _previous(server, repo, cid, token)
+    lost_scope = bool(token and (not prior or prior.get("lost_scope")))
+    if lost_scope and goal == "verify":
+        # A lost/expired continuation cannot prove the previous task is green.
+        return dict(ok=False, resumed=False, error="context_unavailable",
+                    retry="resubmit the complete task scope without previous")
+    if not isinstance(args.get("typecheck", False), bool):
+        return {"ok": False, "error": "invalid_typecheck"}
+    check_types = bool(args.get("typecheck") or prior.get("pending_typecheck"))
+    requested = changed
+    changed = list(dict.fromkeys([*requested, *prior.get("pending", ())]))
+    if len(changed) > 24:
+        return dict(ok=False, error="pending_scope_limit", context_id=token,
+                    evidence=dict(outstanding_tests=(prior.get("failure") or {}).get("tests", []),
+                                  pending_files=prior.get("pending", [])))
     if all(f.endswith(".py") for f in changed):
         from .python_impact import impact
     else:
         from .polyglot_impact import impact, language
         if not all(language(f) for f in changed):
             return {"ok": False, "error": "unsupported_input"}
-    cid = str(args.get("conversation_id") or "agent-cycle")[:128]
-    prior = _previous(server, repo, cid, str(args.get("previous") or ""))
     try:
         limit = int(args.get("test_limit") or 12)
         timeout = float(args.get("timeout_s") or 60)
@@ -185,7 +202,11 @@ def run_cycle(server, repo: Path, args: dict):
             raise ValueError("timeout")
     except (TypeError, ValueError, OverflowError):
         return {"ok": False, "error": "invalid_test_limit_or_timeout"}
-    previous_failure = prior.get("failure") if prior.get("changed") == changed else None
+    if check_types:
+        from .polyglot_impact import language
+        if not any(language(path) == "node" for path in changed):
+            return {"ok": False, "error": "invalid_typecheck"}
+    previous_failure = prior.get("failure")
     plan = impact(repo, changed, limit=limit,
                   previous_failures=(previous_failure or {}).get("tests", []))
     hashes = plan.pop("context")
@@ -197,14 +218,15 @@ def run_cycle(server, repo: Path, args: dict):
     todo = [p for p in ordered if hashes.get(p) and p not in seen][:4]
     reads = [dict(op="file_slice", path=p, start_line=1, end_line=12) for p in todo]
     outstanding = set((previous_failure or {}).get("tests", ())).difference(plan["tests"])
-    complete = plan.get("complete", True)
+    complete = plan.get("complete", "test_limit" not in plan["warnings"])
     verify = goal == "verify" and bool(plan["tests"]) and not outstanding and complete
     transaction = server._execute_turn_transaction({
         "repo": str(repo), "conversation_id": cid, "reads": reads, "bypass_cache": True,
         "stop_on_read_error": True, "max_result_bytes": 6400,
         "verify": dict(changed_files=changed, _selected_tests=plan["tests"],
                        _source_digest=plan.get("source_digest"), test_limit=limit,
-                       force=bool(args.get("force")), offload="local", auto_harvest=False,
+                       force=bool(args.get("force") or prior.get("pending") or previous_failure or env_changed),
+                       offload="local", auto_harvest=False, typecheck=check_types,
                        timeout_s=timeout) if verify else False,
     }, context_hashes=hashes)
     snippets = []
@@ -217,41 +239,79 @@ def run_cycle(server, repo: Path, args: dict):
     failure = _failure(verification, plan["tests"])
     receipt = verification.get("receipt") or {}
     read_error = (transaction.get("reads") or {}).get("error")
-    stable = not read_error and receipt.get("reason") != "inputs_changed"
-    passed = bool(verification.get("ok") and stable and verification.get("runner") in _TEST_RUNNERS)
+    stable = not read_error and receipt.get("reason") != "inputs_changed" and not verification.get("retryable")
+    passed = bool(verify and transaction["ok"] and verification.get("ok") and stable
+                  and verification.get("runner") in _TEST_RUNNERS)
+    if previous_failure and verification.get("cache_hit"):
+        passed = False
+    # Keep source obligations as well as suite names. A green unrelated test
+    # cannot clear a syntax/build failure, including across language changes.
+    pending = list(prior.get("pending", ()))
+    remaining = set((previous_failure or {}).get("tests", ()))
+    remembered_failure = previous_failure
+    if passed:
+        pending, remaining, remembered_failure = [], set(), None
+    elif goal == "verify":
+        pending = changed
+        if verification:
+            failure = failure or dict(signature="", tests=plan["tests"], exit_code=1, stage="verification")
+            remaining.update(failure["tests"])
+            # Only drop an earlier suite on fresh, stable per-suite evidence.
+            if stable and not verification.get("cache_hit"):
+                for suite in verification.get("suites", ()):
+                    if suite.get("ok") and suite.get("passed", 0) and suite.get("exit_code") == 0:
+                        remaining.difference_update(suite["tests"])
+            remembered_failure = dict(failure, tests=sorted(remaining))
+
     proof = None
     if verification:
         proof = {key: verification[key] for key in
                  ("runner", "exit_code", "receipt", "cache_hit", "elapsed_ms", "stage", "error",
-                  "suites", "retryable", "build_mode", "build")
+                  "suites", "retryable", "build_mode", "build", "checks")
                  if key in verification}
         proof["ok"] = passed
         if not passed:
             proof["diagnostic"] = (str(verification.get("stdout") or "") + "\n"
                                    + str(verification.get("stderr") or ""))[-900:]
-    evidence = dict(previous_failure=previous_failure, failure=failure,
+    # Inspection updates the read cache. The comparison for a repair must
+    # still start at the last failed execution, even after many inspections.
+    failure_hashes = prior.get("failure_hashes", {})
+    failure_env = prior.get("failure_env")
+    repaired = bool(previous_failure and passed and (
+        current_env != failure_env or any(hashes.get(path) != digest
+                                          for path, digest in failure_hashes.items() if path in hashes)))
+    if passed:
+        failure_hashes, failure_env = {}, None
+    elif verification:
+        failure_hashes, failure_env = hashes, current_env
+    evidence = dict(previous_failure=previous_failure, failure=failure, context_unavailable=lost_scope,
+                    outstanding_tests=sorted(remaining), pending_files=pending, task_verified=passed,
+                    requested_files=requested, verification_files=changed,
                     hypothesis=str(args.get("hypothesis") or "")[:240],
                     invalidated=invalidated[:16], environment_changed=env_changed,
-                    verified_after_change=bool(previous_failure and passed and (invalidated or env_changed)))
+                    verified_after_change=repaired)
     if previous_failure and prior.get("hypothesis"):
         evidence["prior_hypothesis"] = prior["hypothesis"]
-    remembered_failure = failure if verification else previous_failure
-    token = _remember(server, dict(repo=repo, cid=cid, changed=changed, hashes=hashes, env=current_env,
+    token = _remember(server, dict(repo=repo, cid=cid, changed=changed, pending=pending, lost_scope=lost_scope,
+                                   hashes=hashes, env=current_env,
+                                   failure_hashes=failure_hashes, failure_env=failure_env,
+                                   pending_typecheck=bool(pending and check_types),
                                    seen=seen if stable else set(), at=time.monotonic(),
-                                   failure=remembered_failure, hypothesis=evidence["hypothesis"]))
+                                   failure=remembered_failure,
+                                   hypothesis=evidence["hypothesis"] or prior.get("hypothesis", "")))
     response = dict(ok=bool(transaction["ok"] and (goal != "verify" or passed)),
                     goal=goal, context_id=token, resumed=bool(prior), plan=plan, context=snippets,
                     evidence=evidence, verify=proof, phases=["impact", *transaction["phases_executed"]],
                     files_read=len(reads), unchanged_skipped=len(seen) - len(snippets))
     if goal == "verify" and outstanding:
         response["error"] = "prior_tests_not_verified"
-        evidence["outstanding_tests"] = sorted(outstanding)
+        evidence["missing_tests"] = sorted(outstanding)
     elif goal == "verify" and not plan["tests"]:
         response["error"] = "no_tests_selected"
     elif goal == "verify" and not complete:
         response["error"] = "incomplete_selection"
     elif not stable:
-        response["error"] = read_error or "inputs_changed"
+        response["error"] = read_error or verification.get("error") or "inputs_changed"
         response["retryable"] = True
     elif verify and not verification:
         response["error"] = "verification_not_run"
