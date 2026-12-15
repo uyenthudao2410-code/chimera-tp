@@ -376,3 +376,32 @@ def test_failed_version_probe_never_returns_a_version(timeout, exit_code):
 
     with pytest.raises(build.VerificationError if timeout else graph.Unsupported):
         build._probe_sdk(spawn, "dotnet")
+
+
+def test_file_hashes_prefetch_matches_serial_and_enforces_limits(tmp_path, monkeypatch):
+    paths = [write(tmp_path / f"f{i}.dll", f"payload-{i}" * 64) for i in range(6)]
+    serial = graph.FileHashes()
+    expected = {p: serial(p) for p in paths}
+
+    parallel = graph.FileHashes()
+    parallel.prefetch(paths + [paths[0]])
+    assert parallel.values == expected
+    assert parallel.remaining == serial.remaining
+
+    monkeypatch.setenv("CHIMERA_DOTNET_PARALLEL_HASH", "0")
+    fallback = graph.FileHashes()
+    fallback.prefetch(paths)
+    assert fallback.values == expected
+    monkeypatch.delenv("CHIMERA_DOTNET_PARALLEL_HASH")
+
+    tight = graph.FileHashes()
+    tight.remaining = 16
+    with pytest.raises(graph.InvalidBuild, match="artifact limit"):
+        tight.prefetch(paths)
+    assert not tight.values
+
+    (tmp_path / "sub").mkdir()
+    bad = graph.FileHashes()
+    with pytest.raises(graph.InvalidBuild, match="redirected"):
+        bad.prefetch(paths[:4] + [tmp_path / "sub" / ".." / "f0.dll"])
+    assert not bad.values

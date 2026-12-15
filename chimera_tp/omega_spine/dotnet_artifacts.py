@@ -91,8 +91,39 @@ def _product(project, rows, graph, version):
     return Product(target, intermediate, refint, reference, tuple(sorted(inputs)), generated, portable), refs
 
 
+def _measure_paths(graph, products):
+    paths = []
+    for item in products.values():
+        paths.extend((item.intermediate, item.refint, item.target, item.reference))
+        if item.portable:
+            paths.extend((item.intermediate.with_suffix(".pdb"), item.target.with_suffix(".pdb")))
+        else:
+            for path in (item.intermediate, item.target):
+                symbols = path.with_suffix(".pdb")
+                if symbols.is_file():
+                    paths.append(symbols)
+        paths.extend(item.supplementary)
+        paths.extend(path for path, _ in item.generated)
+    for name, project in graph.projects.items():
+        output = products[name].target.parent
+        for dep in project.dependencies:
+            local = output / products[dep].target.name
+            paths.append(local)
+            symbols = local.with_suffix(".pdb")
+            if products[dep].portable:
+                paths.extend((symbols, products[dep].intermediate.with_suffix(".pdb")))
+            elif symbols.is_file():
+                paths.append(symbols)
+    for test in graph.tests:
+        item = products[Path(test).stem]
+        paths.extend((item.target.with_suffix(".deps.json"), item.target.with_suffix(".runtimeconfig.json")))
+        paths.extend(item.target.parent.glob("*.dll"))
+    return paths
+
+
 def _measure(graph, products, commands=None):
     hashes = FileHashes()
+    hashes.prefetch(_measure_paths(graph, products))
     references, binaries = {}, {}
     for name, item in products.items():
         binaries[name] = hashes(item.intermediate)

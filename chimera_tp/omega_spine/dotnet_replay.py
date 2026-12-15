@@ -143,6 +143,27 @@ def _publish(graph, previous, folder, targets, attested):
         raise
 
 
+def _wait_compiler_pipe(lease):
+    """Avoid launching /shared:csc before a freshly spawned private VBCSCompiler opens its pipe."""
+    if (os.name != "nt" or lease.reused or os.environ.get("CHIMERA_DOTNET_PIPE_WAIT", "1") == "0"
+            or type(lease.pid) is not int or lease.pid <= 0
+            or not re.fullmatch(r"chimera_[0-9a-f]{32}", lease.pipe or "")):
+        return
+    import ctypes
+    import time
+    from ctypes import wintypes
+
+    wait = ctypes.WinDLL("kernel32", use_last_error=True).WaitNamedPipeW
+    wait.argtypes = (wintypes.LPCWSTR, wintypes.DWORD)
+    wait.restype = wintypes.BOOL
+    deadline = time.monotonic() + 0.35
+    pipe_name = "\\\\.\\pipe\\" + lease.pipe
+    while time.monotonic() < deadline:
+        if wait(pipe_name, 5):
+            return
+        time.sleep(0.002)
+
+
 def replay(spawn, exe, sdk, graph, lease, name, stable, info):
     """A declined optimization leaves normal MSBuild in charge of the transaction."""
     previous = lease.previous
@@ -178,6 +199,7 @@ def replay(spawn, exe, sdk, graph, lease, name, stable, info):
         response = folder / "compiler.rsp"
         expected_args = ("\n".join(options) + "\n").encode("utf-8-sig")
         response.write_bytes(expected_args)
+        _wait_compiler_pipe(lease)
         result = spawn([exe, str(sdk / "Roslyn" / "bincore" / "csc.dll"), "/noconfig",
                         "/shared:" + lease.pipe, "@" + str(response)], cwd=project.path.parent)
         if result.get("timed_out") or not result.get("ok") or result.get("exit_code") != 0:

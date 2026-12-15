@@ -70,6 +70,31 @@ def _check_path(path: Path, stream):
     require(actual == str(path) or Path(actual) == path, "redirected artifact")
 
 
+def _hash_one(path: Path, max_bytes: int):
+    require(path.is_absolute(), "redirected artifact")
+    # The Windows CRT handle denies delete/replace until close. Get both
+    # measurements on that very handle, avoiding an extra lookup (and
+    # its path/open race). POSIX still needs an identity check by name.
+    with path.open("rb", buffering=0) as stream:
+        fd = stream.fileno()
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and info.st_size <= max_bytes, "artifact limit")
+        _check_path(path, stream)
+        h = hashlib.sha256()
+        remaining = info.st_size
+        while chunk := stream.read(131072):
+            remaining -= len(chunk)
+            require(remaining >= 0, "artifact grew during read")
+            h.update(chunk)
+        require(remaining == 0, "short artifact read")
+        after = os.fstat(fd)
+        require((info.st_size, info.st_mtime_ns, info.st_ino) ==
+                (after.st_size, after.st_mtime_ns, after.st_ino), "artifact changed during read")
+        if os.name != "nt":
+            require(os.path.samestat(after, path.stat()), "artifact replaced during read")
+    return h.hexdigest(), info.st_size
+
+
 class FileHashes:
     """One bounded pass over real files, including generated and restore inputs."""
 
@@ -81,31 +106,34 @@ class FileHashes:
         value = self.values.get(path)
         if value is not None:
             return value
-        require(path.is_absolute(), "redirected artifact")
         require(len(self.values) < 4096, "artifact limit")
-        # The Windows CRT handle denies delete/replace until close. Get both
-        # measurements on that very handle, avoiding an extra lookup (and
-        # its path/open race). POSIX still needs an identity check by name.
-        with path.open("rb", buffering=0) as stream:
-            fd = stream.fileno()
-            info = os.fstat(fd)
-            require(stat.S_ISREG(info.st_mode) and info.st_size <= self.remaining, "artifact limit")
-            _check_path(path, stream)
-            h = hashlib.sha256()
-            remaining = info.st_size
-            while chunk := stream.read(131072):
-                remaining -= len(chunk)
-                require(remaining >= 0, "artifact grew during read")
-                h.update(chunk)
-            require(remaining == 0, "short artifact read")
-            self.remaining -= info.st_size
-            after = os.fstat(fd)
-            require((info.st_size, info.st_mtime_ns, info.st_ino) ==
-                    (after.st_size, after.st_mtime_ns, after.st_ino), "artifact changed during read")
-            if os.name != "nt":
-                require(os.path.samestat(after, path.stat()), "artifact replaced during read")
-        self.values[path] = h.hexdigest()
-        return self.values[path]
+        digest_hex, size = _hash_one(path, self.remaining)
+        self.remaining -= size
+        self.values[path] = digest_hex
+        return digest_hex
+
+    def prefetch(self, paths):
+        """Hash a bounded batch of real files concurrently without weakening checks."""
+        unique = [path for path in dict.fromkeys(paths) if path not in self.values]
+        if not unique:
+            return
+        require(len(self.values) + len(unique) <= 4096, "artifact limit")
+        workers = min(4, os.cpu_count() or 1, len(unique))
+        if len(unique) < 4 or workers <= 1 or os.environ.get("CHIMERA_DOTNET_PARALLEL_HASH") == "0":
+            for path in unique:
+                self(path)
+            return
+        from concurrent.futures import ThreadPoolExecutor
+
+        budget = self.remaining
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="sdk-file-hash") as pool:
+            futures = [pool.submit(_hash_one, path, budget) for path in unique]
+            results = [(path, future.result()) for path, future in zip(unique, futures)]
+        total_size = sum(size for _, (_, size) in results)
+        require(total_size <= self.remaining, "artifact limit")
+        self.remaining -= total_size
+        for path, (digest_hex, _) in results:
+            self.values[path] = digest_hex
 
 
 @dataclass(frozen=True)
@@ -360,6 +388,7 @@ def configuration(graph, exe, compiler, env):
     if single is not None:
         paths.extend(single[1])
     hashes = FileHashes()
+    hashes.prefetch(paths)
     worker = digest(["roslyn-worker-v1", env, str(graph.repo), graph.metadata,
                      single[0] if single else None, [(str(p), hashes(p)) for p in paths]])
     restore = {}
@@ -369,6 +398,8 @@ def configuration(graph, exe, compiler, env):
         restore[name] = _restore_assets(project, graph.framework)
         generated.extend([obj / (project.path.name + ".nuget.g.props"),
                           obj / (project.path.name + ".nuget.g.targets")])
+    sorted_generated = sorted(generated)
+    hashes.prefetch(sorted_generated)
     products = digest(["sdk-graph-v5", worker, graph.tests, restore,
-                       [(str(p), hashes(p)) for p in sorted(generated)]])
+                       [(str(p), hashes(p)) for p in sorted_generated]])
     return BuildIdentity(worker, products, graph.tests, str(graph.repo))

@@ -374,3 +374,33 @@ def test_csharp_activity_matches_native_workspace_with_forward_slashes(session, 
     now[0] += 1.0
     assert session.note_csharp_activity((tmp_path / "other").as_posix()) is False
     assert session.note_csharp_activity(tmp_path.as_posix()) is True
+
+
+@pytest.mark.parametrize("case", ["exact_dirty", "wider_ok", "expired", "resume_off", "excluded"])
+def test_precheck_parked_validates_for_sdk_overlap(tmp_path, monkeypatch, case):
+    from chimera_tp.omega_spine import dotnet_build as build
+    from chimera_tp.omega_spine import dotnet_graph as graph
+    from chimera_tp.omega_spine.dotnet_idle import ParkedBuild
+
+    wide_key = dataclasses.replace(key(tmp_path), tests=("A", "B"))
+    proof = dataclasses.replace(product(tmp_path), inventory={"A": "x", "B": "y"})
+    ticket = ParkedBuild.pack(wide_key, proof, 30)
+    if case == "expired":
+        ticket = dataclasses.replace(ticket, expires=0.0)
+    monkeypatch.setenv("CHIMERA_DOTNET_RESUME", "0" if case == "resume_off" else "1")
+    monkeypatch.setattr(Proof, "unchanged", lambda *_: True)
+
+    narrow = case in ("wider_ok", "excluded")
+    dirty = {"A"} if case == "excluded" else {"B"}
+    req_tests = ("B",) if narrow else wide_key.tests
+    requested = SimpleNamespace(repo=tmp_path, tests=req_tests, projects={t: None for t in req_tests}, dirty=lambda _: dirty)
+    wide = SimpleNamespace(repo=tmp_path, tests=wide_key.tests, projects={"A": None, "B": None}, dirty=lambda _: dirty)
+    monkeypatch.setattr(graph, "discover", lambda *_: wide)
+
+    pre = build._precheck_parked(ticket, requested, {})
+    if case in ("exact_dirty", "wider_ok"):
+        cand_graph, cand_proof, cand_dirty, cand_wider, cand_valid = pre
+        assert cand_graph is (wide if narrow else requested)
+        assert cand_proof == proof and cand_dirty == dirty and cand_wider is narrow and cand_valid is True
+    else:
+        assert pre is None

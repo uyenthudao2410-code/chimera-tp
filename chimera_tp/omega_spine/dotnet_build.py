@@ -226,6 +226,30 @@ class _RetiredScope:
     repair: artifacts.CopyRepair | None = None
 
 
+def _precheck_parked(ticket, requested, manifest):
+    """Restore and hash a parked receipt while dotnet --version runs."""
+    key = ticket.key
+    wider = requested.tests != key.tests
+    if wider and (os.environ.get("CHIMERA_DOTNET_RETIRED_SCOPE") == "0"
+                  or os.environ.get("CHIMERA_DOTNET_SCOPE") == "0"
+                  or not set(requested.tests) < set(key.tests)):
+        return None
+    try:
+        proof = ticket.restore(key)
+        if proof is None:
+            return None
+        graph = graph_api.discover(requested.repo, key.tests, manifest) if wider else requested
+        dirty = graph.dirty(proof.inputs)
+        if wider and dirty.difference(requested.projects):
+            return None
+        if not wider and not dirty and os.environ.get("CHIMERA_DOTNET_RETIRED_SCOPE") == "0":
+            return None
+        valid = proof.unchanged(graph)
+        return graph, proof, dirty, wider, valid
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
 def _retired_scope(session, requested, manifest, exe, compiler, env):
     """Validate an idle superset or a test-only run after a fresh CLI probe.
 
@@ -290,10 +314,40 @@ def run(stack, cage, spawn, repo, exe, tests, manifest, env, stable, result):
                 checked = None
                 warm = _warm_sdk(session, graph, exe, env)
         retired = None
+        prechecked = None
         if warm is None:
-            compiler = graph_api.toolchain(exe, _probe_sdk(spawn, exe))
-            retired = _retired_scope(session, requested, manifest, exe, compiler, env)
+            ticket = session.parked_hint(requested.repo)
+            pre = None
+            if ticket is not None and os.environ.get("CHIMERA_DOTNET_RESUME") != "0":
+                from concurrent.futures import ThreadPoolExecutor
+
+                with ThreadPoolExecutor(max_workers=1, thread_name_prefix="sdk-probe") as pool:
+                    sdk_future = pool.submit(_probe_sdk, spawn, exe)
+                    pre = _precheck_parked(ticket, requested, manifest)
+                    sdk_version = sdk_future.result()
+                compiler = graph_api.toolchain(exe, sdk_version)
+            else:
+                compiler = graph_api.toolchain(exe, _probe_sdk(spawn, exe))
             key = None
+            if pre is not None:
+                cand_graph, cand_proof, cand_dirty, cand_wider, cand_valid = pre
+                try:
+                    current_key = graph_api.configuration(cand_graph, exe, compiler, env)
+                except (OSError, ValueError, RuntimeError):
+                    current_key = None
+                if current_key == ticket.key:
+                    if (not cand_dirty or cand_wider) and os.environ.get("CHIMERA_DOTNET_RETIRED_SCOPE") != "0":
+                        if cand_valid:
+                            retired = _RetiredScope(cand_graph, ticket.key, ticket, cand_proof, not cand_dirty)
+                        elif not cand_dirty and not cand_wider:
+                            repair = artifacts.plan_copy_repair(cand_graph, cand_proof)
+                            if repair is not None:
+                                retired = _RetiredScope(cand_graph, ticket.key, ticket, cand_proof, True, repair)
+                    elif not cand_wider and cand_dirty and cand_valid:
+                        key = current_key
+                        prechecked = cand_proof
+                elif not cand_wider and current_key is not None:
+                    key = current_key
             if retired is not None:
                 graph, key = retired.graph, retired.key
         else:
@@ -341,7 +395,12 @@ def run(stack, cage, spawn, repo, exe, tests, manifest, env, stable, result):
         if getattr(lease, "resumed_bytes", 0):
             # Only the exact receipt re-hashed during this transaction may
             # skip another identical read. Ordinary replay always rechecks.
-            checked = lease.previous if retired is not None else None
+            if retired is not None:
+                checked = lease.previous
+            elif prechecked is not None and lease.previous == prechecked:
+                checked = lease.previous
+            else:
+                checked = None
             info["resumed_receipt_bytes"] = lease.resumed_bytes
         info.update(compiler_pid=lease.pid, compiler_reused=lease.reused,
                     product_receipt=lease.previous is not None)
