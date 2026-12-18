@@ -5158,41 +5158,47 @@ body.video-lab-desktop.tab-live .tv-stage.kb-armed {{
     return decoder;
   }}
 
-  // A sender without a negotiated mode switch cannot accept an in-place
-  // request for PNG. Some AVC decoders consume both initial credits yet
-  // retain both frames internally. Try the original compressed pair once
-  // on a software decoder. Frame metadata, PTS, and ACKs stay in the same
-  // session. No third access unit, fabricated credit, or reconnect is needed.
+  // A stationary host may send just one IDR. Some AVC decoders retain it
+  // until more data arrives, while a moving host may already have used both
+  // initial credits. Retry the outstanding key and optional second picture
+  // together. No new sequence number, PTS, credit or connection is created.
   function watchAvcStartup(session, decoder, meta, chunk, bytes) {{
     if (!session.tiles420 || session.canSwitch || session.drawn ||
         session.received > 2 || bytes > 2097152) return;
-    if (session.received === 1) {{
-      if (chunk.type === 'key') meta.startupChunk = chunk;
+    if (session.received === 2) {{
+      if (session.frames.size === 2) meta.startupChunk = chunk;
       return;
     }}
-    if (session.frames.size !== 2) return;
-    const first = session.frames.values().next().value;
-    if (!first.startupChunk || first === meta) return;
+    if (session.received !== 1 || chunk.type !== 'key') return;
     const retry = () => {{
       if (!session.current() || videoSession !== session || decoder !== h264Decoder ||
           decoder.state !== 'configured' || session.drawn || session.pending ||
-          session.received !== 2 || session.frames.size !== 2 || !first.startupChunk ||
-          session.canSwitch || liveMode !== 'h264' || document.hidden) return;
-      if (decoder.decodeQueueSize > 0) return;
-      const key = first.startupChunk;
-      delete first.startupChunk;
+          session.canSwitch || liveMode !== 'h264' || document.hidden ||
+          session.frames.get(chunk.timestamp) !== meta ||
+          session.received > 2 || session.frames.size !== session.received) return;
+      const second = session.frames.size === 2
+        ? Array.from(session.frames.values())[1] : null;
+      if (second && !second.startupChunk) return;
+      if (decoder.decodeQueueSize > 0) {{
+        // Give active decoding time to finish. Stay below the 850 ms
+        // recovery deadline and never retry a replaced decoder.
+        if (performance.now() - meta.start < 600) setTimeout(retry, 60);
+        return;
+      }}
       let fresh;
       try {{
         fresh = createAvcDecoder(session, {{...h264ActiveConfig, hardwareAcceleration:'prefer-software'}});
       }} catch (_) {{
-        // The normal watchdog remains responsible if the hint is rejected.
         return;
       }}
       h264Decoder = fresh;
       try {{ decoder.close(); }} catch (_) {{}}
       try {{
-        fresh.decode(key);
-        if (fresh === h264Decoder && session.current()) fresh.decode(chunk);
+        fresh.decode(chunk);
+        if (second && fresh === h264Decoder && session.current()) {{
+          fresh.decode(second.startupChunk);
+          delete second.startupChunk;
+        }}
       }} catch (_) {{
         if (fresh === h264Decoder && session.current()) session.corrupt(session.lastSeq);
       }}

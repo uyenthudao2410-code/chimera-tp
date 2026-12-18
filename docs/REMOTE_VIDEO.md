@@ -4,6 +4,12 @@
 
 Xem [hướng dẫn mở web chỉ xem](REMOTE_WEB_CHECK.md) và [đối chứng Microsoft RDP](REMOTE_DISPLAY_COMPARISON.md). Dữ liệu [bài đo đầu tiên](reports/remote_video_20261217_metrics.json) tách ứng dụng mô phỏng, máy Windows thật và máy chủ Linux dùng dịch vụ cũ. Mọi bài thử gửi bàn phím đến Linux đều dùng desktop GNOME riêng, ứng dụng vẽ tổng hợp và chuỗi phím cố định. Phép thử trên desktop đang dùng chỉ quan sát hình.
 
+## Bản AW giữ kết nối khi Windows đứng hình ở khung đầu
+
+Khi màn hình Windows đứng yên, bộ mã hóa có thể chỉ gửi một ảnh khóa H.264. Nếu trình duyệt giữ ảnh này trong bộ giải mã và máy gửi không hỗ trợ chuyển chế độ trong cùng phiên, AW hẹn kiểm tra sau 220 ms kể từ ảnh khóa đầu tiên. Khi hàng đợi đã rỗng mà chưa có ảnh hiển thị, trình xem thử giải mã phần mềm một lần với chính ảnh khóa đó và ảnh thứ hai nếu có. Nếu bộ giải mã còn bận, trình xem kiểm tra lại cách nhau 60 ms trong khoảng 600 ms đầu.
+
+Trình xem giữ lại dấu thời gian, số thứ tự và kết nối đang mở. Việc thử lại không tự sinh xác nhận. Khi khung đã được vẽ, tab bị ẩn hoặc phiên đã thay đổi, trình xem bỏ qua lần thử. Cơ chế phục hồi cũ vẫn xử lý trường hợp bộ giải mã phần mềm cũng không xuất ảnh.
+
 ## Bản AV kiểm tra màu trước khi truyền
 
 Ở màn hình máy tính, AV có thể dùng GBR toàn dải cho cảnh ít chi tiết từ 8 Mb/s nếu số điểm ảnh mỗi giây không vượt quá 4.800 lần tốc độ hiệu dụng tính theo kb/s. Bộ mã hóa giới hạn tốc độ hiệu dụng ở 12.000 kb/s. Trước khi gửi GBR, AV so từng kênh của mọi điểm ảnh tái tạo với ảnh BGRX đầu vào. Chỉ cần một kênh lệch hơn 12 mức trên thang 255, AV bỏ kết quả, đóng bộ mã hóa rồi phát lại chính ảnh nguồn bằng YUV 4:4:4 BT.709. Màn hình nhiều cạnh có thể vào YUV ngay. Chế độ YUV được giữ đến khi mở lại bộ mã hóa. Giới hạn 12 chỉ áp dụng cho GBR. Điện thoại tiếp tục dùng 4:2:0 hoặc các ô ảnh tương thích.

@@ -2,6 +2,12 @@
 
 **Trong phép thử với máy chủ GNOME, CHIMERA Web hiển thị nhiều khung hình hơn và dùng ít băng thông hơn Microsoft RDP.** Máy khách Windows dùng Chrome và trình điều khiển Microsoft ở chế độ kết xuất phần mềm, cùng qua TCP trong đường hầm SSH. Mỗi đợt tốc độ có 8 phiên hợp lệ và 192 lần gõ cho mỗi bên. Các tỷ lệ dưới đây so trực tiếp số tổng hợp của hai bên trong cùng đợt, lấy RDP làm mốc. Đây là số đo lịch sử của từng bản, chưa thể gán cho bản khác.
 
+## So cùng sáu ảnh xoay của AV và RDP
+
+[Phát lại trên Chrome](reports/remote_rdp_replay_AV_20261218.json) cho sai số màu thấp hơn ở 6/6 ảnh xoay đã đo trên Microsoft RDP. Sai số tuyệt đối trung vị giảm từ 0,42183 xuống 0,14666 trên thang 255, tương đương 65,23%. PSNR trung vị tăng từ 48,985 lên 55,455 dB. Sai số lớn nhất của một kênh trên sáu ảnh AV là 9/255.
+
+Chrome 159.0.8154.112 đã vẽ và xác nhận 125/125 khung 1366×768 từ bộ mã hóa AV trong WSL ở 8 Mb/s, 30 Hz, một luồng. Từng ảnh số 11, 26, 44, 62, 79 và 95 khớp cả mã ảnh và SHA-256 của dữ liệu RGB nguồn dùng cho [lượt RDP kết xuất phần mềm](reports/remote_motion_quality_AT_20261218.json). Phép so sánh tính trên toàn bộ điểm ảnh và ba kênh. Sáu phép đo RDP được sử dụng lại. Lượt phát lại không bao gồm mạng tới máy chủ, do đó không chứng minh AV vượt RDP về FPS, độ trễ hay băng thông.
+
 ## Kiểm tra màu khi cuộn và khi đổi cảnh
 
 [Đợt AT ngày 18-12-2026](reports/remote_motion_quality_AT_20261218.json) đo riêng độ chính xác màu trên GNOME, mỗi bên có sáu ảnh đang chuyển động cho từng cảnh. Chimera khớp từng kênh RGB ở cả 18 mẫu lia ngang, cuộn dọc và cuộn hai cột. Microsoft RDP không khớp tuyệt đối mẫu nào trong 18 mẫu đó. Ở cảnh xoay, RDP cho sai số màu tuyệt đối trung vị thấp hơn, 0,42183 so với 0,61251/255. PSNR lần lượt là 48,98 và 47,65 dB. Sau khi dừng, cả bốn ảnh cuối của AT đều khớp nguồn. Trình xem RDP dùng kết xuất phần mềm trên Windows. Hai trình xem có thể lấy mẫu ở những số khung khác nhau. Mỗi mẫu được đối chiếu với ảnh nguồn của chính khung ấy.

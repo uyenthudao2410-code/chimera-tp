@@ -1,0 +1,54 @@
+{
+  "additional": {
+    "go_rtc_exit": 0,
+    "javascript_syntax_exit": 0,
+    "release_skipped": 1,
+    "release_tests": 115,
+    "scope": "Isolated public source. The Linux symlink check was separately verified on WSL for the release.",
+    "source_commit": "836fb5d0d264fa512c471b5c9cfcb4def19bbd8f"
+  },
+  "browser": {
+    "chrome_version": "159.0.8154.112",
+    "exit_code": 0,
+    "failed": 0,
+    "junit_sha256": "64336eeec9b986d4ace9e04f575dcfdff4dd923f2c454c5efbbde1a51f177b7b",
+    "passed": 474,
+    "platform": "Windows",
+    "retries": 0,
+    "scope": "Isolated Playwright fixtures on Windows, not physical phones.",
+    "seconds": 1514.35,
+    "skipped": 0,
+    "tests_by_file": {
+      "tests/test_remote_axis_browser.py": 212,
+      "tests/test_remote_mobile_keyboard.py": 34,
+      "tests/test_remote_surface_browser.py": 68,
+      "tests/test_remote_touch_browser.py": 47,
+      "tests/test_remote_video_browser.py": 113
+    },
+    "webkit_version": "18.0"
+  },
+  "compiler": "WSL Ubuntu -std=gnu11 -O3 -Wall -Wextra -Werror and libx264.so.165",
+  "epoch": "infra_r123_20261218_screen_b2d9279b606f",
+  "frozen_source_sha256": "2a51d9a2e9386ae48a5f6f0fd6a63114d08f1eeff44729e9acabae553e3434bf",
+  "restart": {
+    "cases": [
+      "Reject last reconstructed channel",
+      "Reopen failed",
+      "Scratch allocation failed",
+      "Missing PPS",
+      "Missing keyframe flag",
+      "Wrong size",
+      "Stale timestamp"
+    ],
+    "exit_code": 0,
+    "passed": 14,
+    "scope": "Link-time test wrappers exercise real x264. Failed restarts must expose no stale payload or live encoder.",
+    "test_sha256": "e867688a56da6eab981b2d6d06971dd13ee0c0004e44416d5bb6dcdd949d44d6",
+    "threads": [
+      1,
+      2
+    ]
+  },
+  "schema": "chimera.display.browser-regression.v1",
+  "tree_sha256": "b2d9279b606f40f3620cb427e0cdd65cedef2d857f6d03a516030536435ea690"
+}

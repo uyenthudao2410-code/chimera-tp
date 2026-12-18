@@ -4,6 +4,10 @@
 
 Hai liên kết trên mở **Chỉ xem**. Muốn tương tác, dùng [Live có điều khiển trên Windows](http://127.0.0.1:9780/remote?tab=live&peer=svhome) hoặc [Live có điều khiển trên điện thoại](https://svhome.example.invalid:9781/remote?tab=live&peer=win-desktop), kiểm tra đúng máy đích và trạng thái nút **Chỉ xem**. Mở lại trang nếu tab còn dùng mã cũ. Khi chuyển sang chỉ xem, trình xem ngừng đồng bộ clipboard và bỏ kết quả đồng bộ còn chờ của phiên cũ. Đây là chế độ của trình xem. Quyền truy cập tới dịch vụ vẫn cần được quản lý ở máy chủ.
 
+## Mở Windows khi màn hình đứng yên
+
+Bản AW xử lý trường hợp bộ giải mã giữ lại ảnh khóa duy nhất. Trong [14 ca kiểm tra khởi động và phục hồi](reports/remote_web_checks_AW_20261218.json), Chromium và WebKit đã qua cả tình huống một ảnh lẫn hai ảnh bị giữ. Ca một ảnh dùng bộ giải mã mô phỏng, kiểm tra đúng màu điểm ảnh, thứ tự vẽ trước xác nhận và giữ một kết nối thêm ba giây. Đây là kiểm tra trình duyệt ở kích thước điện thoại. Cần đo riêng độ trễ cảm ứng trên điện thoại thật.
+
 ## Khi chữ vỡ hoặc có vệt màu
 
 Bấm **Ctrl + F5** trên Windows hoặc mở lại trang từ một tab mới trên điện thoại. Để bỏ qua H.264 từ lúc mở phiên, dùng [Code 1:1 cho svhome](http://127.0.0.1:9780/remote?tab=live&peer=svhome&view=only&video=code) hoặc [Code 1:1 cho Windows](https://svhome.example.invalid:9781/remote?tab=live&peer=win-desktop&view=only&video=code). Các liên kết này giữ **Chỉ xem**. Nếu cần tương tác, bỏ `&view=only`. Bấm **Code 1:1** trong phiên để trở về tự động hoặc mở liên kết Live thông thường.
@@ -22,24 +26,24 @@ Bản xem trước trên loopback khóa điều khiển ở cả trang và cầu
 
 Các cử chỉ điều khiển được thử riêng với dữ liệu tổng hợp và phiên GNOME Wayland cô lập. Chương trình kiểm thử trên màn hình làm việc chỉ xem và không lưu ảnh. Xem [cảm ứng và truyền ảnh](REMOTE_VIDEO.md) cùng [đối chứng Microsoft RDP](REMOTE_DISPLAY_COMPARISON.md). WebKit trên Windows và WebView trên Android 15 giả lập chưa đo được cảm biến, bàn phím hệ thống iOS hoặc độ trễ hiển thị trên điện thoại vật lý.
 
-## Chạy bản xem trước AU trên Windows
+## Chạy bản xem trước AV trên Windows
 
-[Trạng thái bản thử](http://127.0.0.1:19812/health) phải có `mode=view-only`, `peer=svhome` và `standby=infra_r123_20261218_screen_31d4f42fa5cc`. Nếu các trường khớp, dùng [trang thử AU](http://127.0.0.1:19812/remote?tab=live&peer=svhome&video=lab). Nếu cổng trống, chạy lệnh dưới đây từ thư mục mã nguồn AU có `benchmarks`, với bản AU đã được đặt trên `svhome`. Môi trường thử dùng Python 3.11.7, websockets 16.0 và Playwright 1.48.0.
+[Trạng thái bản thử](http://127.0.0.1:19812/health) phải có `mode=view-only`, `peer=svhome` và `standby=infra_r123_20261218_screen_b2d9279b606f`. Nếu các trường khớp, dùng [trang thử AV](http://127.0.0.1:19812/remote?tab=live&peer=svhome&video=lab). Nếu cổng trống, chạy lệnh dưới đây từ thư mục mã nguồn AV có `benchmarks`, với bản AV đã được đặt trên `svhome`. Môi trường thử dùng Python 3.11.7, websockets 16.0 và Playwright 1.48.0.
 
 ```powershell
-$epoch = 'infra_r123_20261218_screen_31d4f42fa5cc'
-$receipt = '925ee1ef0bc444381432635ed5f94cf9a9d89b4303d4243fb596e6e2b28022d7'
+$epoch = 'infra_r123_20261218_screen_b2d9279b606f'
+$receipt = 'ad04f6be5173ed33f51aff23da9903e869392787ea290ab26c1846b9387141a9'
 python -B -u -m benchmarks.serve_remote_preview --peer svhome --port 19812 --standby $epoch --receipt $receipt
 ```
 
 Tham số `--receipt` là SHA-256 của manifest **Linux** vì `svhome` phát hình. Máy phát kiểm tra tải, bộ nhớ, manifest, mã Python và thư viện native khi mở phiên. Nếu kết nối đóng với mã `1013`, so sánh các bộ đếm `deferred_*` tại `/health` trước và sau lần thử. Khi máy bận, giữ nguyên cơ chế bảo vệ và thử lại lúc tải giảm. Dùng Ctrl+C để dừng tiến trình do bạn mở sau khi kiểm tra xong.
 
-## Kiểm tra bản xem trước AU
+## Kiểm tra bản xem trước AV
 
 Đóng tab xem trước, giữ tiến trình chạy và dùng cửa sổ PowerShell thứ hai trong cùng thư mục. Chạy lần lượt khi không có phiên khác trên cùng cổng để bộ đếm xác nhận hình chỉ chứa các gói của phép thử. Thư mục kết quả phải mới. Hai lệnh WebKit cần trình duyệt tương ứng của Playwright. Nếu dùng thư mục cài riêng, đặt `PLAYWRIGHT_BROWSERS_PATH` về đúng thư mục trước khi chạy.
 
 ```powershell
-$epoch = 'infra_r123_20261218_screen_31d4f42fa5cc'
+$epoch = 'infra_r123_20261218_screen_b2d9279b606f'
 $out = Join-Path $env:TEMP ("chimera-live-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $out
 foreach ($size in '1440x900', '1366x768', '390x844', '844x390') {
@@ -59,7 +63,7 @@ Các bài pytest chỉ dùng dữ liệu và máy nhận thử nghiệm cục b�
 
 ## Kiểm tra dịch vụ chính
 
-Để ghi nhận kết quả cho AU, trước hết kiểm tra cả hai dịch vụ đang chạy đúng phiên bản `infra_r123_20261218_screen_31d4f42fa5cc`. SHA-256 của manifest Windows là `506ba6f59dbe970558a2f9c2c6fc46d0fc7836524e329517eda8275afa8bb197`. Đối chiếu manifest Linux với `$receipt` ở trên. Trạng thái `/health` trên cổng 19812 chỉ cho biết cấu hình bản xem trước.
+Để ghi nhận kết quả cho AV, trước hết kiểm tra cả hai dịch vụ đang chạy đúng phiên bản `infra_r123_20261218_screen_b2d9279b606f`. SHA-256 của manifest Windows là `7d0eccf83e93907cfbc226041db2808594d609aaf49a6088a656ec42fa1706fc`. Đối chiếu manifest Linux với `$receipt` ở trên. Trạng thái `/health` trên cổng 19812 chỉ cho biết cấu hình bản xem trước.
 
 Chạy các lệnh sau từ thư mục mã nguồn trên Windows có quyền truy cập mạng Tailscale riêng. Lệnh dùng hồ sơ trình duyệt tạm, đường dẫn `view=only` và lớp lọc riêng cho kết nối. Chỉ một máy đích cùng một màn hình được phép mở trong từng lượt. Bộ kiểm tra đếm gói hình, xác nhận sau vẽ, kiểm tra hàng đợi và các lệnh bị chặn. Các mốc này có thêm chi phí quan sát của Playwright.
 
@@ -81,6 +85,8 @@ if ($LASTEXITCODE -ne 0) { throw "webkit-to-win" }
 Mỗi lượt đạt khi lệnh trả mã `0` và tệp JSON có `ok=true`. Kiểm tra `only=true`, ít nhất một khung đã vẽ và được xác nhận, không có lỗi giải mã và hàng đợi tối đa hai khung tại thời điểm lấy mẫu. Hai lượt `--mobile` dùng khung nhìn 390×844 và cảm ứng mô phỏng trên Windows. Để đối chiếu trên thiết bị thật, mở liên kết HTTPS **Chỉ xem** ở đầu tài liệu bằng Chrome trên Android và Safari trên iPhone. Thử xoay dọc, ngang, phóng to, thu nhỏ và kiểm tra mép ảnh khi chuyển toàn màn hình.
 
 ## Kết quả ngày 18-12-2026 theo giờ Việt Nam
+
+[Biên nhận kích hoạt AV](reports/remote_activation_both_AV_20261218.json) ghi nhận cả hai dịch vụ hoạt động, xác minh đúng 381 mô-đun Python cùng thư viện theo từng hệ điều hành. Mỗi máy vẫn giữ AU để khôi phục. [Bộ thử trình duyệt AV](reports/remote_web_checks_AV_20261218.json) qua 474/474 ca ngay lượt đầu trên Windows, gồm 47 ca cảm ứng, 212 ca hướng cuộn và quán tính, 68 ca phục hồi hình ảnh, 113 ca video và 34 ca bàn phím di động. [Thử bộ mã hóa AV](reports/remote_regression_AV_20261218.json) bao gồm Chrome, FFmpeg, so sánh ảnh và các ca lỗi khi chuyển chế độ màu.
 
 [Biên nhận AT](reports/remote_activation_both_AT_20261218.json) xác nhận hai máy cùng dùng bản sửa bộ mã hóa. Ở chế độ tự động, [Chrome 1366×768](reports/remote_live_linux_chrome_AT_20261218.json) vẽ và xác nhận 36/36 gói. Với máy đích Windows ở 1920×1080, [Chrome di động mô phỏng](reports/remote_live_windows_chrome_mobile_AT_20261218.json) vẽ 281 khung từ 289 gói, gộp 8 gói. [WebKit di động mô phỏng](reports/remote_live_windows_webkit_mobile_AT_20261218.json) xác nhận 147 gói PNG và vẽ 146 lần. Mỗi lượt kéo dài 10 giây, một kết nối, không lỗi. Đây là lưu lượng của desktop tại thời điểm đo.
 

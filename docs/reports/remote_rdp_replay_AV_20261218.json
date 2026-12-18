@@ -1,0 +1,182 @@
+{
+  "comparisons": [
+    {
+      "av": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.13489,
+        "psnr_db": 55.77,
+        "received_sha256": "7e3beb5c4274d81552e5c5d2b4aca9e5f2e89aa635f0a6de64a12b7738994fc3",
+        "source_sha256": "2fdbbf0ecd977547f6d8fdb8254a2a412123d2ebc6eeb9709bc106301eb99774"
+      },
+      "av_peak_channel_error": 8,
+      "mae_drop": 0.30143,
+      "marker_verified": true,
+      "psnr_gain_db": 6.65,
+      "rdp": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.43632,
+        "psnr_db": 49.12,
+        "received_sha256": "1f45c5dfa7a23db4cf8f5dfdc98cfdcaa20d05149bfdd134c858dec2e2784bfc",
+        "source_sha256": "2fdbbf0ecd977547f6d8fdb8254a2a412123d2ebc6eeb9709bc106301eb99774"
+      },
+      "sequence": 11,
+      "source_match": true
+    },
+    {
+      "av": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.12318,
+        "psnr_db": 56.53,
+        "received_sha256": "fb77a8e137ac0156468bfa283be4a0ea43a764bb05b0feca419826e828b0a8ff",
+        "source_sha256": "bb1dced0434a2e7a3b7ce45997b12dc689ec126966fe597f6d505d82fcfab4a6"
+      },
+      "av_peak_channel_error": 6,
+      "mae_drop": 0.29426,
+      "marker_verified": true,
+      "psnr_gain_db": 7.15,
+      "rdp": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.41744,
+        "psnr_db": 49.38,
+        "received_sha256": "7c362a60b9f7b3ab6092f2ee15c300ecf5d86371a9cfc1a38f3975f7514afcaf",
+        "source_sha256": "bb1dced0434a2e7a3b7ce45997b12dc689ec126966fe597f6d505d82fcfab4a6"
+      },
+      "sequence": 26,
+      "source_match": true
+    },
+    {
+      "av": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.12966,
+        "psnr_db": 56.3,
+        "received_sha256": "084050a4ca8a4b5eb53d6ba81ead2d0c7dff54073a8bafd0649bf2a3a57fac04",
+        "source_sha256": "dd907763c7199e06dc6709b6422c10e74a8513d50c90b4f5b8786ebd2dbaade6"
+      },
+      "av_peak_channel_error": 7,
+      "mae_drop": 0.28876,
+      "marker_verified": true,
+      "psnr_gain_db": 7.18,
+      "rdp": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.41842,
+        "psnr_db": 49.12,
+        "received_sha256": "1f5fa9886358fbe9b494660d2c08971db9ec14d2a4c1464deae96eb863ac19aa",
+        "source_sha256": "dd907763c7199e06dc6709b6422c10e74a8513d50c90b4f5b8786ebd2dbaade6"
+      },
+      "sequence": 44,
+      "source_match": true
+    },
+    {
+      "av": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.15844,
+        "psnr_db": 55.14,
+        "received_sha256": "c939bd77c1884cf8111d26fe6c09cab726878928789d13c013434e7357532c57",
+        "source_sha256": "5a1ea15c0f32dd8fa673d6891daeea80e49e0fd9268b788fe0adabb5cd3c1eaf"
+      },
+      "av_peak_channel_error": 8,
+      "mae_drop": 0.25771,
+      "marker_verified": true,
+      "psnr_gain_db": 6.29,
+      "rdp": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.41615,
+        "psnr_db": 48.85,
+        "received_sha256": "24b46d81f5c23b058b8a333298187126d1572970296fb78b8dd6ccaf2ddd7bf5",
+        "source_sha256": "5a1ea15c0f32dd8fa673d6891daeea80e49e0fd9268b788fe0adabb5cd3c1eaf"
+      },
+      "sequence": 62,
+      "source_match": true
+    },
+    {
+      "av": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.18233,
+        "psnr_db": 54.51,
+        "received_sha256": "58c19cc03aef844010c7256848443347b957443c64e3aceeeca9c03ffdba07b2",
+        "source_sha256": "7bc6f823607c2e8eea87856f3075e5875b03416cec5b686b443b14a0c2d479cb"
+      },
+      "av_peak_channel_error": 8,
+      "mae_drop": 0.2429,
+      "marker_verified": true,
+      "psnr_gain_db": 6.03,
+      "rdp": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.42523,
+        "psnr_db": 48.48,
+        "received_sha256": "2585062b944c4e8cd142bbfb3e67b5d2b6d2e48831bff74b609ec09e9b4e74a9",
+        "source_sha256": "7bc6f823607c2e8eea87856f3075e5875b03416cec5b686b443b14a0c2d479cb"
+      },
+      "sequence": 79,
+      "source_match": true
+    },
+    {
+      "av": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.19323,
+        "psnr_db": 54.0,
+        "received_sha256": "7f3105737d403e0354b381d24c777773badb1ba32750e098328c473cdb91d9bb",
+        "source_sha256": "d73671c3a9eea14d5b30430b110b8db39e209bdc82ca8805be06127adf75caaf"
+      },
+      "av_peak_channel_error": 9,
+      "mae_drop": 0.26159,
+      "marker_verified": true,
+      "psnr_gain_db": 5.71,
+      "rdp": {
+        "exact_rgb": false,
+        "mean_absolute_error": 0.45482,
+        "psnr_db": 48.29,
+        "received_sha256": "75eff92d2125cfd65e59257afbc29fd10f29722ab3ae28bf492b01b5c28d6337",
+        "source_sha256": "d73671c3a9eea14d5b30430b110b8db39e209bdc82ca8805be06127adf75caaf"
+      },
+      "sequence": 95,
+      "source_match": true
+    }
+  ],
+  "configured_kbps": 8000,
+  "encoder_sha256": "81c15d789aadff4070d6a1a852d025646370eb6c4756738181b496b4dd23fe9c",
+  "height": 768,
+  "libx264_sha256": "5331dc304a788428ab86c6f1130e8e61d23e65fb06c62fb7acf6ba2b3a540f8f",
+  "matched_final_sequence": 120,
+  "mstscax_sha256": "5ef90d7157f4a681301a60021d0bef019d8a98c1292797a74c58e41d2f7b1373",
+  "nominal_fps": 30,
+  "rdp_observed_utc": "2026-12-18T11:07:44.673472+00:00",
+  "rdp_report_sha256": "a232205fa9b6e88228edcaa097eaf4e10c3768d211662d01d07e57dd77227f97",
+  "rdp_trial": "001-01-f-rdp-1",
+  "rdp_trial_sha256": "22f0b98cea4161e3f4e4b6281e0fdf39dc286221fc66a7af16bc2e5d091c4006",
+  "schema": "chimera.av.offline_rotation.1",
+  "scope": "Synthetic source replay in local Windows Chrome. RDP metrics from one saved software-renderer trial. Full native RGB, every channel, six distinct moving sequences matched by SHA-256. One frame outstanding, native encoder only, all 125 sequential frames. No live RDP or remote host, no latency, FPS or throughput comparison.",
+  "script_sha256": "718a90dd59e83a47e5cf16ee17391ab060fe655ba163fb3579a16e93a58cc2b9",
+  "source_file_sha256": "f2c9725ec38cdacbe4118f7853ae38865d56e60abf4b6b288ebe7cbefc420c34",
+  "summary": {
+    "av": {
+      "median_mae": 0.14666,
+      "median_psnr_db": 55.455,
+      "worst_mae": 0.19323
+    },
+    "higher_psnr_count": 6,
+    "lower_mae_count": 6,
+    "median_mae_reduction_pct": 65.232,
+    "pair_count": 6,
+    "rdp": {
+      "median_mae": 0.42183,
+      "median_psnr_db": 48.985,
+      "worst_mae": 0.45482
+    }
+  },
+  "threads": 1,
+  "viewer": {
+    "acks": 125,
+    "chrome": "159.0.8154.112",
+    "drawn": 125,
+    "encoded_sha256": "c84d88b9b868ae5ef1ddce073d5b70e46360e19145aaf9072a2f9ccf2e64ed26",
+    "errors": 0,
+    "idr_indices": [
+      0,
+      90
+    ],
+    "received": 125,
+    "viewer_js_sha256": "b705ba1ace71bc80a9d6c727421789212764931cbfbe51ac277364d10a6f4f81"
+  },
+  "width": 1366
+}

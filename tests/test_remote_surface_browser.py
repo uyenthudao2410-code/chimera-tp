@@ -581,13 +581,35 @@ Object.defineProperty(window, 'VideoDecoder', {value: StalledHardwareDecoder, co
 """
 
 
-def test_touch_video_stalled_decoder_replays_in_software_without_switch(engine):
-    # A host without 0x56 cannot accept a mode switch. Both credits are
-    # occupied, so the next picture has to come from the original GOP.
+@pytest.mark.parametrize("startup", ["pair", "idle"])
+def test_touch_video_stalled_decoder_replays_in_software_without_switch(engine, startup):
+    # No 0x56. A static NVENC source can stop after its first IDR, while a
+    # moving source may fill both credits before the hardware emits a frame.
     with browser_viewer(init=BUFFERED + SOFTWARE_RETRY, mobile=True, size=(390, 844), engine=engine) as ctx:
         page, wire, sessions, errors = ctx
         assert wire.query["codec"] == ["h264"] and wire.query["tiles420"] == ["1"]
         wire.send(held_packet(1))
+        if startup == "idle":
+            # The watchdog can release a discarded IDR and send a PLI.
+            # Require a genuine presentation before the ACK and stay idle
+            # past both recovery deadlines to expose a delayed reconnect.
+            assert wire.inbox.get(timeout=4)[1] == b"\x14\0\x01"
+            assert page.evaluate("labLog.map(([op, t, value]) => [op, value])") == [
+                ["draw", "tvCanvas"], ["ack", 1],
+            ]
+            page.wait_for_timeout(3000)
+            assert page.evaluate("decodeTrial.configs") == [False, True]
+            assert page.evaluate("decodeTrial.chunks") == [
+                [False, "key", 16000], [True, "key", 16000],
+            ]
+            assert snapshot(page).getpixel((80, 80)) == (198, 68, 17)
+            stats = page.evaluate("__chimeraWSStats")
+            assert stats["codec"] == "H.264" and stats["lastAck"] == 1
+            assert stats["drawn"] == stats["received"] == 1
+            assert stats["errors"] == stats["dropped"] == stats["queue"] == 0
+            assert page.evaluate("decodeTrial.closed") == 1
+            assert not wire.closed.is_set() and wire.inbox.empty() and sessions.empty() and not errors
+            return
         wire.send(held_packet(2, key=False))
         # Read in order. Wire.ack would silently discard a PLI or 0x18.
         assert wire.inbox.get(timeout=4)[1] == b"\x14\0\x01"
