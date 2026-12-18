@@ -25,8 +25,11 @@ import subprocess
 import tempfile
 import threading
 import time
+import urllib.request as _urllib_request
 from pathlib import Path
 from typing import Any
+
+_ORIG_BUILD_OPENER = _urllib_request.build_opener
 
 VALID_MODES = ("federated", "island", "spore_only")
 
@@ -440,6 +443,35 @@ def _http_json(
     if payload is not None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         hdrs["Content-Type"] = "application/json"
+
+    if url.lower().startswith("http://") and urllib.request.build_opener is _ORIG_BUILD_OPENER:
+        from ..http_transport import keepalive_request
+
+        try:
+            status, _resp_hdrs, raw_bytes = keepalive_request(
+                url,
+                method=method.upper(),
+                body=data,
+                headers=hdrs,
+                timeout_s=timeout_s,
+            )
+            raw = raw_bytes.decode("utf-8", errors="replace")
+            ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            if 200 <= status < 400:
+                try:
+                    parsed = json.loads(raw)
+                except Exception:
+                    parsed = {"ok": True, "raw": raw[:512]}
+                return int(status), (parsed if isinstance(parsed, dict) else {"ok": True, "data": parsed}), ms
+            try:
+                parsed = json.loads(raw)
+            except Exception:
+                parsed = {"ok": False, "error": f"http_{status}"}
+            return int(status), (parsed if isinstance(parsed, dict) else {"ok": False, "error": f"http_{status}"}), ms
+        except Exception as exc:
+            ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            return 0, {"ok": False, "error": str(exc)}, ms
+
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method.upper())
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:

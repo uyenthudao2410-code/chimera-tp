@@ -47,3 +47,5 @@ tasks/*.xml
 *.prev
 verify_fast_chimera_report.json
 
+
+*.obj

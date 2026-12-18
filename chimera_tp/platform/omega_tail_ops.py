@@ -323,6 +323,15 @@ def vdisplay_status() -> dict[str, Any]:
         uac_task = r.returncode == 0
     except Exception:
         pass
+    sd_info: dict[str, Any] = {}
+    try:
+        from . import win_secure_desktop as _wsd
+
+        sd_info = _wsd.get_secure_desktop_status(force_probe=True)
+    except Exception:
+        sd_info = {}
+    helper_live = bool(sd_info.get("helper_live"))
+    helper_sys = bool(sd_info.get("helper_system"))
     return {
         "ok": True,
         "platform": "windows",
@@ -333,7 +342,13 @@ def vdisplay_status() -> dict[str, Any]:
         "vdd_adapters": vdd_ok,
         "adapters": adapters,
         "is_admin": is_admin,
-        "uac_helper_ready": uac_task,
+        "uac_helper_ready": bool(uac_task or helper_live),
+        "uac_helper_task": uac_task,
+        "uac_helper_live": helper_live,
+        "uac_helper_system": helper_sys,
+        "session_locked": bool(sd_info.get("session_locked")),
+        "input_desktop": str(sd_info.get("input_desktop") or ""),
+        "sas_enabled": bool(sd_info.get("sas_enabled")),
         "installer_script": "scripts/install_chimera_vdd_and_uac_helper.ps1",
     }
 

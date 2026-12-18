@@ -81,8 +81,56 @@ def _file_sha256(p: Path) -> str:
     return h.hexdigest()
 
 
+def _persistent_nvenc_dll_path() -> Path:
+    base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    return base / "chimera" / "bin" / "chimera_nvenc.dll"
+
+
+def find_nvenc_dll() -> str | None:
+    """Locate `chimera_nvenc.dll` and mirror it alongside persistent `chimera-rtc.exe`."""
+    if os.name != "nt":
+        return None
+    here = Path(__file__).resolve()
+    pkg_root = here.parents[1]
+    repo_root = here.parents[2]
+    bundled: Path | None = None
+    for c in (
+        pkg_root / "_bin" / "chimera_nvenc.dll",
+        repo_root / "_bin" / "chimera_nvenc.dll",
+        repo_root / "native" / "chimera_nvenc" / "chimera_nvenc.dll",
+    ):
+        if c.is_file():
+            bundled = c
+            break
+    stable = _persistent_nvenc_dll_path()
+    if bundled is not None:
+        try:
+            need_sync = (not stable.is_file()) or (stable.stat().st_size != bundled.stat().st_size)
+            if not need_sync and _file_sha256(stable) != _file_sha256(bundled):
+                need_sync = True
+            if need_sync:
+                stable.parent.mkdir(parents=True, exist_ok=True)
+                tmp = stable.with_name(f".{stable.name}.{os.getpid()}.tmp")
+                shutil.copy2(bundled, tmp)
+                try:
+                    os.replace(tmp, stable)
+                except OSError:
+                    try:
+                        tmp.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                    return str(bundled)
+            if stable.is_file():
+                return str(stable)
+        except Exception:
+            return str(bundled)
+        return str(bundled)
+    return str(stable) if stable.is_file() else None
+
+
 def find_rtc_binary() -> str | None:
     """Locate `chimera-rtc` and mirror into a fixed OS-local bin path so Windows Firewall stays approved across releases."""
+    find_nvenc_dll()
     exe_name = "chimera-rtc.exe" if os.name == "nt" else "chimera-rtc"
     here = Path(__file__).resolve()
     pkg_root = here.parents[1]  # chimera_tp/
@@ -248,12 +296,12 @@ def _build_windows_rtc_video_cmd(
             "-vf", f"scale={out_w}:{out_h}:flags=lanczos,format={'nv12' if is_hw else 'yuv420p'}",
         ]
 
-    # v56 OMEGA-TAIL: HEVC (H.265 Main 5.2 RFC 7798) when supported + H.264 High Profile + Direct Loopback RTP!
+    # v64a PHANTOM-SURFACE: Tight 0.75-1.0s periodic hardware IDR + generous VBV (br//2) so fast scrolling NEVER starves into blocks!
     br = max(2400, min(28000, int(bitrate_k)))
     vbv_max = max(4000, int(br * 1.35))
-    vbv_buf = max(640, br // 4)
-    cq_val = 14 if br >= 8000 else (16 if br >= 4500 else 20)
-    gop = max(eff_fps, min(eff_fps * 2, 180))
+    vbv_buf = max(1200, br // 2)
+    cq_val = 14 if br >= 8000 else (16 if br >= 4500 else 19)
+    gop = max(30, min(eff_fps, 60))
     if encoder == "hevc_nvenc":
         enc_args = [
             "-c:v", "hevc_nvenc", "-preset", "p3", "-tune", "ull",
@@ -366,6 +414,9 @@ def handle_rtc_offer(payload: dict[str, Any]) -> dict[str, Any]:
             "fps": fps,
             "bitrate_kbps": br,
             "codec": wire_codec,
+            "monitor": mon,
+            "draw_cursor": draw_cur,
+            "use_native_nvenc": bool(mon >= 1 and not draw_cur and find_nvenc_dll()),
             "mon_left": ml,
             "mon_top": mt,
             "mon_w": mw,

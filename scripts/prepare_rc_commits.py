@@ -163,9 +163,19 @@ PACKAGING_EXACT_PATHS: frozenset[str] = frozenset({
     "tasks/axiom_zero_physical_20261202.json",
 })
 
+# Keep the watchdog CLI, hook registration and docs with the Omega-Spine runtime.
+OMEGA_SPINE_EXACT_PATHS: frozenset[str] = frozenset({
+    "docs/MOONSHOT_VAULT.md",
+    "docs/CACHE_WATCHDOG.md",
+    "scripts/cache_watchdog.py",
+    "scripts/install_omega_spine_clients.py",
+})
+
 # Slice 1: Omega-spine and core platform tests
 OMEGA_SPINE_PLATFORM_TEST_PATTERNS: tuple[str, ...] = (
     "test_agy_*.py",
+    "test_cache_guard_policy.py",
+    "test_cache_watchdog.py",
     "test_chimera.py",
     "test_ncm_*.py",
     "test_omega_*.py",
@@ -359,7 +369,7 @@ def classify_path(rel_path: str) -> tuple[str, str]:
         return ("slice", "packaging-scripts-reports")
 
     # 6. Slice 1: omega-spine-platform
-    if norm == "docs/MOONSHOT_VAULT.md":
+    if norm in OMEGA_SPINE_EXACT_PATHS:
         return ("slice", "omega-spine-platform")
     if norm.startswith("plugins/"):
         return ("slice", "omega-spine-platform")

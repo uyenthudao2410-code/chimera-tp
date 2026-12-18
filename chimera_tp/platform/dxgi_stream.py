@@ -1,4 +1,4 @@
-"""DXGI and GDI streaming with exact BGRX tile comparisons and JPEG encoding.
+"""DXGI and GDI streaming with exact BGRX comparisons and PNG/JPEG regions.
 
 Keep one immutable previous buffer per stream. Skip RGB conversion when only
 the pointer moved and retain a decoded image only for a pending sharp pass.
@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.wintypes as wt
-import io
 import os
 import struct
 import time
 from typing import Any, Iterator
 
 from . import remote_control as rc
+from .remote_tiles import encode_tile_packet
 
 
 if os.name == "nt":
@@ -493,45 +493,6 @@ class _GdiDibCapturer:
             self.mem_dc = None
 
 
-def encode_tile_packet(
-    *,
-    seq: int,
-    flags: int,
-    full_w: int,
-    full_h: int,
-    mon_left: int,
-    mon_top: int,
-    mon_w: int,
-    mon_h: int,
-    cur_x: int,
-    cur_y: int,
-    mon_count: int,
-    tiles: list[tuple[int, int, int, int, bytes]],
-) -> bytes:
-    """Pack dirty-rect JPEG tiles into a compact binary CHIMERA Phantom-Stream frame (magic 0x54 'T')."""
-    hdr = struct.pack(
-        ">BBHHHhhHHhhBB",
-        0x54,  # magic 'T'
-        flags & 0xFF,
-        seq & 0xFFFF,
-        full_w & 0xFFFF,
-        full_h & 0xFFFF,
-        max(-32768, min(32767, mon_left)),
-        max(-32768, min(32767, mon_top)),
-        mon_w & 0xFFFF,
-        mon_h & 0xFFFF,
-        max(-32768, min(32767, cur_x)),
-        max(-32768, min(32767, cur_y)),
-        mon_count & 0xFF,
-        len(tiles) & 0xFF,
-    )
-    parts = [hdr]
-    for rx, ry, rw, rh, jpg in tiles:
-        parts.append(struct.pack(">HHHHI", rx & 0xFFFF, ry & 0xFFFF, rw & 0xFFFF, rh & 0xFFFF, len(jpg)))
-        parts.append(jpg)
-    return b"".join(parts)
-
-
 def encode_cursor_packet(cur_x: int, cur_y: int, mon_count: int) -> bytes:
     """9-byte zero-overhead cursor-sync packet (magic 0x43 'C')."""
     return struct.pack(
@@ -544,23 +505,64 @@ def encode_cursor_packet(cur_x: int, cur_y: int, mon_count: int) -> bytes:
     )
 
 
+def native_idle_repaint(
+    left: int, top: int, width: int, height: int, mon_count: int, seq: int,
+) -> Iterator[bytes]:
+    """Optional still-image pass in the isolated native Windows video worker.
+
+    Only a single snapshot is held. The NVENC loop polls the desktop before
+    asking for the next strip and cancels the rest on a fresh video frame.
+    Avoid GDI reads entirely when ownership of the active desktop is changing.
+    """
+    if not 0 < width * height <= 2_500_000:
+        return
+    from . import win_secure_desktop
+    from .remote_scroll import HYBRID
+    from .remote_tiles import idle_bands
+
+    try:
+        if win_secure_desktop.should_use_secure_helper("capture"):
+            return
+        snapshot = _GdiDibCapturer(left, top, width, height, width, height)
+        try:
+            raw = snapshot.grab()
+        finally:
+            snapshot.close()
+        for flags, tiles in idle_bands(raw, width, height):
+            if win_secure_desktop.should_use_secure_helper("capture"):
+                return
+            seq = (seq + 1) & 0xFFFF
+            x, y = rc._win_get_cursor_pos()
+            yield encode_tile_packet(
+                seq=seq, flags=flags | HYBRID, full_w=width, full_h=height,
+                mon_left=left, mon_top=top, mon_w=width, mon_h=height,
+                cur_x=x, cur_y=y, mon_count=mon_count, tiles=tiles,
+            )
+    except (ImportError, OSError, RuntimeError, ValueError):
+        # A failed optional pass must not interrupt the native video stream.
+        return
+
+
 def stream_phantom_frames(
     cfg_box: dict[str, Any],
     stop_event: Any,
-    ack_state: dict[str, int],
+    ack_state: dict[str, Any],
 ) -> Iterator[bytes]:
     """Yield binary Phantom-Stream frames (0x54 tiles / 0x43 cursor) at 30-60 FPS until stop_event is set."""
     if os.name != "nt":
         return
 
     from PIL import Image  # type: ignore
+    from .remote_tiles import FULL, PNG, SHARP, tile_batches
+    from .remote_scroll import COPY, scroll_tiles
 
     dxgi: _DxgiCapturer | None = None
     gdi: _GdiDibCapturer | None = None
     active_key: tuple[int, ...] | None = None
     previous: bytes | None = None
     last_img: Any = None
-    seq = 0
+    seq = int(ack_state.get("wire_seq", 0))
+    window = ack_state.get("window")
     last_cur = (-99999, -99999)
     last_sent_ts = 0.0
     needs_sharp_refine = False
@@ -579,19 +581,37 @@ def stream_phantom_frames(
         last_img = None
         needs_sharp_refine = False
 
+    def packets(image: Any, rects: list[tuple[int, int, int, int]], flags: int, q: int, sub: int) -> Iterator[bytes]:
+        nonlocal seq, last_sent_ts
+        for bits, tiles in tile_batches(image, rects, flags=flags, quality=q, subsampling=sub):
+            if window is not None and not window.wait(stop_event):
+                return
+            seq = (seq + 1) & 0xFFFF
+            ack_state["wire_seq"] = seq
+            last_sent_ts = time.monotonic()
+            pkt = encode_tile_packet(
+                seq=seq, flags=bits, full_w=out_w, full_h=out_h,
+                mon_left=left, mon_top=top, mon_w=mon_w, mon_h=mon_h,
+                cur_x=cur_x, cur_y=cur_y, mon_count=mon_count, tiles=tiles,
+            )
+            if window is not None:
+                window.sent(seq, sample=False)
+            yield pkt
+
     try:
         while not stop_event.is_set():
+            if window is not None and not window.wait(stop_event):
+                break
             mon_i = int(cfg_box.get("monitor", 1))
             max_w = max(480, min(3840, int(cfg_box.get("max_width", 1920))))
             base_q = max(35, min(94, int(cfg_box.get("quality", 86))))
             target_fps = max(5.0, min(60.0, float(cfg_box.get("fps", 35.0))))
             draw_cur = bool(cfg_box.get("cursor", False))
 
-            # Backpressure guard: never let > 2 unacked frames pile up in TCP buffer
-            if seq > 0 and ((seq - int(ack_state.get("ack_seq", 0))) & 0xFFFF) > 2:
-                if (time.monotonic() - last_sent_ts) < 0.35:
-                    time.sleep(0.008)
-                    continue
+            lossless = bool(cfg_box.get("lossless", False))
+            if lossless:
+                # 1:1 means native pixels; the explicit video width limit is for H.264.
+                max_w = 65535
 
             left, top, mon_w, mon_h, mon_count = rc._resolve_monitor_rect(mon_i)
             out_w = min(mon_w, max_w) if mon_i == 0 else (mon_w if max_w >= mon_w else max_w)
@@ -617,22 +637,69 @@ def stream_phantom_frames(
             t_loop = time.monotonic()
             raw: bytes | None = None
             row_pitch = out_w * 4
-            if dxgi is not None:
-                try:
-                    raw, row_pitch, _ = dxgi.grab(timeout_ms=22)
-                except Exception:
-                    # DXGI_ERROR_ACCESS_LOST (UAC / lock screen / mode change) -> seamless GDI fallback
-                    _cleanup_cap()
-                    dxgi_retry_after = time.monotonic() + 3.0
-                    gdi = _GdiDibCapturer(left, top, mon_w, mon_h, out_w, out_h)
+            sd_cur: tuple[int, int] | None = None
+            sd_used = False
+            try:
+                from . import win_secure_desktop as _wsd
+
+                if _wsd.should_use_secure_helper("capture"):
+                    res_sd = _wsd.get_client().capture_frame(
+                        monitor=mon_i,
+                        max_width=out_w,
+                        out_w=out_w,
+                        out_h=out_h,
+                        draw_cursor=False,
+                        raw_bgra=True,
+                    )
+                    if res_sd is not None:
+                        hdr_sd, body_sd = res_sd
+                        if hdr_sd.get("ok") and len(body_sd) == out_w * out_h * 4:
+                            raw = body_sd
+                            row_pitch = out_w * 4
+                            sd_cur = (int(hdr_sd.get("cur_x") or 0), int(hdr_sd.get("cur_y") or 0))
+                            sd_used = True
+                            if dxgi is not None:
+                                _cleanup_cap()
+                                dxgi_retry_after = time.monotonic() + 2.0
+            except Exception:
+                pass
+
+            if not sd_used:
+                if dxgi is not None:
+                    try:
+                        raw, row_pitch, _ = dxgi.grab(timeout_ms=22)
+                    except Exception:
+                        # DXGI_ERROR_ACCESS_LOST (UAC / lock screen / mode change) -> seamless helper or GDI fallback
+                        _cleanup_cap()
+                        dxgi_retry_after = time.monotonic() + 3.0
+                        try:
+                            from . import win_secure_desktop as _wsd_fb
+
+                            res_fb = _wsd_fb.get_client().capture_frame(
+                                monitor=mon_i,
+                                max_width=out_w,
+                                out_w=out_w,
+                                out_h=out_h,
+                                draw_cursor=False,
+                                raw_bgra=True,
+                            )
+                            if res_fb is not None and res_fb[0].get("ok") and len(res_fb[1]) == out_w * out_h * 4:
+                                raw = res_fb[1]
+                                row_pitch = out_w * 4
+                                sd_cur = (int(res_fb[0].get("cur_x") or 0), int(res_fb[0].get("cur_y") or 0))
+                                force_full = True
+                        except Exception:
+                            pass
+                        if raw is None:
+                            gdi = _GdiDibCapturer(left, top, mon_w, mon_h, out_w, out_h)
+                            raw = gdi.grab()
+                            row_pitch = out_w * 4
+                            force_full = True
+                elif gdi is not None:
                     raw = gdi.grab()
                     row_pitch = out_w * 4
-                    force_full = True
-            elif gdi is not None:
-                raw = gdi.grab()
-                row_pitch = out_w * 4
 
-            cur_x, cur_y = rc._win_get_cursor_pos()
+            cur_x, cur_y = sd_cur if sd_cur is not None else rc._win_get_cursor_pos()
             now = time.monotonic()
 
             # Nothing changed on screen: either grab initial keyframe on static desktop, emit sharp pass, or tiny cursor sync
@@ -649,47 +716,42 @@ def stream_phantom_frames(
                             tmp_gdi.close()
                     except Exception:
                         raw = None
-                if raw is None:
-                    if needs_sharp_refine and last_img is not None and (now - last_motion_ts) >= 0.22:
-                        needs_sharp_refine = False
-                        bio = io.BytesIO()
-                        last_img.save(bio, format="JPEG", quality=min(92, max(84, base_q)), subsampling=0)
-                        last_img = None
-                        seq = (seq + 1) & 0xFFFF
-                        last_sent_ts = now
-                        yield encode_tile_packet(
-                            seq=seq, flags=0x03, full_w=out_w, full_h=out_h,
-                            mon_left=left, mon_top=top, mon_w=mon_w, mon_h=mon_h,
-                            cur_x=cur_x, cur_y=cur_y, mon_count=mon_count,
-                            tiles=[(0, 0, out_w, out_h, bio.getvalue())],
-                        )
-                    elif (cur_x, cur_y) != last_cur:
-                        last_cur = (cur_x, cur_y)
-                        yield encode_cursor_packet(cur_x, cur_y, mon_count)
-                    continue
-
-            if previous is None or len(previous) != len(raw):
+            dirty_rects = []
+            if raw is not None and (previous is None or len(previous) != len(raw)):
                 force_full = True
-            if force_full:
-                dirty_rects = [(0, 0, out_w, out_h)]
-            else:
-                dirty_rects = _tile_dirty_rects(raw, previous, out_w, out_h, row_pitch)
-            previous = raw
+            if raw is not None:
+                if force_full:
+                    dirty_rects = [(0, 0, out_w, out_h)]
+                else:
+                    assert previous is not None
+                    if (lossless and cfg_box.get("copyrect") and not draw_cur
+                            and not needs_sharp_refine and raw != previous):
+                        scroll = scroll_tiles(raw, previous, out_w, out_h, row_pitch)
+                        if scroll:
+                            previous = raw
+                            last_cur = (cur_x, cur_y)
+                            seq = (seq + 1) & 0xFFFF
+                            ack_state["wire_seq"] = seq
+                            last_sent_ts = time.monotonic()
+                            pkt = encode_tile_packet(
+                                seq=seq, flags=COPY | SHARP | PNG, full_w=out_w, full_h=out_h,
+                                mon_left=left, mon_top=top, mon_w=mon_w, mon_h=mon_h,
+                                cur_x=cur_x, cur_y=cur_y, mon_count=mon_count, tiles=scroll,
+                            )
+                            if window is not None:
+                                window.sent(seq, sample=False)
+                            yield pkt
+                            stop_event.wait(max(0, 1 / target_fps - (time.monotonic() - t_loop)))
+                            continue
+                    dirty_rects = _tile_dirty_rects(raw, previous, out_w, out_h, row_pitch)
+                previous = raw
 
             if not dirty_rects:
-                if needs_sharp_refine and last_img is not None and (now - last_motion_ts) >= 0.22:
+                if needs_sharp_refine and last_img is not None and (now - last_motion_ts) >= 0.12:
                     needs_sharp_refine = False
-                    bio = io.BytesIO()
-                    last_img.save(bio, format="JPEG", quality=min(92, max(84, base_q)), subsampling=0)
+                    flags = FULL | SHARP | (PNG if lossless else 0)
+                    yield from packets(last_img, [(0, 0, out_w, out_h)], flags, min(92, max(84, base_q)), 0)
                     last_img = None
-                    seq = (seq + 1) & 0xFFFF
-                    last_sent_ts = now
-                    yield encode_tile_packet(
-                        seq=seq, flags=0x03, full_w=out_w, full_h=out_h,
-                        mon_left=left, mon_top=top, mon_w=mon_w, mon_h=mon_h,
-                        cur_x=cur_x, cur_y=cur_y, mon_count=mon_count,
-                        tiles=[(0, 0, out_w, out_h, bio.getvalue())],
-                    )
                 elif (cur_x, cur_y) != last_cur:
                     last_cur = (cur_x, cur_y)
                     yield encode_cursor_packet(cur_x, cur_y, mon_count)
@@ -713,8 +775,8 @@ def stream_phantom_frames(
             is_heavy_motion = (not force_full) and area_ratio >= 0.45
 
             if is_heavy_motion:
-                q_use = min(base_q, 56)
-                sub_use = 1  # 4:2:2 fast motion (~55-80 KB -> 20-35 FPS scrolling!)
+                q_use = 86 if lossless else min(base_q, 56)
+                sub_use = 0 if lossless else 1
                 needs_sharp_refine = True
                 last_motion_ts = now
             else:
@@ -725,25 +787,12 @@ def stream_phantom_frames(
             if needs_sharp_refine:
                 last_img = img
 
-            tiles_out: list[tuple[int, int, int, int, bytes]] = []
-            for rx, ry, rw, rh in dirty_rects:
-                crop = img if (rx == 0 and ry == 0 and rw == out_w and rh == out_h) else img.crop((rx, ry, rx + rw, ry + rh))
-                bio = io.BytesIO()
-                crop.save(bio, format="JPEG", quality=q_use, subsampling=sub_use)
-                tiles_out.append((rx, ry, rw, rh, bio.getvalue()))
-                del crop
-            del img
-
-            seq = (seq + 1) & 0xFFFF
             last_cur = (cur_x, cur_y)
-            last_sent_ts = time.monotonic()
-            flags = (0x01 if force_full else 0x00) | (0x02 if not is_heavy_motion else 0x00)
-            yield encode_tile_packet(
-                seq=seq, flags=flags, full_w=out_w, full_h=out_h,
-                mon_left=left, mon_top=top, mon_w=mon_w, mon_h=mon_h,
-                cur_x=cur_x, cur_y=cur_y, mon_count=mon_count,
-                tiles=tiles_out,
-            )
+            flags = (FULL if force_full else 0) | (0 if is_heavy_motion else SHARP)
+            if lossless and not is_heavy_motion:
+                flags |= PNG
+            yield from packets(img, dirty_rects, flags, q_use, sub_use)
+            del img
 
             elapsed = time.monotonic() - t_loop
             min_dt = 1.0 / target_fps

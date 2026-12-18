@@ -87,14 +87,24 @@ def _format_hook_command(bin_path: Path, event_name: str) -> str:
     return f"{raw} {event_name}"
 
 
+def _plugin_hook_name(hook_bin: Path) -> str:
+    """Keep custom binary names when safe to embed in a shell command."""
+    if re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", hook_bin.name):
+        return hook_bin.name
+    return "chimera-hook.exe" if os.name == "nt" else "chimera-hook"
+
+
 def _build_hooks_json(hook_bin: Path) -> dict[str, Any]:
+    # Antigravity runs hooks from the directory containing hooks.json.
+    # cmd /c requires backslashes here. POSIX sh needs the leading ./.
+    executable = os.path.join(".", "bin", _plugin_hook_name(hook_bin))
     return {
         "chimera-omega-spine": {
             "enabled": True,
             "SessionStart": [
                 {
                     "type": "command",
-                    "command": _format_hook_command(hook_bin, "session_start"),
+                    "command": f"{executable} session_start",
                     "timeout": 5,
                 }
             ],
@@ -104,7 +114,7 @@ def _build_hooks_json(hook_bin: Path) -> dict[str, Any]:
                     "hooks": [
                         {
                             "type": "command",
-                            "command": _format_hook_command(hook_bin, "pre_tool_use"),
+                            "command": f"{executable} pre_tool_use",
                             "timeout": 5,
                         }
                     ],
@@ -116,7 +126,7 @@ def _build_hooks_json(hook_bin: Path) -> dict[str, Any]:
                     "hooks": [
                         {
                             "type": "command",
-                            "command": _format_hook_command(hook_bin, "post_tool_use"),
+                            "command": f"{executable} post_tool_use",
                             "timeout": 5,
                         }
                     ],
@@ -125,14 +135,21 @@ def _build_hooks_json(hook_bin: Path) -> dict[str, Any]:
             "PreInvocation": [
                 {
                     "type": "command",
-                    "command": _format_hook_command(hook_bin, "pre_invocation"),
+                    "command": f"{executable} pre_invocation",
+                    "timeout": 5,
+                }
+            ],
+            "PostInvocation": [
+                {
+                    "type": "command",
+                    "command": f"{executable} post_invocation",
                     "timeout": 5,
                 }
             ],
             "Stop": [
                 {
                     "type": "command",
-                    "command": _format_hook_command(hook_bin, "stop"),
+                    "command": f"{executable} stop",
                     "timeout": 5,
                 }
             ],
@@ -314,15 +331,11 @@ def _plan_plugin_install(
     mode: str,
 ) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
-    # Determine effective hook binary path for installed plugin:
-    # Copy binary into <plugin_dst>/bin/<name> if source binary exists so plugin is self-contained.
-    effective_hook_bin = hook_bin
+    dst_bin = plugin_dst / "bin" / _plugin_hook_name(hook_bin)
     if hook_bin.is_file():
-        dst_bin = plugin_dst / "bin" / hook_bin.name
-        effective_hook_bin = dst_bin
         src_bytes = hook_bin.read_bytes()
         bin_synced = dst_bin.is_file() and _sha256_bytes(dst_bin.read_bytes()) == _sha256_bytes(src_bytes)
-        if bin_synced:
+        if bin_synced and (os.name == "nt" or os.access(dst_bin, os.X_OK)):
             records.append({"target": f"{target_name}:hook_bin", "path": str(dst_bin), "status": "synced"})
         elif mode == "install":
             _atomic_write_bytes(dst_bin, src_bytes)
@@ -337,11 +350,22 @@ def _plan_plugin_install(
                 "status": "needs_update" if dst_bin.is_file() else "missing",
             })
 
-    # Dynamic JSON manifests rendered with active URL & hook binary path.
+    elif dst_bin.is_file() and (os.name == "nt" or os.access(dst_bin, os.X_OK)):
+        records.append({"target": f"{target_name}:hook_bin", "path": str(dst_bin), "status": "synced"})
+    else:
+        # Leave an existing manifest untouched if its replacement could not run.
+        return [{
+            "target": f"{target_name}:hook_bin",
+            "path": str(dst_bin),
+            "status": "error" if mode == "install" else "missing",
+            "error": f"missing native hook binary: {hook_bin}",
+        }]
+
+    # The plugin uses the bundled binary regardless of its installation directory.
     # Global config/mcp_config.json already registers `chimera`; keep plugin mcp_config.json
     # empty so Antigravity does not mount a duplicate `chimera-cortex_chimera` server.
     mcp_cfg_text = json.dumps({"mcpServers": {}}, indent=2) + "\n"
-    hooks_cfg_text = json.dumps(_build_hooks_json(effective_hook_bin), indent=2) + "\n"
+    hooks_cfg_text = json.dumps(_build_hooks_json(dst_bin), indent=2) + "\n"
 
     static_files = [
         "plugin.json",
@@ -548,7 +572,7 @@ def run_installer(
         )
 
     if codex_dir.is_dir():
-        codex_hook_bin = home / ".gemini" / "config" / "plugins" / PLUGIN_NAME / "bin" / hook_bin.name
+        codex_hook_bin = home / ".gemini" / "config" / "plugins" / PLUGIN_NAME / "bin" / _plugin_hook_name(hook_bin)
         if not codex_hook_bin.is_file():
             codex_hook_bin = hook_bin
         codex_hooks_text = json.dumps(_build_codex_hooks_json(codex_hook_bin), indent=2) + "\n"

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import struct
 import zlib
 
@@ -137,6 +138,9 @@ def render_remote_html(
     hub_name: str = "svhome",
     peers: list[str] | None = None,
 ) -> bytes:
+    from .remote_video_ui import VIDEO_SESSION_JS
+    from .remote_touch_ui import TOUCH_LAYOUT_CSS, TOUCH_MOTION_JS
+
     peer_list = [p for p in (peers or [default_peer]) if p]
     if default_peer not in peer_list:
         peer_list.insert(0, default_peer)
@@ -154,6 +158,7 @@ def render_remote_html(
             "rdpTargets": dict(rdp_targets or {default_peer: rdp_target}),
             "sshTarget": ssh_target,
             "hubName": hub_name,
+            "hostOs": ("windows" if os.name == "nt" else "linux"),
         },
         ensure_ascii=False,
         separators=(",", ":"),
@@ -296,8 +301,12 @@ body.tab-live #toast.toast-pop {{
   color: #ecfdf5; background: linear-gradient(135deg, rgba(16,185,129,0.26), rgba(34,211,238,0.18));
   border-color: rgba(16,185,129,0.48); box-shadow: 0 2px 10px rgba(16,185,129,0.2);
 }}
-.peer-pill i {{ width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.55; }}
+.peer-pill i {{ width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.45; transition: background .2s, box-shadow .2s, opacity .2s; }}
 .peer-pill.active i {{ background: #34d399; opacity: 1; box-shadow: 0 0 6px #34d399; }}
+.peer-pill.st-online i {{ background: #34d399; opacity: 1; box-shadow: 0 0 6px rgba(52,211,153,0.85); }}
+.peer-pill.st-lock i {{ background: #fbbf24; opacity: 1; box-shadow: 0 0 6px rgba(251,191,36,0.85); }}
+.peer-pill.st-offline i {{ background: #f43f5e; opacity: 0.78; box-shadow: none; }}
+.peer-pill.st-offline:not(.active) {{ opacity: 0.72; }}
 .peer-sel {{
   background: rgba(19, 27, 43, 0.9); color: var(--txt); border: 1px solid var(--line);
   border-radius: 11px; padding: 6px 9px; font-size: 12px; font-weight: 600; outline: none;
@@ -640,6 +649,59 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   box-shadow: 0 14px 36px rgba(0,0,0,0.65); display: flex; flex-direction: column; gap: 9px;
 }}
 .tv-pop-row {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }}
+.tv-pop-adv {{
+  border-top: 1px solid rgba(255,255,255,0.1); padding-top: 7px; margin-top: 2px;
+  display: flex; flex-direction: column; gap: 8px;
+}}
+.tv-pop-adv > summary {{
+  cursor: pointer; list-style: none; font-size: 11.5px; font-weight: 700; color: #94a3b8;
+  display: flex; align-items: center; justify-content: space-between; user-select: none;
+  padding: 2px 0;
+}}
+.tv-pop-adv > summary::-webkit-details-marker {{ display: none; }}
+.tv-pop-adv[open] > summary {{ color: #67e8f9; margin-bottom: 4px; }}
+#liveQuality, #btnLiveStreamMode {{ display: none !important; }}
+.autopilot-pill {{
+  background: linear-gradient(135deg, rgba(16,185,129,0.26), rgba(14,165,233,0.22)) !important;
+  border-color: rgba(52,211,153,0.58) !important; color: #a7f3d0 !important;
+  font-variant-numeric: tabular-nums;
+}}
+.autopilot-pill.eco {{
+  background: linear-gradient(135deg, rgba(245,158,11,0.26), rgba(234,88,12,0.2)) !important;
+  border-color: rgba(251,191,36,0.58) !important; color: #fde68a !important;
+}}
+.tv-spotlight {{
+  position: absolute; inset: 0; z-index: 120;
+  background: rgba(4, 8, 16, 0.56); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  display: flex; align-items: flex-start; justify-content: center; padding: 52px 14px 14px;
+}}
+.tv-spot-card {{
+  width: min(560px, 100%); max-height: calc(100% - 20px); overflow-y: auto;
+  background: rgba(11, 17, 30, 0.96); border: 1px solid rgba(56,189,248,0.38);
+  border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 11px;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.1);
+  animation: chipPop .16s var(--ease);
+}}
+.tv-spot-head {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; }}
+.tv-spot-title {{ font-size: 13.5px; font-weight: 800; color: #e0f2fe; letter-spacing: .01em; }}
+.tv-spot-health {{
+  font-size: 11px; font-weight: 700; color: #6ee7b7;
+  background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.32);
+  border-radius: 10px; padding: 6px 10px; font-variant-numeric: tabular-nums;
+}}
+.tv-spot-sec {{ font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #64748b; }}
+.tv-spot-peers {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+.tv-spot-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); gap: 6px; }}
+.tv-spot-btn {{
+  background: rgba(255,255,255,0.06); color: #f1f5f9; border: 1px solid rgba(255,255,255,0.11);
+  border-radius: 11px; padding: 8px 9px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+  text-align: left; display: flex; align-items: center; gap: 6px;
+  transition: transform .12s var(--ease), background .14s, border-color .14s;
+}}
+.tv-spot-btn:hover {{ background: rgba(56,189,248,0.16); border-color: rgba(56,189,248,0.45); }}
+.tv-spot-btn:active {{ transform: scale(0.96); }}
+.tv-spot-btn.on {{ background: rgba(16,185,129,0.24); border-color: rgba(52,211,153,0.6); color: #a7f3d0; }}
+.tv-spot-btn.warn {{ background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.42); color: #fde68a; }}
 .tv-key-drawer {{
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 6px) + 6px);
   transform: translateX(-50%); z-index: 160; width: min(680px, calc(100vw - 12px));
@@ -833,7 +895,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   opacity: 0; overflow: hidden; pointer-events: none;
 }}
 .tv-mouse-capsule {{
-  position: absolute; left: 62px; bottom: calc(env(safe-area-inset-bottom, 6px) + 12px);
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 6px) + 10px);
   z-index: 84; display: flex; align-items: center; gap: 3px;
   background: rgba(10, 16, 28, 0.86); border: 1px solid rgba(56,189,248,0.34);
   border-radius: 999px; padding: 4px 5px; touch-action: none; user-select: none;
@@ -867,6 +929,17 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 .tv-cap-btn.held-r {{
   background: rgba(245,158,11,0.34); border-color: #f59e0b; color: #fef3c7;
   transform: scale(0.94); box-shadow: 0 0 14px rgba(245,158,11,0.45);
+}}
+.tv-cap-btn.held-drag {{
+  background: rgba(16,185,129,0.34); border-color: #34d399; color: #ecfdf5;
+  box-shadow: 0 0 14px rgba(16,185,129,0.5);
+}}
+.tv-cap-btn.held-scroll {{
+  background: rgba(56,189,248,0.34); border-color: #38bdf8; color: #e0f2fe;
+  box-shadow: 0 0 14px rgba(56,189,248,0.48);
+}}
+.tv-cap-btn.scr-step {{
+  min-width: 32px; padding: 0 6px; font-size: 11px;
 }}
 .tv-cap-wheel {{
   position: relative; width: 40px; height: 36px; border-radius: 11px;
@@ -945,94 +1018,248 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   color: #ecfeff; font-size: 14px; font-weight: 800; text-align: center; padding: 18px;
   pointer-events: none; box-shadow: inset 0 0 36px rgba(34,211,238,0.22);
 }}
+.sr-file-inp {{
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}}
+.beam-dot {{
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block;
+  background: #64748b; transition: background .2s, box-shadow .2s;
+}}
+.beam-dot.online {{ background: #34d399; box-shadow: 0 0 8px rgba(52,211,153,0.85); }}
+.beam-dot.lock {{ background: #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,0.8); }}
+.beam-dot.offline {{ background: #f43f5e; box-shadow: 0 0 6px rgba(244,63,94,0.45); }}
+.beam-dot.loading {{ background: #38bdf8; animation: pulse 1.1s infinite; }}
 .beam-route-bar {{
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(14,165,233,0.14));
-  border: 1px solid rgba(56,189,248,0.28); border-radius: 16px; padding: 10px 12px;
+  display: flex; flex-direction: column; justify-content: center; gap: 8px;
+  background: linear-gradient(135deg, rgba(14,165,233,0.10), rgba(16,185,129,0.09));
+  border: 1px solid rgba(56,189,248,0.22); border-radius: 16px; padding: 12px 14px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }}
 .beam-route-flow {{
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }}
 .beam-node-pill {{
-  display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(10,16,30,0.88); border: 1px solid rgba(255,255,255,0.14);
-  border-radius: 12px; padding: 5px 9px; font-size: 12px; font-weight: 800; color: #e2e8f0;
+  display: inline-flex; align-items: center; gap: 6px; flex: 1 1 130px; min-width: 0;
+  background: rgba(8,13,24,0.84); border: 1px solid rgba(255,255,255,0.11);
+  border-radius: 12px; padding: 6px 10px; font-size: 11px; font-weight: 800; color: #94a3b8;
+  transition: border-color .16s, background .16s;
 }}
+.beam-node-lbl {{ flex-shrink: 0; letter-spacing: 0.02em; }}
+.beam-node-pill.pane-a-pill {{ border-color: rgba(56,189,248,0.26); }}
+.beam-node-pill.pane-b-pill {{ border-color: rgba(16,185,129,0.26); }}
 .beam-node-pill select {{
-  background: transparent; border: none; color: #67e8f9; font-weight: 800; font-size: 12.5px;
-  outline: none; cursor: pointer;
+  background: transparent; border: none; color: #f1f5f9; font-weight: 800; font-size: 12.5px;
+  outline: none; cursor: pointer; flex: 1; min-width: 0;
 }}
 .beam-node-pill select option {{ background: #0f172a; color: #f8fafc; }}
+.beam-swap-btn {{
+  width: 34px; height: 34px; padding: 0; border-radius: 11px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 14px;
+}}
+.beam-route-sub {{
+  display: flex; align-items: center; gap: 6px; font-size: 11px; color: #94a3b8; font-weight: 600;
+}}
 .beam-dropzone {{
-  border: 1.8px dashed rgba(56,189,248,0.42); border-radius: 14px;
-  background: rgba(12,20,36,0.68); padding: 12px 14px;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  transition: border-color .16s, background .16s, box-shadow .16s;
+  position: relative;
+  border: 1.5px dashed rgba(56,189,248,0.38); border-radius: 16px;
+  background: radial-gradient(circle at top right, rgba(16,185,129,0.10), rgba(11,18,32,0.82) 64%);
+  padding: 12px 14px; display: flex; flex-direction: column; justify-content: center; gap: 9px;
+  transition: border-color .18s var(--ease), background .18s var(--ease), box-shadow .18s var(--ease);
 }}
 .beam-dropzone.over {{
   border-color: #34d399; background: rgba(16,185,129,0.16);
-  box-shadow: 0 0 22px rgba(16,185,129,0.24);
+  box-shadow: 0 0 26px rgba(16,185,129,0.28);
+}}
+.beam-drop-top {{
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}}
+.beam-drop-info {{ display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }}
+.beam-drop-path {{
+  font-size: 11.5px; color: #cbd5e1; font-family: ui-monospace, Consolas, monospace;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}}
+.beam-drop-controls {{
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}}
+.beam-tgt-seg {{
+  display: inline-flex; align-items: center; gap: 3px; padding: 3px;
+  background: rgba(6,10,18,0.78); border: 1px solid rgba(255,255,255,0.1); border-radius: 11px;
+}}
+.beam-tgt-pill {{
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px;
+  border: 1px solid transparent; background: transparent; color: #94a3b8;
+  font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  transition: all .16s var(--ease);
+}}
+.beam-tgt-pill:hover {{ color: #f1f5f9; background: rgba(255,255,255,0.05); }}
+.beam-tgt-pill.on.side-a {{
+  background: rgba(56,189,248,0.18); border-color: rgba(56,189,248,0.45); color: #e0f2fe;
+}}
+.beam-tgt-pill.on.side-b {{
+  background: rgba(16,185,129,0.20); border-color: rgba(16,185,129,0.48); color: #d1fae5;
+}}
+.beam-cta-btn {{
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 11px;
+  border: 1px solid rgba(52,211,153,0.52); cursor: pointer; font-size: 12px; font-weight: 800;
+  color: #ecfdf5; white-space: nowrap;
+  background: linear-gradient(135deg, rgba(16,185,129,0.34), rgba(14,165,233,0.28));
+  box-shadow: 0 4px 16px rgba(16,185,129,0.20), inset 0 1px 0 rgba(255,255,255,0.16);
+  transition: transform .14s var(--ease), box-shadow .16s, border-color .16s;
+}}
+.beam-cta-btn:hover {{
+  transform: translateY(-1px); border-color: #34d399;
+  box-shadow: 0 6px 20px rgba(16,185,129,0.32);
+}}
+.beam-cta-btn:active {{ transform: scale(0.97); }}
+.beam-offline-banner {{
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 6px 10px; border-radius: 10px; font-size: 11px; font-weight: 600;
+  background: rgba(244,63,94,0.11); border: 1px solid rgba(244,63,94,0.30); color: #fecdd3;
 }}
 .beam-dual-grid {{
   display: grid; grid-template-columns: 1fr; gap: 12px;
 }}
 .beam-pane {{
-  background: rgba(13,19,32,0.78); border: 1px solid var(--line); border-radius: 16px;
-  padding: 11px; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  position: relative; overflow: hidden;
+  background: rgba(12,18,31,0.82); border: 1px solid var(--line); border-radius: 16px;
+  padding: 12px; display: flex; flex-direction: column; gap: 9px; min-width: 0;
+  transition: border-color .18s var(--ease), box-shadow .18s var(--ease), background .18s;
 }}
-.beam-pane.pane-a {{ border-color: rgba(56,189,248,0.28); }}
-.beam-pane.pane-b {{ border-color: rgba(16,185,129,0.28); }}
+.beam-pane.pane-a {{ border-color: rgba(56,189,248,0.22); }}
+.beam-pane.pane-b {{ border-color: rgba(16,185,129,0.22); }}
+.beam-pane.pane-a.is-target {{
+  border-color: rgba(56,189,248,0.58);
+  box-shadow: 0 0 0 1px rgba(56,189,248,0.18), 0 10px 28px rgba(14,165,233,0.12);
+}}
+.beam-pane.pane-b.is-target {{
+  border-color: rgba(16,185,129,0.58);
+  box-shadow: 0 0 0 1px rgba(16,185,129,0.18), 0 10px 28px rgba(16,185,129,0.12);
+}}
+.beam-pane-hdr {{
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}}
+.beam-pane-title-wrap {{
+  display: flex; align-items: center; gap: 7px; min-width: 150px; flex: 1 1 auto;
+}}
+.beam-pane-tools {{ display: flex; align-items: center; gap: 4px; flex-shrink: 0; }}
+@media (max-width: 560px) {{
+  .beam-node-lbl {{ display: none; }}
+  .beam-node-pill {{ padding: 6px 8px; flex: 1 1 110px; }}
+  .beam-pane-hdr {{ flex-direction: column; align-items: stretch; gap: 7px; }}
+  .beam-pane-title-wrap {{ min-width: 0; width: 100%; }}
+  .beam-pane-tools {{ width: 100%; justify-content: flex-end; }}
+  .beam-pane-tools .beam-up-btn {{ margin-right: auto; }}
+}}
+.beam-st-badge {{
+  font-size: 10px; font-weight: 800; letter-spacing: 0.02em; padding: 2px 7px;
+  border-radius: 999px; white-space: nowrap; border: 1px solid transparent;
+}}
+.beam-st-badge.online {{ background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.38); color: #6ee7b7; }}
+.beam-st-badge.offline {{ background: rgba(244,63,94,0.14); border-color: rgba(244,63,94,0.34); color: #fda4af; }}
+.beam-st-badge.lock {{ background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.38); color: #fcd34d; }}
+.beam-st-badge.loading {{ background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.34); color: #7dd3fc; }}
+.beam-tgt-tag {{
+  font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.38); color: #bae6fd;
+  display: none;
+}}
+.beam-pane.pane-b .beam-tgt-tag {{
+  background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.40); color: #a7f3d0;
+}}
+.beam-pane.is-target .beam-tgt-tag {{ display: inline-flex; align-items: center; gap: 4px; }}
+.beam-up-btn {{
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 9px;
+  border: 1px solid rgba(56,189,248,0.40); background: rgba(14,165,233,0.18); color: #e0f2fe;
+  font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  transition: transform .12s, background .16s, border-color .16s;
+}}
+.beam-pane.pane-b .beam-up-btn {{
+  border-color: rgba(16,185,129,0.42); background: rgba(16,185,129,0.18); color: #d1fae5;
+}}
+.beam-up-btn:hover {{ transform: translateY(-1px); filter: brightness(1.14); }}
+.beam-up-btn:active {{ transform: scale(0.96); }}
+.beam-pane-dropmask {{
+  position: absolute; inset: 0; z-index: 6; display: none; pointer-events: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: rgba(6, 14, 26, 0.84); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border: 2px dashed #34d399; border-radius: 16px; color: #ecfdf5;
+  text-align: center; padding: 16px; font-size: 13px; font-weight: 800;
+}}
+.beam-pane.drag-over .beam-pane-dropmask {{ display: flex; }}
 .beam-roots {{
   display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
 }}
+.beam-roots:empty {{ display: none; }}
 .beam-roots::-webkit-scrollbar {{ display: none; }}
 .beam-root-chip {{
-  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
-  color: #cbd5e1; border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 700;
-  white-space: nowrap; flex-shrink: 0; cursor: pointer;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10);
+  color: #cbd5e1; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+  white-space: nowrap; flex-shrink: 0; cursor: pointer; transition: all .14s;
 }}
 .beam-root-chip:hover, .beam-root-chip.on {{
-  background: rgba(56,189,248,0.22); border-color: rgba(56,189,248,0.5); color: #e0f2fe;
+  background: rgba(56,189,248,0.20); border-color: rgba(56,189,248,0.5); color: #e0f2fe;
+}}
+.beam-pane.pane-b .beam-root-chip:hover, .beam-pane.pane-b .beam-root-chip.on {{
+  background: rgba(16,185,129,0.20); border-color: rgba(16,185,129,0.5); color: #d1fae5;
 }}
 .beam-path-row {{
-  display: flex; align-items: center; gap: 5px;
+  display: flex; align-items: center; gap: 6px;
 }}
 .beam-path-inp {{
   flex: 1; min-width: 0; background: rgba(6,10,18,0.88); color: #cbd5e1;
-  border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; padding: 5px 8px;
+  border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; padding: 6px 9px;
   font-size: 11.5px; font-family: ui-monospace, Consolas, monospace; outline: none;
+  transition: border-color .16s;
 }}
 .beam-path-inp:focus {{ border-color: #22d3ee; color: #f8fafc; }}
 .beam-list {{
-  display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow-y: auto;
-  padding-right: 2px;
+  display: flex; flex-direction: column; gap: 4px; min-height: 150px; max-height: 360px;
+  overflow-y: auto; padding-right: 2px;
 }}
+.beam-empty-state {{
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  text-align: center; padding: 24px 14px; border-radius: 12px;
+  background: rgba(255,255,255,0.025); border: 1px dashed rgba(255,255,255,0.10);
+  color: var(--muted); font-size: 12px;
+}}
+.beam-empty-state.offline {{
+  background: rgba(244,63,94,0.06); border-color: rgba(244,63,94,0.24);
+}}
+.beam-empty-title {{ font-size: 13px; font-weight: 800; color: #f1f5f9; }}
+.beam-empty-state.offline .beam-empty-title {{ color: #fecdd3; }}
+.beam-empty-sub {{ font-size: 11.5px; color: var(--muted); max-width: 340px; line-height: 1.45; }}
+.beam-empty-acts {{ display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; margin-top: 2px; }}
 .beam-row {{
-  display: flex; align-items: center; gap: 8px; padding: 7px 9px;
-  border-radius: 10px; background: rgba(255,255,255,0.035);
-  border: 1px solid rgba(255,255,255,0.06); font-size: 12px;
-  transition: background .12s, border-color .12s;
+  display: flex; align-items: center; gap: 9px; padding: 7px 10px;
+  border-radius: 11px; background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.055); font-size: 12px;
+  transition: background .12s, border-color .12s, transform .12s;
 }}
 .beam-row:hover {{ background: rgba(56,189,248,0.09); border-color: rgba(56,189,248,0.24); }}
 .beam-row.is-dir {{ cursor: pointer; }}
 .beam-ico {{ font-size: 15px; flex-shrink: 0; width: 20px; text-align: center; }}
 .beam-meta {{ flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }}
 .beam-name {{ font-weight: 700; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-.beam-sub {{ font-size: 10.5px; color: var(--muted); }}
-.beam-acts {{ display: flex; align-items: center; gap: 4px; flex-shrink: 0; }}
+.beam-sub {{ font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }}
+.beam-acts {{ display: flex; align-items: center; gap: 5px; flex-shrink: 0; }}
 .beam-job-card {{
-  background: rgba(10,16,28,0.86); border: 1px solid rgba(56,189,248,0.26);
-  border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px;
+  background: rgba(10,16,28,0.86); border: 1px solid rgba(56,189,248,0.24);
+  border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px;
 }}
-.beam-job-card.done {{ border-color: rgba(16,185,129,0.4); }}
-.beam-job-card.err {{ border-color: rgba(244,63,94,0.45); }}
+.beam-job-card.done {{ border-color: rgba(16,185,129,0.40); }}
+.beam-job-card.err {{ border-color: rgba(244,63,94,0.44); background: rgba(34,12,20,0.48); }}
 .beam-prog-track {{
-  width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.09); overflow: hidden;
+  width: 100%; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.09); overflow: hidden;
 }}
 .beam-prog-fill {{
   height: 100%; border-radius: 999px; width: 0%;
   background: linear-gradient(90deg, #0ea5e9, #22d3ee, #34d399);
   transition: width .16s linear;
+}}
+.beam-job-card.err .beam-prog-fill {{ background: linear-gradient(90deg, #f43f5e, #fb7185); }}
+.beam-job-foot {{
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
 }}
 .tv-pad-hint {{
   font-size: 11px; color: var(--muted); text-align: center;
@@ -1123,12 +1350,53 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   to {{ opacity: 1; transform: translate3d(0, 0, 0); }}
 }}
 .hidden {{ display: none !important; }}
+@media (max-width: 520px) {{
+  .tv-inline-bar {{
+    gap: 4px; padding: 5px 6px; justify-content: space-between; overflow-x: hidden;
+  }}
+  .tv-inline-bar > div {{ gap: 4px !important; }}
+  .tv-inline-bar .mini-btn, .tv-inline-bar .peer-sel {{
+    height: 30px; padding: 0 7px; font-size: 11px;
+  }}
+  .tv-inline-bar #btnCodeLossless,
+  .tv-inline-bar #liveInputMode,
+  .tv-inline-bar #liveQuality,
+  .tv-inline-bar #btnClipQuick,
+  .tv-inline-bar #btnLiveBeam,
+  .tv-inline-bar #btnFitApp,
+  .tv-inline-bar #btnLiveAudio,
+  .tv-inline-bar #btnLivePip,
+  .tv-inline-bar #btnLiveViewOnly,
+  .tv-inline-bar #btnLiveStreamMode,
+  .tv-inline-bar #btnInlineGear {{ display: none !important; }}
+  .tv-float-bar {{ gap: 3px; padding: 3px 5px; max-width: calc(100% - 8px); }}
+  .tv-pill-btn {{ padding: 3px 6px; font-size: 10.5px; }}
+  .tv-pill-stat {{ font-size: 10px; padding: 2px 5px; max-width: 118px; overflow: hidden; text-overflow: ellipsis; }}
+  #tvFloatBar #btnFloatRetina,
+  #tvFloatBar #btnFloatCapsule,
+  #tvFloatBar #btnFloatAudio,
+  #tvFloatBar #btnFloatPip,
+  #tvFloatBar #btnFloatCam,
+  #tvFloatBar #btnFloatKeys {{ display: none; }}
+  #tvMouseCapsule #btnCapScrUp,
+  #tvMouseCapsule #btnCapScrDn {{ display: none; }}
+  .tv-mouse-capsule {{ padding: 3px 4px; gap: 2px; }}
+  .tv-cap-btn {{ min-width: 38px; height: 34px; padding: 0 6px; font-size: 11.5px; }}
+  .tv-cap-btn.scr-step {{ min-width: 31px; padding: 0 5px; }}
+  .tv-cap-wheel {{ width: 36px; height: 34px; }}
+}}
 @media (max-width: 400px) {{
   .hub-link span {{ display: none; }}
   .hub-link {{ padding: 6px 8px; }}
 }}
 /* Desktop Studio Adaptive Layout (>= 900px) */
 @media (min-width: 900px) {{
+  body.tab-live:not(.touch-ui) #btnFitApp,
+  body.tab-live:not(.touch-ui) #liveInputMode,
+  body.tab-live:not(.touch-ui) #tvContextBar,
+  body.tab-live:not(.touch-ui) #btnLivePip,
+  body.tab-live:not(.touch-ui) #btnLiveViewOnly {{ display: none; }}
+  body.tab-live:not(.live-full):not(.touch-ui) #tvFloatBar {{ display: none !important; }}
   .wrap {{
     max-width: 1320px; padding: 14px 24px 22px; gap: 12px;
   }}
@@ -1181,6 +1449,31 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   body:not(.live-full) .tv-stage {{
     height: calc(100dvh - 152px); min-height: 460px; border-radius: 18px;
   }}
+  body.tab-live {{ overflow: hidden; }}
+  body.tab-live .wrap {{
+    max-width: 100%; width: 100%; height: 100dvh; box-sizing: border-box;
+    padding: 6px 8px 6px; gap: 5px; overflow: hidden;
+  }}
+  body.tab-live .topbar-row {{
+    padding: 4px 10px 4px 12px; border-radius: 13px; gap: 8px; flex-shrink: 0;
+  }}
+  body.tab-live .tbtn {{ padding: 5px 10px; font-size: 11.5px; }}
+  body.tab-live .tv-inline-bar {{
+    padding: 4px 8px; border-radius: 11px; gap: 5px; flex-shrink: 0;
+  }}
+  body.tab-live .tv-inline-bar .mini-btn, body.tab-live .tv-inline-bar .peer-sel {{
+    height: 28px; padding: 0 8px; font-size: 11.5px; white-space: nowrap;
+  }}
+  body.tab-live #tvContextBar {{
+    padding: 3px 8px; border-radius: 10px; flex-shrink: 0;
+  }}
+  body.tab-live #pane-live.active {{
+    flex: 1 1 auto; min-height: 0; gap: 5px; overflow: hidden;
+  }}
+  body.tab-live:not(.live-full) .tv-stage {{
+    flex: 1 1 auto; min-height: 0; height: auto; border-radius: 12px;
+  }}
+  body.tab-live #tvHint {{ display: none; }}
   body.tab-live #toast {{
     left: 24px; bottom: 18px; transform: translateY(10px); width: auto; max-width: 400px;
   }}
@@ -1200,8 +1493,41 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   .peer-pills {{ display: flex; }}
   #peerSelect {{ display: none; }}
 }}
+/* Keep the video surface off the animated page background in the desktop
+   Lab. Blur and pane transitions can block Chrome's first few video draws.
+   A flat outline preserves the keyboard focus cue without an inset shadow. */
+body.video-lab-desktop.tab-live::before,
+body.video-lab-desktop.tab-live::after {{
+  display: none;
+}}
+body.video-lab-desktop.tab-live #pane-live.active {{
+  animation: none;
+}}
+body.video-lab-desktop.tab-live .topbar-row,
+body.video-lab-desktop.tab-live #toast,
+body.video-lab-desktop.tab-live .tv-inline-bar {{
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}}
+body.video-lab-desktop.tab-live .topbar-row *,
+body.video-lab-desktop.tab-live .tv-inline-bar *,
+body.video-lab-desktop.tab-live #toast {{
+  transition: none;
+  box-shadow: none;
+}}
+body.video-lab-desktop.tab-live .tv-stage {{
+  box-shadow: none;
+}}
+body.video-lab-desktop.tab-live .tv-stage.kb-armed {{
+  outline: 2px solid rgba(34,211,238,0.54);
+  outline-offset: -2px;
+}}
+{TOUCH_LAYOUT_CSS}
 @media (prefers-reduced-motion: reduce) {{
   *, *::before, *::after {{ animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }}
+  /* The first frame must use the same transform as touch hit testing. */
+  #tvZoomLayer {{ transition: none !important; }}
 }}
 </style>
 </head>
@@ -1268,9 +1594,9 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       <div class="power-col-main">
         <button id="btnOpenLiveHero" class="hero-live" type="button">
           <span class="hero-live-l">
-            <span class="hero-badge"><i class="live-pulse-dot"></i>120 FPS WEBRTC P2P · CRYSTAL 1:1</span>
+            <span class="hero-badge"><i class="live-pulse-dot"></i>LIVE · CHẤT LƯỢNG TỰ ĐỘNG</span>
             <span class="hero-title" id="heroTitle">Điều khiển màn hình trực tiếp</span>
-            <span class="hero-sub">Trực tiếp 1–4ms · Âm thanh Opus · Chuyển File 4GB · Chuột ảo iPhone</span>
+            <span class="hero-sub">Chạm, cuộn và nhập tiếng Việt · Âm thanh · Truyền tệp</span>
           </span>
           <span class="hero-cta">Mở Live →</span>
         </button>
@@ -1297,7 +1623,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
             </div>
           </div>
         </div>
-        <div id="pwaTip" class="pwa-tip">Mẹo iPhone: bấm <b>Chia sẻ (↑)</b> → <b>Thêm vào MH chính</b> để dùng như app riêng.</div>
+        <div id="pwaTip" class="pwa-tip">Mở nhanh bằng cách thêm Chimera vào màn hình chính.</div>
       </div>
       <main class="grid power-col-tiles">
         <button id="btnMonOff" class="btn btn-mon" type="button" title="Tắt đen đèn màn hình để riêng tư/tiết kiệm điện — KHÔNG khóa Windows, vẫn xem Live 120 FPS bình thường">
@@ -1314,7 +1640,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         </button>
         <button id="btnLock" class="btn btn-lock" type="button">
           <div class="btn-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-          <div><div class="btn-lbl" id="lockLbl">Khóa màn</div><div class="btn-desc" id="lockDesc">Chạm 2 lần · cần RDP mở lại</div></div>
+          <div><div class="btn-lbl" id="lockLbl">Khóa màn</div><div class="btn-desc" id="lockDesc">Chạm 2 lần · mở bằng SYSTEM/RDP</div></div>
         </button>
         <button id="btnRdp" class="btn btn-rdp" type="button">
           <div class="btn-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
@@ -1334,6 +1660,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           <option value="2">Màn 2</option>
           <option value="0">Cả 2 màn</option>
         </select>
+        <button id="btnAutoPilot" class="mini-btn on autopilot-pill" type="button" title="Thông minh 1 chạm: tự chọn luồng Silicon/4:4:4 nét và tối ưu nhất · Bấm để chuyển 4G tiết kiệm">✨ Siêu nét · Auto</button>
+        <button id="btnCodeLossless" class="mini-btn" type="button" title="Gửi vùng chữ bằng PNG ở độ phân giải gốc. Dùng JPEG khi cuộn nhanh rồi vẽ lại bằng PNG.">💎 Code 1:1</button>
         <select id="liveInputMode" class="peer-sel" style="padding:5px 7px;font-size:11.5px;">
           <option value="trackpad">Trackpad</option>
           <option value="touch">Chạm thẳng</option>
@@ -1348,13 +1676,16 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           <option value="2560:30:10000">2K / 2 Màn (10M)</option>
         </select>
       </div>
-      <div style="display:flex;gap:5px;">
+      <div style="display:flex;gap:5px;align-items:center;">
+        <button id="btnClipQuick" class="mini-btn on" type="button" title="Đồng bộ Clipboard 2 chiều (chữ &amp; ảnh) giữa 2 máy">📋 Sync</button>
         <button id="btnLiveBeam" class="mini-btn" type="button" title="Mở trình chuyển file giữa các máy (hoặc kéo thả file thẳng vào màn hình)">📁 File</button>
         <button id="btnFitApp" class="mini-btn" type="button" title="Co cửa sổ app đang mở vừa khít màn điện thoại">📱 Khớp ĐT</button>
-        <button id="btnLiveAudio" class="mini-btn" type="button" title="Bật/tắt âm thanh hệ thống trực tiếp (Opus 10ms)">🔇 Âm thanh</button>
+        <button id="btnLiveAudio" class="mini-btn" type="button" title="Bật/tắt âm thanh hệ thống trực tiếp (Opus 10ms)">🔇</button>
         <button id="btnLivePip" class="mini-btn" type="button" title="Thu nhỏ màn hình thành cửa sổ nổi PiP (iOS 18+ / PC)">🪟 PiP</button>
         <button id="btnLiveViewOnly" class="mini-btn" type="button" title="Chế độ Chỉ xem — khóa chuột & bàn phím để không bấm nhầm">👁</button>
         <button id="btnLiveStreamMode" class="mini-btn on" type="button">WebRTC P2P</button>
+        <button id="btnSpotlight" class="mini-btn pri" type="button" title="Bảng lệnh nhanh 1 chạm CHIMERA Spotlight (Ctrl+Alt+Space)">⚡ Lệnh</button>
+        <button id="btnInlineGear" class="mini-btn" type="button" title="Cài đặt nâng cao">⚙</button>
         <button id="btnLiveFull" class="mini-btn pri" type="button" title="Toàn màn hình thật (Ctrl+Alt+F)">⛶ Full</button>
       </div>
     </div>
@@ -1363,6 +1694,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     <div id="tvContextBar" class="tv-ctx-bar">
       <span id="tvCtxApp" class="tv-ctx-tag">Desktop</span>
       <div id="tvCtxBtns" style="display:flex;gap:5px;flex-wrap:nowrap;"></div>
+      <button id="btnClipCopyChip" class="tv-ctx-btn pri hidden" type="button" style="flex-shrink:0;" title="Chạm để chép nội dung mới nhận từ máy xa vào clipboard trình duyệt">📋 Chép mới</button>
+      <button id="btnClipSyncToggle" class="tv-ctx-btn on" type="button" style="margin-left:auto;flex-shrink:0;" title="Tự động đồng bộ Clipboard 2 chiều (chữ &amp; ảnh PNG) giữa 2 máy">📋 Sync: BẬT</button>
     </div>
 
     <div id="tvStage" class="tv-stage" tabindex="0">
@@ -1421,6 +1754,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         <span id="tvFloatStat" class="tv-pill-stat">Đang kết nối...</span>
         <button id="btnFloatMon" class="tv-pill-btn" type="button">Màn 1</button>
         <button id="btnFloatMode" class="tv-pill-btn" type="button">🖱 Trackpad</button>
+        <button id="btnFloatCapsule" class="tv-pill-btn" type="button" title="Hiện/ẩn thanh Chuột &amp; Cuộn trang kiểu TeamViewer">🎛</button>
         <button id="btnFloatZoom" class="tv-pill-btn" type="button">1×</button>
         <button id="btnFloatRetina" class="tv-pill-btn on hidden" type="button" title="Làm nét 4:4:4 khi phóng to">✨ 4:4:4</button>
         <button id="btnFloatAudio" class="tv-pill-btn" type="button" title="Âm thanh trực tiếp (Opus 10ms)">🔇</button>
@@ -1433,107 +1767,140 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         <button id="btnFloatCollapse" class="tv-pill-btn" type="button" title="Thu gọn thanh">▴</button>
       </div>
 
-      <!-- Floating Compact Settings Popover -->
+      <!-- Floating Compact Settings Popover (1-Tap Autopilot First, Manual Pickers Tucked in Advanced) -->
       <div id="tvPopover" class="tv-popover hidden">
         <div class="tv-pop-row">
           <span>Máy điều khiển</span>
           <select id="tvPopPeer" class="peer-sel" style="padding:4px 7px;font-size:11.5px;"></select>
         </div>
-        <div class="tv-pop-row">
-          <span>Độ nét</span>
-          <select id="tvPopQuality" class="peer-sel" style="padding:4px 7px;font-size:11.5px;">
-            <option value="1920:120:16000">🚀 120 FPS Siêu Nét (16M)</option>
-            <option value="1280:120:8000">⚡ 120 FPS Nhanh (8M)</option>
-            <option value="1920:60:12000">60 FPS Siêu Nét (12M)</option>
-            <option value="1920:60:18000">60 FPS Cực Nét (18M)</option>
-            <option value="1920:60:5500">60 FPS Tiết Kiệm (5.5M)</option>
-            <option value="1280:60:3200">4G 60 FPS (3.2M)</option>
-            <option value="2560:30:10000">2K / 2 Màn (10M)</option>
+        <div class="tv-pop-row hidden" id="tvTouchProfile">
+          <span>Cảm ứng nâng cao</span>
+          <button id="btnTouchProfile" class="mini-btn" type="button" disabled>Bật</button>
+        </div>
+        <div class="tv-pop-row hidden" id="tvScrollUnitsRow">
+          <label for="tvScrollUnits">Cách cuộn</label>
+          <select id="tvScrollUnits" class="peer-sel" disabled>
+            <option value="text">Văn bản (GTK 3)</option>
+            <option value="gtk4">Ứng dụng GTK 4</option>
+            <option value="pixels">Theo pixel</option>
+            <option value="legacy">Kiểu cũ</option>
           </select>
+        </div>
+        <div class="tv-pop-row">
+          <span>Chế độ hình thông minh</span>
+          <button id="btnPopAutoPilot" class="mini-btn on" type="button">✨ Siêu nét · Auto</button>
+        </div>
+        <div class="tv-pop-row">
+          <span>Đồng bộ Clipboard 2 máy</span>
+          <button id="btnPopClipSync" class="mini-btn on" type="button">BẬT</button>
         </div>
         <div class="tv-pop-row">
           <span>Độ nhạy Trackpad (<b id="tvSensLbl">1.2×</b>)</span>
           <input id="tvSensRange" type="range" min="0.6" max="2.4" step="0.1" value="1.2" style="width:110px;">
         </div>
         <div class="tv-pop-row">
-          <span>Luồng hình</span>
-          <button id="btnPopStream" class="mini-btn on" type="button">H.264 60FPS (WebCodecs)</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Phím PC trực tiếp</span>
-          <button id="btnPopDirectKeys" class="mini-btn on" type="button">BẬT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Gợi ý nút Gõ khi chạm chữ</span>
-          <button id="btnPopAutoKb" class="mini-btn on" type="button">BẬT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Làm nét 4:4:4 khi Zoom</span>
-          <button id="btnPopRetina" class="mini-btn on" type="button">BẬT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Làm nét GPU (CAS Shader)</span>
-          <button id="btnPopCas" class="mini-btn on" type="button">BẬT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Siêu nét chữ 1× (Crystal PNG)</span>
-          <button id="btnPopCrystal" class="mini-btn on" type="button">BẬT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Con trỏ 0ms cục bộ (PC)</span>
-          <button id="btnPopLocalCursor" class="mini-btn on" type="button">BẬT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Nam châm hút nút (UIA Snap)</span>
-          <button id="btnPopSnap" class="mini-btn on" type="button">BẬT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Chuột ảo nổi [L | ⬍ | R]</span>
-          <button id="btnPopCapsule" class="mini-btn on" type="button">Hiện</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Thanh cuộn 1 ngón mép phải</span>
-          <button id="btnPopEdgeRail" class="mini-btn on" type="button">BẬT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Rung Taptic cơ học (iOS/Mobile)</span>
-          <button id="btnPopHaptic" class="mini-btn on" type="button">BẬT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Codec Video</span>
-          <select id="tvPopCodec" class="peer-sel" style="padding:4px 7px;font-size:11.5px;">
-            <option value="h264" selected>H.264 High (120 FPS · 0 Drop)</option>
-            <option value="auto">HEVC H.265 (iPhone / GPU mới)</option>
-          </select>
-        </div>
-        <div class="tv-pop-row">
           <span>Chế độ Chỉ xem (khóa chuột/phím)</span>
           <button id="btnPopViewOnly" class="mini-btn" type="button">TẮT</button>
         </div>
-        <div class="tv-pop-row">
-          <span>Tắt loa máy xa (riêng tư)</span>
-          <button id="btnPopHostMute" class="mini-btn" type="button">🔇 Tắt/Bật loa</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Màn dọc khớp iPhone (tự hoàn nguyên)</span>
-          <button id="btnPopVDisp" class="mini-btn" type="button">TẮT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Cảm biến nghiêng (Gyro)</span>
-          <button id="btnPopGyro" class="mini-btn" type="button">TẮT</button>
-        </div>
-        <div class="tv-pop-row">
-          <span>Nút bấm ngón cái (L/R/Kéo)</span>
-          <button id="btnPopDock" class="mini-btn on" type="button">Hiện</button>
-        </div>
-        <div class="tv-spark-box">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-            <span style="font-size:10.5px;color:#94a3b8;font-weight:700;white-space:nowrap;">📈 60s (<span style="color:#38bdf8;">RTT</span>·<span style="color:#fbbf24;">JB</span>·<span style="color:#34d399;">FPS</span>)</span>
-            <button id="btnPopDoctor" class="mini-btn" type="button" style="padding:2px 7px;font-size:10.5px;white-space:nowrap;flex-shrink:0;">🩺 Quét cổ chai</button>
+        <details class="tv-pop-adv">
+          <summary><span>⋯ Tùy chỉnh thủ công &amp; Cảm biến</span><span>▾</span></summary>
+          <div class="tv-pop-row">
+            <span>Màu 4:4:4 thuần GPU (PC)</span>
+            <button id="btnPopChroma444" class="mini-btn on" type="button">Tự động</button>
           </div>
-          <canvas id="tvDiagSpark" class="tv-spark-canvas" width="248" height="48"></canvas>
-          <div id="tvDoctorOut" class="tv-doc-out hidden"></div>
-        </div>
+          <div class="tv-pop-row">
+            <span>Chuột ảo nổi [L | ⬍ | R]</span>
+            <button id="btnPopCapsule" class="mini-btn on" type="button">Hiện</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Độ nét thủ công</span>
+            <select id="tvPopQuality" class="peer-sel" style="padding:4px 7px;font-size:11.5px;">
+              <option value="1920:120:16000">🚀 120 FPS Siêu Nét (16M)</option>
+              <option value="1280:120:8000">⚡ 120 FPS Nhanh (8M)</option>
+              <option value="1920:60:12000">60 FPS Siêu Nét (12M)</option>
+              <option value="1920:60:18000">60 FPS Cực Nét (18M)</option>
+              <option value="1920:60:5500">60 FPS Tiết Kiệm (5.5M)</option>
+              <option value="1280:60:3200">4G 60 FPS (3.2M)</option>
+              <option value="2560:30:10000">2K / 2 Màn (10M)</option>
+            </select>
+          </div>
+          <div class="tv-pop-row">
+            <span>Luồng hình thủ công</span>
+            <button id="btnPopStream" class="mini-btn on" type="button">H.264 (WebCodecs)</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Phím PC trực tiếp</span>
+            <button id="btnPopDirectKeys" class="mini-btn on" type="button">BẬT</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Gợi ý nút Gõ khi chạm chữ</span>
+            <button id="btnPopAutoKb" class="mini-btn on" type="button">BẬT</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Làm nét 4:4:4 khi Zoom</span>
+            <button id="btnPopRetina" class="mini-btn on" type="button">BẬT</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Làm nét GPU (CAS Shader)</span>
+            <button id="btnPopCas" class="mini-btn on" type="button">BẬT</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Siêu nét chữ 1× (Crystal PNG)</span>
+            <button id="btnPopCrystal" class="mini-btn on" type="button">BẬT</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Hiện con trỏ cục bộ (PC)</span>
+            <button id="btnPopLocalCursor" class="mini-btn on" type="button">BẬT</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Nam châm hút nút (UIA Snap)</span>
+            <button id="btnPopSnap" class="mini-btn" type="button">TẮT</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Thanh cuộn 1 ngón mép phải</span>
+            <button id="btnPopEdgeRail" class="mini-btn" type="button">TẮT</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Nút bấm ngón cái (Dock phụ)</span>
+            <button id="btnPopDock" class="mini-btn" type="button">Ẩn</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Nút quẹt nhanh 8 hướng</span>
+            <button id="btnPopRadial" class="mini-btn" type="button">Ẩn</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Rung khi chạm nếu máy hỗ trợ</span>
+            <button id="btnPopHaptic" class="mini-btn on" type="button">BẬT</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Codec Video</span>
+            <select id="tvPopCodec" class="peer-sel" style="padding:4px 7px;font-size:11.5px;">
+              <option value="h264" selected>H.264</option>
+              <option value="auto">Tự động, ưu tiên H.265</option>
+            </select>
+          </div>
+          <div class="tv-pop-row">
+            <span>Tắt loa máy xa (riêng tư)</span>
+            <button id="btnPopHostMute" class="mini-btn" type="button">🔇 Tắt/Bật loa</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Màn dọc theo điện thoại (tự khôi phục)</span>
+            <button id="btnPopVDisp" class="mini-btn" type="button">TẮT</button>
+          </div>
+          <div class="tv-pop-row">
+            <span>Cảm biến nghiêng (Gyro)</span>
+            <button id="btnPopGyro" class="mini-btn" type="button">TẮT</button>
+          </div>
+          <div class="tv-spark-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <span style="font-size:10.5px;color:#94a3b8;font-weight:700;white-space:nowrap;">📈 60s (<span style="color:#38bdf8;">RTT</span>·<span id="tvDelayLegend" style="color:#fbbf24;">JB</span>·<span style="color:#34d399;">FPS</span>)</span>
+              <button id="btnPopDoctor" class="mini-btn" type="button" style="padding:2px 7px;font-size:10.5px;white-space:nowrap;flex-shrink:0;">🩺 Quét cổ chai</button>
+            </div>
+            <canvas id="tvDiagSpark" class="tv-spark-canvas" width="248" height="48"></canvas>
+            <div id="tvWsMetrics" class="tv-doc-out" hidden></div>
+            <div id="tvDoctorOut" class="tv-doc-out hidden"></div>
+          </div>
+        </details>
         <div class="tv-pop-row">
           <button id="btnPopResetZoom" class="mini-btn pri" type="button" style="flex:1;">Về 100% (1×)</button>
           <button id="btnPopClose" class="mini-btn" type="button">Đóng</button>
@@ -1590,6 +1957,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           <button class="mini-btn hk-fast" data-keys="alt,tab" type="button">Alt+Tab</button>
           <button class="mini-btn hk-fast" data-keys="win,d" type="button">Win+D</button>
           <button class="mini-btn hk-fast" data-keys="ctrl,shift,esc" type="button">TaskMgr</button>
+          <button class="mini-btn warn hk-fast" data-keys="ctrl,alt,delete" type="button" title="Gửi Ctrl+Alt+Del (Secure Attention Sequence) mở màn hình đăng nhập Windows">Ctrl+Alt+Del</button>
+          <button id="btnTvWakeLock" class="mini-btn pri" type="button" title="Kéo rèm Lock Screen Windows để hiện ô nhập mật khẩu/PIN">🔓 Mở khóa</button>
           <button id="btnTvRClick" class="mini-btn warn" type="button">Chuột phải</button>
           <button id="btnTvDblClick" class="mini-btn" type="button">Click đúp</button>
           <button id="btnTvScrollUp" class="mini-btn" type="button">▲ Cuộn</button>
@@ -1628,18 +1997,23 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         <div class="tv-rw-center" id="tvRwCenter">Quẹt<br>lệnh</div>
       </div>
 
-      <!-- v37 Floating Split-Hand Magic Mouse Capsule [ L | Scroll Wheel / Middle | R ] -->
-      <div id="tvMouseCapsule" class="tv-mouse-capsule hidden" role="toolbar" aria-label="Chuột ảo nổi đa điểm">
-        <button id="tvCapGrip" class="tv-cap-grip" type="button" title="Kéo đặt vị trí chuột ảo">⋮⋮</button>
+      <!-- TeamViewer-Style Floating Mouse & Liquid Scroll Bar [ L | Giữ/Nhả | ▲ | ⬍ | ▼ | Cuộn 1 ngón | R ] -->
+      <div id="tvMouseCapsule" class="tv-mouse-capsule hidden" role="toolbar" aria-label="Thanh chuột và cuộn trang kiểu TeamViewer">
+        <button id="tvCapGrip" class="tv-cap-grip" type="button" title="Kéo đặt vị trí thanh chuột">⋮⋮</button>
         <div class="tv-cap-body">
-          <button id="btnCapLeft" class="tv-cap-btn" type="button" title="Trái (giữ L + rê tay kia để kéo thả / bôi chữ)">L</button>
-          <div id="tvCapWheel" class="tv-cap-wheel" role="slider" aria-label="Con lăn chuột ảo" tabindex="0" title="Vuốt = Cuộn · Chạm = Chuột giữa">
+          <button id="btnCapLeft" class="tv-cap-btn" type="button" title="Chuột trái (ấn nhả = click · giữ + rê tay kia = kéo thả)">L</button>
+          <button id="btnCapHold" class="tv-cap-btn scr-step" type="button" title="Giữ / Nhả chuột trái (bấm 1 cái để cầm kéo / bôi chữ bằng 1 ngón, bấm lại để nhả)">✊</button>
+          <button id="btnCapScrUp" class="tv-cap-btn scr-step" type="button" title="Cuộn lên (chạm = 1 nhịp · giữ lì = cuộn mượt liên tục)">▲</button>
+          <div id="tvCapWheel" class="tv-cap-wheel" role="slider" aria-label="Con lăn cuộn" tabindex="0" title="Vuốt lên hoặc xuống để cuộn · Chạm để nhấn chuột giữa">
             <div id="tvCapWheelGrooves" class="tv-cap-wheel-grooves"></div>
             <span class="tv-cap-wheel-ico">⬍</span>
           </div>
-          <button id="btnCapRight" class="tv-cap-btn" type="button" title="Phải tức thì (giữ R + rê tay kia để kéo phải)">R</button>
+          <button id="btnCapScrDn" class="tv-cap-btn scr-step" type="button" title="Cuộn xuống (chạm = 1 nhịp · giữ lì = cuộn mượt liên tục)">▼</button>
+          <button id="btnCapScrollMode" class="tv-cap-btn scr-step" type="button" title="Vuốt một ngón để cuộn · Chạm để dừng trượt">📜</button>
+          <button id="btnCapRight" class="tv-cap-btn" type="button" title="Chuột phải tức thì (giữ + rê = kéo chuột phải)">R</button>
+          <button id="btnCapKey" class="tv-cap-btn scr-step" type="button" title="Mở bàn phím gõ trực tiếp tiếng Việt">⌨</button>
         </div>
-        <button id="btnCapFold" class="tv-cap-fold" type="button" title="Thu gọn / mở chuột ảo">−</button>
+        <button id="btnCapFold" class="tv-cap-fold" type="button" title="Thu gọn / mở thanh chuột">−</button>
       </div>
 
       <!-- v37 1-Handed Right-Edge Inertial Scroll Rail (works at ANY zoom 1x-5x!) -->
@@ -1651,6 +2025,38 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
       <!-- v37 Live Gyroscope Status & 1-Tap Re-Zero Badge -->
       <button id="tvGyroBadge" class="tv-gyro-badge hidden" type="button" title="Chạm để đặt lại góc 0° · Giữ để tắt">🧭 Gyro · 0°</button>
+
+      <!-- v64b CHIMERA Spotlight 1-Tap Command Deck (Ctrl+Alt+Space or ⚡ Lệnh) -->
+      <div id="tvSpotlight" class="tv-spotlight hidden" role="dialog" aria-label="CHIMERA Spotlight Lệnh Nhanh">
+        <div class="tv-spot-card">
+          <div class="tv-spot-head">
+            <span class="tv-spot-title">⚡ CHIMERA Spotlight · Điều khiển 1 chạm</span>
+            <button id="btnSpotClose" class="mini-btn" type="button">Esc ✕</button>
+          </div>
+          <div id="tvSpotHealth" class="tv-spot-health">⚡ Tự động siêu nét · Đang đồng bộ luồng...</div>
+          <div class="tv-spot-sec">Chuyển máy tức thì</div>
+          <div id="tvSpotPeers" class="tv-spot-peers"></div>
+          <div class="tv-spot-sec">Thao tác 1 chạm (Vượt TeamViewer + RDP)</div>
+          <div class="tv-spot-grid">
+            <button class="tv-spot-btn" data-spot="paste" type="button">📋 Dán Clipboard</button>
+            <button class="tv-spot-btn" data-spot="shot" type="button">📸 Lưu ảnh màn hình</button>
+            <button class="tv-spot-btn" data-spot="photo" type="button">📷 Gửi ảnh vào chat</button>
+            <button class="tv-spot-btn" data-spot="compose" type="button">💬 Soạn / Giọng nói</button>
+            <button class="tv-spot-btn" data-spot="alttab" type="button">⇄ Alt + Tab</button>
+            <button class="tv-spot-btn" data-spot="wind" type="button">🖥 Hiện Desktop</button>
+            <button class="tv-spot-btn" data-spot="taskmgr" type="button">📊 Task Manager</button>
+            <button class="tv-spot-btn warn" data-spot="cad" type="button">🔐 Ctrl+Alt+Del</button>
+            <button class="tv-spot-btn" data-spot="unlock" type="button">🔓 Mở Lock Screen</button>
+            <button class="tv-spot-btn" data-spot="pip" type="button">🪟 Cửa sổ nổi PiP</button>
+            <button class="tv-spot-btn" data-spot="viewonly" type="button">👁 Chế độ Chỉ xem</button>
+            <button class="tv-spot-btn" data-spot="hostmute" type="button">🔇 Tắt loa máy xa</button>
+            <button class="tv-spot-btn" data-spot="awake4h" type="button">☕ Giữ thức 4h</button>
+            <button class="tv-spot-btn" data-spot="monoff" type="button">🌙 Tắt đèn màn hình</button>
+            <button class="tv-spot-btn" data-spot="doctor" type="button">🩺 Quét cổ chai</button>
+            <button class="tv-spot-btn" data-spot="eco" type="button">⚡ Đổi Siêu nét / 4G</button>
+          </div>
+        </div>
+      </div>
 
       <!-- v38 Live-Screen Drag-and-Drop File Teleport Mask -->
       <div id="tvStageDropMask" class="tv-stage-drop-mask hidden">
@@ -1667,7 +2073,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     <div id="tvComposerModal" class="tv-composer-modal hidden">
       <div class="tv-comp-sheet">
         <div class="row">
-          <span class="sec-t">💬 Soạn thảo chuẩn iOS (Telex · Giọng nói · Ảnh)</span>
+          <span class="sec-t">💬 Soạn tin (Telex · Giọng nói · Ảnh)</span>
           <button id="btnCompClose" class="mini-btn" type="button">✕ Đóng</button>
         </div>
         <textarea id="tvCompText" class="tv-comp-ta" placeholder="Gõ tiếng Việt, bấm Micro đọc cả đoạn dài, hoặc dán nội dung rồi bấm Gửi..."></textarea>
@@ -1690,7 +2096,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       </div>
     </div>
 
-    <div id="tvHint" class="tv-pad-hint">PC: click màn hình rồi gõ thẳng tiếng Việt (UniKey/Telex) &amp; Ctrl+Shift+V dán · iPhone: chạm ⌨ gõ trực tiếp Telex/Giọng nói · chụm 2 ngón = zoom</div>
+    <div id="tvHint" class="tv-pad-hint">Trên máy tính, nhấp vào màn hình để gõ tiếng Việt, Ctrl+Shift+V để dán. Trên điện thoại, chạm ⌨ để gõ, dùng hai ngón để thu phóng.</div>
   </section>
 
   <!-- TAB 3: CỬA SỔ + PEEK + UI-TREE + STASIS -->
@@ -1733,59 +2139,77 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     </div>
   </section>
 
-  <!-- TAB 4: CHIMERA BEAM — TRÌNH QUẢN LÝ & DI CHUYỂN FILE 2 CHIỀU GIỮA CÁC MÁY + CLIPBOARD -->
+  <!-- TAB 4: CHIMERA BEAM — 1-TAP VISUAL FILE HUB & 2-WAY TRANSFER + CLIPBOARD -->
   <section id="pane-drop" class="pane">
-    <!-- 1) Thanh định tuyến trực quan: Máy A ⇄ Máy B -->
+    <!-- 1) Thanh chọn 2 máy gọn 1 hàng với đèn trạng thái live -->
     <div class="beam-route-bar">
       <div class="beam-route-flow">
-        <span class="beam-node-pill">
-          <span style="color:#38bdf8;">MÁY A</span>
+        <span class="beam-node-pill pane-a-pill">
+          <span id="beamDotA" class="beam-dot"></span>
+          <span class="beam-node-lbl" style="color:#38bdf8;">MÁY A</span>
           <select id="beamPeerA" aria-label="Chọn Máy A">{peer_opts}</select>
         </span>
-        <button id="btnBeamSwap" class="mini-btn pri" type="button" title="Đảo chiều Máy A ⇄ Máy B">⇄ Đảo</button>
-        <span class="beam-node-pill">
-          <span style="color:#34d399;">MÁY B</span>
+        <button id="btnBeamSwap" class="mini-btn pri beam-swap-btn" type="button" title="Đảo chiều Máy A ⇄ Máy B">⇄</button>
+        <span class="beam-node-pill pane-b-pill">
+          <span id="beamDotB" class="beam-dot"></span>
+          <span class="beam-node-lbl" style="color:#34d399;">MÁY B</span>
           <select id="beamPeerB" aria-label="Chọn Máy B">{peer_opts}</select>
         </span>
       </div>
-      <div style="font-size:11px;color:#94a3b8;font-weight:700;">⚡ Truyền trực tiếp qua mạng Tailscale/LAN · Streaming tới 4 GB · SHA-256</div>
+      <div class="beam-route-sub">⚡ Truyền trực tiếp Tailscale/LAN · Tự chuyển tiếp qua Hub · Streaming tới 4 GB · SHA-256</div>
     </div>
 
-    <!-- 2) Vùng tải file trực tiếp từ thiết bị hiện tại (iPhone / PC trình duyệt) lên thư mục đang mở -->
+    <!-- 2) Vùng gửi nhanh 1 chạm: chọn file là gửi ngay hoặc kéo thả trực tiếp vào khung máy -->
     <div id="beamDropZone" class="beam-dropzone">
-      <div style="display:flex;flex-direction:column;gap:2px;">
-        <div style="font-size:12.5px;font-weight:800;color:#e0f2fe;">📤 Gửi file từ máy/iPhone này lên thư mục đang mở</div>
-        <div id="beamDropTargetLbl" style="font-size:11px;color:#94a3b8;">Kéo thả nhiều file vào đây hoặc chọn bên cạnh → tự chảy vào thư mục hiện tại</div>
+      <div class="beam-drop-top">
+        <div class="beam-drop-info">
+          <div style="font-size:12.5px;font-weight:800;color:#e0f2fe;">📤 Gửi nhanh 1 chạm (chọn file là gửi ngay)</div>
+          <div id="beamDropTargetLbl" class="beam-drop-path">Đích gửi: đang tải...</div>
+        </div>
+        <input id="dropFileInput" class="sr-file-inp" type="file" multiple>
+        <button id="btnDropUpload" class="beam-cta-btn" type="button" title="Chọn file để gửi ngay vào thư mục đang mở">⬆ Chọn &amp; Gửi ngay</button>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <select id="beamUploadTarget" class="peer-sel" style="padding:5px 8px;font-size:11.5px;">
+      <div class="beam-drop-controls">
+        <div class="beam-tgt-seg" role="group" aria-label="Chọn máy nhận nhanh">
+          <button id="beamTargetBtnA" class="beam-tgt-pill side-a on" type="button"><span id="beamTgtDotA" class="beam-dot"></span><span id="beamTgtTxtA">Máy A</span></button>
+          <button id="beamTargetBtnB" class="beam-tgt-pill side-b" type="button"><span id="beamTgtDotB" class="beam-dot"></span><span id="beamTgtTxtB">Máy B</span></button>
+        </div>
+        <select id="beamUploadTarget" class="hidden" aria-hidden="true">
           <option value="A">→ Thư mục Máy A</option>
           <option value="B">→ Thư mục Máy B</option>
         </select>
-        <input id="dropFileInput" type="file" multiple style="font-size:11.5px;color:var(--muted);max-width:190px;">
-        <button id="btnDropUpload" class="mini-btn on" type="button">⬆ Gửi ngay</button>
+        <span style="font-size:10.5px;color:var(--muted);">Hoặc kéo thả file trực tiếp vào khung Máy A / Máy B bên dưới</span>
       </div>
+      <div id="beamOfflineWarn" class="beam-offline-banner hidden"></div>
     </div>
 
     <!-- 3) Hàng đợi tiến trình & lịch sử truyền file trực tiếp (Live % · MB/s · SHA-256) -->
     <div id="beamQueueCard" class="card">
       <div class="row">
-        <span class="sec-t">⚡ Tiến trình & Lịch sử chuyển file giữa các máy</span>
+        <span class="sec-t">⚡ Tiến trình &amp; Lịch sử chuyển file</span>
         <button id="btnBeamRefreshJobs" class="mini-btn" type="button">↻ Cập nhật</button>
       </div>
       <div id="beamJobsList" style="display:flex;flex-direction:column;gap:6px;">
-        <div style="font-size:11.5px;color:var(--muted);">Chưa có lượt truyền nào — bấm nút <b>➡ Gửi sang máy kia</b> ở bất kỳ file nào bên dưới hoặc kéo thả file vào vùng trên.</div>
+        <div style="font-size:11.5px;color:var(--muted);">Chưa có lượt truyền nào — bấm <b>⬆ Tải lên</b> ngay trên khung máy hoặc kéo thả file vào thư mục đích.</div>
       </div>
     </div>
 
-    <!-- 4) Trình duyệt file 2 khung song song (PC 2 cột / Mobile xếp dọc gọn) -->
+    <!-- 4) Trình duyệt file 2 khung song song — mỗi khung hỗ trợ 1 chạm tải lên & kéo thả riêng -->
     <div id="beamDualGrid" class="beam-dual-grid">
-      <div id="beamPaneA" class="beam-pane pane-a">
-        <div class="row">
-          <span class="sec-t" style="color:#67e8f9;">📁 <span id="beamTitleA">Máy A</span></span>
-          <div style="display:flex;gap:4px;">
-            <button id="btnBeamUpA" class="mini-btn" type="button" title="Lên thư mục cha">⬆ Lên</button>
-            <button id="btnBeamMkdirA" class="mini-btn" type="button" title="Tạo thư mục mới">+ Thư mục</button>
+      <div id="beamPaneA" class="beam-pane pane-a is-target">
+        <div id="beamDropMaskA" class="beam-pane-dropmask"><span>⬆ Thả file để gửi thẳng vào Máy A</span></div>
+        <div class="beam-pane-hdr">
+          <div class="beam-pane-title-wrap">
+            <span id="beamPaneDotA" class="beam-dot"></span>
+            <span class="sec-t" style="color:#67e8f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📁 <span id="beamTitleA">Máy A</span></span>
+            <span id="beamBadgeA" class="beam-st-badge loading">Đang tải</span>
+            <span class="beam-tgt-tag">Đích gửi</span>
+          </div>
+          <div class="beam-pane-tools">
+            <input id="beamPaneFileA" class="sr-file-inp" type="file" multiple>
+            <button id="btnBeamQuickUpA" class="beam-up-btn" type="button" title="Chọn file và gửi thẳng vào thư mục đang mở trên Máy A">⬆ Tải lên</button>
+            <button id="btnBeamUpA" class="mini-btn" type="button" title="Lên thư mục cha">↑</button>
+            <button id="btnBeamMkdirA" class="mini-btn" type="button" title="Tạo thư mục mới">+📁</button>
             <button id="btnBeamOpenA" class="mini-btn" type="button" title="Mở thư mục trên màn hình máy này">📂</button>
             <button id="btnBeamReloadA" class="mini-btn" type="button" title="Làm mới">↻</button>
           </div>
@@ -1795,15 +2219,23 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           <input id="beamPathA" class="beam-path-inp" type="text" placeholder="Đường dẫn thư mục Máy A...">
           <button id="btnBeamGoA" class="mini-btn pri" type="button">Đi</button>
         </div>
-        <div id="beamListA" class="beam-list"><div style="font-size:12px;color:var(--muted);">Đang tải danh sách file...</div></div>
+        <div id="beamListA" class="beam-list"><div style="font-size:12px;color:var(--muted);padding:8px;">Đang tải danh sách file...</div></div>
       </div>
 
       <div id="beamPaneB" class="beam-pane pane-b">
-        <div class="row">
-          <span class="sec-t" style="color:#6ee7b7;">📁 <span id="beamTitleB">Máy B</span></span>
-          <div style="display:flex;gap:4px;">
-            <button id="btnBeamUpB" class="mini-btn" type="button" title="Lên thư mục cha">⬆ Lên</button>
-            <button id="btnBeamMkdirB" class="mini-btn" type="button" title="Tạo thư mục mới">+ Thư mục</button>
+        <div id="beamDropMaskB" class="beam-pane-dropmask"><span>⬆ Thả file để gửi thẳng vào Máy B</span></div>
+        <div class="beam-pane-hdr">
+          <div class="beam-pane-title-wrap">
+            <span id="beamPaneDotB" class="beam-dot"></span>
+            <span class="sec-t" style="color:#6ee7b7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📁 <span id="beamTitleB">Máy B</span></span>
+            <span id="beamBadgeB" class="beam-st-badge loading">Đang tải</span>
+            <span class="beam-tgt-tag">Đích gửi</span>
+          </div>
+          <div class="beam-pane-tools">
+            <input id="beamPaneFileB" class="sr-file-inp" type="file" multiple>
+            <button id="btnBeamQuickUpB" class="beam-up-btn" type="button" title="Chọn file và gửi thẳng vào thư mục đang mở trên Máy B">⬆ Tải lên</button>
+            <button id="btnBeamUpB" class="mini-btn" type="button" title="Lên thư mục cha">↑</button>
+            <button id="btnBeamMkdirB" class="mini-btn" type="button" title="Tạo thư mục mới">+📁</button>
             <button id="btnBeamOpenB" class="mini-btn" type="button" title="Mở thư mục trên màn hình máy này">📂</button>
             <button id="btnBeamReloadB" class="mini-btn" type="button" title="Làm mới">↻</button>
           </div>
@@ -1813,7 +2245,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           <input id="beamPathB" class="beam-path-inp" type="text" placeholder="Đường dẫn thư mục Máy B...">
           <button id="btnBeamGoB" class="mini-btn pri" type="button">Đi</button>
         </div>
-        <div id="beamListB" class="beam-list"><div style="font-size:12px;color:var(--muted);">Đang tải danh sách file...</div></div>
+        <div id="beamListB" class="beam-list"><div style="font-size:12px;color:var(--muted);padding:8px;">Đang tải danh sách file...</div></div>
       </div>
     </div>
 
@@ -1823,11 +2255,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         <span class="sec-t">Clipboard 2 chiều (Zero-Cloud)</span>
         <button id="btnClipRead" class="mini-btn pri" type="button">Đọc từ PC</button>
       </div>
-      <textarea id="clipInput" class="ta" placeholder="Dán chữ từ iPhone để gửi sang Clipboard PC (hoặc bấm Đọc từ PC)..."></textarea>
+      <textarea id="clipInput" class="ta" placeholder="Dán chữ để gửi sang Clipboard máy đang chọn (hoặc bấm Đọc từ PC)..."></textarea>
       <div class="row">
         <button id="btnClipSend" class="mini-btn on" type="button">Gửi → Clipboard PC</button>
         <button id="btnClipPaste" class="mini-btn warn" type="button">Gửi + Ctrl+V</button>
-        <button id="btnClipCopyLocal" class="mini-btn" type="button">Copy vào iPhone</button>
+        <button id="btnClipCopyLocal" class="mini-btn" type="button">Copy vào máy này</button>
         <button id="btnReloadInbox" class="mini-btn" type="button" title="Làm mới ChimeraInbox">↻ Inbox</button>
       </div>
       <div id="inboxList" class="hidden" style="display:flex;flex-direction:column;gap:6px;"></div>
@@ -1845,7 +2277,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           <option value="type">Gõ chữ trực tiếp vào PC</option>
         </select>
       </div>
-      <textarea id="cmdInput" class="ta" placeholder="Bấm mic bàn phím iPhone đọc lệnh, hoặc nhập PowerShell / văn bản..."></textarea>
+      <textarea id="cmdInput" class="ta" placeholder="Đọc lệnh bằng mic của bàn phím hoặc nhập lệnh PowerShell…"></textarea>
       <div class="row">
         <button id="btnRunCmd" class="mini-btn on" type="button" style="flex:1;padding:10px;">Thực thi ngay</button>
         <button id="btnClearCmd" class="mini-btn" type="button">Xóa</button>
@@ -1864,6 +2296,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         <button class="mini-btn hk" data-keys="win,d" type="button">Win+D</button>
         <button class="mini-btn hk" data-keys="enter" type="button">Enter</button>
         <button class="mini-btn hk" data-keys="esc" type="button">Esc</button>
+        <button class="mini-btn warn hk" data-keys="ctrl,alt,delete" type="button" title="Gửi Ctrl+Alt+Del tới Windows">Ctrl+Alt+Del</button>
       </div>
       <pre id="cmdOut" class="out-pre">Kết quả sẽ hiển thị tại đây...</pre>
     </div>
@@ -1893,6 +2326,9 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   const hasWebRtc = (typeof window.RTCPeerConnection === 'function');
   const hasWebCodecs = (typeof window.VideoDecoder === 'function' && typeof window.EncodedVideoChunk === 'function');
   let liveRunning = false;
+  // User intent survives switching panels, switching peers and OS backgrounding.
+  // A network interruption keeps liveRunning true and can reconnect as usual.
+  let pausedByUser = false;
   let liveMode = hasWebRtc ? 'rtc' : (hasWebCodecs ? 'h264' : 'ws'); // 'rtc' (Direct P2P UDP) | 'h264' | 'ws' | 'turbo' | 'mjpeg'
   let liveWs = null;
   let rtcPc = null;
@@ -1912,13 +2348,37 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   const _motionCtx = _motionCvs.getContext('2d', {{ willReadFrequently: true }});
   let crystal1xEnabled = (localStorage.getItem('ch_tv_crystal1x') !== '0');
   let localCursorEnabled = (localStorage.getItem('ch_tv_local_cur') !== '0');
-  let snapEnabled = (localStorage.getItem('ch_tv_snap') !== '0');
+  let snapEnabled = (localStorage.getItem('ch_tv_snap') === '1');
+  let clipSyncEnabled = (localStorage.getItem('ch_tv_clipsync') !== '0');
+  let lastSyncedClipHash = '';
+  let localClipSeq = -1;
+  let localClipPollTimer = null;
+  let localClipPollBusy = false;
+  let clipSessionGen = 0;
+  let clipAckSeq = 0;
+  const clipPendingAcks = new Map();
+  let lastRemoteClipTs = 0;
+  let pendingLocalCopyObj = null;
+  let pasteSyncBusy = false;
+  let remoteClipDirtyByTypeText = false;
+  let roiUseWsForPeer = '';
+  const rtcUnsupportedPeers = new Set();
+  let wsReconnectAttempt = 0;
+  let wsMoveTailTimer = null;
+  let lastGlFrameTs = 0;
+  let lastMotionSampleTs = 0;
+  let pcTypeBs = 0;
+  let pcTypeTxt = '';
+  let pcTypeTimer = null;
+  let imeCompActive = false;
+  let lastImeCommitTxt = '';
+  let lastImeCommitTs = 0;
   let smartCtx = {{ profile: 'desktop', process: '', title: '', elements: [], rect: null }};
   let smartCtxTimer = null;
   let activeSnapEl = null;
   let mobileFitOn = false;
   let h264Decoder = null;
-  let h264DecW = 0, h264DecH = 0, h264DecCodec = '';
+  let h264DecW = 0, h264DecH = 0, h264ActiveConfig = null;
   let h264GotKey = false;
   let pendingVideoFrame = null;
   let h264LastPliTs = 0;
@@ -1928,6 +2388,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   const _pliBuf = new Uint8Array([0x15]);
   const _pingBuf = new ArrayBuffer(9), _pingDv = new DataView(_pingBuf); _pingDv.setUint8(0, 0x12);
   const _moveBuf = new ArrayBuffer(5), _moveDv = new DataView(_moveBuf); _moveDv.setUint8(0, 0x01);
+  const _scrollBuf = new ArrayBuffer(9), _scrollDv = new DataView(_scrollBuf); _scrollDv.setUint8(0, 0x04);
   const _roiBuf = new ArrayBuffer(10), _roiDv = new DataView(_roiBuf); _roiDv.setUint8(0, 0x16);
   let autoKbEnabled = (localStorage.getItem('ch_tv_autokb') !== '0');
   let retinaZoomEnabled = (localStorage.getItem('ch_tv_retina') !== '0');
@@ -1936,11 +2397,30 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   let roiTimer = null;
   let roiRefreshIv = null;
   let roiActive = false;
+  let roiPaintRevision = 0;
   let roiLastHash = '0';
   let roiLastBoxKey = '';
   let roiAbort = null;
   let roiInFlight = false;
+  // v64a PHANTOM-SURFACE: 48-Tile (8x6) Persistent Zero-Blink Crystal 4:4:4 Compositor + 0x47 Silicon Telemetry
+  const CRYSTAL_COLS = 8, CRYSTAL_ROWS = 6, CRYSTAL_N = 48;
+  const crystalTileState = new Uint8Array(CRYSTAL_N);
+  const crystalTileDirtyTs = new Float64Array(CRYSTAL_N);
+  let crystalCrispCount = 0;
+  let rtcBweKbps = 0, rtcEncKbps = 0, rtcNackTx = 0, rtcSwaps = 0, rtcTxFps = 0, rtcSiliconFlags = 0;
+  let scrollPredY = 0;
+  let autoPilotMode = (localStorage.getItem('ch_tv_autopilot') === 'eco') ? 'eco' : 'auto';
+  let chroma444Supported = false;
+  let chroma444Enabled = (localStorage.getItem('ch_tv_chroma444') !== '0');
+  let h264Is444 = false;
+  let tileLosslessActive = false;
+  let prevVideoModeBeforeCode = hasWebRtc ? 'rtc' : (hasWebCodecs ? 'h264' : 'ws');
   let kbHintTimer = null;
+  const chroma444ReadyPromise = (hasWebCodecs && !isTouchDevice && typeof window.VideoDecoder.isConfigSupported === 'function')
+    ? window.VideoDecoder.isConfigSupported({{ codec: 'avc1.F4002A', codedWidth: 1920, codedHeight: 1080 }})
+        .then((res) => {{ chroma444Supported = Boolean(res && res.supported); syncToolbarLabels(); return chroma444Supported; }})
+        .catch(() => {{ chroma444Supported = false; return false; }})
+    : Promise.resolve(false);
   let abrStep = 0;
   let abrHighStreak = 0;
   let abrLowStreak = 0;
@@ -1970,14 +2450,27 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   let cursorDirty = true;
   let cursorX = 960;
   let cursorY = 540;
+  let cursorXf = 960;
+  let cursorYf = 540;
+  let lastInputWasTouch = isTouchDevice;
+  let trackSmoothV = 0;
+  let touchScrollMode = false;
+  let lastPhysicsTs = 0;
+  let smoothScrAccV = 0;
+  let smoothScrAccH = 0;
+  let smoothScrPt = null;
+  let smoothScrTimer = null;
+  let lastSmoothScrTs = 0;
+  let lastScrollRoiTs = 0;
   let cursorActiveTimer = null;
   let lastLocalInputTs = 0;
   let directKeysEnabled = true;
-  let dockEnabled = (localStorage.getItem('ch_tv_dock') !== '0');
+  let dockEnabled = (localStorage.getItem('ch_tv_dock') === '1');
   let capsulePref = localStorage.getItem('ch_tv_capsule');
   let capsuleEnabled = capsulePref === null ? (isTouchDevice || window.innerWidth <= 540) : (capsulePref !== '0');
   let capsuleFolded = (localStorage.getItem('ch_tv_cap_fold') === '1');
-  let edgeRailEnabled = (localStorage.getItem('ch_tv_edge_rail') !== '0');
+  let edgeRailEnabled = (localStorage.getItem('ch_tv_edge_rail') === '1');
+  let radialOrbEnabled = (localStorage.getItem('ch_tv_radial') === '1');
   let hapticEnabled = (localStorage.getItem('ch_tv_haptic') !== '0');
   let gyroMode = 'off'; // 'off' | 'aim' | 'scroll'
   let gyroAimBase = null;
@@ -1996,11 +2489,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     $('liveInputMode').value = 'trackpad';
   }}
   const savedQual = localStorage.getItem('ch_tv_qual');
-  if (savedQual && Array.from($('liveQuality').options).some((o) => o.value === savedQual)) {{
+  if (autoPilotMode === 'eco') {{
+    $('liveQuality').value = '1280:60:3200';
+  }} else if (savedQual && Array.from($('liveQuality').options).some((o) => o.value === savedQual)) {{
     $('liveQuality').value = savedQual;
-  }} else if (isTouchDevice) {{
-    // Mobile default: 1280p 60FPS VBR (ultra-steady 60Hz on Wi-Fi/4G; Retina PNG delivers 1:1 1080p on zoom!)
-    $('liveQuality').value = '1280:60:2400';
+  }} else {{
+    // Autopilot default: always pick crispest native 1080p 60FPS High (GCC + NVENC dynamically paces!)
+    $('liveQuality').value = isTouchDevice ? '1920:60:5500' : '1920:60:12000';
   }}
   let trackSens = Number(localStorage.getItem('ch_tv_sens') || '1.2');
   if (!Number.isFinite(trackSens) || trackSens < 0.6 || trackSens > 2.4) trackSens = 1.2;
@@ -2008,8 +2503,26 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   $('tvSensLbl').textContent = trackSens.toFixed(1) + '×';
 
   const bootQs = new URLSearchParams(window.location.search || '');
+  // The verified adaptive path is the default. Old lab links remain valid.
+  // Opt out per tab, without overriding saved quality or touch preferences.
+  const requestedVideo = bootQs.get('video');
+  const startInCode = requestedVideo === 'code';
+  const videoLab = requestedVideo === null || requestedVideo === 'lab' ||
+    requestedVideo === 'adaptive' || startInCode;
+  document.body.classList.toggle('video-lab-desktop', videoLab && !isTouchDevice);
+{TOUCH_MOTION_JS}
+  if (videoLab) {{
+    // A Code link must never open the failing AVC stream first. Keep the
+    // normal choice for the toolbar's return action, scoped to this tab.
+    prevVideoModeBeforeCode = hasWebCodecs ? 'h264' : 'ws';
+    liveMode = startInCode ? 'ws' : prevVideoModeBeforeCode;
+  }}
   const qsPeer = (bootQs.get('peer') || '').trim();
   const qsTab = (bootQs.get('tab') || '').trim().toLowerCase();
+  let userPickedPeer = Boolean(qsPeer);
+  let autoSwitchedOfflinePeer = false;
+  let _autoPeerSwitch = false;
+  let wsSessionGen = 0;
   if (qsPeer) {{
     const hitPeer = CFG.peers.find((p) => p.toLowerCase() === qsPeer.toLowerCase());
     if (hitPeer) currentPeer = hitPeer;
@@ -2021,7 +2534,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   function syncPeerPills() {{
     if (!peerPills) return;
     peerPills.querySelectorAll('.peer-pill').forEach((b) => {{
-      b.classList.toggle('active', b.getAttribute('data-peer') === currentPeer);
+      const pn = b.getAttribute('data-peer') || '';
+      const fst = fleetStatusMap[pn];
+      b.classList.toggle('active', pn === currentPeer);
+      b.classList.toggle('st-online', Boolean(fst && fst.state === 'online'));
+      b.classList.toggle('st-lock', Boolean(fst && fst.state === 'lock'));
+      b.classList.toggle('st-offline', Boolean(fst && fst.state === 'offline'));
+      b.title = fst ? (pn + ' · ' + fst.meta) : pn;
     }});
   }}
   CFG.peers.forEach((p) => {{
@@ -2056,6 +2575,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   $('rdpAddr').textContent = currentRdpTarget();
 
   if (window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches) {{
+    $('pwaTip').classList.add('hidden');
+  }} else if (/Android/i.test(navigator.userAgent)) {{
+    $('pwaTip').textContent = 'Trong Chrome, mở trình đơn ⋮ rồi chọn Thêm vào màn hình chính.';
+  }} else if (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+             (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {{
+    $('pwaTip').textContent = 'Trong Safari, chọn Chia sẻ rồi chọn Thêm vào Màn hình chính.';
+  }} else if (!isTouchDevice) {{
     $('pwaTip').classList.add('hidden');
   }}
 
@@ -2096,6 +2622,16 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     return data || {{ ok: false, error: 'empty_response' }};
   }}
 
+  async function rcCallLocal(op, extra = {{}}, timeoutMs = 8000) {{
+    const {{ data }} = await postJson(
+      '/v1/topology/remote-control',
+      Object.assign({{ target_peer: '', op }}, extra),
+      timeoutMs
+    );
+    if (data && data.body && typeof data.body === 'object') return data.body;
+    return data || {{ ok: false, error: 'empty_response' }};
+  }}
+
   function fmtIdle(s) {{
     if (s == null || !Number.isFinite(Number(s))) return '';
     const v = Math.round(Number(s));
@@ -2117,6 +2653,10 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     document.querySelectorAll('.tbtn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === tab));
     document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
     if (tab === 'live') {{
+      if (typeof maybeAutoSwitchOnlinePeer === 'function' && maybeAutoSwitchOnlinePeer(false)) {{
+        requestAnimationFrame(() => refreshStageMetrics());
+        return;
+      }}
       startLive();
       requestAnimationFrame(() => refreshStageMetrics());
     }} else {{
@@ -2145,7 +2685,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   const tvZoomLayer = $('tvZoomLayer');
   const tvVideo = $('tvVideo');
   const tvCanvas = $('tvCanvas');
-  const tvCtx = tvCanvas.getContext('2d', {{ alpha: false, desynchronized: true }}) || tvCanvas.getContext('2d');
+  // Both Lab viewers use overlapping copies from the previous canvas when
+  // scrolling text. The AVC WebGL surface and regular links stay independent.
+  const desktop2d = {{ alpha: false, desynchronized: false }};
+  if (videoLab) desktop2d.willReadFrequently = true;
+  const tvCtx = tvCanvas.getContext('2d', desktop2d) || tvCanvas.getContext('2d');
   const tvGlCanvas = $('tvGlCanvas');
   const tvSharpCanvas = $('tvSharpCanvas');
   const tvSharpCtx = tvSharpCanvas.getContext('2d');
@@ -2170,14 +2714,37 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   let sparkHistory = [];
   let floatBarPinned = false;
   let glCtx = null, glProg = null, glTex = null, glLocTexel = null, glLocSharp = null;
-  let glActive = false;
+  let glActive = false, glHasFrame = false, glFrameW = 0, glFrameH = 0;
+
+  function snapshotGlTo2d() {{
+    try {{
+      if (!glActive || !glHasFrame || tvGlCanvas.width < 2 || tvGlCanvas.height < 2) return;
+      if (tvCanvas.width !== tvGlCanvas.width || tvCanvas.height !== tvGlCanvas.height) {{
+        tvCanvas.width = tvGlCanvas.width;
+        tvCanvas.height = tvGlCanvas.height;
+      }}
+      tvCtx.drawImage(tvGlCanvas, 0, 0);
+    }} catch (_) {{}}
+  }}
+
+  function redrawLastGlFrame() {{
+    if (!glCtx || !glProg || !glTex || !glActive || !glHasFrame || glFrameW < 2 || glFrameH < 2) return;
+    try {{
+      glCtx.viewport(0, 0, glFrameW, glFrameH);
+      glCtx.useProgram(glProg);
+      glCtx.bindTexture(glCtx.TEXTURE_2D, glTex);
+      glCtx.uniform2f(glLocTexel, 1.0 / Math.max(1, glFrameW), 1.0 / Math.max(1, glFrameH));
+      glCtx.uniform1f(glLocSharp, (casEnabled && !h264Is444) ? 0.48 : 0.0);
+      glCtx.drawArrays(glCtx.TRIANGLES, 0, 3);
+    }} catch (_) {{}}
+  }}
 
   function initGlRenderer() {{
     if (glCtx) return true;
     try {{
       const gl = tvGlCanvas.getContext('webgl2', {{
         alpha: false, antialias: false, depth: false, stencil: false,
-        desynchronized: true, preserveDrawingBuffer: false, powerPreference: 'high-performance',
+        desynchronized: false, preserveDrawingBuffer: true, powerPreference: 'high-performance',
       }});
       if (!gl) return false;
       const vsSrc = '#version 300 es\\n'
@@ -2188,7 +2755,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         + '  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\\n'
         + '}}';
       const fsSrc = '#version 300 es\\n'
-        + 'precision mediump float;\\n'
+        + 'precision highp float;\\n'
         + 'in vec2 vUv;\\n'
         + 'uniform sampler2D uTex;\\n'
         + 'uniform vec2 uTexel;\\n'
@@ -2240,9 +2807,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       glLocSharp = gl.getUniformLocation(prog, 'uSharp');
       tvGlCanvas.addEventListener('webglcontextlost', (ev) => {{
         ev.preventDefault();
-        glCtx = null; glActive = false;
+        snapshotGlTo2d();
+        glCtx = null; glActive = false; glHasFrame = false;
         tvGlCanvas.classList.add('hidden');
         tvCanvas.classList.remove('hidden');
+      }});
+      tvGlCanvas.addEventListener('webglcontextrestored', () => {{
+        if (liveRunning && liveMode === 'h264') wsSendPli();
       }});
       return true;
     }} catch (_) {{
@@ -2253,25 +2824,34 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   function renderVideoFrameGl(vf, dw, dh) {{
     if (!initGlRenderer()) return false;
     try {{
+      let resized = false;
       if (tvGlCanvas.width !== dw || tvGlCanvas.height !== dh) {{
         tvGlCanvas.width = dw;
         tvGlCanvas.height = dh;
         glCtx.viewport(0, 0, dw, dh);
+        resized = true;
       }}
       if (!glActive) {{
         glActive = true;
         tvGlCanvas.classList.remove('hidden');
         tvCanvas.classList.add('hidden');
-        refreshStageMetrics();
+        resized = true;
       }}
+      if (resized) refreshStageMetrics();
       glCtx.bindTexture(glCtx.TEXTURE_2D, glTex);
       glCtx.texImage2D(glCtx.TEXTURE_2D, 0, glCtx.RGBA, glCtx.RGBA, glCtx.UNSIGNED_BYTE, vf);
       glCtx.uniform2f(glLocTexel, 1.0 / Math.max(1, dw), 1.0 / Math.max(1, dh));
-      glCtx.uniform1f(glLocSharp, casEnabled ? 0.42 : 0.0);
+      // Empirically verified: CAS sharpening degrades native High 4:4:4 text by -4.75 dB (halos),
+      // so bypass CAS automatically when decoding true 4:4:4 (avc1.F4...) and keep CAS for 4:2:0 only!
+      glCtx.uniform1f(glLocSharp, (casEnabled && !h264Is444) ? 0.48 : 0.0);
       glCtx.drawArrays(glCtx.TRIANGLES, 0, 3);
+      glHasFrame = true;
+      glFrameW = dw;
+      glFrameH = dh;
       return true;
     }} catch (_) {{
-      glCtx = null; glActive = false;
+      snapshotGlTo2d();
+      glCtx = null; glActive = false; glHasFrame = false;
       tvGlCanvas.classList.add('hidden');
       tvCanvas.classList.remove('hidden');
       return false;
@@ -2290,7 +2870,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
   function syncAudioButtons() {{
     const on = audioEnabled;
-    const lbl = on ? '🔊 Âm thanh' : '🔇 Âm thanh';
+    const lbl = on ? '🔊' : '🔇';
     if ($('btnLiveAudio')) {{
       $('btnLiveAudio').textContent = lbl;
       $('btnLiveAudio').classList.toggle('on', on);
@@ -2514,6 +3094,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   function refreshStageMetrics() {{
     const sb = tvStage.getBoundingClientRect();
     if (sb.width < 10 || sb.height < 10) return;
+    const focus = touchLab ? currentViewportFocus() : null;
     mStageLeft = sb.left;
     mStageTop = sb.top;
     mStageW = sb.width;
@@ -2543,9 +3124,47 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       mBaseLeft = 0;
       mBaseTop = (mStageH - mBaseH) / 2;
     }}
+    if (focus) restoreViewportFocus(focus);
+    if (touchLab) {{
+      if (touchControlPage) {{
+        const aspect = edgeRailEnabled ? '2' : String(nh / Math.max(1, nw));
+        if (tvStage.style.getPropertyValue('--touch-source-aspect') !== aspect) {{
+          tvStage.style.setProperty('--touch-source-aspect', aspect);
+        }}
+      }}
+      tvStage.classList.toggle('touch-flanks', !edgeRailEnabled && mBaseLeft >= 49 && mStageH >= 289);
+    }}
     viewDirty = true;
     cursorDirty = true;
     scheduleRaf();
+  }}
+
+  function syncStageBoxFast() {{
+    const sb = tvStage.getBoundingClientRect();
+    if (sb.width < 10 || sb.height < 10) return;
+    if (Math.abs(sb.width - mStageW) > 0.5 || Math.abs(sb.height - mStageH) > 0.5 || mBaseW < 10 || mBaseH < 10) {{
+      refreshStageMetrics();
+      return;
+    }}
+    mStageLeft = sb.left;
+    mStageTop = sb.top;
+  }}
+
+  function syncClipboardControls() {{
+    // A temporary viewing lock must not overwrite the user's saved choice.
+    const locked = viewOnlyMode || document.documentElement.hasAttribute('data-view-preview');
+    const enabled = !locked && clipSyncEnabled;
+    for (const [id, yes, no] of [
+      ['btnClipSyncToggle', '📋 Sync: BẬT', '📋 Sync: TẮT'],
+      ['btnClipQuick', '📋 Sync', '📋 Tắt'],
+      ['btnPopClipSync', 'BẬT', 'TẮT'],
+    ]) {{
+      const button = $(id);
+      if (!button) continue;
+      button.disabled = locked;
+      button.textContent = enabled ? yes : no;
+      button.classList.toggle('on', enabled);
+    }}
   }}
 
   function syncToolbarLabels() {{
@@ -2556,16 +3175,38 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     $('btnFloatMode').textContent = narrow
       ? (isTp ? '🖱' : '👆')
       : (isTouchDevice ? (isTp ? '🖱 Trackpad' : '👆 Chạm') : (isTp ? '🖱 Chuột' : '👆 Chạm'));
+    if (touchLab) {{
+      const mode = $('btnFloatMode');
+      mode.textContent = isTp ? 'Rê' : 'Chạm';
+      mode.setAttribute('aria-label', isTp ? 'Đang dùng bàn di chuột. Đổi sang chạm trực tiếp'
+                                         : 'Đang chạm trực tiếp. Đổi sang bàn di chuột');
+      mode.classList.toggle('on', !isTp);
+      const scrollButton = $('btnCapScrollMode');
+      scrollButton.textContent = 'Cuộn';
+      scrollButton.setAttribute('aria-pressed', String(touchScrollMode));
+      const scrollLabel = isTp ? 'Cuộn bằng một ngón' : 'Chạm để chọn, vuốt một ngón để cuộn';
+      scrollButton.setAttribute('aria-label', scrollLabel);
+      scrollButton.title = scrollLabel;
+      $('btnCapHold').setAttribute('aria-pressed', String(dragLocked));
+      $('btnFloatZoom').setAttribute('aria-label', 'Đổi mức phóng to');
+      $('btnFloatGear').setAttribute('aria-label', 'Cài đặt điều khiển');
+      $('btnFloatKeys').setAttribute('aria-label', 'Bàn phím');
+    }}
     $('btnFloatZoom').textContent = viewZoom <= 1.02 ? '1×' : (viewZoom.toFixed(1) + '×');
     $('btnFloatZoom').classList.toggle('on', viewZoom > 1.02);
     $('btnDockFit').classList.toggle('hidden', viewZoom <= 1.02);
-    const mobileUi = isTouchDevice || window.innerWidth <= 540;
+    const mobileUi = isTouchDevice || lastInputWasTouch || window.innerWidth <= 540;
+    document.body.classList.toggle('touch-ui', mobileUi);
     const capWant = (capsulePref === null) ? mobileUi : capsuleEnabled;
     const capVisible = capWant && !isKeyDrawerOpen();
     if ($('tvMouseCapsule')) {{
       $('tvMouseCapsule').classList.toggle('hidden', !capVisible);
       $('tvMouseCapsule').classList.toggle('folded', capsuleFolded);
     }}
+    if ($('btnFloatCapsule')) $('btnFloatCapsule').classList.toggle('on', capVisible);
+    if ($('btnCapHold')) $('btnCapHold').classList.toggle('held-drag', dragLocked);
+    if ($('btnCapScrollMode')) $('btnCapScrollMode').classList.toggle('held-scroll', touchScrollMode);
+    if ($('btnCapKey')) $('btnCapKey').classList.toggle('held-scroll', isKeyDrawerOpen());
     if ($('btnCapFold')) $('btnCapFold').textContent = capsuleFolded ? '🖱' : '−';
     if ($('tvEdgeScrollRail')) {{
       $('tvEdgeScrollRail').classList.toggle('hidden', !(edgeRailEnabled && mobileUi) || isKeyDrawerOpen());
@@ -2600,6 +3241,50 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }}
     $('btnPopDirectKeys').textContent = directKeysEnabled ? 'BẬT' : 'TẮT';
     $('btnPopDirectKeys').classList.toggle('on', directKeysEnabled);
+    syncClipboardControls();
+    if ($('btnAutoPilot')) {{
+      const isEco = autoPilotMode === 'eco';
+      $('btnAutoPilot').classList.toggle('eco', isEco);
+      $('btnAutoPilot').classList.toggle('on', !isEco);
+      const isSil = Boolean(rtcSiliconFlags & 0x04);
+      const rttS = wsRttMs ? (' · ' + wsRttMs + 'ms') : '';
+      let modeLbl = isSil ? '✨ NVENC' : '✨ Siêu nét';
+      if (isEco) modeLbl = '⚡ 4G';
+      if (liveMode === 'ws') modeLbl = tileLosslessActive ? '💎 PNG 1:1' : 'Code · vùng';
+      if (liveMode === 'h264' && !isEco) {{
+        modeLbl = tileLosslessActive ? '💎 PNG 1:1' : (h264Is444 ? '✨ 4:4:4' : 'H.264');
+      }}
+      const fitted = touchControlPage && (window.innerWidth < 382 ||
+        (window.innerWidth > window.innerHeight && window.innerHeight <= 540));
+      const quality = $('btnAutoPilot');
+      const compactQuality = modeLbl.replace(/^(?:💎|✨|⚡) /, '');
+      quality.textContent = fitted ? compactQuality :
+        ((touchControlPage && narrow && wsRttMs >= 100 ? compactQuality : modeLbl) + rttS);
+      if (touchControlPage) quality.setAttribute('aria-label', 'Chất lượng hình ' + modeLbl + rttS);
+      if (liveMode !== 'h264' && liveMode !== 'ws') $('btnAutoPilot').title = 'Đổi chất lượng truyền hình';
+    }}
+    if ($('btnCodeLossless')) {{
+      const isCode = liveMode === 'ws';
+      $('btnCodeLossless').classList.toggle('on', isCode);
+      const code = $('btnCodeLossless');
+      if (touchControlPage) {{
+        code.textContent = 'Code 1:1';
+        code.setAttribute('aria-pressed', String(isCode));
+        code.setAttribute('aria-label', isCode ? 'Đang ở Code 1:1, quay lại video' : 'Bật Code 1:1');
+      }} else {{
+        code.textContent = isCode ? '💎 Code 1:1 · BẬT' : '💎 Code 1:1';
+      }}
+    }}
+    if ($('btnPopAutoPilot')) {{
+      $('btnPopAutoPilot').textContent = autoPilotMode === 'eco' ? '⚡ Tiết kiệm 4G' : '✨ Siêu nét · Auto';
+      $('btnPopAutoPilot').classList.toggle('on', autoPilotMode !== 'eco');
+    }}
+    if ($('btnPopChroma444')) {{
+      const on444 = chroma444Enabled && chroma444Supported && !avoid444.has(currentPeer);
+      $('btnPopChroma444').textContent = !chroma444Enabled ? 'TẮT' : (h264Is444 ? 'BẬT (4:4:4)' : 'Tự động');
+      $('btnPopChroma444').classList.toggle('on', chroma444Enabled);
+      $('btnPopChroma444').title = on444 ? 'Trình duyệt báo hỗ trợ giải mã H.264 High 4:4:4' : 'Tự bật khi trình duyệt hỗ trợ avc1.F4002A';
+    }}
     $('btnPopAutoKb').textContent = autoKbEnabled ? 'BẬT' : 'TẮT';
     $('btnPopAutoKb').classList.toggle('on', autoKbEnabled);
     $('btnPopRetina').textContent = retinaZoomEnabled ? 'BẬT' : 'TẮT';
@@ -2625,8 +3310,12 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       $('btnFitApp').classList.toggle('on', mobileFitOn);
       $('btnFitApp').textContent = mobileFitOn ? '📱 Trả về' : '📱 Khớp ĐT';
     }}
+    if ($('btnPopRadial')) {{
+      $('btnPopRadial').textContent = radialOrbEnabled ? 'Hiện' : 'Ẩn';
+      $('btnPopRadial').classList.toggle('on', radialOrbEnabled);
+    }}
     if (tvRadialOrb) {{
-      tvRadialOrb.classList.toggle('hidden', !mobileUi || isKeyDrawerOpen());
+      tvRadialOrb.classList.toggle('hidden', !(radialOrbEnabled && mobileUi) || isKeyDrawerOpen());
     }}
     if ($('btnFloatPin')) {{
       $('btnFloatPin').classList.toggle('hidden', !document.body.classList.contains('live-full'));
@@ -2641,8 +3330,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       : '✨ Nét';
     $('tvPopQuality').value = $('liveQuality').value;
     $('tvPopPeer').value = currentPeer;
-    const lblMap = {{ rtc: 'WebRTC P2P', h264: 'H.264 60FPS', ws: 'DXGI 4:4:4', turbo: 'Turbo', mjpeg: 'MJPEG' }};
-    const popMap = {{ rtc: 'WebRTC P2P (UDP 1-Hop)', h264: 'H.264 60FPS (WebCodecs)', ws: 'DXGI 4:4:4 (Tile WS)', turbo: 'Turbo (HTTP)', mjpeg: 'MJPEG Stream' }};
+    const lblMap = {{ rtc: 'WebRTC', h264: 'H.264', ws: 'Vùng ảnh', turbo: 'Turbo', mjpeg: 'MJPEG' }};
+    const popMap = {{ rtc: 'WebRTC P2P', h264: 'H.264 (WebCodecs)', ws: 'Vùng ảnh (WS)', turbo: 'Turbo (HTTP)', mjpeg: 'MJPEG Stream' }};
     const isRtc = (liveMode === 'rtc');
     const isCanvasMode = (liveMode === 'h264' || liveMode === 'ws');
     $('btnLiveStreamMode').textContent = lblMap[liveMode] || 'WebRTC P2P';
@@ -2683,6 +3372,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   function clampPanFor(z, px, py) {{
     if (z <= 1.01) return {{ z: 1.0, px: 0, py: 0 }};
     const cz = Math.min(5.0, z);
+    if (touchLab && mBaseW > 0 && mBaseH > 0) {{
+      return {{
+        z: cz,
+        px: stagePan(px, mStageW, mBaseLeft, mBaseW, cz),
+        py: stagePan(py, mStageH, mBaseTop, mBaseH, cz),
+      }};
+    }}
     const minX = mStageW - mStageW * cz;
     const minY = mStageH - mStageH * cz;
     return {{
@@ -2713,8 +3409,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     const rx = Math.max(0, Math.min(1, (bx - mBaseLeft) / Math.max(1, mBaseW)));
     const ry = Math.max(0, Math.min(1, (by - mBaseTop) / Math.max(1, mBaseH)));
     return {{
-      x: Math.round(liveRect.left + rx * liveRect.width),
-      y: Math.round(liveRect.top + ry * liveRect.height),
+      x: liveRect.left + Math.min(liveRect.width - 1, Math.round(rx * liveRect.width)),
+      y: liveRect.top + Math.min(liveRect.height - 1, Math.round(ry * liveRect.height)),
     }};
   }}
 
@@ -2741,52 +3437,113 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     requestAnimationFrame(physicsFrame);
   }}
 
-  function physicsFrame() {{
-    rafPending = false;
-    let keepRunning = false;
-
-    // 0) Latest-Frame VSync Hardware Present (WebGL2 Zero-Copy CAS -> 2D fallback)
+  function drawPendingVideoFrame() {{
+    // Release the cumulative credit only after a draw command, not at decode().
     if (pendingVideoFrame) {{
       const vf = pendingVideoFrame;
       pendingVideoFrame = null;
-      const dw = vf.displayWidth || vf.codedWidth || h264DecW || 1920;
-      const dh = vf.displayHeight || vf.codedHeight || h264DecH || 1080;
-      const drewGl = (liveMode === 'h264') && renderVideoFrameGl(vf, dw, dh);
-      if (!drewGl) {{
-        if (glActive) {{
-          glActive = false;
-          tvGlCanvas.classList.add('hidden');
-          tvCanvas.classList.remove('hidden');
+      const session = videoSession;
+      const meta = session && session.pending;
+      if (session) session.pending = null;
+      try {{
+        const dw = vf.displayWidth || vf.codedWidth || h264DecW || 1920;
+        const dh = vf.displayHeight || vf.codedHeight || h264DecH || 1080;
+        // High 4:4:4 needs no sharpening pass. Its decoded pixels and the
+        // negotiated scroll repairs must share a single, persistent surface.
+        const drewGl = liveMode === 'h264' && !h264Is444 && renderVideoFrameGl(vf, dw, dh);
+        if (!drewGl) {{
+          if (glActive) {{
+            glActive = false;
+            tvGlCanvas.classList.add('hidden');
+            tvCanvas.classList.remove('hidden');
+          }}
+          if (tvCanvas.width !== dw || tvCanvas.height !== dh) {{
+            tvCanvas.width = dw;
+            tvCanvas.height = dh;
+            refreshStageMetrics();
+          }}
+          tvCtx.drawImage(vf, 0, 0);
         }}
-        if (tvCanvas.width !== dw || tvCanvas.height !== dh) {{
-          tvCanvas.width = dw;
-          tvCanvas.height = dh;
-          refreshStageMetrics();
+        const pfNow = performance.now();
+        lastGlFrameTs = pfNow;
+        if (session) session.presented(meta, dw, dh, h264Is444 ? 'H.264 4:4:4' : 'H.264');
+        const sampleIv = (roiActive && viewZoom < 1.38) ? 32 : 95;
+        if (!_singleSurfaceCrispActive() && (pfNow - lastMotionSampleTs) >= sampleIv) {{
+          lastMotionSampleTs = pfNow;
+          sampleMotionFromSource(vf);
         }}
-        tvCtx.drawImage(vf, 0, 0);
-      }}
-      vf.close();
-      liveFrameCount++;
-      const now = Date.now();
-      if (now - liveFpsTs >= 900) {{
-        liveFpsVal = Math.round((liveFrameCount * 1000) / (now - liveFpsTs));
-        liveFrameCount = 0;
-        liveFpsTs = now;
-        const fpsN = Math.max(1, liveFpsVal);
-        if (window.innerWidth <= 520) {{
-          $('tvFloatStat').textContent = '⚡' + fpsN + 'fps' + (wsRttMs ? ('·' + wsRttMs + 'ms') : '');
-        }} else {{
-          $('tvFloatStat').textContent = '⚡ H.264 ' + fpsN + ' FPS · ' + fmtBytes(lastFrameKb) + (wsRttMs ? (' · ' + wsRttMs + 'ms') : '');
-        }}
+      }} catch (err) {{
+        if (meta && session) session.corrupt(meta.seq);
+      }} finally {{
+        vf.close();
       }}
     }}
+  }}
+
+  function advanceScroll(dtFactor) {{
+    if (Math.abs(scrollVelV) > 0.18 || Math.abs(scrollVelH) > 0.18) {{
+      let duration = dtFactor;
+      if (touchLab) {{
+        // Finish at the same velocity threshold even when only a fraction
+        // of the last frame remains. Integrate both axes over that interval.
+        const rest = (v, base) => Math.abs(v) <= .18 ? 0 : Math.log(.18 / Math.abs(v)) / Math.log(base);
+        duration = Math.min(duration, Math.max(rest(scrollVelV, .935), rest(scrollVelH, .92)));
+      }}
+      const dampV = Math.pow(.935, duration), dampH = Math.pow(.92, duration);
+      const factorV = touchLab ? (1 - dampV) / .065 : dtFactor;
+      const factorH = touchLab ? (1 - dampH) / .08 : dtFactor;
+      const stepV = scrollVelV * factorV;
+      const stepH = scrollVelH * factorH;
+      queueFingerScroll(stepV, stepH, touchLab ? momentumTarget : null);
+      wheelVisualPos = (wheelVisualPos + stepV * 1.15) % 240;
+      // Visibility is already tracked by the toolbar. Avoid mutating
+      // hidden styles on every frame or forcing a layout read to check.
+      if (tvCapWheelGrooves && stepV && !capsuleFolded &&
+          !tvMouseCapsule.classList.contains('hidden')) {{
+        tvCapWheelGrooves.style.backgroundPosition = '0 ' + wheelVisualPos.toFixed(1) + 'px';
+      }}
+      scrollTickAcc += Math.abs(stepV);
+      if (!touchLab && scrollTickAcc >= 34) {{
+        scrollTickAcc = 0;
+        triggerHaptic(4);
+      }}
+      if (touchLab && duration < dtFactor) return false;
+      scrollVelV *= dampV;
+      scrollVelH *= dampH;
+      return true;
+    }}
+    scrollVelV = scrollVelH = 0;
+    return false;
+  }}
+
+  function physicsFrame(rafTs) {{
+    rafPending = false;
+    const nowFrame = (typeof rafTs === 'number' && rafTs > 0) ? rafTs : performance.now();
+    const rawDt = lastPhysicsTs > 0 ? (nowFrame - lastPhysicsTs) : 16.67;
+    const dtMs = (rawDt > 120 || rawDt <= 0) ? 16.67 : Math.max(4, Math.min(48, rawDt));
+    lastPhysicsTs = nowFrame;
+    const dtFactor = touchLab ? Math.max(0, Math.min(rawDt, 48)) / touchFrameMs : dtMs / 16.67;
+    if (touchLab && !momentumSession && rawDt > 120) stopTouchMotion();
+    let keepRunning = false;
+
+    drawPendingVideoFrame();
 
     // 1) Spring animation to target zoom/pan (for 1x/2x/3x button or 2-finger double-tap)
     if (animTarget) {{
-      const k = 0.24;
-      viewZoom += (animTarget.z - viewZoom) * k;
-      viewPanX += (animTarget.px - viewPanX) * k;
-      viewPanY += (animTarget.py - viewPanY) * k;
+      const from = animTarget.from;
+      if (from) {{
+        const elapsed = Math.max(0, performance.now() - animTarget.started);
+        const ratio = animTarget.duration ? Math.min(1, elapsed / animTarget.duration) : 1;
+        const remaining = Math.pow(1 - ratio, 3);
+        viewZoom = animTarget.z + (from.z - animTarget.z) * remaining;
+        viewPanX = animTarget.px + (from.px - animTarget.px) * remaining;
+        viewPanY = animTarget.py + (from.py - animTarget.py) * remaining;
+      }} else {{
+        const k = touchLab ? 1 - Math.pow(0.76, dtFactor) : 0.24;
+        viewZoom += (animTarget.z - viewZoom) * k;
+        viewPanX += (animTarget.px - viewPanX) * k;
+        viewPanY += (animTarget.py - viewPanY) * k;
+      }}
       viewDirty = true;
       cursorDirty = true;
       if (
@@ -2808,34 +3565,31 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
     // 2) Inertial iOS-style momentum pan decay after releasing 2-finger glide
     if (!animTarget && (Math.abs(velPanX) > 0.35 || Math.abs(velPanY) > 0.35)) {{
-      const c = clampPanFor(viewZoom, viewPanX + velPanX, viewPanY + velPanY);
+      const damp = touchLab ? Math.pow(0.90, dtFactor) : 0.90;
+      const travel = touchLab ? (1 - damp) / 0.10 : 1;
+      const c = clampPanFor(viewZoom, viewPanX + velPanX * travel, viewPanY + velPanY * travel);
       if (c.px === viewPanX) velPanX = 0;
       if (c.py === viewPanY) velPanY = 0;
       viewZoom = c.z; viewPanX = c.px; viewPanY = c.py;
-      velPanX *= 0.90;
-      velPanY *= 0.90;
+      velPanX *= damp;
+      velPanY *= damp;
       viewDirty = true;
       cursorDirty = true;
       if (Math.abs(velPanX) > 0.35 || Math.abs(velPanY) > 0.35) keepRunning = true;
       else if (viewZoom >= 1.38) scheduleRetinaRoi(120, true);
     }}
 
-    // 3) v37 Smooth iOS-grade inertial momentum scroll (Wheel / Edge Rail / 2-3 Finger Flick)
-    if (Math.abs(scrollVelV) > 0.55 || Math.abs(scrollVelH) > 0.55) {{
-      queueScroll(scrollVelV * 7.8, -scrollVelH * 5.2, null);
-      wheelVisualPos = (wheelVisualPos + scrollVelV * 1.45) % 240;
-      const wg = $('tvCapWheelGrooves');
-      if (wg) wg.style.backgroundPosition = '0 ' + wheelVisualPos.toFixed(1) + 'px';
-      scrollTickAcc += Math.abs(scrollVelV);
-      if (scrollTickAcc >= 24) {{
-        scrollTickAcc = 0;
-        triggerHaptic(4);
-      }}
-      scrollVelV *= 0.905;
-      scrollVelH *= 0.88;
+    // 3) The touch watchdog and rAF share one scroll integrator.
+    if (touchLab ? (momentumSession && advanceTouchFling(nowFrame)) : advanceScroll(dtFactor)) {{
       keepRunning = true;
-    }} else if (scrollVelV !== 0 || scrollVelH !== 0) {{
-      scrollVelV = 0; scrollVelH = 0;
+    }}
+
+    // 4) v64a Client-Side 120Hz Predictive Scroll Micro-Glide (0.0ms visual response on touch scroll before RTT!)
+    if (Math.abs(scrollPredY) > 0.15) {{
+      scrollPredY *= Math.pow(0.74, dtFactor);
+      if (Math.abs(scrollPredY) <= 0.15) scrollPredY = 0;
+      viewDirty = true;
+      if (scrollPredY !== 0) keepRunning = true;
     }}
 
     if (viewDirty) {{
@@ -2846,7 +3600,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       if (roiActive && (moved || animTarget || Math.abs(velPanX) > 0.35 || Math.abs(velPanY) > 0.35)) {{
         clearRetinaOverlay();
       }}
-      tvZoomLayer.style.transform = 'translate3d(' + viewPanX.toFixed(1) + 'px,' + viewPanY.toFixed(1) + 'px,0) scale(' + viewZoom.toFixed(4) + ')';
+      const effPanY = viewPanY + (viewZoom <= 1.02 ? scrollPredY : 0);
+      tvZoomLayer.style.transform = 'translate3d(' + viewPanX.toFixed(1) + 'px,' + effPanY.toFixed(1) + 'px,0) scale(' + viewZoom.toFixed(4) + ')';
     }}
 
     if (cursorDirty) {{
@@ -2856,44 +3611,158 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }}
 
     if (keepRunning) scheduleRaf();
+    else lastPhysicsTs = 0;
+  }}
+
+  function resetCrystalTiles() {{
+    crystalTileState.fill(0);
+    crystalTileDirtyTs.fill(0);
+    crystalCrispCount = 0;
+  }}
+
+  function hasDirtyCrystalTiles() {{
+    for (let i = 0; i < CRYSTAL_N; i++) {{
+      if (crystalTileState[i] === 2) return true;
+    }}
+    return false;
+  }}
+
+  function invalidateCrystalTile(tx, ty) {{
+    if (tx < 0 || tx >= CRYSTAL_COLS || ty < 0 || ty >= CRYSTAL_ROWS) return;
+    const ti = ty * CRYSTAL_COLS + tx;
+    crystalTileDirtyTs[ti] = performance.now();
+    if (crystalTileState[ti] !== 1) {{
+      if (roiActive && viewZoom < 1.38) crystalTileState[ti] = 2;
+      return;
+    }}
+    crystalTileState[ti] = 2;
+    crystalCrispCount = Math.max(0, crystalCrispCount - 1);
+    if (roiActive && viewZoom < 1.38 && tvSharpCanvas.width > 1 && tvSharpCanvas.height > 1) {{
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const tw = liveRect.width / CRYSTAL_COLS;
+      const th = liveRect.height / CRYSTAL_ROWS;
+      const rx0 = liveRect.left + tx * tw;
+      const ry0 = liveRect.top + ty * th;
+      const p0 = desktopToStageFast(rx0, ry0);
+      const p1 = desktopToStageFast(rx0 + tw, ry0 + th);
+      tvSharpCtx.clearRect(
+        Math.floor(p0.x * dpr) - 1,
+        Math.floor(p0.y * dpr) - 1,
+        Math.ceil((p1.x - p0.x) * dpr) + 2,
+        Math.ceil((p1.y - p0.y) * dpr) + 2
+      );
+      if (crystalCrispCount <= 0) {{
+        roiActive = false;
+        tvSharpCanvas.classList.add('hidden');
+      }}
+    }}
+  }}
+
+  function invalidateCrystalRect(rx, ry, rw, rh) {{
+    if (!roiActive || viewZoom >= 1.38 || liveRect.width < 10 || liveRect.height < 10) return;
+    const areaRatio = (rw * rh) / Math.max(1, liveRect.width * liveRect.height);
+    if (areaRatio >= 0.48) {{
+      videoHighMotion = true;
+      stillMotionTicks = 0;
+      clearRetinaOverlay();
+      return;
+    }}
+    const tw = liveRect.width / CRYSTAL_COLS;
+    const th = liveRect.height / CRYSTAL_ROWS;
+    const minTx = Math.max(0, Math.floor((rx - liveRect.left) / tw));
+    const maxTx = Math.min(CRYSTAL_COLS - 1, Math.floor((rx + rw - liveRect.left) / tw));
+    const minTy = Math.max(0, Math.floor((ry - liveRect.top) / th));
+    const maxTy = Math.min(CRYSTAL_ROWS - 1, Math.floor((ry + rh - liveRect.top) / th));
+    for (let ty = minTy; ty <= maxTy; ty++) {{
+      for (let tx = minTx; tx <= maxTx; tx++) {{
+        invalidateCrystalTile(tx, ty);
+      }}
+    }}
+    stillMotionTicks = 0;
+    if (!roiTimer) scheduleRetinaRoi(190, true);
+  }}
+
+  function invalidateCrystalAroundPoint(dx, dy, rad = 1) {{
+    if (!roiActive || viewZoom >= 1.38 || liveRect.width < 10 || liveRect.height < 10) return;
+    const rx = Math.max(0, Math.min(0.999, (dx - liveRect.left) / liveRect.width));
+    const ry = Math.max(0, Math.min(0.999, (dy - liveRect.top) / liveRect.height));
+    const cx = Math.floor(rx * CRYSTAL_COLS);
+    const cy = Math.floor(ry * CRYSTAL_ROWS);
+    for (let ty = Math.max(0, cy - 1); ty <= Math.min(CRYSTAL_ROWS - 1, cy + 1); ty++) {{
+      for (let tx = Math.max(0, cx - rad); tx <= Math.min(CRYSTAL_COLS - 1, cx + rad); tx++) {{
+        invalidateCrystalTile(tx, ty);
+      }}
+    }}
+  }}
+
+  function markCrystalTilesForBox(rx, ry, rw, rh) {{
+    if (liveRect.width < 10 || liveRect.height < 10) return;
+    const tw = liveRect.width / CRYSTAL_COLS;
+    const th = liveRect.height / CRYSTAL_ROWS;
+    const minTx = Math.max(0, Math.floor((rx - liveRect.left + 2) / tw));
+    const maxTx = Math.min(CRYSTAL_COLS - 1, Math.floor((rx + rw - liveRect.left - 2) / tw));
+    const minTy = Math.max(0, Math.floor((ry - liveRect.top + 2) / th));
+    const maxTy = Math.min(CRYSTAL_ROWS - 1, Math.floor((ry + rh - liveRect.top - 2) / th));
+    for (let ty = minTy; ty <= maxTy; ty++) {{
+      for (let tx = minTx; tx <= maxTx; tx++) {{
+        crystalTileState[ty * CRYSTAL_COLS + tx] = 1;
+      }}
+    }}
+    let cnt = 0;
+    for (let i = 0; i < CRYSTAL_N; i++) if (crystalTileState[i] === 1) cnt++;
+    crystalCrispCount = cnt;
   }}
 
   function clearRetinaOverlay() {{
+    roiPaintRevision++;
     if (roiTimer) {{ clearTimeout(roiTimer); roiTimer = null; }}
     if (roiAbort) {{ try {{ roiAbort.abort(); }} catch (_) {{}} roiAbort = null; }}
     roiActive = false;
     roiLastHash = '0';
     roiLastBoxKey = '';
+    resetCrystalTiles();
     tvSharpCanvas.classList.add('hidden');
     try {{ tvSharpCtx.clearRect(0, 0, tvSharpCanvas.width, tvSharpCanvas.height); }} catch (_) {{}}
     $('btnFloatRetina').classList.toggle('hidden', viewZoom < 1.38);
     $('btnFloatRetina').classList.remove('on');
   }}
 
-  async function renderRetinaBlobAtDpr(blob, rx, ry, rw, rh, snapZ, snapPx, snapPy) {{
+  async function renderRetinaBlobAtDpr(blob, rx, ry, rw, rh, snapZ, snapPx, snapPy, isPartial = false) {{
+    const revision = ++roiPaintRevision;
+    const generation = wsSessionGen;
+    const peer = currentPeer;
     const drawAtDpr = (srcImg) => {{
+      if (!liveRunning || peer !== currentPeer || generation !== wsSessionGen || revision !== roiPaintRevision) return;
       const allow1x = crystal1xEnabled && !videoHighMotion;
-      if ((!retinaZoomEnabled && !allow1x) || (viewZoom < 1.35 && !allow1x) || twoState || animTarget) return;
+      const allow1xEff = allow1x && !_singleSurfaceCrispActive();
+      if ((!retinaZoomEnabled && !allow1xEff) || (viewZoom < 1.35 && !allow1xEff) || twoState || animTarget) return;
       if (Math.abs(viewZoom - snapZ) > 0.01 || Math.abs(viewPanX - snapPx) > 1.5 || Math.abs(viewPanY - snapPy) > 1.5) return;
       if (mBaseW < 10 || mBaseH < 10) refreshStageMetrics();
       const dpr = Math.min(3, window.devicePixelRatio || 1);
       const sw = Math.max(1, Math.round(mStageW * dpr));
       const sh = Math.max(1, Math.round(mStageH * dpr));
+      const keepExisting = Boolean(isPartial && roiActive && viewZoom < 1.38 && tvSharpCanvas.width === sw && tvSharpCanvas.height === sh);
       if (tvSharpCanvas.width !== sw || tvSharpCanvas.height !== sh) {{
         tvSharpCanvas.width = sw;
         tvSharpCanvas.height = sh;
       }}
       const p0 = desktopToStageFast(rx, ry);
       const p1 = desktopToStageFast(rx + rw, ry + rh);
-      tvSharpCtx.clearRect(0, 0, sw, sh);
+      const dx = p0.x * dpr;
+      const dy = p0.y * dpr;
+      const dw = Math.max(1, (p1.x - p0.x) * dpr);
+      const dh = Math.max(1, (p1.y - p0.y) * dpr);
+      if (keepExisting) {{
+        // Surgical dirty-tile composite: update ONLY the changed patch while 40+ crisp tiles NEVER blink!
+        tvSharpCtx.clearRect(Math.floor(dx), Math.floor(dy), Math.ceil(dw), Math.ceil(dh));
+      }} else {{
+        tvSharpCtx.clearRect(0, 0, sw, sh);
+        if (viewZoom < 1.38) resetCrystalTiles();
+      }}
       tvSharpCtx.imageSmoothingEnabled = true;
       try {{ tvSharpCtx.imageSmoothingQuality = 'high'; }} catch (_) {{}}
-      tvSharpCtx.drawImage(
-        srcImg,
-        p0.x * dpr, p0.y * dpr,
-        Math.max(1, (p1.x - p0.x) * dpr),
-        Math.max(1, (p1.y - p0.y) * dpr)
-      );
+      tvSharpCtx.drawImage(srcImg, dx, dy, dw, dh);
+      if (viewZoom < 1.38) markCrystalTilesForBox(rx, ry, rw, rh);
       tvSharpCanvas.classList.remove('hidden');
       roiActive = true;
       syncToolbarLabels();
@@ -2916,6 +3785,34 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   function computeVisibleDesktopRoi() {{
     if (mBaseW < 10 || mBaseH < 10 || liveRect.width < 10 || liveRect.height < 10) return null;
     if (viewZoom < 1.38) {{
+      // v64a Persistent 48-Tile Dirty-Rect ROI: if most tiles are already crisp 4:4:4, fetch ONLY the settled dirty patch (~10-25 KB)!
+      if (roiActive && crystalCrispCount > 0 && crystalCrispCount < CRYSTAL_N) {{
+        const now = performance.now();
+        let minTx = CRYSTAL_COLS, maxTx = -1, minTy = CRYSTAL_ROWS, maxTy = -1, dCnt = 0;
+        for (let ty = 0; ty < CRYSTAL_ROWS; ty++) {{
+          for (let tx = 0; tx < CRYSTAL_COLS; tx++) {{
+            const ti = ty * CRYSTAL_COLS + tx;
+            if (crystalTileState[ti] === 2 && (now - crystalTileDirtyTs[ti]) >= 150) {{
+              dCnt++;
+              if (tx < minTx) minTx = tx;
+              if (tx > maxTx) maxTx = tx;
+              if (ty < minTy) minTy = ty;
+              if (ty > maxTy) maxTy = ty;
+            }}
+          }}
+        }}
+        if (dCnt > 0 && dCnt < 26) {{
+          const tw = liveRect.width / CRYSTAL_COLS;
+          const th = liveRect.height / CRYSTAL_ROWS;
+          const x = Math.max(liveRect.left, Math.floor(liveRect.left + minTx * tw));
+          const y = Math.max(liveRect.top, Math.floor(liveRect.top + minTy * th));
+          const x2 = Math.min(liveRect.left + liveRect.width, Math.ceil(liveRect.left + (maxTx + 1) * tw));
+          const y2 = Math.min(liveRect.top + liveRect.height, Math.ceil(liveRect.top + (maxTy + 1) * th));
+          const w = Math.max(32, x2 - x);
+          const h = Math.max(32, y2 - y);
+          return {{ x, y, w, h, full: false, partial: true }};
+        }}
+      }}
       // Crystal 1x full-monitor lossless PNG (100% bit-exact text even without zooming!)
       return {{
         x: liveRect.left,
@@ -2923,6 +3820,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         w: Math.min(2560, liveRect.width),
         h: Math.min(1600, liveRect.height),
         full: true,
+        partial: false,
       }};
     }}
     const z = Math.max(1.0, viewZoom);
@@ -2954,18 +3852,45 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     return {{ x, y, w, h, full: false }};
   }}
 
+  function _singleSurfaceCrispActive() {{
+    // High 4:4:4 and tile updates share one canvas. Avoid a second 1x
+    // overlay that can hide scrolling underneath an old, async ROI.
+    if (liveMode === 'ws') return true;
+    if (liveMode !== 'h264') return false;
+    if (h264Is444 || videoSession?.desktopBase) return true;
+    // At fit scale the phone can already have more source samples than
+    // physical display pixels. Do not poll a second full desktop over HTTP
+    // in that case. Zoomed regions still use the dedicated detail path.
+    if (!videoSession?.tiles420 || viewZoom >= 1.38 || mBaseW < 1 || mBaseH < 1) return false;
+    const scale = viewZoom * (window.devicePixelRatio || 1);
+    return 1.25 * mBaseW * scale <= h264DecW && 1.25 * mBaseH * scale <= h264DecH;
+  }}
+
   async function requestRetinaRoi(force = false) {{
     const isZoomed = viewZoom >= 1.38;
-    const want1x = !isZoomed && crystal1xEnabled && !videoHighMotion && (Date.now() - lastLocalInputTs) >= 240;
+    const want1x = !isZoomed && crystal1xEnabled && !_singleSurfaceCrispActive() && !videoHighMotion && (Date.now() - lastLocalInputTs) >= 180;
     if (!liveRunning || twoState || animTarget) return;
+    if (liveMode === 'h264' && lastGlFrameTs <= 0) return;
     if (isZoomed && !retinaZoomEnabled) return;
     if (!isZoomed && !want1x) return;
     if (roiInFlight && !force) return;
     const roi = computeVisibleDesktopRoi();
     if (!roi) return;
-    const boxKey = roi.x + ',' + roi.y + ',' + roi.w + ',' + roi.h + ':' + (roi.full ? 'F' : 'Z');
+    if (roiUseWsForPeer === currentPeer || rtcUnsupportedPeers.has(currentPeer)) {{
+      roiUseWsForPeer = currentPeer;
+      if (roi.w <= 2560 && roi.h <= 1600 && _liveWsOpen()) {{
+        _roiDv.setInt16(1, Math.max(-32768, Math.min(32767, roi.x)), false);
+        _roiDv.setInt16(3, Math.max(-32768, Math.min(32767, roi.y)), false);
+        _roiDv.setUint16(5, roi.w & 0xFFFF, false);
+        _roiDv.setUint16(7, roi.h & 0xFFFF, false);
+        _roiDv.setUint8(9, force ? 1 : 0);
+        liveWs.send(_roiBuf);
+      }}
+      return;
+    }}
+    const boxKey = roi.x + ',' + roi.y + ',' + roi.w + ',' + roi.h + ':' + (roi.full ? 'F' : (roi.partial ? 'P' : 'Z'));
     if (roiInFlight && roi.full && boxKey === roiLastBoxKey) return;
-    const prevParam = (force || boxKey !== roiLastBoxKey) ? '0' : roiLastHash;
+    const prevParam = (force || roi.partial || boxKey !== roiLastBoxKey) ? '0' : roiLastHash;
     const snapZ = viewZoom, snapPx = viewPanX, snapPy = viewPanY;
     if (roiAbort) {{ try {{ roiAbort.abort(); }} catch (_) {{}} }}
     const ctrl = new AbortController();
@@ -2977,14 +3902,18 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         + (roi.full ? '&full=1' : '&full=0')
         + '&prev=' + encodeURIComponent(prevParam) + '&_=' + Date.now();
       const res = await fetch(url, {{ cache: 'no-store', signal: ctrl.signal }});
+      if (ctrl.signal.aborted || roiAbort !== ctrl) return;
       if (res.status === 204) {{
-        if (!roi.full && res.headers.get('X-Chimera-Roi-Fallback') === 'ws' && _wsReady()) {{
-          _roiDv.setInt16(1, Math.max(-32768, Math.min(32767, roi.x)), false);
-          _roiDv.setInt16(3, Math.max(-32768, Math.min(32767, roi.y)), false);
-          _roiDv.setUint16(5, roi.w & 0xFFFF, false);
-          _roiDv.setUint16(7, roi.h & 0xFFFF, false);
-          _roiDv.setUint8(9, force ? 1 : 0);
-          liveWs.send(_roiBuf);
+        if (res.headers.get('X-Chimera-Roi-Fallback') === 'ws') {{
+          roiUseWsForPeer = currentPeer;
+          if (roi.w <= 2560 && roi.h <= 1600 && _liveWsOpen()) {{
+            _roiDv.setInt16(1, Math.max(-32768, Math.min(32767, roi.x)), false);
+            _roiDv.setInt16(3, Math.max(-32768, Math.min(32767, roi.y)), false);
+            _roiDv.setUint16(5, roi.w & 0xFFFF, false);
+            _roiDv.setUint16(7, roi.h & 0xFFFF, false);
+            _roiDv.setUint8(9, force ? 1 : 0);
+            liveWs.send(_roiBuf);
+          }}
         }}
         return;
       }}
@@ -2997,7 +3926,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       roiLastHash = res.headers.get('X-Chimera-Roi-Hash') || '0';
       roiLastBoxKey = boxKey;
       const blob = await res.blob();
-      await renderRetinaBlobAtDpr(blob, ax, ay, aw, ah, snapZ, snapPx, snapPy);
+      if (ctrl.signal.aborted || roiAbort !== ctrl) return;
+      await renderRetinaBlobAtDpr(blob, ax, ay, aw, ah, snapZ, snapPx, snapPy, Boolean(roi.partial));
     }} catch (_) {{
     }} finally {{
       roiInFlight = false;
@@ -3007,7 +3937,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
   function scheduleRetinaRoi(delayMs = 170, force = false) {{
     if (roiTimer) {{ clearTimeout(roiTimer); roiTimer = null; }}
-    const allow = (viewZoom >= 1.38 && retinaZoomEnabled) || (viewZoom < 1.38 && crystal1xEnabled && !videoHighMotion);
+    const allow = (viewZoom >= 1.38 && retinaZoomEnabled) || (viewZoom < 1.38 && crystal1xEnabled && !_singleSurfaceCrispActive() && !videoHighMotion);
     if (!allow) {{
       clearRetinaOverlay();
       return;
@@ -3018,12 +3948,24 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }}, delayMs);
   }}
 
+  function setZoomTarget(target) {{
+    if (touchLab) {{
+      // A zoom is a bounded local transition. It should finish on the next
+      // presented frame after its deadline even if rendering was suspended.
+      // Scroll and drag momentum retain their separate braking rules.
+      target.from = {{z: viewZoom, px: viewPanX, py: viewPanY}};
+      target.started = performance.now();
+      target.duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240;
+    }}
+    animTarget = target;
+    scheduleRaf();
+  }}
+
   function resetZoom(smooth = true) {{
     velPanX = 0; velPanY = 0;
     clearRetinaOverlay();
     if (smooth) {{
-      animTarget = {{ z: 1.0, px: 0, py: 0 }};
-      scheduleRaf();
+      setZoomTarget({{ z: 1.0, px: 0, py: 0 }});
     }} else {{
       animTarget = null;
       viewZoom = 1.0; viewPanX = 0; viewPanY = 0;
@@ -3040,8 +3982,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     const ratio = z / Math.max(1.0, viewZoom);
     const c = clampPanFor(z, stageX - (stageX - viewPanX) * ratio, stageY - (stageY - viewPanY) * ratio);
     if (smooth) {{
-      animTarget = c;
-      scheduleRaf();
+      setZoomTarget(c);
     }} else {{
       animTarget = null;
       viewZoom = c.z; viewPanX = c.px; viewPanY = c.py;
@@ -3119,13 +4060,16 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       oAll.textContent = 'Cả ' + monCount + ' màn';
       selMon.appendChild(oAll);
     }}
-    selMon.value = (Number(curVal) <= monCount) ? curVal : '1';
+    selMon.value = Array.from(selMon.options).some(o => o.value === curVal) ? curVal : '1';
     syncToolbarLabels();
   }}
 
   function closeH264Decoder() {{
+    if (videoSession) videoSession.clearDecoder();
     h264GotKey = false;
-    h264DecW = 0; h264DecH = 0; h264DecCodec = '';
+    h264Is444 = false;
+    videoSession?.disposePrepared();
+    h264DecW = 0; h264DecH = 0; h264ActiveConfig = null;
     if (pendingVideoFrame) {{
       try {{ pendingVideoFrame.close(); }} catch (_) {{}}
       pendingVideoFrame = null;
@@ -3136,58 +4080,85 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }}
   }}
 
-  // v54 HYPER-CRISP Micro-Tile Motion Radar (64x36 = 48 tiles @ 100ms, H.264 shimmer-immune):
-  // Ignores H.264 quantization shimmer (d<=14) so Crystal 1:1 lossless PNG reliably snaps within 500ms
-  // on static text/IDE/Excel, while clearing in <100ms the instant real typing, scrolling, or video moves!
-  function sampleVideoMotion() {{
-    if (!liveRunning || !_motionCtx) return;
-    let src = null;
-    if (liveMode === 'rtc' && tvVideo.videoWidth > 0 && tvVideo.readyState >= 2) src = tvVideo;
-    else if (liveMode === 'h264' && glActive && tvGlCanvas.width > 0) src = tvGlCanvas;
-    else if (tvCanvas.width > 0) src = tvCanvas;
-    if (!src) return;
+  // v64a PHANTOM-SURFACE 48-Tile (8x6) Zero-Blink Motion Radar:
+  // Only invalidates the exact 1/48th tiles that actually moved (typing/spinner/cursor),
+  // keeping 90% of the screen permanently 4:4:4 lossless — NEVER blinks the whole desktop!
+  function _advanceStillMotionTick() {{
+    stillMotionTicks++;
+    if (stillMotionTicks >= 3) {{
+      const wasMotion = videoHighMotion;
+      videoHighMotion = false;
+      if (crystal1xEnabled && !_singleSurfaceCrispActive() && viewZoom < 1.38 && !twoState && !animTarget && (Date.now() - lastLocalInputTs) >= 240) {{
+        if (!roiActive || wasMotion || hasDirtyCrystalTiles()) requestRetinaRoi(true);
+      }}
+    }}
+  }}
+
+  function sampleMotionFromSource(src) {{
+    if (!liveRunning || !_motionCtx || !src) return;
     try {{
       const MW = 64, MH = 36;
       _motionCtx.drawImage(src, 0, 0, MW, MH);
       const cur = _motionCtx.getImageData(0, 0, MW, MH).data;
       if (_motionPrev && _motionPrev.length === cur.length) {{
+        const activeOverlay = Boolean(roiActive && viewZoom < 1.38);
+        let dirtyTiles = 0;
         let maxTileMad = 0;
         let changedPx = 0;
-        for (let ty = 0; ty < 6; ty++) {{
-          for (let tx = 0; tx < 8; tx++) {{
+        for (let ty = 0; ty < CRYSTAL_ROWS; ty++) {{
+          for (let tx = 0; tx < CRYSTAL_COLS; tx++) {{
             let tSum = 0;
+            let tChanged = 0;
             for (let py = ty * 6; py < ty * 6 + 6; py++) {{
               const rowOff = py * MW;
               for (let px = tx * 8; px < tx * 8 + 8; px++) {{
                 const idx = (rowOff + px) * 4;
                 const d = (Math.abs(cur[idx] - _motionPrev[idx]) + Math.abs(cur[idx + 1] - _motionPrev[idx + 1]) + Math.abs(cur[idx + 2] - _motionPrev[idx + 2])) / 3;
                 if (d > 4) tSum += d;
-                if (d > 14) changedPx++;
+                if (d > 14) {{ changedPx++; tChanged++; }}
               }}
             }}
             const tMad = tSum / 48;
             if (tMad > maxTileMad) maxTileMad = tMad;
-          }}
-        }}
-        if (maxTileMad > 3.8 || changedPx >= 18) {{
-          videoHighMotion = true;
-          stillMotionTicks = 0;
-          if (roiActive && viewZoom < 1.38) clearRetinaOverlay();
-        }} else if (maxTileMad <= 2.1 && changedPx <= 8) {{
-          stillMotionTicks++;
-          if (stillMotionTicks >= 5) {{
-            const wasMotion = videoHighMotion;
-            videoHighMotion = false;
-            if (crystal1xEnabled && viewZoom < 1.38 && !twoState && !animTarget && (Date.now() - lastLocalInputTs) >= 450) {{
-              if (!roiActive || wasMotion) requestRetinaRoi(true);
+            if (tMad > 5.2 || tChanged >= 3) {{
+              dirtyTiles++;
+              if (activeOverlay) invalidateCrystalTile(tx, ty);
             }}
           }}
+        }}
+        if (dirtyTiles >= 22 || (maxTileMad > 12.0 && changedPx >= 180)) {{
+          // True full-screen motion (video playback / full-page scroll) -> yield cleanly to 60-120FPS video
+          videoHighMotion = true;
+          stillMotionTicks = 0;
+          if (activeOverlay) clearRetinaOverlay();
+        }} else if (dirtyTiles > 0) {{
+          // Localized motion (typing / chat streaming / spinner) -> ONLY those tiles fade to video; rest stays 4:4:4!
+          videoHighMotion = false;
+          stillMotionTicks = 0;
+          if (activeOverlay && !roiTimer) scheduleRetinaRoi(220, true);
         }} else {{
-          stillMotionTicks = Math.max(0, stillMotionTicks - 1);
+          _advanceStillMotionTick();
         }}
       }}
       _motionPrev = new Uint8ClampedArray(cur);
     }} catch (_) {{}}
+  }}
+
+  function sampleVideoMotion() {{
+    if (!liveRunning || !_motionCtx || _singleSurfaceCrispActive()) return;
+    if (liveMode === 'h264' && glActive) {{
+      // WebGL2 preserves the last displayed frame; active VideoFrames are sampled inside physicsFrame().
+      // When PipeWire/DXGI sends no new frame for >=200ms, the remote desktop is genuinely static.
+      if (lastGlFrameTs > 0 && (performance.now() - lastGlFrameTs) >= 200) {{
+        _advanceStillMotionTick();
+      }}
+      return;
+    }}
+    let src = null;
+    if (liveMode === 'rtc' && tvVideo.videoWidth > 0 && tvVideo.readyState >= 2) src = tvVideo;
+    else if (tvCanvas.width > 0) src = tvCanvas;
+    if (!src) return;
+    sampleMotionFromSource(src);
   }}
 
   function closeRtcStream() {{
@@ -3205,7 +4176,28 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   function stopLive() {{
+    if (touchLab) {{
+      stopTouchSession();
+      setAxisSocket(null);
+    }}
+    cancelMobileKeyboard();
     liveRunning = false;
+    ++wsSessionGen;
+    resetVideoSession();
+    clearPcTypeBuffer();
+    if (dragLocked) {{
+      dragLocked = false;
+      tvCursor.classList.remove('dragging');
+      if ($('btnDockDrag')) $('btnDockDrag').classList.remove('held');
+      if ($('btnCapHold')) $('btnCapHold').classList.remove('held-drag');
+    }}
+    if (wsMoveTailTimer) {{ clearTimeout(wsMoveTailTimer); wsMoveTailTimer = null; }}
+    if (smoothScrTimer) {{ clearTimeout(smoothScrTimer); smoothScrTimer = null; }}
+    smoothScrAccV = 0; smoothScrAccH = 0; smoothScrPt = null;
+    lastGlFrameTs = 0;
+    lastMotionSampleTs = 0;
+    stopClipSyncSession(true);
+    roiUseWsForPeer = '';
     closeRtcStream();
     stopAudioStream();
     if (smartCtxTimer) {{ clearInterval(smartCtxTimer); smartCtxTimer = null; }}
@@ -3219,9 +4211,16 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     if (liveWs) {{ try {{ liveWs.close(); }} catch (_) {{}} liveWs = null; }}
     closeH264Decoder();
     if (liveAbort) {{ try {{ liveAbort.abort(); }} catch (_) {{}} liveAbort = null; }}
-    if (liveMode === 'mjpeg') tvImg.src = '';
+    // liveMode may already have been changed by the stream picker.
+    tvImg.removeAttribute('src');
+    if (liveBlobUrl) {{
+      URL.revokeObjectURL(liveBlobUrl);
+      liveBlobUrl = '';
+    }}
     $('btnLiveToggle').textContent = '▶ Live';
     $('btnLiveToggle').classList.remove('on');
+    $('btnLiveToggle').setAttribute('aria-label', 'Tiếp tục xem màn hình');
+    if (pausedByUser) $('tvFloatStat').textContent = 'Đã tạm dừng';
   }}
 
   // --- Unified Direct P2P UDP WebRTC DataChannel + WebSocket Binary Transport ---
@@ -3230,10 +4229,14 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   const _rtcCtrlReady = () => Boolean(rtcCtrlDc && rtcCtrlDc.readyState === 'open');
   const _wsReady = () => Boolean((liveWs && liveWs.readyState === 1) || _rtcCtrlReady() || _rtcInReady());
 
-  function _sendFastBin(buf, unordered = false) {{
+  function _sendFastBin(buf, unordered = false, expectFrame = false) {{
     if (unordered && _rtcInReady()) {{ rtcInputDc.send(buf); return true; }}
     if (_rtcCtrlReady()) {{ rtcCtrlDc.send(buf); return true; }}
-    if (liveWs && liveWs.readyState === 1) {{ liveWs.send(buf); return true; }}
+    if (liveWs && liveWs.readyState === 1) {{
+      liveWs.send(buf);
+      if (expectFrame) videoSession?.expectInputFrame(new DataView(buf).getUint8(0) === 0x10);
+      return true;
+    }}
     return false;
   }}
 
@@ -3253,7 +4256,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     dv.setUint8(2, isDown ? 1 : 0);
     dv.setInt16(3, Math.max(-32768, Math.min(32767, Math.round(x))), false);
     dv.setInt16(5, Math.max(-32768, Math.min(32767, Math.round(y))), false);
-    return _sendFastBin(buf, false);
+    return _sendFastBin(buf, false, true);
   }}
 
   function wsSendClickBin(btn, isDbl, x, y) {{
@@ -3265,19 +4268,16 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     dv.setUint8(2, isDbl ? 1 : 0);
     dv.setInt16(3, Math.max(-32768, Math.min(32767, Math.round(x))), false);
     dv.setInt16(5, Math.max(-32768, Math.min(32767, Math.round(y))), false);
-    return _sendFastBin(buf, false);
+    return _sendFastBin(buf, false, true);
   }}
 
-  function wsSendScrollBin(dx, dy, pt) {{
+  function wsSendScrollBin(dx, dy, pt, unordered = false) {{
     if (viewOnlyMode || !_wsReady()) return false;
-    const buf = new ArrayBuffer(9);
-    const dv = new DataView(buf);
-    dv.setUint8(0, 0x04);
-    dv.setInt16(1, Math.max(-32768, Math.min(32767, Math.round(dx))), false);
-    dv.setInt16(3, Math.max(-32768, Math.min(32767, Math.round(dy))), false);
-    dv.setInt16(5, pt ? Math.max(-32767, Math.min(32767, Math.round(pt.x))) : -32768, false);
-    dv.setInt16(7, pt ? Math.max(-32767, Math.min(32767, Math.round(pt.y))) : -32768, false);
-    return _sendFastBin(buf, false);
+    _scrollDv.setInt16(1, Math.max(-32768, Math.min(32767, Math.round(dx))), false);
+    _scrollDv.setInt16(3, Math.max(-32768, Math.min(32767, Math.round(dy))), false);
+    _scrollDv.setInt16(5, pt ? Math.max(-32767, Math.min(32767, Math.round(pt.x))) : -32768, false);
+    _scrollDv.setInt16(7, pt ? Math.max(-32767, Math.min(32767, Math.round(pt.y))) : -32768, false);
+    return _sendFastBin(_scrollBuf, unordered);
   }}
 
   function wsSendJsonTagged(tag, obj) {{
@@ -3287,14 +4287,434 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     const out = new Uint8Array(1 + enc.length);
     out[0] = tag;
     out.set(enc, 1);
-    return _sendFastBin(out.buffer, false);
+    const expectFrame = tag === 0x10 && (obj.op === 'type_text' || obj.op === 'hotkey');
+    return _sendFastBin(out.buffer, false, expectFrame);
+  }}
+
+  // --- Bidirectional Dual-Machine Clipboard Sync (Dedicated WS 0x17 + Native Local Loopback / Browser API) ---
+  const _liveWsOpen = () => Boolean(liveWs && liveWs.readyState === 1);
+
+  function wsSendClipJson(obj) {{
+    if (!_liveWsOpen()) return false;
+    if (viewOnlyMode && !(obj.type === 'enable' && obj.enabled === false)) return false;
+    const enc = new TextEncoder().encode(JSON.stringify(obj));
+    const out = new Uint8Array(1 + enc.length);
+    out[0] = 0x17;
+    out.set(enc, 1);
+    try {{
+      liveWs.send(out.buffer);
+      return true;
+    }} catch (_) {{
+      return false;
+    }}
+  }}
+
+  function isLocalController() {{
+    const host = String(location.hostname || '').toLowerCase();
+    const isLoopback = (host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]');
+    if (!isLoopback) return false;
+    const hub = String(CFG.hubName || '').trim().toLowerCase();
+    const peer = String(currentPeer || '').trim().toLowerCase();
+    if (!hub || !peer || hub === peer) return false;
+    const ua = String(navigator.userAgent || '').toLowerCase();
+    const hostOs = String(CFG.hostOs || '').toLowerCase();
+    if (hostOs === 'windows') return ua.includes('windows');
+    if (hostOs === 'linux') return ua.includes('linux') && !ua.includes('android');
+    return false;
+  }}
+
+  function cancelPendingClipAcks(reason = 'reset') {{
+    clipPendingAcks.forEach((entry) => {{
+      try {{ clearTimeout(entry.timer); }} catch (_) {{}}
+      try {{ entry.resolve({{ ok: false, error: reason }}); }} catch (_) {{}}
+    }});
+    clipPendingAcks.clear();
+  }}
+
+  function stopClipSyncSession(notifyRemote = false) {{
+    clipSessionGen++;
+    if (localClipPollTimer) {{ clearInterval(localClipPollTimer); localClipPollTimer = null; }}
+    localClipPollBusy = false;
+    pasteSyncBusy = false;
+    lastRemoteClipTs = 0;
+    localClipSeq = -1;
+    lastSyncedClipHash = '';
+    remoteClipDirtyByTypeText = false;
+    cancelPendingClipAcks('session_stopped');
+    pendingLocalCopyObj = null;
+    if ($('btnClipCopyChip')) $('btnClipCopyChip').classList.add('hidden');
+    if (notifyRemote && _liveWsOpen()) {{
+      wsSendClipJson({{ type: 'enable', enabled: false }});
+    }}
+  }}
+
+  async function startClipSyncSession() {{
+    stopClipSyncSession(false);
+    if (viewOnlyMode || !liveRunning || activeTab !== 'live') return;
+    const gen = clipSessionGen;
+    if (!clipSyncEnabled) {{
+      if (_liveWsOpen()) wsSendClipJson({{ type: 'enable', enabled: false }});
+      return;
+    }}
+    if (_liveWsOpen()) {{
+      wsSendClipJson({{ type: 'enable', enabled: true }});
+    }}
+    if (!isLocalController()) return;
+    try {{
+      const base = await rcCallLocal('clipboard_poll', {{ last_seq: -1, last_hash: '', baseline_only: true, include_image: true }}, 4500);
+      if (gen !== clipSessionGen || !liveRunning || !clipSyncEnabled) return;
+      if (base && base.ok) {{
+        if (typeof base.seq === 'number' && base.seq >= 0) localClipSeq = base.seq;
+        if (base.sha256) lastSyncedClipHash = String(base.sha256);
+      }}
+    }} catch (_) {{}}
+    if (gen !== clipSessionGen || !liveRunning || !clipSyncEnabled) return;
+    if (localClipPollTimer) clearInterval(localClipPollTimer);
+    localClipPollTimer = setInterval(() => {{
+      if (document.visibilityState === 'visible' && activeTab === 'live' && liveRunning && clipSyncEnabled) {{
+        pollLocalClipAndPush(false, 0);
+      }}
+    }}, 500);
+  }}
+
+  function setClipSyncEnabled(on) {{
+    if (viewOnlyMode) return;
+    clipSyncEnabled = Boolean(on);
+    try {{ localStorage.setItem('ch_tv_clipsync', clipSyncEnabled ? '1' : '0'); }} catch (_) {{}}
+    syncToolbarLabels();
+    if (liveRunning && activeTab === 'live') {{
+      if (clipSyncEnabled) {{
+        startClipSyncSession();
+        setToast('📋 Đã BẬT đồng bộ Clipboard 2 chiều', 'ok');
+      }} else {{
+        stopClipSyncSession(true);
+        setToast('📋 Đã TẮT đồng bộ Clipboard 2 chiều', '');
+      }}
+    }}
+  }}
+
+  function b64ToPngBlob(b64) {{
+    const bin = atob(b64);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new Blob([u8], {{ type: 'image/png' }});
+  }}
+
+  async function blobToPngBase64(blob) {{
+    if (!blob) return null;
+    if (blob.type === 'image/png' && blob.size > 0 && blob.size <= 3500000) {{
+      const ab = await blob.arrayBuffer();
+      const u8 = new Uint8Array(ab);
+      let bin = '';
+      for (let i = 0; i < u8.length; i += 8192) {{
+        bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+      }}
+      return {{ data_b64: btoa(bin), bytes: u8.length }};
+    }}
+    const url = URL.createObjectURL(blob);
+    try {{
+      const im = await new Promise((res, rej) => {{
+        const el = new Image();
+        el.onload = () => res(el);
+        el.onerror = rej;
+        el.src = url;
+      }});
+      const maxDim = 2048;
+      const scale = Math.min(1, maxDim / Math.max(1, im.naturalWidth, im.naturalHeight));
+      const tw = Math.max(1, Math.round(im.naturalWidth * scale));
+      const th = Math.max(1, Math.round(im.naturalHeight * scale));
+      const cv = document.createElement('canvas');
+      cv.width = tw; cv.height = th;
+      cv.getContext('2d').drawImage(im, 0, 0, tw, th);
+      const dataUrl = cv.toDataURL('image/png');
+      const b64 = (dataUrl.split(',')[1] || '');
+      const approx = Math.round(b64.length * 0.75);
+      if (!b64 || approx > 3500000) return null;
+      return {{ data_b64: b64, bytes: approx }};
+    }} finally {{
+      URL.revokeObjectURL(url);
+    }}
+  }}
+
+  async function pushClipToRemote(item, waitAckMs = 0) {{
+    if (viewOnlyMode || !item || !liveRunning) return {{ ok: false, error: 'blocked' }};
+    const gen = clipSessionGen;
+    const kind = item.kind === 'image' ? 'image' : 'text';
+    if (_liveWsOpen() && clipSyncEnabled) {{
+      const reqId = ++clipAckSeq;
+      const msg = {{ type: 'set', id: reqId, kind, sha256: item.sha256 || '' }};
+      if (kind === 'text') msg.text = String(item.text || '');
+      else msg.data_b64 = String(item.data_b64 || '');
+      const timeoutMs = waitAckMs > 0 ? waitAckMs : 2500;
+      const ackPromise = new Promise((resolve) => {{
+        const timer = setTimeout(() => {{
+          clipPendingAcks.delete(reqId);
+          resolve({{ ok: false, error: 'ack_timeout' }});
+        }}, timeoutMs);
+        clipPendingAcks.set(reqId, {{ resolve, timer }});
+      }});
+      if (wsSendClipJson(msg)) {{
+        const onAck = (ack) => {{
+          if (gen === clipSessionGen && ack && ack.ok) {{
+            const digest = String(ack.sha256 || item.sha256 || '');
+            if (digest) lastSyncedClipHash = digest;
+            remoteClipDirtyByTypeText = false;
+          }}
+          return ack;
+        }};
+        if (waitAckMs <= 0) {{
+          ackPromise.then(onAck);
+          return {{ ok: true, pending: true }};
+        }}
+        const ack = onAck(await ackPromise);
+        if (ack && ack.ok) return ack;
+        if (ack && ack.error === 'clip_sync_disabled') return ack;
+      }} else {{
+        const pending = clipPendingAcks.get(reqId);
+        if (pending) {{ clearTimeout(pending.timer); clipPendingAcks.delete(reqId); }}
+      }}
+    }}
+    // A cancelled WS acknowledgement must never fall back to an HTTP
+    // write after a view lock, monitor change or peer switch.
+    if (gen !== clipSessionGen || viewOnlyMode || !liveRunning) return {{ ok: false, stale: true }};
+    try {{
+      const r = (kind === 'image')
+        ? await rcCall('clipboard_set_image', {{ data_b64: String(item.data_b64 || ''), auto_paste: false }}, 12000)
+        : await rcCall('clipboard_set', {{ text: String(item.text || ''), auto_paste: false }}, 8000);
+      if (gen === clipSessionGen && r && r.ok) {{
+        const digest = String(r.sha256 || item.sha256 || '');
+        if (digest) lastSyncedClipHash = digest;
+        remoteClipDirtyByTypeText = false;
+      }}
+      return r || {{ ok: false, error: 'clipboard_set_failed' }};
+    }} catch (err) {{
+      return {{ ok: false, error: (err && err.message) || 'clipboard_set_error' }};
+    }}
+  }}
+
+  async function pollLocalClipAndPush(forcePush = false, waitAckMs = 0) {{
+    if (!isLocalController() || !clipSyncEnabled || !liveRunning || viewOnlyMode) {{
+      return {{ ok: false, skipped: true }};
+    }}
+    const gen = clipSessionGen;
+    if (localClipPollBusy) {{
+      if (!forcePush) return {{ ok: false, busy: true }};
+      const t0 = Date.now();
+      while (localClipPollBusy && (Date.now() - t0) < 250) {{
+        await new Promise((r) => setTimeout(r, 25));
+      }}
+      if (localClipPollBusy) return {{ ok: false, busy: true }};
+    }}
+    if (gen !== clipSessionGen || viewOnlyMode || !liveRunning) return {{ ok: false, stale: true }};
+    localClipPollBusy = true;
+    try {{
+      const reqSeq = forcePush ? -1 : localClipSeq;
+      const reqHash = (forcePush && remoteClipDirtyByTypeText) ? '' : lastSyncedClipHash;
+      const r = await rcCallLocal('clipboard_poll', {{
+        last_seq: reqSeq,
+        last_hash: reqHash,
+        include_image: true,
+        baseline_only: false,
+      }}, 4500);
+      if (gen !== clipSessionGen || !liveRunning || !clipSyncEnabled) return {{ ok: false, stale: true }};
+      if (!r || !r.ok) return {{ ok: false, error: (r && r.error) || 'local_poll_failed' }};
+      if (typeof r.seq === 'number' && r.seq >= 0) localClipSeq = r.seq;
+      if (!r.changed) return {{ ok: true, changed: false, kind: r.kind || 'unchanged' }};
+      if (r.kind === 'text' && r.text) {{
+        return await pushClipToRemote({{ kind: 'text', text: r.text, sha256: r.sha256 || '' }}, waitAckMs);
+      }}
+      if (r.kind === 'image' && r.data_b64) {{
+        return await pushClipToRemote({{ kind: 'image', data_b64: r.data_b64, bytes: r.bytes || 0, sha256: r.sha256 || '' }}, waitAckMs);
+      }}
+      return {{ ok: true, changed: false }};
+    }} catch (err) {{
+      return {{ ok: false, error: (err && err.message) || 'local_poll_error' }};
+    }} finally {{
+      if (gen === clipSessionGen) localClipPollBusy = false;
+    }}
+  }}
+
+  async function applyRemoteClipLocally(msg) {{
+    if (viewOnlyMode || !clipSyncEnabled || !liveRunning || !msg) return;
+    const kind = msg.kind === 'image' ? 'image' : 'text';
+    const sha = String(msg.sha256 || '');
+    if (sha && sha === lastSyncedClipHash) return;
+    lastRemoteClipTs = Date.now();
+    const gen = clipSessionGen;
+    if (isLocalController()) {{
+      try {{
+        const r = (kind === 'image')
+          ? await rcCallLocal('clipboard_set_image', {{ data_b64: String(msg.data_b64 || ''), auto_paste: false }}, 12000)
+          : await rcCallLocal('clipboard_set', {{ text: String(msg.text || ''), auto_paste: false }}, 6000);
+        if (gen !== clipSessionGen) return;
+        if (r && r.ok) {{
+          if (typeof r.seq === 'number' && r.seq >= 0) localClipSeq = r.seq;
+          lastSyncedClipHash = String(r.sha256 || sha || '');
+          remoteClipDirtyByTypeText = false;
+          showImeBadge(
+            kind === 'image'
+              ? ('📋 Nhận ảnh từ ' + currentPeer + ' (' + fmtBytes(msg.bytes || 0) + ')')
+              : ('📋 Đồng bộ ' + (msg.chars || String(msg.text || '').length) + ' ký tự từ ' + currentPeer),
+            1500
+          );
+        }}
+      }} catch (_) {{}}
+      return;
+    }}
+    let wrote = false;
+    try {{
+      if (kind === 'text' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {{
+        await navigator.clipboard.writeText(String(msg.text || ''));
+        wrote = true;
+      }} else if (kind === 'image' && navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {{
+        const blob = b64ToPngBlob(String(msg.data_b64 || ''));
+        await navigator.clipboard.write([new window.ClipboardItem({{ 'image/png': blob }})]);
+        wrote = true;
+      }}
+    }} catch (_) {{
+      wrote = false;
+    }}
+    if (gen !== clipSessionGen) return;
+    if (wrote) {{
+      if (sha) lastSyncedClipHash = sha;
+      pendingLocalCopyObj = null;
+      if ($('btnClipCopyChip')) $('btnClipCopyChip').classList.add('hidden');
+      showImeBadge(kind === 'image' ? ('📋 Đã nhận ảnh từ ' + currentPeer) : ('📋 Đã chép từ ' + currentPeer), 1500);
+    }} else {{
+      pendingLocalCopyObj = msg;
+      if ($('btnClipCopyChip')) {{
+        $('btnClipCopyChip').textContent = kind === 'image' ? '📋 Chép ảnh mới' : '📋 Chép chữ mới';
+        $('btnClipCopyChip').classList.remove('hidden');
+      }}
+    }}
+  }}
+
+  function handleClipWsMessage(ab) {{
+    if (viewOnlyMode || !clipSyncEnabled || !liveRunning) return;
+    try {{
+      const txt = new TextDecoder().decode(new Uint8Array(ab, 1));
+      const msg = JSON.parse(txt);
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'ack') {{
+        const entry = clipPendingAcks.get(msg.id);
+        if (entry) {{
+          clearTimeout(entry.timer);
+          clipPendingAcks.delete(msg.id);
+          entry.resolve(msg);
+        }}
+        return;
+      }}
+      if (msg.type === 'clip') {{
+        applyRemoteClipLocally(msg);
+      }}
+    }} catch (_) {{}}
+  }}
+
+  function syncAndCopyRemote(keys = ['ctrl', 'c']) {{
+    if (viewOnlyMode || !liveRunning) return;
+    flushPcTypeBuffer();
+    const beforeTs = lastRemoteClipTs;
+    const gen = clipSessionGen;
+    sendInputFast({{ op: 'hotkey', keys }});
+    if (!clipSyncEnabled || !liveRunning) return;
+    setTimeout(async () => {{
+      if (gen !== clipSessionGen || !liveRunning || !clipSyncEnabled) return;
+      if (lastRemoteClipTs > beforeTs) return;
+      try {{
+        const r = await rcCall('clipboard_poll', {{
+          last_seq: -1,
+          last_hash: lastSyncedClipHash,
+          include_image: true,
+          baseline_only: false,
+        }}, 4500);
+        if (gen !== clipSessionGen || !liveRunning || !clipSyncEnabled) return;
+        if (r && r.ok && r.changed) {{
+          applyRemoteClipLocally(r);
+        }}
+      }} catch (_) {{}}
+    }}, 200);
+  }}
+
+  async function syncLocalThenPaste(keys = ['ctrl', 'v']) {{
+    flushPcTypeBuffer();
+    if (viewOnlyMode) return;
+    if (!clipSyncEnabled) {{
+      sendInputFast({{ op: 'hotkey', keys }});
+      return;
+    }}
+    if (pasteSyncBusy || !liveRunning) return;
+    const gen = clipSessionGen;
+    const current = () => gen === clipSessionGen && !viewOnlyMode && liveRunning && clipSyncEnabled;
+    pasteSyncBusy = true;
+    try {{
+      if (isLocalController()) {{
+        const r = await pollLocalClipAndPush(true, 650);
+        if (!current()) return;
+        if (r && r.ok === false && r.error && r.error !== 'skipped' && r.error !== 'busy') {{
+          showImeBadge('⚠ Chưa đồng bộ được clipboard: ' + r.error, 2000);
+          return;
+        }}
+        await sendInputFast({{ op: 'hotkey', keys }});
+        return;
+      }}
+      let synced = false;
+      try {{
+        if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {{
+          const items = await navigator.clipboard.read();
+          if (!current()) return;
+          for (const ci of items) {{
+            const imgType = (ci.types || []).find((t) => t.startsWith('image/'));
+            if (imgType) {{
+              const blob = await ci.getType(imgType);
+              if (!current()) return;
+              const enc = await blobToPngBase64(blob);
+              if (!current()) return;
+              if (enc) {{
+                const pr = await pushClipToRemote({{ kind: 'image', data_b64: enc.data_b64, bytes: enc.bytes }}, 650);
+                if (!current()) return;
+                if (pr && pr.ok) {{
+                  await sendInputFast({{ op: 'hotkey', keys }});
+                  return;
+                }}
+                showImeBadge('⚠ Không đẩy được ảnh clipboard', 2000);
+                return;
+              }}
+            }}
+          }}
+        }}
+        if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {{
+          const txt = await navigator.clipboard.readText();
+          if (!current()) return;
+          if (txt) {{
+            const norm = txt.normalize('NFC');
+            const pr = await pushClipToRemote({{ kind: 'text', text: norm }}, 650);
+            if (!current()) return;
+            if (pr && pr.ok) {{
+              await sendInputFast({{ op: 'hotkey', keys }});
+              synced = true;
+            }} else {{
+              await sendInputFast({{ op: 'type_text', text: norm, press_enter: false }});
+              synced = true;
+            }}
+          }}
+        }}
+      }} catch (_) {{
+        synced = false;
+      }}
+      if (!synced && current()) {{
+        await sendInputFast({{ op: 'hotkey', keys }});
+      }}
+    }} finally {{
+      if (gen === clipSessionGen) pasteSyncBusy = false;
+    }}
   }}
 
   // --- Direct 1-Hop P2P WebRTC UDP Engine (/remote/rtc/offer -> chimera-rtc Go Pion sidecar) ---
   async function startRtcStream() {{
     closeRtcStream();
-    if (!hasWebRtc) {{
+    if (!hasWebRtc || rtcUnsupportedPeers.has(currentPeer)) {{
       liveMode = hasWebCodecs ? 'h264' : 'ws';
+      syncToolbarLabels();
       startWsStream();
       return;
     }}
@@ -3358,15 +4778,32 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           cursorX = cx; cursorY = cy;
           cursorDirty = true; scheduleRaf();
         }}
+      }} else if (tag === 0x47 && ab.byteLength >= 12) {{
+        // v64b 12B Silicon/NACK/GCC/Shadow-Swap Telemetry from chimera-rtc.exe
+        rtcBweKbps = dv.getUint16(1, false);
+        rtcEncKbps = dv.getUint16(3, false);
+        rtcNackTx = dv.getUint16(5, false);
+        rtcSwaps = dv.getUint16(7, false);
+        rtcTxFps = dv.getUint16(9, false);
+        rtcSiliconFlags = dv.getUint8(11);
+        syncToolbarLabels();
+        updateSpotlightHealth();
+      }} else if (tag === 0x4A && ab.byteLength >= 10) {{
+        // v64b 10B Hardware DXGI GetFrameDirtyRects hint -> <1ms surgical 48-Tile Crystal invalidation!
+        const dx = dv.getInt16(1, false);
+        const dy = dv.getInt16(3, false);
+        const dw = dv.getUint16(5, false);
+        const dh = dv.getUint16(7, false);
+        if (dw > 0 && dh > 0) invalidateCrystalRect(dx, dy, dw, dh);
       }}
     }};
 
     pc.ontrack = (ev) => {{
       if (rtcPc !== pc) return;
-      // v54 HYPER-CRISP: Smooth 12ms jitter target (absorbs Wi-Fi jitter with 0 frame drops, never bloats!)
+      // v64a PHANTOM-SURFACE: Smooth 16ms adaptive jitter target (matches [10..40ms] RTP playout-delay -> 0 Wi-Fi drops!)
       if (ev.receiver) {{
-        try {{ if ('playoutDelayHint' in ev.receiver) ev.receiver.playoutDelayHint = 0.015; }} catch (_) {{}}
-        try {{ if ('jitterBufferTarget' in ev.receiver) ev.receiver.jitterBufferTarget = 12; }} catch (_) {{}}
+        try {{ if ('playoutDelayHint' in ev.receiver) ev.receiver.playoutDelayHint = 0.016; }} catch (_) {{}}
+        try {{ if ('jitterBufferTarget' in ev.receiver) ev.receiver.jitterBufferTarget = 16; }} catch (_) {{}}
       }}
       if (ev.streams && ev.streams[0]) {{
         tvVideo.srcObject = ev.streams[0];
@@ -3402,14 +4839,15 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         rtcStatsTimer = setInterval(async () => {{
           if (!rtcPc || rtcPc !== pc || !liveRunning) return;
           try {{
-            // Maintain smooth 12-15ms jitter target (zero jitter frame drops + zero bufferbloat!)
+            // Maintain smooth 16ms adaptive jitter target (zero Wi-Fi jitter frame drops + zero bufferbloat!)
             if (pc.getReceivers) {{
               pc.getReceivers().forEach((rc) => {{
-                try {{ if ('playoutDelayHint' in rc) rc.playoutDelayHint = 0.015; }} catch (_) {{}}
-                try {{ if ('jitterBufferTarget' in rc) rc.jitterBufferTarget = 12; }} catch (_) {{}}
+                try {{ if ('playoutDelayHint' in rc) rc.playoutDelayHint = 0.016; }} catch (_) {{}}
+                try {{ if ('jitterBufferTarget' in rc) rc.jitterBufferTarget = 16; }} catch (_) {{}}
               }});
             }}
             const stats = await pc.getStats();
+            if (rtcPc !== pc || !liveRunning) return;
             let fpsV = 0, bytesV = 0, rttMs = wsRttMs, jbMs = -1, decMs = -1;
             let pkLost = 0, fDropped = 0, nackCnt = 0, pliCnt = 0, frameW = 0, frameH = 0, totDec = 0, dDec = 0;
             stats.forEach((r) => {{
@@ -3457,7 +4895,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
                 try {{ localStorage.setItem('ch_hevc_bad', '1'); }} catch (_) {{}}
                 if ($('tvPopCodec')) $('tvPopCodec').value = 'h264';
                 rtcActiveCodec = 'h264';
-                setToast('H.265 WebRTC bị rớt khung trên GPU này → tự chuyển H.264 High 0-Drop!', 'busy');
+                setToast('H.265 bị rớt khung. Đang chuyển sang H.264…', 'busy');
                 startLive();
                 return;
               }}
@@ -3465,19 +4903,26 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
               hevcBadStreak = 0;
             }}
             const isCry = Boolean(roiActive && !tvSharpCanvas.classList.contains('hidden'));
+            const rate = fpsV || (dDec ? Math.round(dDec / dtS) : 0);
             window.__chimeraRtcDiag = {{
-              peer: currentPeer, codec: rtcActiveCodec, fps: fpsV, kbps, rttMs, jbMs, decMs,
+              peer: currentPeer, codec: rtcActiveCodec, fps: rate, kbps, rttMs, jbMs, decMs,
               packetsLost: pkLost, framesDropped: fDropped, nackCount: nackCnt, pliCount: pliCnt,
               width: frameW, height: frameH, crystalActive: isCry,
+              crystalTiles: crystalCrispCount + '/' + CRYSTAL_N,
+              bweKbps: rtcBweKbps, encKbps: rtcEncKbps, nackTx: rtcNackTx, shadowSwaps: rtcSwaps, txFps: rtcTxFps,
+              nativeNvenc: Boolean(rtcSiliconFlags & 0x04), rpiActive: Boolean(rtcSiliconFlags & 0x08),
+              yuv444Active: Boolean(rtcSiliconFlags & 0x10),
               ts: Date.now(),
             }};
-            sparkHistory.push({{ rtt: rttMs || 1, jb: Math.max(0, jbMs), fps: fpsV || fps }});
+            syncToolbarLabels();
+            updateSpotlightHealth();
+            sparkHistory.push({{ rtt: rttMs, jb: Math.max(0, jbMs), fps: rate }});
             if (sparkHistory.length > 60) sparkHistory.shift();
             drawDiagSparkline();
             const stEl = $('tvFloatStat');
             if (stEl && stEl.dataset) {{
               stEl.dataset.codec = rtcActiveCodec;
-              stEl.dataset.fps = String(fpsV);
+              stEl.dataset.fps = String(rate);
               stEl.dataset.kbps = String(kbps);
               stEl.dataset.jb = String(jbMs);
               stEl.dataset.dec = String(decMs);
@@ -3491,10 +4936,12 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
             const decTxt = (decMs >= 0) ? (' · Dec ' + decMs + 'ms') : '';
             const dropTxt = (fDropped > 0) ? (' · Drop ' + fDropped) : '';
             const cTag = (rtcActiveCodec === 'hevc') ? 'H.265 ' : '';
+            const latency = rttMs > 0 ? ' · RTT ' + rttMs + ' ms' : '';
+            const rateLabel = rate > 0 ? rate + ' FPS' : 'Tĩnh';
             if (window.innerWidth <= 520) {{
-              $('tvFloatStat').textContent = '⚡' + cTag + 'UDP ' + (fpsV || fps) + 'fps·' + (rttMs || 1) + 'ms';
+              $('tvFloatStat').textContent = '⚡' + cTag + 'UDP ' + rateLabel + latency;
             }} else {{
-              $('tvFloatStat').textContent = '⚡ ' + cTag + 'P2P UDP · ' + (fpsV || fps) + ' FPS · ' + kbps + ' kbps · ' + (rttMs || 1) + 'ms' + jbTxt + decTxt + dropTxt;
+              $('tvFloatStat').textContent = '⚡ ' + cTag + 'P2P UDP · ' + rateLabel + ' · ' + kbps + ' kbps' + latency + jbTxt + decTxt + dropTxt;
             }}
           }} catch (_) {{}}
         }}, 1000);
@@ -3543,7 +4990,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         }}
         if (!hevcOk) codecPref = 'h264';
       }}
-      const {{ data }} = await postJson('/remote/rtc/offer', {{
+      if (rtcPc !== pc || !liveRunning) return;
+      const {{ status: rtcStatus, data }} = await postJson('/remote/rtc/offer', {{
         peer: currentPeer,
         sdp: pc.localDescription.sdp,
         type: pc.localDescription.type,
@@ -3555,7 +5003,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         cursor: !localCursorEnabled,
         codec: codecPref,
       }}, 7000);
+      if (rtcPc !== pc || !liveRunning) return;
       if (!data || !data.ok || !data.sdp) {{
+        const errCode = String((data && data.error) || 'rtc_rejected').toLowerCase();
+        if (rtcStatus === 503 || errCode.includes('use_ws') || errCode.includes('windows') || errCode.includes('unsupported') || errCode.includes('unavailable') || errCode.includes('rtc_rejected') || errCode.includes('not_supported')) {{
+          rtcUnsupportedPeers.add(currentPeer);
+          roiUseWsForPeer = currentPeer;
+        }}
         fallbackToWs((data && data.error) || 'rtc_rejected');
         return;
       }}
@@ -3571,14 +5025,16 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }}
   }}
 
+{VIDEO_SESSION_JS}
+
   function wsSendAck(seq) {{
-    if (!_wsReady()) return;
+    if (!_liveWsOpen()) return;
     _ackDv.setUint16(1, seq & 0xFFFF, false);
     liveWs.send(_ackBuf);
   }}
 
   function wsSendPli() {{
-    if (!_wsReady()) return;
+    if (!_liveWsOpen()) return;
     const now = Date.now();
     if (now - h264LastPliTs < 1500) return;
     h264LastPliTs = now;
@@ -3610,21 +5066,31 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   function buildAvcC(sps, pps) {{
-    const avcC = new Uint8Array(11 + sps.length + pps.length);
+    const prof = sps[1] || 0x42;
+    const needExt = (prof === 100 || prof === 110 || prof === 122 || prof === 244);
+    const avcC = new Uint8Array(11 + sps.length + pps.length + (needExt ? 4 : 0));
     avcC[0] = 1;
-    avcC[1] = sps[1] || 0x42;
-    avcC[2] = sps[2] || 0xC0;
+    avcC[1] = prof;
+    avcC[2] = sps[2] || 0x00;
     avcC[3] = sps[3] || 0x2A;
     avcC[4] = 0xFF; // 4-byte NALU length prefix
     avcC[5] = 0xE1; // 1 SPS
     avcC[6] = (sps.length >> 8) & 0xFF;
     avcC[7] = sps.length & 0xFF;
     avcC.set(sps, 8);
-    const pOff = 8 + sps.length;
-    avcC[pOff] = 1; // 1 PPS
-    avcC[pOff + 1] = (pps.length >> 8) & 0xFF;
-    avcC[pOff + 2] = pps.length & 0xFF;
-    avcC.set(pps, pOff + 3);
+    let pOff = 8 + sps.length;
+    avcC[pOff++] = 1; // 1 PPS
+    avcC[pOff++] = (pps.length >> 8) & 0xFF;
+    avcC[pOff++] = pps.length & 0xFF;
+    avcC.set(pps, pOff);
+    pOff += pps.length;
+    if (needExt) {{
+      // ISO/IEC 14496-15 §5.3.3.1.2 High/4:4:4 chroma & bit-depth extension (chroma_format_idc=3 for High 4:4:4)
+      avcC[pOff++] = 0xFC | (prof === 244 ? 3 : 1);
+      avcC[pOff++] = 0xF8;
+      avcC[pOff++] = 0xF8;
+      avcC[pOff++] = 0x00;
+    }}
     return avcC;
   }}
 
@@ -3645,58 +5111,158 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     return _avccBuf.subarray(0, off);
   }}
 
+  function avcConfig(w, h, sps, pps) {{
+    const hex = v => (v || 0).toString(16).padStart(2, '0').toUpperCase();
+    return {{
+      codec: 'avc1.' + hex(sps[1]) + hex(sps[2]) + hex(sps[3]),
+      codedWidth: w, codedHeight: h,
+      description: buildAvcC(sps, pps),
+      optimizeForLatency: true,
+    }};
+  }}
+
+  function sameAvcConfig(a, b) {{
+    // A changed SPS or PPS can keep the same dimensions and codec name.
+    return a && a.codec === b.codec && a.codedWidth === b.codedWidth &&
+      a.codedHeight === b.codedHeight && a.description.length === b.description.length &&
+      a.description.every((byte, i) => byte === b.description[i]);
+  }}
+
+  function createAvcDecoder(session, config) {{
+    const decoder = new window.VideoDecoder({{
+      output: frame => {{
+        if (!session || decoder !== h264Decoder || session !== videoSession) {{
+          frame.close();
+          return;
+        }}
+        session.output(frame);
+      }},
+      error: err => {{
+        if (session?.prepared?.decoder === decoder) {{
+          session.disposePrepared();
+          return;
+        }}
+        if (decoder !== h264Decoder || session !== videoSession) return;
+        console.warn('CHIMERA H.264 VideoDecoder error:', err);
+        if (session?.useTileDecoder(false)) return;
+        closeH264Decoder();
+        videoFallback();
+      }},
+    }});
+    try {{
+      decoder.configure(config);
+    }} catch (err) {{
+      try {{ decoder.close(); }} catch (_) {{}}
+      throw err;
+    }}
+    return decoder;
+  }}
+
+  // A stationary host may send just one IDR. Some AVC decoders retain it
+  // until more data arrives, while a moving host may already have used both
+  // initial credits. Retry the outstanding key and optional second picture
+  // together. No new sequence number, PTS, credit or connection is created.
+  function watchAvcStartup(session, decoder, meta, chunk, bytes) {{
+    if (!session.tiles420 || session.canSwitch || session.drawn ||
+        session.received > 2 || bytes > 2097152) return;
+    if (session.received === 2) {{
+      if (session.frames.size === 2) meta.startupChunk = chunk;
+      return;
+    }}
+    if (session.received !== 1 || chunk.type !== 'key') return;
+    const retry = () => {{
+      if (!session.current() || videoSession !== session || decoder !== h264Decoder ||
+          decoder.state !== 'configured' || session.drawn || session.pending ||
+          session.canSwitch || liveMode !== 'h264' || document.hidden ||
+          session.frames.get(chunk.timestamp) !== meta ||
+          session.received > 2 || session.frames.size !== session.received) return;
+      const second = session.frames.size === 2
+        ? Array.from(session.frames.values())[1] : null;
+      if (second && !second.startupChunk) return;
+      if (decoder.decodeQueueSize > 0) {{
+        // Give active decoding time to finish. Stay below the 850 ms
+        // recovery deadline and never retry a replaced decoder.
+        if (performance.now() - meta.start < 600) setTimeout(retry, 60);
+        return;
+      }}
+      let fresh;
+      try {{
+        fresh = createAvcDecoder(session, {{...h264ActiveConfig, hardwareAcceleration:'prefer-software'}});
+      }} catch (_) {{
+        return;
+      }}
+      h264Decoder = fresh;
+      try {{ decoder.close(); }} catch (_) {{}}
+      try {{
+        fresh.decode(chunk);
+        if (second && fresh === h264Decoder && session.current()) {{
+          fresh.decode(second.startupChunk);
+          delete second.startupChunk;
+        }}
+      }} catch (_) {{
+        if (fresh === h264Decoder && session.current()) session.corrupt(session.lastSeq);
+      }}
+    }};
+    setTimeout(retry, 220);
+  }}
+
   function ensureH264Decoder(w, h, sps, pps) {{
-    const hex = (v) => (v || 0).toString(16).padStart(2, '0').toUpperCase();
-    const codecStr = 'avc1.' + hex(sps[1]) + hex(sps[2]) + hex(sps[3]);
-    if (h264Decoder && h264Decoder.state === 'configured' && h264DecW === w && h264DecH === h && h264DecCodec === codecStr) {{
+    const config = avcConfig(w, h, sps, pps);
+    if (h264Decoder?.state === 'configured' && sameAvcConfig(h264ActiveConfig, config)) {{
       return h264Decoder;
     }}
+    const session = videoSession;
+    const prepared = session?.takePrepared(config);
     closeH264Decoder();
-    h264DecW = w; h264DecH = h; h264DecCodec = codecStr;
-    const avcC = buildAvcC(sps, pps);
-    h264Decoder = new window.VideoDecoder({{
-      output: (frame) => {{
-        // Hand latest decoded frame to VSync rAF; drop any superseded frame immediately (zero leak)
-        if (pendingVideoFrame) {{
-          try {{ pendingVideoFrame.close(); }} catch (_) {{}}
-        }}
-        pendingVideoFrame = frame;
-        scheduleRaf();
-      }},
-      error: (err) => {{
-        console.warn('CHIMERA H.264 VideoDecoder error:', err);
-        closeH264Decoder();
-        if (liveRunning && liveMode === 'h264') {{
-          liveMode = 'ws';
-          syncToolbarLabels();
-          startLive();
-        }}
-      }},
-    }});
-    h264Decoder.configure({{
-      codec: codecStr,
-      codedWidth: w,
-      codedHeight: h,
-      description: avcC,
-      optimizeForLatency: true,
-    }});
-    return h264Decoder;
+    try {{
+      h264Decoder = prepared || createAvcDecoder(session, config);
+      h264ActiveConfig = config;
+      h264DecW = w;
+      h264DecH = h;
+      h264Is444 = sps[1] === 244;
+      if (h264Is444 && viewZoom < 1.38 && roiActive) clearRetinaOverlay();
+      syncToolbarLabels();
+      return h264Decoder;
+    }} catch (err) {{
+      console.warn('CHIMERA H.264 VideoDecoder configure error:', err);
+      if (session?.useTileDecoder(false)) return null;
+      closeH264Decoder();
+      videoFallback();
+      return null;
+    }}
   }}
 
   function decodeH264Packet(ab, dv) {{
-    if (ab.byteLength <= 25) return;
+    const session = videoSession;
+    if (!session || !session.current()) return;
+    session.sawAvc = true;
+    if (ab.byteLength <= 25) return session.truncated(dv);
     const flags = dv.getUint8(1);
+    session.hostLevel = flags & 0x10 ? ((flags >> 5) & 3) : null;
     const isKey = Boolean(flags & 0x01);
     const curShape = flags & 0x0E;
     const isTxtCur = Boolean(curShape & 0x02);
     const isHandCur = Boolean(curShape & 0x04);
+    const isResCur = Boolean(curShape & 0x08);
     if (isTxtCur !== remoteIsTextCursor || tvCursor.classList.contains('hand') !== isHandCur) {{
       remoteIsTextCursor = isTxtCur;
       tvCursor.classList.toggle('ibeam', isTxtCur);
       tvCursor.classList.toggle('hand', !isTxtCur && isHandCur);
+      if (!isTouchDevice) {{
+        tvStage.style.cursor = localCursorEnabled
+          ? (isTxtCur ? 'text' : (isHandCur ? 'pointer' : (isResCur ? 'nwse-resize' : 'default')))
+          : 'default';
+      }}
       if ($('btnDockKey')) $('btnDockKey').classList.toggle('text-ready', isTxtCur && !isKeyDrawerOpen());
     }}
     const seq = dv.getUint16(2, false);
+    const gap = session.lastSeq !== null && seq !== ((session.lastSeq + 1) & 0xffff);
+    const meta = session.receive(seq, ab.byteLength);
+    if (session.retireDelta(meta)) return;
+    if (gap && !isKey) {{
+      session.corrupt(seq);
+      return;
+    }}
     const ptsMs = dv.getUint32(4, false);
     const fullW = dv.getUint16(8, false);
     const fullH = dv.getUint16(10, false);
@@ -3725,40 +5291,38 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       else if (nt === 8 && !pps) pps = nals[i];
       else if (nt === 1 || nt === 5) vcl.push(nals[i]);
     }}
-    if (!vcl.length) {{
-      wsSendAck(seq);
+    if (!vcl.length || !fullW || !fullH) {{
+      session.corrupt(seq);
       return;
     }}
     if (isKey && sps && pps) {{
-      ensureH264Decoder(fullW, fullH, sps, pps);
+      if (!ensureH264Decoder(fullW, fullH, sps, pps)) return;
       h264GotKey = true;
     }}
-    if (!h264GotKey || !h264Decoder || h264Decoder.state !== 'configured') {{
-      wsSendAck(seq);
-      return;
-    }}
-    // Keep decode queue shallow; if truly saturated (>18 frames = 300ms), request instant PLI IDR
-    if (h264Decoder.decodeQueueSize > 18 && !isKey) {{
-      h264GotKey = false;
-      wsSendPli();
-      wsSendAck(seq);
+    if (!h264GotKey || !h264Decoder || h264Decoder.state !== 'configured' ||
+        h264DecW !== fullW || h264DecH !== fullH || h264Decoder.decodeQueueSize > 5 ||
+        session.frames.size >= 6) {{
+      session.corrupt(seq);
       return;
     }}
     lastFrameKb = ab.byteLength;
     try {{
       const avccData = packAvccChunk(vcl);
-      h264Decoder.decode(new window.EncodedVideoChunk({{
+      const chunk = new window.EncodedVideoChunk({{
         type: isKey ? 'key' : 'delta',
-        timestamp: ptsMs * 1000,
+        timestamp: session.submit(meta, ptsMs),
         data: avccData,
-      }}));
+      }});
+      const decoder = h264Decoder;
+      decoder.decode(chunk);
+      if (session.tiles420) {{
+        watchAvcStartup(session, decoder, meta, chunk, avccData.byteLength);
+        session.checkMobileDecoder();
+      }}
     }} catch (err) {{
       console.warn('CHIMERA H.264 decode chunk err:', err);
-      h264GotKey = false;
-      wsSendPli();
+      if (!session.useTileDecoder(false)) session.corrupt(seq);
     }}
-    // Coalesce ACKs (every 4th frame or keyframe) -> 4x fewer upstream WS interrupts
-    if (isKey || (seq & 3) === 0) wsSendAck(seq);
   }}
 
   async function decodeAndBlitTiles(ab) {{
@@ -3770,28 +5334,32 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       return;
     }}
     if (magic === 0x13 && ab.byteLength >= 9) {{
-      const sentTs = dv.getFloat64(1, false);
-      wsRttMs = Math.max(1, Math.round(performance.now() - sentTs));
-      // Closed-loop Auto-ABR congestion guard: keep FPS rock-solid & RTT low when Wi-Fi/4G dips
-      if (liveRunning && liveMode === 'h264' && _wsReady()) {{
-        if (wsRttMs > 125) {{
+      if (ab.byteLength !== 9 || !videoSession?.acceptPong(dv.getFloat64(1, false))) return;
+      wsRttMs = videoSession.rttMs;
+      if ($('btnAutoPilot')) {{
+        syncToolbarLabels();
+      }}
+      // Legacy hosts do not advertise a delivery-based controller in the frame header.
+      if (liveRunning && liveMode === 'h264' && autoPilotMode === 'auto' &&
+          _liveWsOpen() && videoSession && videoSession.hostLevel === null) {{
+        if (wsRttMs > 210) {{
           abrHighStreak++; abrLowStreak = 0;
-          if (abrHighStreak >= 2 && abrStep < 2) {{
+          if (abrHighStreak >= 4 && abrStep < 2) {{
             abrStep++; abrHighStreak = 0;
             const {{ w, fps, br, q }} = parseQuality();
-            const factor = abrStep === 1 ? 0.68 : 0.44;
-            const adjBr = Math.max(1000, Math.round(br * factor));
+            const factor = abrStep === 1 ? 0.68 : 0.45;
+            const adjBr = Math.max(1600, Math.round(br * factor));
             const adjW = (abrStep === 2 && w > 1280) ? 1280 : w;
-            wsSendJsonTagged(0x11, {{ monitor: Number($('liveMonitor').value || '1'), max_width: adjW, quality: q, fps, bitrate_kbps: adjBr, cursor: false }});
+            wsSendJsonTagged(0x11, {{ monitor: Number($('liveMonitor').value || '1'), max_width: adjW, quality: q, fps, bitrate_kbps: adjBr, cursor: !localCursorEnabled }});
           }}
-        }} else if (wsRttMs < 42) {{
+        }} else if (wsRttMs < 55) {{
           abrLowStreak++; abrHighStreak = 0;
-          if (abrLowStreak >= 5 && abrStep > 0) {{
+          if (abrLowStreak >= 8 && abrStep > 0) {{
             abrStep--; abrLowStreak = 0;
             const {{ w, fps, br, q }} = parseQuality();
             const factor = abrStep === 1 ? 0.68 : 1.0;
-            const adjBr = Math.max(1200, Math.round(br * factor));
-            wsSendJsonTagged(0x11, {{ monitor: Number($('liveMonitor').value || '1'), max_width: w, quality: q, fps, bitrate_kbps: adjBr, cursor: false }});
+            const adjBr = Math.max(2000, Math.round(br * factor));
+            wsSendJsonTagged(0x11, {{ monitor: Number($('liveMonitor').value || '1'), max_width: w, quality: q, fps, bitrate_kbps: adjBr, cursor: !localCursorEnabled }});
           }}
         }} else {{
           abrHighStreak = 0; abrLowStreak = 0;
@@ -3815,8 +5383,10 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       return;
     }}
     if (magic === 0x49 && ab.byteLength > 10) {{
-      // Screen-space Native-DPR Lossless PNG / 4:4:4 Retina Zoom overlay (WS fallback for Linux svhome)
-      if (!retinaZoomEnabled || viewZoom < 1.35 || twoState || animTarget) return;
+      // Screen-space Native-DPR Lossless PNG / 4:4:4 Crystal 1x & Retina Zoom overlay (WS fallback for Linux svhome)
+      const allow1x = crystal1xEnabled && !videoHighMotion;
+      const allow1xEff = allow1x && !_singleSurfaceCrispActive();
+      if ((!retinaZoomEnabled && !allow1xEff) || (viewZoom < 1.35 && !allow1xEff) || twoState || animTarget) return;
       const rx = dv.getInt16(1, false);
       const ry = dv.getInt16(3, false);
       const rw = dv.getUint16(5, false);
@@ -3824,7 +5394,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       const fmt = dv.getUint8(9);
       const mime = (fmt === 2) ? 'image/png' : 'image/jpeg';
       const blob = new Blob([new Uint8Array(ab, 10)], {{ type: mime }});
-      await renderRetinaBlobAtDpr(blob, rx, ry, rw, rh, viewZoom, viewPanX, viewPanY);
+      const isPartialWs = Boolean(roiActive && viewZoom < 1.38 && (rw < liveRect.width * 0.92 || rh < liveRect.height * 0.92));
+      await renderRetinaBlobAtDpr(blob, rx, ry, rw, rh, viewZoom, viewPanX, viewPanY, isPartialWs);
       return;
     }}
     if (magic === 0x43 && ab.byteLength >= 7) {{
@@ -3838,107 +5409,100 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       if (mc > 0) updateMonitorOptions(mc);
       return;
     }}
-    if (magic !== 0x54 || ab.byteLength < 22) return;
-
-    const seq = dv.getUint16(2, false);
-    const fullW = dv.getUint16(4, false);
-    const fullH = dv.getUint16(6, false);
-    const mLeft = dv.getInt16(8, false);
-    const mTop = dv.getInt16(10, false);
-    const mW = dv.getUint16(12, false);
-    const mH = dv.getUint16(14, false);
-    const cx = dv.getInt16(16, false);
-    const cy = dv.getInt16(18, false);
-    const monCount = dv.getUint8(20);
-    const rectCount = dv.getUint8(21);
-
-    liveRect = {{ left: mLeft, top: mTop, width: Math.max(1, mW), height: Math.max(1, mH) }};
-    if (monCount > 0) updateMonitorOptions(monCount);
-    if ((Date.now() - lastLocalInputTs) >= 500) {{
-      cursorX = cx; cursorY = cy;
-      cursorDirty = true; scheduleRaf();
-    }}
-    if (tvCanvas.width !== fullW || tvCanvas.height !== fullH) {{
-      tvCanvas.width = fullW;
-      tvCanvas.height = fullH;
-      refreshStageMetrics();
-    }}
-
-    let off = 22;
-    const jobs = [];
-    for (let i = 0; i < rectCount; i++) {{
-      if (off + 12 > ab.byteLength) break;
-      const rx = dv.getUint16(off, false);
-      const ry = dv.getUint16(off + 2, false);
-      const rw = dv.getUint16(off + 4, false);
-      const rh = dv.getUint16(off + 6, false);
-      const blen = dv.getUint32(off + 8, false);
-      off += 12;
-      if (off + blen > ab.byteLength) break;
-      const blob = new Blob([new Uint8Array(ab, off, blen)], {{ type: 'image/jpeg' }});
-      off += blen;
-      jobs.push({{ rx, ry, rw, rh, blob }});
-    }}
-
-    try {{
-      if (typeof createImageBitmap === 'function') {{
-        const bmps = await Promise.all(jobs.map((j) => createImageBitmap(j.blob)));
-        for (let i = 0; i < bmps.length; i++) {{
-          const j = jobs[i];
-          tvCtx.drawImage(bmps[i], j.rx, j.ry, j.rw, j.rh);
-          if (bmps[i].close) bmps[i].close();
-        }}
-      }} else {{
-        for (const j of jobs) {{
-          const u = URL.createObjectURL(j.blob);
-          await new Promise((res) => {{
-            const im = new Image();
-            im.onload = () => {{ tvCtx.drawImage(im, j.rx, j.ry, j.rw, j.rh); URL.revokeObjectURL(u); res(); }};
-            im.onerror = () => {{ URL.revokeObjectURL(u); res(); }};
-            im.src = u;
-          }});
-        }}
-      }}
-    }} finally {{
-      wsSendAck(seq);
-    }}
-
-    liveFrameCount++;
-    lastFrameKb = ab.byteLength;
-    const now = Date.now();
-    if (now - liveFpsTs >= 900) {{
-      liveFpsVal = Math.round((liveFrameCount * 1000) / (now - liveFpsTs));
-      liveFrameCount = 0;
-      liveFpsTs = now;
-    }}
-    $('tvFloatStat').textContent = '⚡ ' + Math.max(1, liveFpsVal) + ' FPS · ' + fmtBytes(lastFrameKb) + (wsRttMs ? (' · ' + wsRttMs + 'ms') : '');
+    if (magic !== 0x54 || !videoSession) return;
+    if (ab.byteLength < 22) return videoSession.truncated(dv);
+    // Retire the old video surface only after the next base decodes.
+    videoSession.queueTiles(ab, dv);
   }}
 
-  function startWsStream() {{
+  async function startWsStream() {{
+    resetVideoSession();
+    const myGen = ++wsSessionGen;
+    if (wsReconnectTimer) {{ clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }}
+    if (wsPingTimer) {{ clearInterval(wsPingTimer); wsPingTimer = null; }}
+    if (liveWs) {{
+      const prevWs = liveWs;
+      liveWs = null;
+      try {{ prevWs.onopen = null; prevWs.onmessage = null; prevWs.onerror = null; prevWs.onclose = null; prevWs.close(); }} catch (_) {{}}
+    }}
     const mon = $('liveMonitor').value || '1';
     const {{ w, fps, br, q }} = parseQuality();
     const wantCodec = (liveMode === 'h264' && hasWebCodecs) ? 'h264' : 'tile';
+    if (wantCodec === 'h264' && !chroma444Supported && !isTouchDevice) {{
+      await Promise.race([chroma444ReadyPromise, new Promise((r) => setTimeout(r, 160))]);
+      if (!liveRunning || myGen !== wsSessionGen) return;
+    }}
+    if (wantCodec === 'tile') {{
+      if (glActive) {{
+        snapshotGlTo2d();
+        glActive = false;
+        tvGlCanvas.classList.add('hidden');
+        tvCanvas.classList.remove('hidden');
+      }}
+      clearRetinaOverlay();
+    }}
     const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    const want444 = Boolean(wantCodec === 'h264' && !isTouchDevice && chroma444Enabled
+      && chroma444Supported && !avoid444.has(currentPeer) && autoPilotMode !== 'eco');
+    const wantLossless = wantCodec === 'tile';
+    const wantDesktop = videoLab && want444 && autoPilotMode === 'auto';
+    const allowSwitch = videoLab && wantCodec === 'h264';
+    const wantTiles420 = touchLab && allowSwitch && !want444 && autoPilotMode === 'auto';
+    const tileSurface = (touchLab || startInCode) && wantLossless && autoPilotMode === 'auto';
+    const repeatRows = tileSurface || (allowSwitch && (wantDesktop || wantTiles420));
+    const wantAtlas = repeatRows;
+    const wantAxis = touchLab && !viewOnlyMode && !document.documentElement.hasAttribute('data-view-preview')
+      && (allowSwitch || tileSurface);
+    if (touchLab) setAxisSocket(null);
     const url = proto + location.host + '/remote/ws?peer=' + encodeURIComponent(currentPeer)
       + '&codec=' + wantCodec
-      + '&monitor=' + encodeURIComponent(mon) + '&w=' + w + '&q=' + q + '&fps=' + fps + '&br=' + br + '&cursor=0';
+      + '&monitor=' + encodeURIComponent(mon) + '&w=' + w + '&q=' + q + '&fps=' + fps + '&br=' + br
+      + '&cursor=' + (localCursorEnabled ? '0' : '1')
+      + (want444 ? '&chroma444=1' : '')
+      + (videoLab && wantCodec === 'h264' && autoPilotMode === 'auto' ? '&adaptive=1' : '')
+      + (videoLab ? '&copyrect=1' : '')
+      + (wantDesktop ? '&desktop=1&avcinit=1' : '')
+      + (allowSwitch ? '&switch=1' : '')
+      + (wantTiles420 ? '&tiles420=1' : '')
+      + (tileSurface ? '&surface=1' : '')
+      + (wantDesktop || wantTiles420 || tileSurface ? '&columns=1' : '')
+      + (repeatRows ? '&repeat=1' : '')
+      + (wantAtlas ? '&atlas=1' : '')
+      + (wantAxis ? '&axis=1' : '')
+      + (wantLossless ? '&lossless=1' : '');
     let gotFirstFrame = false;
+    let lastWsRxTs = performance.now();
+    if (wsReconnectTimer) {{ clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }}
     closeH264Decoder();
+    tileLosslessActive = false;
+    wsRttMs = 0;
+    h264LastPliTs = 0;
+    const prevWs = liveWs;
     const ws = new WebSocket(url);
     ws.binaryType = 'arraybuffer';
     liveWs = ws;
+    videoSession = new VideoSession(ws, want444, wantDesktop, allowSwitch, wantTiles420, repeatRows,
+      tileSurface, wantAtlas);
+    if (prevWs && prevWs !== ws) {{ try {{ prevWs.close(); }} catch (_) {{}} }}
     liveFrameCount = 0;
     liveFpsTs = Date.now();
-    $('tvFloatStat').textContent = wantCodec === 'h264' ? '⚡ Mở H.264 60FPS...' : '⚡ Mở DXGI 4:4:4...';
+    $('tvFloatStat').textContent = wantCodec === 'h264'
+      ? (want444 ? 'Mở H.264 4:4:4…' : 'Mở H.264…') : 'Mở Code 1:1…';
 
     ws.onopen = () => {{
       if (liveWs !== ws) return;
-      $('tvFloatStat').textContent = wantCodec === 'h264' ? '⚡ H.264 Live' : '⚡ DXGI Live';
+      videoSession.opened = performance.now();
+      $('tvFloatStat').textContent = 'Đang nhận hình…';
       refreshStageMetrics();
+      if (clipSyncEnabled && !viewOnlyMode) wsSendClipJson({{ type: 'enable', enabled: true }});
+      lastWsRxTs = performance.now();
       const sendPing = () => {{
-        if (ws.readyState !== 1) return;
-        _pingDv.setFloat64(1, performance.now(), false);
-        ws.send(_pingBuf);
+        if (liveWs !== ws || ws.readyState !== 1) return;
+        if (performance.now() - lastWsRxTs > 9500) {{
+          try {{ ws.close(); }} catch (_) {{}}
+          return;
+        }}
+        videoSession?.ping();
       }};
       sendPing();
       wsPingTimer = setInterval(sendPing, 1500);
@@ -3949,18 +5513,43 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       if (roiRefreshIv) clearInterval(roiRefreshIv);
       roiRefreshIv = setInterval(() => {{
         if (!liveRunning || twoState || animTarget) return;
-        if ((viewZoom >= 1.38 && retinaZoomEnabled) || (viewZoom < 1.38 && crystal1xEnabled && !videoHighMotion)) {{
+        if ((viewZoom >= 1.38 && retinaZoomEnabled) || (viewZoom < 1.38 && crystal1xEnabled && !_singleSurfaceCrispActive() && !videoHighMotion)) {{
           requestRetinaRoi(false);
         }}
-      }}, 1100);
+      }}, 900);
+      if (!_singleSurfaceCrispActive()) scheduleRetinaRoi(520, true);
     }};
 
     ws.onmessage = (ev) => {{
       if (liveWs !== ws) return;
+      lastWsRxTs = performance.now();
       if (ev.data instanceof ArrayBuffer) {{
-        gotFirstFrame = true;
         const dv = new DataView(ev.data);
-        if (ev.data.byteLength > 25 && dv.getUint8(0) === 0x48) {{
+        if (ev.data.byteLength > 1 && dv.getUint8(0) === 0x17) {{
+          handleClipWsMessage(ev.data);
+          return;
+        }}
+        if (!ev.data.byteLength) return;
+        const kind = dv.getUint8(0);
+        if (kind === 0x58) {{
+          if (wantDesktop) videoSession?.prepareAvc(dv);
+          return;
+        }}
+        if (kind === 0x57) {{
+          if (wantAxis && !gotFirstFrame && !axisSocket && dv.byteLength === 3 &&
+              dv.getUint8(1) === 1 && dv.getUint8(2) === 1) setAxisSocket(ws);
+          return;
+        }}
+        if (kind === 0x56) {{
+          if (videoSession) videoSession.acceptMode(dv);
+          return;
+        }}
+        if ((kind === 0x48 && ev.data.byteLength > 25) ||
+            (kind === 0x54 && ev.data.byteLength >= 22)) {{
+          gotFirstFrame = true;
+          wsReconnectAttempt = 0;
+        }}
+        if (ev.data.byteLength > 25 && kind === 0x48) {{
           decodeH264Packet(ev.data, dv);
         }} else {{
           decodeAndBlitTiles(ev.data);
@@ -3970,28 +5559,52 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
     ws.onerror = () => {{
       if (liveWs !== ws) return;
+      // Never permanently downgrade WS to HTTP 'turbo' (kills Linux mouse/scroll/keyboard input!).
+      // ws.onclose handles clean backoff reconnect right after onerror.
       if (!gotFirstFrame && liveRunning) {{
-        liveMode = 'turbo';
-        syncToolbarLabels();
-        runTurboLoop();
+        $('tvFloatStat').textContent = 'Đang nối lại WS...';
       }}
     }};
 
-    ws.onclose = () => {{
+    ws.onclose = (event) => {{
+      if (liveWs !== ws) return;
+      if (touchLab) {{
+        stopTouchSession(false);
+        setAxisSocket(null);
+      }}
+      cancelMobileKeyboard();
       if (wsPingTimer) {{ clearInterval(wsPingTimer); wsPingTimer = null; }}
-      if (liveWs === ws) liveWs = null;
-      if (liveRunning && activeTab === 'live' && (liveMode === 'h264' || liveMode === 'ws')) {{
-        $('tvFloatStat').textContent = 'Đang nối lại WS...';
-        wsReconnectTimer = setTimeout(() => {{ if (liveRunning && (liveMode === 'h264' || liveMode === 'ws')) startWsStream(); }}, 900);
+      cancelPendingClipAcks('ws_closed');
+      resetVideoSession();
+      closeH264Decoder();
+      liveWs = null;
+      if (!document.hidden && liveRunning && activeTab === 'live' && (liveMode === 'h264' || liveMode === 'ws')) {{
+        wsReconnectAttempt = Math.min(8, wsReconnectAttempt + 1);
+        const busy = event && event.code === 1013;
+        const delayMs = busy ? Math.min(5000, 1000 + wsReconnectAttempt * 650)
+          : Math.min(2500, 500 + wsReconnectAttempt * 400);
+        $('tvFloatStat').textContent = busy
+          ? 'Máy đích đang bận, tự thử lại sau ' + Math.ceil(delayMs / 1000) + ' giây…'
+          : 'Đang nối lại WS...';
+        wsReconnectTimer = setTimeout(() => {{
+          if (!document.hidden && liveRunning && (liveMode === 'h264' || liveMode === 'ws')) startWsStream();
+        }}, delayMs);
       }}
     }};
   }}
 
+  function isCurrentHttpStream(generation, peer, mode) {{
+    return liveRunning && activeTab === 'live' && !pausedByUser &&
+      wsSessionGen === generation && currentPeer === peer && liveMode === mode;
+  }}
+
   async function runTurboLoop() {{
+    const generation = wsSessionGen, peer = currentPeer;
+    const current = () => isCurrentHttpStream(generation, peer, 'turbo');
     liveFrameCount = 0;
     liveFpsTs = Date.now();
     livePrevSig = '';
-    while (liveRunning && activeTab === 'live' && liveMode === 'turbo') {{
+    while (current()) {{
       if (document.visibilityState !== 'visible') {{
         await new Promise((r) => setTimeout(r, 300));
         continue;
@@ -4013,6 +5626,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       liveAbort = new AbortController();
       try {{
         const res = await fetch(url, {{ cache: 'no-store', signal: liveAbort.signal }});
+        if (!current()) break;
         const rtt = Math.round(performance.now() - t0);
         if (res.status === 204) {{
           parseRectHeader(res.headers.get('X-Chimera-Rect'));
@@ -4034,7 +5648,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         if (mc > 0) updateMonitorOptions(mc);
         const sig = res.headers.get('X-Chimera-Sig') || '';
         const blob = await res.blob();
-        if (!liveRunning) break;
+        if (!current()) break;
         const nextUrl = URL.createObjectURL(blob);
         await new Promise((resolve) => {{
           const pre = new Image();
@@ -4042,7 +5656,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           pre.onerror = () => resolve();
           pre.src = nextUrl;
         }});
-        if (!liveRunning) {{ URL.revokeObjectURL(nextUrl); break; }}
+        if (!current()) {{ URL.revokeObjectURL(nextUrl); break; }}
         const oldUrl = liveBlobUrl;
         liveBlobUrl = nextUrl;
         tvImg.src = nextUrl;
@@ -4062,7 +5676,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         $('tvFloatStat').textContent = Math.max(1, liveFpsVal) + ' FPS · ' + fmtBytes(lastFrameKb) + ' · ' + rtt + 'ms';
         await new Promise((r) => setTimeout(r, 6));
       }} catch (err) {{
-        if (!liveRunning) break;
+        if (!current()) break;
         livePrevSig = '';
         $('tvFloatStat').textContent = 'Kết nối lại...';
         await new Promise((r) => setTimeout(r, 700));
@@ -4071,11 +5685,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   async function startLive() {{
+    if (pausedByUser || activeTab !== 'live') return;
     stopLive();
     liveRunning = true;
     livePrevSig = '';
     $('btnLiveToggle').textContent = '⏸ Live';
     $('btnLiveToggle').classList.add('on');
+    $('btnLiveToggle').setAttribute('aria-label', 'Tạm dừng xem màn hình');
     syncToolbarLabels();
     setTimeout(refreshStageMetrics, 30);
     const mon = $('liveMonitor').value || '1';
@@ -4085,20 +5701,26 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }} else if (liveMode === 'h264' || liveMode === 'ws') {{
       startWsStream();
     }} else if (liveMode === 'mjpeg') {{
+      const generation = wsSessionGen, peer = currentPeer;
+      liveAbort = new AbortController();
       try {{
-        const metaRes = await fetch('/remote/frame.jpg?peer=' + encodeURIComponent(currentPeer) + '&monitor=' + mon + '&w=320&q=30', {{ cache: 'no-store' }});
+        const metaRes = await fetch('/remote/frame.jpg?peer=' + encodeURIComponent(peer) +
+          '&monitor=' + mon + '&w=320&q=30', {{ cache: 'no-store', signal: liveAbort.signal }});
+        if (!isCurrentHttpStream(generation, peer, 'mjpeg')) return;
         if (metaRes.ok) {{
           parseRectHeader(metaRes.headers.get('X-Chimera-Rect'));
           parseCursorHeader(metaRes.headers.get('X-Chimera-Cursor'));
         }}
       }} catch (_) {{}}
-      tvImg.src = '/remote/stream?peer=' + encodeURIComponent(currentPeer)
+      if (!isCurrentHttpStream(generation, peer, 'mjpeg')) return;
+      tvImg.src = '/remote/stream?peer=' + encodeURIComponent(peer)
         + '&monitor=' + encodeURIComponent(mon) + '&w=' + w + '&q=' + q + '&fps=20&cursor=0&_=' + Date.now();
       $('tvFloatStat').textContent = 'MJPEG · Màn ' + mon;
     }} else {{
       runTurboLoop();
     }}
     pollSmartContext();
+    startClipSyncSession();
     if (smartCtxTimer) clearInterval(smartCtxTimer);
     smartCtxTimer = setInterval(() => {{
       if (liveRunning && activeTab === 'live' && document.visibilityState === 'visible') pollSmartContext();
@@ -4176,6 +5798,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     const def = CTX_PROFILES[key];
     const shortProc = (procName || '').replace(/\\.exe$/i, '').slice(0, 14);
     $('tvCtxApp').textContent = shortProc || def.label;
+    if (touchControlPage) $('tvCtxApp').title = shortProc || def.label;
     if (key === lastCtxProfileRendered) return;
     lastCtxProfileRendered = key;
     const host = $('tvCtxBtns');
@@ -4185,15 +5808,23 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       el.type = 'button';
       el.className = 'tv-ctx-btn' + (b.pri ? ' pri' : '');
       el.textContent = b.t;
+      if (touchControlPage) el.title = b.t;
       el.addEventListener('click', () => {{
         if (b.hk) {{
-          sendInputFast({{ op: 'hotkey', keys: b.hk }});
+          const kStr = b.hk.join(',');
+          if (kStr === 'ctrl,c' || kStr === 'ctrl,shift,c') {{
+            syncAndCopyRemote(b.hk);
+          }} else if (kStr === 'ctrl,v' || kStr === 'ctrl,shift,v') {{
+            syncLocalThenPaste(b.hk);
+          }} else {{
+            sendInputFast({{ op: 'hotkey', keys: b.hk }});
+          }}
         }} else if (b.act === 'compose') {{
           openNativeComposer();
         }} else if (b.act === 'photo') {{
           openPhotoTray();
         }} else if (b.act === 'paste') {{
-          pasteLocalClipboardToRemote();
+          syncLocalThenPaste(['ctrl', 'v']);
         }} else if (b.act === 'url') {{
           sendInputFast({{ op: 'hotkey', keys: ['ctrl', 'l'] }});
           setTimeout(() => openNativeComposer(), 90);
@@ -4205,8 +5836,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   renderContextBar('desktop', '');
 
   async function pollSmartContext() {{
+    if (viewOnlyMode || !liveRunning || activeTab !== 'live') return;
+    const generation = wsSessionGen, peer = currentPeer;
     try {{
       const r = await rcCall('smart_context', {{ max_elements: 24 }}, 4500);
+      if (viewOnlyMode || !liveRunning || peer !== currentPeer || generation !== wsSessionGen) return;
       if (r && r.ok) {{
         smartCtx = r;
         mobileFitOn = Boolean(r.mobile_fit_active);
@@ -4284,11 +5918,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
   // Floating 8-Way Radial Action Wheel (1-thumb 0.2s flick for Copy/Paste/Undo/Enter/Alt+Tab/Photo/Esc/Compose!)
   const RADIAL_DIRS = [
-    {{ lbl: 'Copy', ang: -90, act: () => sendInputFast({{ op: 'hotkey', keys: ['ctrl', 'c'] }}) }},
+    {{ lbl: 'Copy', ang: -90, act: () => syncAndCopyRemote(['ctrl', 'c']) }},
     {{ lbl: '📷 Ảnh', ang: -45, act: () => openPhotoTray() }},
     {{ lbl: 'Enter ↵', ang: 0, act: () => sendInputFast({{ op: 'hotkey', keys: ['enter'] }}) }},
     {{ lbl: '💬 Soạn', ang: 45, act: () => openNativeComposer() }},
-    {{ lbl: 'Paste', ang: 90, act: () => sendInputFast({{ op: 'hotkey', keys: ['ctrl', 'v'] }}) }},
+    {{ lbl: 'Paste', ang: 90, act: () => syncLocalThenPaste(['ctrl', 'v']) }},
     {{ lbl: 'Esc', ang: 135, act: () => sendInputFast({{ op: 'hotkey', keys: ['esc'] }}) }},
     {{ lbl: 'Undo', ang: 180, act: () => sendInputFast({{ op: 'hotkey', keys: ['ctrl', 'z'] }}) }},
     {{ lbl: 'Alt+Tab', ang: -135, act: () => sendInputFast({{ op: 'hotkey', keys: ['alt', 'tab'] }}) }},
@@ -4447,18 +6081,38 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
   async function sendInputFast(payload) {{
     if (viewOnlyMode) return {{ ok: true, blocked: 'view_only' }};
+    if (pausedByUser && !liveRunning && activeTab === 'live') return {{ ok: false, blocked: 'paused' }};
+    if (touchLab && ['move', 'mouse_down', 'mouse_up', 'click', 'scroll', 'type_text', 'hotkey'].includes(payload.op) &&
+        !canSendTouchPointer(payload.op === 'mouse_up')) return {{ok: false, blocked: 'inactive'}};
+    if (touchLab && (payload.op === 'mouse_down' || payload.op === 'mouse_up' || payload.op === 'click')) {{
+      // Button packets already carry the exact pointer position. A coalesced
+      // move must never overtake them, even on a quick down/move/up sequence.
+      cancelMoveTail();
+      cancelContextTap();
+    }}
+    if (payload.op === 'type_text' && /[^\\x00-\\x7F]/.test(String(payload.text || ''))) {{
+      remoteClipDirtyByTypeText = true;
+    }}
     lastLocalInputTs = Date.now();
     if (payload.op !== 'move') {{
       stillMotionTicks = 0;
-      if (roiActive && viewZoom < 1.38) clearRetinaOverlay();
+      if (roiActive && viewZoom < 1.38) {{
+        if (payload.op === 'scroll') {{
+          clearRetinaOverlay();
+        }} else {{
+          // Zero-Blink 48-Tile Invalidation: clear ONLY tiles around cursor/typing caret; 85%+ of screen stays 4:4:4!
+          const tx = payload.use_current ? cursorX : (typeof payload.x === 'number' ? payload.x : cursorX);
+          const ty = payload.use_current ? cursorY : (typeof payload.y === 'number' ? payload.y : cursorY);
+          invalidateCrystalAroundPoint(tx, ty, payload.op === 'type_text' ? 2 : 1);
+        }}
+      }}
       if ((viewZoom >= 1.38 && retinaZoomEnabled) || (viewZoom < 1.38 && crystal1xEnabled)) {{
-        // v56 Post-Scroll Sharpness Refinement: snap lossless Crystal 1:1 in 180ms right after scroll settles!
-        const settleMs = (payload.op === 'scroll') ? 180 : (viewZoom >= 1.38 ? 140 : 480);
-        scheduleRetinaRoi(settleMs, payload.op === 'scroll');
+        const settleMs = (payload.op === 'scroll') ? 190 : (viewZoom >= 1.38 ? 140 : 220);
+        scheduleRetinaRoi(settleMs, true);
       }}
     }} else if (!localCursorEnabled && roiActive && viewZoom < 1.38) {{
       stillMotionTicks = 0;
-      clearRetinaOverlay();
+      invalidateCrystalAroundPoint(typeof payload.x === 'number' ? payload.x : cursorX, typeof payload.y === 'number' ? payload.y : cursorY, 0);
     }}
     if (_wsReady()) {{
       const op = payload.op;
@@ -4494,23 +6148,51 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }}
   }}
 
-  function queueCursorMove(x, y) {{
-    cursorX = Math.max(liveRect.left, Math.min(liveRect.left + liveRect.width - 1, Math.round(x)));
-    cursorY = Math.max(liveRect.top, Math.min(liveRect.top + liveRect.height - 1, Math.round(y)));
+  function queueCursorMove(x, y, preserveFloat = false) {{
+    const minX = liveRect.left;
+    const maxX = liveRect.left + liveRect.width - 1;
+    const minY = liveRect.top;
+    const maxY = liveRect.top + liveRect.height - 1;
+    const cxF = Math.max(minX, Math.min(maxX, x));
+    const cyF = Math.max(minY, Math.min(maxY, y));
+    if (preserveFloat) {{
+      cursorXf = cxF;
+      cursorYf = cyF;
+    }} else {{
+      cursorXf = Math.round(cxF);
+      cursorYf = Math.round(cyF);
+    }}
+    cursorX = Math.round(cursorXf);
+    cursorY = Math.round(cursorYf);
     lastLocalInputTs = Date.now();
     cursorDirty = true;
     scheduleRaf();
     if (_wsReady()) {{
       const now = performance.now();
-      // v39 250Hz mouse polling over unordered UDP DataChannel (4ms vs old 12ms)
-      if (now - lastWsMoveTs >= 4) {{
+      const minIv = _rtcInReady() ? 4 : (touchLab ? 8 : 12);
+      if (now - lastWsMoveTs >= minIv) {{
         lastWsMoveTs = now;
+        if (wsMoveTailTimer) {{ clearTimeout(wsMoveTailTimer); wsMoveTailTimer = null; }}
         wsSendMoveBin(cursorX, cursorY);
+      }} else if (!wsMoveTailTimer) {{
+        wsMoveTailTimer = setTimeout(() => {{
+          wsMoveTailTimer = null;
+          if (_wsReady()) {{
+            lastWsMoveTs = performance.now();
+            wsSendMoveBin(cursorX, cursorY);
+          }}
+        }}, touchLab ? Math.max(1, Math.ceil(minIv - (now - lastWsMoveTs))) : minIv + 4);
       }}
       return;
     }}
     pendingMove = {{ x: cursorX, y: cursorY }};
     flushQueuedMove();
+  }}
+
+  function queueCursorMoveDelta(dx, dy) {{
+    if (Math.abs(cursorXf - cursorX) > 2) cursorXf = cursorX;
+    if (Math.abs(cursorYf - cursorY) > 2) cursorYf = cursorY;
+    queueCursorMove(cursorXf + dx, cursorYf + dy, true);
   }}
 
   async function flushQueuedMove() {{
@@ -4523,6 +6205,117 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }} finally {{
       moveInFlight = false;
       if (pendingMove) flushQueuedMove();
+    }}
+  }}
+
+  function _scrollGain() {{
+    const hRatio = (liveRect.height || 1080) / Math.max(180, mBaseH * Math.max(1.0, viewZoom));
+    return Math.max(1.6, Math.min(6.4, hRatio * 1.25));
+  }}
+
+  function _toSmoothScrollUnits(val) {{
+    let v = Math.round(val);
+    if (v === 0) return 0;
+    // Mutter scales smooth detents by .65 and clips at 180 axis units.
+    // Reserve multiples of 120 for physical wheel and step-button input.
+    const limit = touchLab ? 276 : 420;
+    v = Math.max(-limit, Math.min(limit, v));
+    if (Math.abs(v) % 120 === 0) v += Math.sign(v) * (touchLab ? -1 : 1);
+    return v;
+  }}
+
+  function _flushSmoothScrollNow() {{
+    const rawV = smoothScrAccV;
+    const rawH = smoothScrAccH;
+    const usePt = smoothScrPt;
+    if (!touchLab) smoothScrPt = null;
+    // Emit at the nearest whole unit. Retained fractions compensate the
+    // next sample in either direction, including the last half-speed frame.
+    const threshold = touchLab ? .5 : 1;
+    const pixelMode = smoothPixelMode;
+    const convert = pixelMode >= 0
+      ? value => Math.max(-2880, Math.min(2880, Math.round(value)))
+      : _toSmoothScrollUnits;
+    const sendV = Math.abs(rawV) >= threshold ? convert(rawV) : 0;
+    const sendH = Math.abs(rawH) >= threshold ? convert(rawH) : 0;
+    if (sendV !== 0) smoothScrAccV -= touchLab ? sendV : rawV;
+    if (sendH !== 0) smoothScrAccH -= touchLab ? sendH : rawH;
+    if (sendV === 0 && sendH === 0) return;
+    if (viewOnlyMode || (touchLab && (!liveRunning || document.hidden))) return;
+    if (touchLab) {{
+      if (Math.abs(smoothScrAccV) >= 1 || Math.abs(smoothScrAccH) >= 1) {{
+        armScrollFlush(8);
+      }} else {{
+        smoothScrPt = null;
+      }}
+    }}
+    lastLocalInputTs = Date.now();
+    stillMotionTicks = 0;
+    if (roiActive && viewZoom < 1.38) clearRetinaOverlay();
+    // Keep the image and its hit-test transform registered on direct touch.
+    if (!touchLab && (isTouchDevice || lastInputWasTouch) && viewZoom <= 1.02 && sendV !== 0) {{
+      scrollPredY = Math.max(-10, Math.min(10, scrollPredY + (sendV / 42)));
+      viewDirty = true;
+      scheduleRaf();
+    }}
+    const nowRoi = performance.now();
+    if (((viewZoom >= 1.38 && retinaZoomEnabled) || (viewZoom < 1.38 && crystal1xEnabled)) && (nowRoi - lastScrollRoiTs) >= 85) {{
+      lastScrollRoiTs = nowRoi;
+      scheduleRetinaRoi(220, true);
+    }}
+    if (pixelMode >= 0) {{
+      if (canSendTouchPointer()) sendPixelScroll(sendH, sendV, usePt, pixelMode);
+      return;
+    }}
+    if (_wsReady()) {{
+      wsSendScrollBin(sendH, sendV, usePt, true);
+      return;
+    }}
+    const body = {{ op: 'scroll', delta: sendV, hdelta: sendH, use_current: !usePt }};
+    if (usePt) {{ body.x = usePt.x; body.y = usePt.y; }}
+    sendInputFast(body);
+  }}
+
+  function armScrollFlush(delay) {{
+    if (smoothScrTimer) return;
+    smoothScrTimer = setTimeout(() => {{
+      smoothScrTimer = null;
+      lastSmoothScrTs = performance.now();
+      _flushSmoothScrollNow();
+    }}, Math.max(1, Math.ceil(delay)));
+  }}
+
+  function queueSmoothScroll(vUnits, hUnits = 0, pt = null, pixelMode = -1) {{
+    if (touchLab) {{
+      if (viewOnlyMode || !liveRunning || document.hidden) return;
+      // Bound outstanding motion to eight packets, even if a suspended tab
+      // delivers a burst. Preserve sub-unit remainders in both directions.
+      if (smoothPixelMode !== pixelMode) {{
+        if (smoothScrTimer) clearTimeout(smoothScrTimer);
+        smoothScrTimer = null;
+        smoothScrAccV = smoothScrAccH = 0;
+        smoothPixelMode = pixelMode;
+        lastSmoothScrTs = -Infinity;
+      }}
+      const maxUnits = 8 * (pixelMode >= 0 ? 2880 : 276);
+      const add = (total, delta) => Math.max(-maxUnits, Math.min(maxUnits, total + delta));
+      smoothScrAccV = add(smoothScrAccV, vUnits);
+      smoothScrAccH = add(smoothScrAccH, hUnits);
+      smoothScrPt = pt;
+    }} else {{
+      smoothScrAccV += vUnits;
+      smoothScrAccH += hUnits;
+      if (pt) smoothScrPt = pt;
+    }}
+    const now = performance.now();
+    const minIv = touchLab || _rtcInReady() ? 8 : 12;
+    const remaining = minIv - (now - lastSmoothScrTs);
+    if (remaining <= 0) {{
+      lastSmoothScrTs = now;
+      if (smoothScrTimer) {{ clearTimeout(smoothScrTimer); smoothScrTimer = null; }}
+      _flushSmoothScrollNow();
+    }} else {{
+      armScrollFlush(touchLab ? remaining : minIv + 2);
     }}
   }}
 
@@ -4540,7 +6333,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       const body = {{ op: 'scroll', delta: v, hdelta: h, use_current: !pt }};
       if (pt) {{ body.x = pt.x; body.y = pt.y; }}
       sendInputFast(body);
-    }}, 16);
+    }}, 14);
   }}
 
   let _lastHapticTs = 0;
@@ -4568,7 +6361,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   function isOverlayControl(target) {{
-    return Boolean(target && target.closest && target.closest('.tv-float-bar, .tv-edge-notch, .tv-popover, .tv-key-drawer, .tv-thumb-dock, .tv-kb-hint-chip, .tv-radial-orb, .tv-radial-wheel, .tv-composer-modal, .tv-mouse-capsule, .tv-edge-scroll-rail, .tv-gyro-badge'));
+    return Boolean(target && target.closest && target.closest('.tv-float-bar, .tv-edge-notch, .tv-popover, .tv-spotlight, .tv-key-drawer, .tv-thumb-dock, .tv-kb-hint-chip, .tv-radial-orb, .tv-radial-wheel, .tv-composer-modal, .tv-mouse-capsule, .tv-edge-scroll-rail, .tv-gyro-badge'));
   }}
 
   function pulseCursorTap(hapticMs = 8) {{
@@ -4577,12 +6370,15 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     if (hapticMs) triggerHaptic(hapticMs);
   }}
 
-  // --- 1) Desktop Native Mouse & Wheel (Zero-Latency 70Hz Hover, Live Drag, L/M/R Click, Scroll, Ctrl+Zoom) ---
+  // --- 1) Desktop Native Mouse & Wheel (Zero-Latency Hover, Live Drag, L/M/R Click, Scroll, Ctrl+Zoom) ---
   let mouseDownBtn = null;
+  const isDesktopPointer = (ev) => (ev && (ev.pointerType === 'mouse' || ev.pointerType === 'pen'));
 
   tvStage.addEventListener('pointerdown', (ev) => {{
-    if (ev.pointerType !== 'mouse' || isOverlayControl(ev.target)) return;
+    if (!isDesktopPointer(ev) || isOverlayControl(ev.target)) return;
     ev.preventDefault();
+    syncStageBoxFast();
+    flushPcTypeBuffer();
     focusRemoteKeyboard();
     tvStage.classList.add('desktop-active');
     wakeFloatBar();
@@ -4590,6 +6386,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     if (!pt) return;
     cursorX = pt.x; cursorY = pt.y;
     pendingMove = null;
+    if (wsMoveTailTimer) {{ clearTimeout(wsMoveTailTimer); wsMoveTailTimer = null; }}
     const btn = ev.button === 2 ? 'right' : (ev.button === 1 ? 'middle' : 'left');
     mouseDownBtn = btn;
     try {{ tvStage.setPointerCapture(ev.pointerId); }} catch (_) {{}}
@@ -4599,7 +6396,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
   let _sawRawMouse = false;
   function handleDesktopMouseMove(ev) {{
-    if (ev.pointerType !== 'mouse' || isOverlayControl(ev.target)) return;
+    if (!isDesktopPointer(ev) || isOverlayControl(ev.target) || isTouchHover(ev)) return;
+    if (ev.pointerType === 'mouse' && lastInputWasTouch && !isTouchDevice) {{
+      lastInputWasTouch = false;
+      syncToolbarLabels();
+    }}
     if (document.body.classList.contains('live-full') && ev.clientY <= 10) {{
       wakeFloatBar(2800);
     }}
@@ -4609,13 +6410,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
   if ('onpointerrawupdate' in window) {{
     tvStage.addEventListener('pointerrawupdate', (ev) => {{
-      if (ev.pointerType !== 'mouse') return;
+      if (!isDesktopPointer(ev) || !_rtcInReady()) return;
       _sawRawMouse = true;
       handleDesktopMouseMove(ev);
     }});
   }}
   tvStage.addEventListener('pointermove', (ev) => {{
-    if (_sawRawMouse && ev.pointerType === 'mouse') {{
+    if (_sawRawMouse && _rtcInReady() && isDesktopPointer(ev)) {{
       if (document.body.classList.contains('live-full') && ev.clientY <= 10) wakeFloatBar(2800);
       return;
     }}
@@ -4623,18 +6424,20 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }});
 
   tvStage.addEventListener('pointerup', (ev) => {{
-    if (ev.pointerType !== 'mouse' || !mouseDownBtn) return;
+    if (!isDesktopPointer(ev) || !mouseDownBtn) return;
     ev.preventDefault();
+    syncStageBoxFast();
     const pt = clientToDesktop(ev.clientX, ev.clientY) || {{ x: cursorX, y: cursorY }};
     const btn = mouseDownBtn;
     mouseDownBtn = null;
     try {{ tvStage.releasePointerCapture(ev.pointerId); }} catch (_) {{}}
     pendingMove = null;
+    if (wsMoveTailTimer) {{ clearTimeout(wsMoveTailTimer); wsMoveTailTimer = null; }}
     sendInputFast({{ op: 'mouse_up', x: pt.x, y: pt.y, button: btn }});
   }});
 
   tvStage.addEventListener('pointercancel', (ev) => {{
-    if (ev.pointerType === 'mouse' && mouseDownBtn) {{
+    if (isDesktopPointer(ev) && mouseDownBtn) {{
       const btn = mouseDownBtn;
       mouseDownBtn = null;
       sendInputFast({{ op: 'mouse_up', use_current: true, button: btn }});
@@ -4648,15 +6451,27 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   tvStage.addEventListener('wheel', (ev) => {{
     if (isOverlayControl(ev.target)) return;
     ev.preventDefault();
+    syncStageBoxFast();
+    const dmScale = ev.deltaMode === 1 ? 40 : (ev.deltaMode === 2 ? 480 : 1);
+    const dyPx = ev.deltaY * dmScale;
+    const dxPx = ev.deltaX * dmScale;
     if (ev.ctrlKey) {{
-      const factor = ev.deltaY < 0 ? 1.18 : 0.85;
+      const factor = dyPx < 0 ? 1.18 : 0.85;
       zoomAroundStagePoint(viewZoom * factor, ev.clientX - mStageLeft, ev.clientY - mStageTop, false);
       syncToolbarLabels();
       return;
     }}
     const pt = clientToDesktop(ev.clientX, ev.clientY);
-    const vDelta = ev.deltaY ? -Math.sign(ev.deltaY) * Math.max(60, Math.min(480, Math.abs(ev.deltaY) * 1.4)) : 0;
-    const hDelta = ev.deltaX ? Math.sign(ev.deltaX) * Math.max(60, Math.min(360, Math.abs(ev.deltaX) * 1.2)) : 0;
+    // Smooth Precision Touchpad / MacBook trackpad (pixel deltaMode=0 with small smooth steps) -> 60FPS liquid scroll!
+    const isSmoothPad = (ev.deltaMode === 0) && (Math.abs(dyPx) < 48) && (Math.abs(dxPx) < 48);
+    if (isSmoothPad) {{
+      queueSmoothScroll(-dyPx * 1.45, dxPx * 1.25, pt);
+      return;
+    }}
+    const vSteps = dyPx ? Math.max(1, Math.min(4, Math.round(Math.abs(dyPx) / 95))) : 0;
+    const hSteps = dxPx ? Math.max(1, Math.min(3, Math.round(Math.abs(dxPx) / 95))) : 0;
+    const vDelta = vSteps ? -Math.sign(dyPx) * (vSteps * 120) : 0;
+    const hDelta = hSteps ? Math.sign(dxPx) * (hSteps * 120) : 0;
     queueScroll(vDelta, hDelta, pt);
   }}, {{ passive: false }});
 
@@ -4724,13 +6539,96 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   tvImeProxy.addEventListener('focus', () => tvStage.classList.add('kb-armed'));
   tvImeProxy.addEventListener('blur', () => tvStage.classList.remove('kb-armed'));
 
+  // 14ms Atomic PC Typing & Backspace Micro-Coalescer (state hoisted to top block):
+  // Groups UniKey/EVKey `BS+BS+ơ+i` bursts (<1ms apart) into ONE atomic `type_text` (backspaces + text)
+  // packet so Wayland Ctrl+V paste NEVER races with subsequent Backspace or ASCII keys!
+  function clearPcTypeBuffer() {{
+    if (pcTypeTimer) {{ clearTimeout(pcTypeTimer); pcTypeTimer = null; }}
+    pcTypeBs = 0;
+    pcTypeTxt = '';
+  }}
+
+  function flushPcTypeBuffer() {{
+    if (pcTypeTimer) {{ clearTimeout(pcTypeTimer); pcTypeTimer = null; }}
+    const bs = pcTypeBs;
+    const txt = pcTypeTxt;
+    pcTypeBs = 0;
+    pcTypeTxt = '';
+    if (!bs && !txt) return;
+    if (bs > 0 && !txt) {{
+      sendInputFast({{ op: 'type_text', backspaces: bs, text: '', press_enter: false }});
+      return;
+    }}
+    sendInputFast({{ op: 'type_text', backspaces: bs, text: txt, press_enter: false }});
+  }}
+
+  function schedulePcTypeFlush(delayMs = 14) {{
+    if (pcTypeTimer) clearTimeout(pcTypeTimer);
+    pcTypeTimer = setTimeout(flushPcTypeBuffer, delayMs);
+  }}
+
+  function queuePcBackspace() {{
+    if (viewOnlyMode) return;
+    if (pcTypeTxt.length > 0) {{
+      const cps = Array.from(pcTypeTxt);
+      cps.pop();
+      pcTypeTxt = cps.join('');
+      if (!pcTypeTxt && !pcTypeBs && pcTypeTimer) {{
+        clearTimeout(pcTypeTimer);
+        pcTypeTimer = null;
+        return;
+      }}
+      schedulePcTypeFlush(14);
+      return;
+    }}
+    pcTypeBs = Math.min(64, pcTypeBs + 1);
+    schedulePcTypeFlush(14);
+  }}
+
+  function queuePcText(str, directKey = false) {{
+    if (viewOnlyMode || !str) return;
+    // Only a single printable keydown with an empty rewrite buffer can
+    // bypass the timer. Keep injected input, composition commits, repeat
+    // bursts and any pending backspace + replacement in one ordered edit.
+    if (videoLab && directKey && !imeCompActive && !pcTypeBs && !pcTypeTxt &&
+        _liveWsOpen() && liveWs.bufferedAmount < 4096 &&
+        str.length === 1 && str.charCodeAt(0) >= 32 && str.charCodeAt(0) <= 126) {{
+      sendInputFast({{ op: 'type_text', backspaces: 0, text: str, press_enter: false }});
+      return;
+    }}
+    pcTypeTxt += str;
+    if (pcTypeTxt.length >= 64) {{
+      flushPcTypeBuffer();
+      return;
+    }}
+    schedulePcTypeFlush(14);
+  }}
+
   async function pasteLocalClipboardToRemote() {{
+    if (viewOnlyMode || !liveRunning) return;
+    const gen = clipSessionGen;
+    if (clipSyncEnabled && isLocalController()) {{
+      await syncLocalThenPaste(['ctrl', 'v']);
+      return;
+    }}
     try {{
       const txt = await navigator.clipboard.readText();
+      if (gen !== clipSessionGen || viewOnlyMode || !liveRunning) return;
       if (!txt) {{ showImeBadge('📋 Clipboard trống', 1400); return; }}
-      await sendInputFast({{ op: 'type_text', text: txt.normalize('NFC'), press_enter: false }});
-      showImeBadge('📋 Đã dán ' + txt.length + ' ký tự vào ' + currentPeer, 1600);
+      const norm = txt.normalize('NFC');
+      if (clipSyncEnabled) {{
+        const pr = await pushClipToRemote({{ kind: 'text', text: norm }}, 650);
+        if (gen !== clipSessionGen || viewOnlyMode || !liveRunning) return;
+        if (pr && pr.ok) {{
+          await sendInputFast({{ op: 'hotkey', keys: ['ctrl', 'v'] }});
+          showImeBadge('📋 Đã dán ' + norm.length + ' ký tự vào ' + currentPeer, 1600);
+          return;
+        }}
+      }}
+      await sendInputFast({{ op: 'type_text', text: norm, press_enter: false }});
+      showImeBadge('📋 Đã dán ' + norm.length + ' ký tự vào ' + currentPeer, 1600);
     }} catch (_) {{
+      if (gen !== clipSessionGen || viewOnlyMode || !liveRunning) return;
       // Fallback: open drawer & ask user to paste natively if Safari denies clipboard.readText
       openMobileKeyboard();
       showImeBadge('Chạm giữ ô nhập rồi chọn Dán', 2200);
@@ -4744,21 +6642,63 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       const tag = (ae.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || ae.isContentEditable) return;
     }}
+    // Re-arm tvImeProxy immediately if focus drifted so UniKey/EVKey VK_PACKET (key='Process') never drops!
+    if (!isTouchDevice && document.activeElement !== tvImeProxy && !isKeyDrawerOpen()) {{
+      focusRemoteKeyboard();
+    }}
     // Allow OS IME composition (Windows/macOS Telex) & UniKey/EVKey injected Unicode to flow into tvImeProxy
-    if (ev.isComposing || ev.keyCode === 229 || ev.key === 'Process' || ev.key === 'Unidentified') return;
+    if (ev.isComposing || imeCompActive || ev.keyCode === 229 || ev.key === 'Process' || ev.key === 'Unidentified') return;
     if (ev.key === 'Control' || ev.key === 'Shift' || ev.key === 'Alt' || ev.key === 'Meta' || ev.key === 'Dead') return;
 
+    // Ctrl+Alt+Space -> 1-Tap CHIMERA Spotlight Command Deck
+    if (ev.ctrlKey && ev.altKey && !ev.metaKey && (ev.code === 'Space' || ev.key === ' ')) {{
+      ev.preventDefault();
+      flushPcTypeBuffer();
+      toggleSpotlight();
+      return;
+    }}
+    if (ev.key === 'Escape' && $('tvSpotlight') && !$('tvSpotlight').classList.contains('hidden')) {{
+      ev.preventDefault();
+      closeSpotlight();
+      return;
+    }}
     // Ctrl+Alt+F -> instant Native OS Fullscreen toggle (like Parsec / TeamViewer)
     if (ev.ctrlKey && ev.altKey && !ev.metaKey && ev.key.toLowerCase() === 'f') {{
       ev.preventDefault();
+      flushPcTypeBuffer();
       toggleFullscreen();
       return;
     }}
-    // Ctrl+Shift+V / Cmd+Shift+V -> direct local-to-remote clipboard paste
-    if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'v') {{
+    const kl = (ev.key || '').toLowerCase();
+    // Ctrl+C / Ctrl+Shift+C -> send to remote AND pull into local clipboard when sync enabled
+    if (ev.ctrlKey && !ev.altKey && !ev.metaKey && kl === 'c' && clipSyncEnabled) {{
       ev.preventDefault();
-      pasteLocalClipboardToRemote();
+      clearStickyMods();
+      syncAndCopyRemote(ev.shiftKey ? ['ctrl', 'shift', 'c'] : ['ctrl', 'c']);
       return;
+    }}
+    // Ctrl+V / Ctrl+Shift+V (or Cmd+V / Cmd+Shift+V) -> bidirectional clipboard sync + paste
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && kl === 'v') {{
+      if (ev.shiftKey) {{
+        ev.preventDefault();
+        clearStickyMods();
+        const pasteKeys = (smartCtx && smartCtx.profile === 'terminal') ? ['ctrl', 'shift', 'v'] : ['ctrl', 'shift', 'v'];
+        if (clipSyncEnabled) syncLocalThenPaste(pasteKeys);
+        else pasteLocalClipboardToRemote();
+        return;
+      }}
+      if (clipSyncEnabled) {{
+        if (!isLocalController() && document.activeElement === tvImeProxy) {{
+          // Let browser deliver native `paste` event on tvImeProxy (works with text + images even on HTTP!)
+          flushPcTypeBuffer();
+          clearStickyMods();
+          return;
+        }}
+        ev.preventDefault();
+        clearStickyMods();
+        syncLocalThenPaste(['ctrl', 'v']);
+        return;
+      }}
     }}
 
     const mods = Array.from(stickyMods);
@@ -4772,54 +6712,106 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       const k = mapped || (ev.key.length === 1 ? ev.key.toLowerCase() : '');
       if (!k) return;
       ev.preventDefault();
+      flushPcTypeBuffer();
       clearStickyMods();
       sendInputFast({{ op: 'hotkey', keys: mods.concat([k]) }});
       return;
     }}
+    if (mapped === 'backspace') {{
+      ev.preventDefault();
+      queuePcBackspace();
+      return;
+    }}
+    if (mapped === 'space') {{
+      ev.preventDefault();
+      queuePcText(' ', !ev.repeat);
+      return;
+    }}
     if (mapped) {{
       ev.preventDefault();
+      flushPcTypeBuffer();
       sendInputFast({{ op: 'hotkey', keys: [mapped] }});
       return;
     }}
     if (ev.key.length === 1) {{
       ev.preventDefault();
-      sendInputFast({{ op: 'type_text', text: ev.key.normalize('NFC'), press_enter: false }});
+      queuePcText(ev.key.normalize('NFC'), !ev.repeat);
     }}
   }}
 
   tvImeProxy.addEventListener('keydown', handleDirectKeydown);
   window.addEventListener('keydown', (ev) => {{
-    if (document.activeElement === tvImeProxy) return; // already handled above
+    // Input may have blurred while the event was being dispatched, e.g.
+    // when the keyboard drawer closes during a navigation or reconnect.
+    if (ev.target === tvImeProxy || ev.target?.closest?.('.tv-key-drawer, .tv-composer-modal')) return;
+    if (document.activeElement === tvImeProxy) return;
     handleDirectKeydown(ev);
   }});
 
   tvImeProxy.addEventListener('compositionstart', () => {{
+    imeCompActive = true;
     showImeBadge('⌨ đang gõ tiếng Việt...');
   }});
   tvImeProxy.addEventListener('compositionupdate', (ev) => {{
     if (ev.data) showImeBadge('⌨ ' + ev.data);
   }});
   tvImeProxy.addEventListener('compositionend', (ev) => {{
+    imeCompActive = false;
     showImeBadge('');
-    const txt = (ev.data || tvImeProxy.value || '').normalize('NFC');
+    const txt = (tvImeProxy.value || ev.data || '').normalize('NFC');
     tvImeProxy.value = '';
     if (txt && activeTab === 'live' && liveRunning) {{
-      sendInputFast({{ op: 'type_text', text: txt, press_enter: false }});
+      lastImeCommitTxt = txt;
+      lastImeCommitTs = performance.now();
+      queuePcText(txt);
     }}
   }});
   tvImeProxy.addEventListener('input', (ev) => {{
-    if (ev.isComposing) return;
+    if (ev.isComposing || imeCompActive) return;
     const txt = (tvImeProxy.value || '').normalize('NFC');
     tvImeProxy.value = '';
-    if (txt && activeTab === 'live' && liveRunning) {{
-      sendInputFast({{ op: 'type_text', text: txt, press_enter: false }});
-    }}
+    if (!txt || activeTab !== 'live' || !liveRunning) return;
+    if (txt === lastImeCommitTxt && (performance.now() - lastImeCommitTs) < 40) return;
+    queuePcText(txt);
   }});
-  tvImeProxy.addEventListener('paste', (ev) => {{
+  tvImeProxy.addEventListener('paste', async (ev) => {{
     ev.preventDefault();
-    const txt = ((ev.clipboardData && ev.clipboardData.getData('text')) || '').normalize('NFC');
     tvImeProxy.value = '';
-    if (txt && activeTab === 'live' && liveRunning) {{
+    if (viewOnlyMode || activeTab !== 'live' || !liveRunning) return;
+    const cd = ev.clipboardData;
+    if (cd && cd.items && cd.items.length) {{
+      for (let i = 0; i < cd.items.length; i++) {{
+        const it = cd.items[i];
+        if (it && it.type && it.type.startsWith('image/')) {{
+          const blob = it.getAsFile();
+          if (blob) {{
+            try {{
+              const enc = await blobToPngBase64(blob);
+              if (enc) {{
+                const pr = await pushClipToRemote({{ kind: 'image', data_b64: enc.data_b64, bytes: enc.bytes }}, 650);
+                if (pr && pr.ok) {{
+                  await sendInputFast({{ op: 'hotkey', keys: ['ctrl', 'v'] }});
+                  showImeBadge('📋 Đã dán ảnh (' + fmtBytes(enc.bytes) + ')', 1600);
+                }} else {{
+                  showImeBadge('⚠ Không dán được ảnh: ' + ((pr && pr.error) || 'err'), 2000);
+                }}
+              }}
+            }} catch (_) {{}}
+            return;
+          }}
+        }}
+      }}
+    }}
+    const txt = ((cd && (cd.getData('text/plain') || cd.getData('text'))) || '').normalize('NFC');
+    if (txt) {{
+      if (clipSyncEnabled) {{
+        const pr = await pushClipToRemote({{ kind: 'text', text: txt }}, 650);
+        if (pr && pr.ok) {{
+          await sendInputFast({{ op: 'hotkey', keys: ['ctrl', 'v'] }});
+          showImeBadge('📋 Đã dán ' + txt.length + ' ký tự', 1400);
+          return;
+        }}
+      }}
       sendInputFast({{ op: 'type_text', text: txt, press_enter: false }});
       showImeBadge('📋 Đã dán ' + txt.length + ' ký tự', 1400);
     }}
@@ -4844,7 +6836,39 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   let preKbView = null;
   let kbDiffTimer = null;
   let kbPendingVal = null;
-  let kbPendingComp = false;
+  let kbComposing = false;
+  let kbSession = null;
+
+  function mobileKeyboardReady(session = kbSession) {{
+    return session && session === kbSession && session.peer === currentPeer &&
+      session.generation === wsSessionGen && isKeyDrawerOpen() &&
+      !viewOnlyMode && (!touchLab || canSendTouchPointer());
+  }}
+
+  function clearKeyboardWork() {{
+    if (kbDiffTimer !== null) clearTimeout(kbDiffTimer);
+    kbDiffTimer = null;
+    kbPendingVal = null;
+    kbComposing = false;
+  }}
+
+  function beginKeyboardSession() {{
+    clearKeyboardWork();
+    kbSession = {{
+      peer: currentPeer, generation: wsSessionGen,
+      width: window.innerWidth, height: window.innerHeight,
+      view: touchLab ? captureKeyboardView() : null,
+    }};
+  }}
+
+  function cancelMobileKeyboard() {{
+    if (isKeyDrawerOpen()) closeMobileKeyboard(false);
+    else {{
+      clearKeyboardWork();
+      kbSession = null;
+    }}
+    hideKbHintChip();
+  }}
 
   function ensureCursorVisibleAboveKeyboard(drawerTopPx) {{
     if (!isTouchDevice || !isKeyDrawerOpen()) return;
@@ -4871,19 +6895,32 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   function syncKeyboardViewport() {{
     if (!isKeyDrawerOpen()) return;
     const vv = window.visualViewport;
-    // Use exact `top = vv.offsetTop + vv.height - drawerH` when iOS/Android keyboard is open -> ZERO floating gap!
-    if (vv && vv.height < (window.innerHeight - 90)) {{
-      tvKeyDrawer.classList.add('kb-docked');
+    const offset = vv?.offsetTop || 0;
+    const available = vv?.height || window.innerHeight;
+    const height = touchLab ? visibleKeyboardHeight(available, offset) : available;
+    // Chrome may resize both viewports. Compare against the layout before
+    // focus in the same orientation. Safari usually shrinks only the visual one.
+    const resized = touchLab && kbSession && Math.abs(kbSession.width - window.innerWidth) < 40 &&
+      height < kbSession.height - 90;
+    const docked = resized || height < window.innerHeight - 90;
+    if (touchLab) positionKeyTools(docked && window.innerWidth >= 640 && height < 340);
+    tvKeyDrawer.classList.toggle('kb-docked', docked);
+    if (docked) {{
       const dh = tvKeyDrawer.offsetHeight || 86;
-      const topPx = Math.max(8, Math.round(vv.offsetTop + vv.height - dh));
+      const topPx = Math.max(0, Math.round(offset + height - dh));
       tvKeyDrawer.style.top = topPx + 'px';
       tvKeyDrawer.style.bottom = 'auto';
-      ensureCursorVisibleAboveKeyboard(topPx);
+      if (touchLab) fitKeyboardStage(Math.round(offset), topPx);
+      else ensureCursorVisibleAboveKeyboard(topPx);
     }} else {{
-      tvKeyDrawer.classList.remove('kb-docked');
+      restoreKeyboardStage();
       tvKeyDrawer.style.top = 'auto';
       tvKeyDrawer.style.bottom = 'calc(env(safe-area-inset-bottom, 6px) + 6px)';
     }}
+  }}
+  if (touchLab) {{
+    window.addEventListener('resize', syncKeyboardViewport);
+    navigator.virtualKeyboard?.addEventListener?.('geometrychange', syncKeyboardViewport);
   }}
   if (window.visualViewport) {{
     window.visualViewport.addEventListener('resize', syncKeyboardViewport);
@@ -4912,6 +6949,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   function openMobileKeyboard() {{
+    if (touchLab && !canSendTouchPointer()) return;
+    beginKeyboardSession();
     hideKbHintChip();
     tvKeyDrawer.classList.remove('hidden');
     $('btnFloatKeys').classList.add('on');
@@ -4929,8 +6968,14 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     setTimeout(syncKeyboardViewport, 380);
   }}
 
-  function closeMobileKeyboard() {{
+  function closeMobileKeyboard(commit = true) {{
+    if (commit && !kbComposing) flushMobileLiveDiff();
+    kbSession = null;
+    clearKeyboardWork();
     tvKeyDrawer.classList.add('hidden');
+    restoreKeyboardStage();
+    if (touchLab && document.body.classList.contains('live-full')) wakeFloatBar();
+    if (kbLiveMode || !commit) resetMobileLiveBuffer();
     tvKeyDrawer.classList.remove('kb-docked');
     tvKeyDrawer.style.top = '';
     tvKeyDrawer.style.bottom = '';
@@ -4947,7 +6992,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     if (!isTouchDevice) setTimeout(focusRemoteKeyboard, 20);
   }}
 
-  function applyMobileLiveDiff(rawVal, isComposing) {{
+  function applyMobileLiveDiff(rawVal) {{
     const cur = rawVal.replace(/\\u200B/g, '').normalize('NFC');
     // Sentinel deleted while buffer was empty -> immediate remote Backspace!
     if (rawVal === '' && kbPrevRaw === '') {{
@@ -4980,32 +7025,54 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }}
     kbPrevRaw = cur;
     // Keep iOS Telex/Voice buffer intact across normal words; only trim gently at >=48 chars on space!
-    if (!isComposing && curArr.length >= 48 && /\\s$/.test(cur)) {{
+    if (curArr.length >= 48 && /\\s$/.test(cur)) {{
       resetMobileLiveBuffer();
     }}
   }}
 
+  function flushMobileLiveDiff() {{
+    if (kbDiffTimer !== null) clearTimeout(kbDiffTimer);
+    kbDiffTimer = null;
+    const raw = kbPendingVal;
+    kbPendingVal = null;
+    if (raw !== null && mobileKeyboardReady() && kbLiveMode && !pendingPhoto && !kbComposing) {{
+      applyMobileLiveDiff(raw);
+    }}
+  }}
+
+  tvKeyInp.addEventListener('compositionstart', () => {{
+    if (!mobileKeyboardReady()) return;
+    flushMobileLiveDiff();
+    kbComposing = true;
+  }});
   tvKeyInp.addEventListener('input', (ev) => {{
-    if (!kbLiveMode || pendingPhoto) return;
-    kbPendingVal = tvKeyInp.value;
-    kbPendingComp = Boolean(ev.isComposing);
-    if (kbDiffTimer) return;
-    // 12ms micro-coalesce merges rapid iOS Voice Dictation bursts into 1 atomic type_text!
+    if (!mobileKeyboardReady() || !kbLiveMode || pendingPhoto) return;
+    // Keep marked text in the device IME. Some engines emit the final input
+    // immediately before compositionend, some immediately after it.
+    if (ev.isComposing || kbComposing) return;
+    const raw = tvKeyInp.value;
+    if (kbDiffTimer === null && Math.abs(raw.length - kbPrevRaw.length) <= 4) {{
+      applyMobileLiveDiff(raw);
+      return;
+    }}
+    kbPendingVal = raw;
+    if (kbDiffTimer !== null) return;
+    const session = kbSession;
     kbDiffTimer = setTimeout(() => {{
-      kbDiffTimer = null;
-      if (kbPendingVal !== null) {{
-        const v = kbPendingVal, c = kbPendingComp;
-        kbPendingVal = null;
-        applyMobileLiveDiff(v, c);
-      }}
-    }}, 12);
+      if (session === kbSession) flushMobileLiveDiff();
+    }}, 10);
   }});
   tvKeyInp.addEventListener('compositionend', () => {{
+    if (!kbComposing || !mobileKeyboardReady()) return;
+    kbComposing = false;
     if (!kbLiveMode || pendingPhoto) return;
-    if (kbDiffTimer) {{ clearTimeout(kbDiffTimer); kbDiffTimer = null; kbPendingVal = null; }}
-    applyMobileLiveDiff(tvKeyInp.value, false);
+    const raw = tvKeyInp.value;
+    // Cancelling an empty inline candidate must not erase a remote character.
+    if (!raw && !kbPrevRaw) resetMobileLiveBuffer();
+    else applyMobileLiveDiff(raw);
   }});
   tvKeyInp.addEventListener('keydown', (ev) => {{
+    if (!mobileKeyboardReady() || kbComposing || ev.isComposing || ev.keyCode === 229) return;
     if (ev.key === 'Enter') {{
       ev.preventDefault();
       if (pendingPhoto) {{
@@ -5013,6 +7080,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         return;
       }}
       if (kbLiveMode) {{
+        flushMobileLiveDiff();
         sendInputFast({{ op: 'hotkey', keys: ['enter'] }});
         resetMobileLiveBuffer();
       }} else {{
@@ -5049,14 +7117,25 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   function getStageTouches(list) {{
     const out = [];
     for (let i = 0; i < list.length; i++) {{
-      if (!overlayTouchIds.has(list[i].identifier)) out.push(list[i]);
+      const touch = list[i];
+      if (overlayTouchIds.has(touch.identifier)) continue;
+      if (touchLab && touch.target && (!tvStage.contains(touch.target) || isOverlayControl(touch.target))) continue;
+      out.push(touch);
     }}
     return out;
   }}
 
-  function abortActiveTouch() {{
+  function abortActiveTouch(sendRelease = true) {{
+    if (touchLab) {{
+      stageTap = null;
+      cancelMoveTail();
+      stopTouchMotion();
+      cancelContextTap();
+      lastTapTs = 0;
+    }}
     if (tStart && tStart.ringTid) {{ clearTimeout(tStart.ringTid); tStart.ringTid = null; }}
     if (tStart && tStart.loupeTid) {{ clearTimeout(tStart.loupeTid); tStart.loupeTid = null; }}
+    if (tStart && tStart.holdDragTid) {{ clearTimeout(tStart.holdDragTid); tStart.holdDragTid = null; }}
     if (tLongTimer) {{ clearTimeout(tLongTimer); tLongTimer = null; }}
     hideLongRing();
     hideTouchLoupe();
@@ -5066,7 +7145,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       tDoubleHoldDragging = false;
       tvCursor.classList.remove('dragging');
       pendingMove = null;
-      sendInputFast({{ op: 'mouse_up', x: cursorX, y: cursorY, button: 'left' }});
+      if (sendRelease) sendInputFast({{ op: 'mouse_up', x: cursorX, y: cursorY, button: 'left' }});
     }}
     tPendingDoubleDrag = false;
     tStart = null;
@@ -5078,6 +7157,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   tvStage.addEventListener('touchstart', (ev) => {{
     if (isOverlayControl(ev.target)) return;
     ev.preventDefault();
+    if (!lastInputWasTouch) {{
+      lastInputWasTouch = true;
+      syncToolbarLabels();
+    }}
+    if (touchLab && !viewOnlyMode && !canSendTouchPointer()) return;
     // Always sync fresh stage bounds on touchstart -> ZERO tap drift when iOS Safari/Chrome URL bar shifts!
     const sb = tvStage.getBoundingClientRect();
     if (sb.width >= 10 && sb.height >= 10) {{
@@ -5088,23 +7172,47 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         mStageTop = sb.top;
       }}
     }}
+    const brakeScroll = touchLab && (Math.abs(scrollVelV) > .18 || Math.abs(scrollVelH) > .18);
+    const brakePan = touchLab && (Math.abs(velPanX) > .35 || Math.abs(velPanY) > .35);
     velPanX = 0; velPanY = 0; scrollVelV = 0; scrollVelH = 0; animTarget = null;
-    wakeFloatBar();
     const st = getStageTouches(ev.touches);
+    if (touchLab) {{
+      if (st.length > 3 || suppressUntilLift) {{
+        abortActiveTouch();
+        suppressUntilLift = true;
+        return;
+      }}
+      beginStageTap(st, touchTime(ev), brakeScroll || brakePan);
+      stopTouchMotion();
+      if (st.length > 1) {{
+        cancelMoveTail();
+        lastTapTs = 0;
+      }}
+      if (st.length === 3) cancelContextTap();
+    }}
+    wakeFloatBar();
     if (st.length === 3) {{
+      if (touchLab && (tDirectDragging || tDoubleHoldDragging)) abortActiveTouch();
       if (tStart && tStart.ringTid) {{ clearTimeout(tStart.ringTid); tStart.ringTid = null; }}
       if (tStart && tStart.loupeTid) {{ clearTimeout(tStart.loupeTid); tStart.loupeTid = null; }}
+      if (tStart && tStart.holdDragTid) {{ clearTimeout(tStart.holdDragTid); tStart.holdDragTid = null; }}
       if (tLongTimer) {{ clearTimeout(tLongTimer); tLongTimer = null; }}
       hideLongRing(); hideTouchLoupe();
       twoState = null; tStart = null; tPendingDoubleDrag = false;
       const mx = ((st[0].clientX + st[1].clientX + st[2].clientX) / 3) - mStageLeft;
       const my = ((st[0].clientY + st[1].clientY + st[2].clientY) / 3) - mStageTop;
-      threeState = {{ mx, my, startMx: mx, startMy: my, vx: 0, vy: 0, moved: false, ts: Date.now() }};
+      threeState = {{ mx, my, startMx: mx, startMy: my, vx: 0, vy: 0, moved: false, ts: Date.now(), lastTs: performance.now() }};
+      if (touchLab) {{
+        trackContacts(threeState, st);
+        threeState.motion = newGesture(mx, my, touchTime(ev));
+        threeState.target = touchTarget(mx, my);
+      }}
       return;
     }}
     if (st.length === 2) {{
       if (tStart && tStart.ringTid) {{ clearTimeout(tStart.ringTid); tStart.ringTid = null; }}
       if (tStart && tStart.loupeTid) {{ clearTimeout(tStart.loupeTid); tStart.loupeTid = null; }}
+      if (tStart && tStart.holdDragTid) {{ clearTimeout(tStart.holdDragTid); tStart.holdDragTid = null; }}
       if (tLongTimer) {{ clearTimeout(tLongTimer); tLongTimer = null; }}
       hideLongRing(); hideTouchLoupe();
       if (tDirectDragging || tDoubleHoldDragging) {{
@@ -5124,8 +7232,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         dist: Math.max(12, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
         zoom0: viewZoom, panX0: viewPanX, panY0: viewPanY,
         mode: 'detect',
-        moved: false, ts: Date.now(),
+        moved: false, ts: Date.now(), lastTs: performance.now(),
       }};
+      if (touchLab) {{
+        trackContacts(twoState, st);
+        twoState.motion = newGesture(mx, my, touchTime(ev));
+        twoState.target = touchTarget(mx, my);
+      }}
       tStart = null;
       return;
     }}
@@ -5133,54 +7246,126 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     const t = st[0];
     const now = Date.now();
     const mode = $('liveInputMode').value;
-    tStart = {{ x: t.clientX, y: t.clientY, ts: now, id: t.identifier }};
+    if (touchLab && (viewOnlyMode || brakePan)) {{
+      if (viewZoom > 1.01) beginLocalPan(t, touchTime(ev));
+      else tStart = null;
+      return;
+    }}
+    if (touchLab && mode === 'touch' && !touchScrollMode && !brakeScroll && !touchPointInImage(t.clientX, t.clientY)) {{
+      tStart = null;
+      return;
+    }}
+    tStart = {{ x: t.clientX, y: t.clientY, curX: t.clientX, curY: t.clientY, ts: now, id: t.identifier, svx: 0, svy: 0 }};
     trackPrev = {{ x: t.clientX, y: t.clientY }};
-    trackPrevTs = performance.now();
+    trackPrevTs = touchLab ? touchTime(ev) : performance.now();
+    if (touchLab) {{
+      tStart.pointerTs = trackPrevTs;
+      tStart.generation = wsSessionGen;
+      tStart.peer = currentPeer;
+      tStart.mode = mode;
+    }}
+    trackSmoothV = 0;
     tMoved = false;
     tLongFired = false;
     tDirectDragging = false;
     tDoubleHoldDragging = false;
-    tPendingDoubleDrag = (mode === 'trackpad' && (now - lastTapTs) < 280);
+    // A touch which brakes a fling can immediately start a new swipe, but
+    // lifting that finger is never a click (including on the trackpad).
+    const holding = touchLab && (heldTouchButtons.size || dragLocked);
+    if (!holding && (touchScrollMode || brakeScroll)) {{
+      tStart.scrollOnly = true;
+      if (touchLab) {{
+        tPendingDoubleDrag = false;
+        lastTapTs = 0;
+        tStart.motion = newGesture(t.clientX, t.clientY, trackPrevTs);
+        tStart.target = touchTarget(t.clientX - mStageLeft, t.clientY - mStageTop);
+        tStart.selectable = touchControlPage && !brakeScroll && mode === 'touch';
+      }}
+      return;
+    }}
+    if (holding) {{
+      // The control holding the button owns the down/up pair. Only move
+      // the pointer with the second thumb, even in absolute-input mode.
+      tStart.buttonMove = true;
+      tPendingDoubleDrag = false;
+      return;
+    }}
+    tPendingDoubleDrag = (mode === 'trackpad' && !dragLocked && (now - lastTapTs) < 420);
     pulseCursorHalo();
 
     if (mode === 'touch') {{
       const p0 = clientToDesktop(t.clientX, t.clientY);
-      if (p0) {{ cursorX = p0.x; cursorY = p0.y; cursorDirty = true; scheduleRaf(); }}
-      // Precision 3x HD Touch Loupe pops cleanly after 165ms hold and CANCELS long-press RMB -> zero accidental right-click!
-      tStart.loupeTid = setTimeout(() => {{
-        if (tStart && !tDirectDragging && !tLongFired) {{
-          tStart.loupeActive = true;
-          gyroAimBase = null;
-          if (tStart.ringTid) {{ clearTimeout(tStart.ringTid); tStart.ringTid = null; }}
-          if (tLongTimer) {{ clearTimeout(tLongTimer); tLongTimer = null; }}
-          hideLongRing();
-          triggerHaptic(6);
-          const lp = clientToDesktop(tStart.curX || tStart.x, tStart.curY || tStart.y);
-          if (lp) {{
-            updateMagneticSnap(lp.x, lp.y);
-            showTouchLoupe((tStart.curX || tStart.x) - mStageLeft, (tStart.curY || tStart.y) - mStageTop, lp.x, lp.y);
+      if (p0) {{ cursorX = p0.x; cursorY = p0.y; cursorXf = p0.x; cursorYf = p0.y; cursorDirty = true; scheduleRaf(); }}
+      if (gyroMode === 'aim') {{
+        // Gyro Sniper Aim mode: pop 3x Loupe on hold
+        tStart.loupeTid = setTimeout(() => {{
+          if (tStart && !tDirectDragging && !tLongFired) {{
+            tStart.loupeActive = true;
+            gyroAimBase = null;
+            if (tStart.ringTid) {{ clearTimeout(tStart.ringTid); tStart.ringTid = null; }}
+            if (tLongTimer) {{ clearTimeout(tLongTimer); tLongTimer = null; }}
+            hideLongRing();
+            triggerHaptic(6);
+            const lp = clientToDesktop(tStart.curX || tStart.x, tStart.curY || tStart.y);
+            if (lp) {{
+              updateMagneticSnap(lp.x, lp.y);
+              showTouchLoupe((tStart.curX || tStart.x) - mStageLeft, (tStart.curY || tStart.y) - mStageTop, lp.x, lp.y);
+            }}
           }}
-        }}
-      }}, 165);
+        }}, 180);
+      }} else {{
+        // TeamViewer Direct Touch: stationary long-press = Right-Click (slide >5px immediately drags!)
+        const rx0 = t.clientX - mStageLeft;
+        const ry0 = t.clientY - mStageTop;
+        tStart.ringTid = setTimeout(() => {{
+          if (tStart && !tMoved && !tDirectDragging) showLongRing(rx0, ry0);
+        }}, 170);
+        tLongTimer = setTimeout(() => {{
+          hideLongRing();
+          if (!tStart || tMoved || tDirectDragging) return;
+          tLongFired = true;
+          const rp = clientToDesktop(tStart.x, tStart.y);
+          if (rp) {{
+            cursorX = rp.x; cursorY = rp.y; cursorXf = rp.x; cursorYf = rp.y; cursorDirty = true; scheduleRaf();
+            pulseCursorTap(14);
+            showRipple(tStart.x - mStageLeft, tStart.y - mStageTop, true);
+            sendInputFast({{ op: 'click', x: rp.x, y: rp.y, button: 'right' }});
+          }}
+        }}, 460);
+      }}
     }} else {{
-      // Trackpad 1-finger long-press backup RMB (instant 0ms RMB is always available via 2-finger tap or Capsule R!)
-      const ringPt = desktopToStageFast(cursorX, cursorY);
-      const showRingTid = setTimeout(() => {{
-        if (tStart && !tMoved && !tDoubleHoldDragging && !tPendingDoubleDrag) showLongRing(ringPt.x, ringPt.y);
-      }}, 150);
+      // TeamViewer Trackpad: if second tap within 420ms is held >=170ms, smoothly engage Pick/Drag (mouse_down)!
+      if (tPendingDoubleDrag) {{
+        tStart.holdDragTid = setTimeout(() => {{
+          if (tStart && tPendingDoubleDrag && !tDoubleHoldDragging && !tLongFired) {{
+            tPendingDoubleDrag = false;
+            tDoubleHoldDragging = true;
+            tvCursor.classList.add('dragging');
+            pulseCursorTap(10);
+            showImeBadge('✊ Đang giữ chuột trái — kéo rồi thả tay để nhả', 1600);
+            sendInputFast({{ op: 'mouse_down', x: cursorX, y: cursorY, button: 'left' }});
+          }}
+        }}, 170);
+      }} else if (!dragLocked) {{
+        // Stationary long-press = Right-Click (instant 0ms RMB also available via 2-finger tap or Capsule R!)
+        const ringPt = desktopToStageFast(cursorX, cursorY);
+        const showRingTid = setTimeout(() => {{
+          if (tStart && !tMoved && !tDoubleHoldDragging && !tPendingDoubleDrag) showLongRing(ringPt.x, ringPt.y);
+        }}, 160);
 
-      tLongTimer = setTimeout(() => {{
-        clearTimeout(showRingTid);
-        hideLongRing();
-        if (!tStart || tMoved || tDoubleHoldDragging) return;
-        tLongFired = true;
-        tPendingDoubleDrag = false;
-        pulseCursorTap(16);
-        const cPt = desktopToStageFast(cursorX, cursorY);
-        showRipple(cPt.x, cPt.y, true);
-        sendInputFast({{ op: 'click', x: cursorX, y: cursorY, button: 'right' }});
-      }}, 480);
-      tStart.ringTid = showRingTid;
+        tLongTimer = setTimeout(() => {{
+          clearTimeout(showRingTid);
+          hideLongRing();
+          if (!tStart || tMoved || tDoubleHoldDragging) return;
+          tLongFired = true;
+          tPendingDoubleDrag = false;
+          pulseCursorTap(16);
+          const cPt = desktopToStageFast(cursorX, cursorY);
+          showRipple(cPt.x, cPt.y, true);
+          sendInputFast({{ op: 'click', x: cursorX, y: cursorY, button: 'right' }});
+        }}, 480);
+        tStart.ringTid = showRingTid;
+      }}
     }}
   }}, {{ passive: false }});
 
@@ -5188,17 +7373,45 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     if (isOverlayControl(ev.target)) return;
     ev.preventDefault();
     const st = getStageTouches(ev.touches);
+    if (touchLab && suppressUntilLift) return;
+    if (touchLab) watchTapPositions(st);
+    const group = twoState || threeState;
+    if (touchLab && group && (!matchingContacts(group, st) ||
+        (group.lifted && !group.moved && shiftedAfterLift(group, st)))) {{
+      abortActiveTouch();
+      suppressUntilLift = st.length > 0;
+      return;
+    }}
+    if (touchLab && st.length === 1 && twoState?.remaining) {{
+      const t = st[0];
+      if (t.identifier !== twoState.remaining.id) return;
+      const delta = sampleGesture(twoState.motion, t.clientX, t.clientY, touchTime(ev));
+      if (delta) {{
+        twoState.mode = 'pan';
+        localPan(delta.dx, delta.dy);
+      }}
+      return;
+    }}
     if (st.length === 3 && threeState) {{
       const mx = ((st[0].clientX + st[1].clientX + st[2].clientX) / 3) - mStageLeft;
       const my = ((st[0].clientY + st[1].clientY + st[2].clientY) / 3) - mStageTop;
+      if (touchLab) {{
+        if (Math.hypot(mx - threeState.startMx, my - threeState.startMy) >= 4) threeState.moved = true;
+        if (threeState.moved) applyScrollMotion(threeState.motion, mx, my, touchTime(ev), threeState.target);
+        return;
+      }}
       const stepY = my - threeState.my;
       const stepX = mx - threeState.mx;
-      if (Math.hypot(mx - threeState.startMx, my - threeState.startMy) >= 8) threeState.moved = true;
-      if (Math.abs(stepY) >= 4 || Math.abs(stepX) >= 7) {{
+      if (Math.hypot(mx - threeState.startMx, my - threeState.startMy) >= 5) threeState.moved = true;
+      if (Math.abs(stepY) >= 0.3 || Math.abs(stepX) >= 0.45) {{
+        const nowMs = performance.now();
+        const vNorm = 16.67 / Math.max(4, Math.min(36, nowMs - (threeState.lastTs || nowMs - 16.67)));
+        threeState.lastTs = nowMs;
         threeState.my = my; threeState.mx = mx;
-        threeState.vy = stepY * 0.72 + threeState.vy * 0.28;
-        threeState.vx = stepX * 0.72 + threeState.vx * 0.28;
-        queueScroll(stepY * 11.5, -stepX * 8.0, null);
+        threeState.vy = (stepY * vNorm) * 0.68 + threeState.vy * 0.32;
+        threeState.vx = (stepX * vNorm) * 0.68 + threeState.vx * 0.32;
+        const sg = _scrollGain();
+        queueSmoothScroll(stepY * sg, -stepX * (sg * 0.85), null);
       }}
       return;
     }}
@@ -5207,15 +7420,20 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       const mx = ((a.clientX + b.clientX) / 2) - mStageLeft;
       const my = ((a.clientY + b.clientY) / 2) - mStageTop;
       const dist = Math.max(12, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
+      if (touchLab) {{
+        handlePairMotion(twoState, mx, my, dist, touchTime(ev));
+        return;
+      }}
       const dDist = Math.abs(dist - twoState.dist);
       const totalShift = Math.hypot(mx - twoState.startMx, my - twoState.startMy);
 
-      // Smart 3-way 2-finger intent classifier: Pinch-Zoom vs Zoom-Pan vs Remote Scroll
+      // Smart 3-way 2-finger intent classifier: Pinch-Zoom vs Zoom-Pan vs iPhone-Smooth 120Hz Scroll
       if (twoState.mode === 'detect') {{
-        if (dDist >= 12 && dDist >= totalShift * 0.42) {{
+        if (dDist >= 16 && dDist >= totalShift * 0.55) {{
           twoState.mode = 'pinch';
-        }} else if (totalShift >= 13 && dDist < 12) {{
+        }} else if (totalShift >= 5) {{
           twoState.mode = (viewZoom > 1.06) ? 'pan' : 'scroll';
+          twoState.mx = mx; twoState.my = my; twoState.lastTs = performance.now();
         }}
       }}
       if (twoState.mode === 'pinch') {{
@@ -5247,17 +7465,22 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         viewDirty = true; cursorDirty = true;
         scheduleRaf();
       }} else if (twoState.mode === 'scroll') {{
+        // Zero-stutter 1:1 finger-glued scrolling (like native iPhone UIScrollView!)
         const stepY = my - twoState.my;
         const stepX = mx - twoState.mx;
-        if (Math.abs(stepY) >= 4 || Math.abs(stepX) >= 7) {{
+        if (Math.abs(stepY) >= 0.3 || Math.abs(stepX) >= 0.45) {{
+          const nowMs = performance.now();
+          const vNorm = 16.67 / Math.max(4, Math.min(36, nowMs - (twoState.lastTs || nowMs - 16.67)));
+          twoState.lastTs = nowMs;
           twoState.moved = true;
           twoState.my = my;
           twoState.mx = mx;
-          twoState.svy = stepY * 0.7 + twoState.svy * 0.3;
-          twoState.svx = stepX * 0.7 + twoState.svx * 0.3;
-          queueScroll(stepY * 10.8, -stepX * 7.2, null);
+          twoState.svy = (stepY * vNorm) * 0.65 + twoState.svy * 0.35;
+          twoState.svx = (stepX * vNorm) * 0.65 + twoState.svx * 0.35;
+          const sg = _scrollGain();
+          queueSmoothScroll(stepY * sg, -stepX * (sg * 0.85), null);
         }}
-      }} else if (totalShift > 12) {{
+      }} else if (totalShift > 10) {{
         twoState.moved = true;
       }}
       return;
@@ -5265,57 +7488,105 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
     if (st.length !== 1 || !tStart) return;
     const t = st[0];
+    const stamp = touchLab ? touchTime(ev) : performance.now();
+    if (touchLab && !acceptPointerContact(tStart, t, stamp)) {{
+      abortActiveTouch(samePointerSession(tStart));
+      suppressUntilLift = true;
+      return;
+    }}
+    if (touchLab && tLongFired) return;
     const dist = Math.hypot(t.clientX - tStart.x, t.clientY - tStart.y);
-    const mode = $('liveInputMode').value;
 
-    // 11px thumb deadzone prevents accidental movement when lifting thumb off a small icon
-    if (dist > 11) {{
+    // 1-Finger iPhone Liquid Scroll Mode (toggled via 📜 button on TeamViewer bar)
+    if (tStart.scrollOnly && trackPrev) {{
+      if (touchLab) {{
+        if (dist >= 3) tMoved = true;
+        if (tMoved) applyScrollMotion(tStart.motion, t.clientX, t.clientY, stamp, tStart.target);
+        return;
+      }}
+      const stepY = t.clientY - trackPrev.y;
+      const stepX = t.clientX - trackPrev.x;
+      const nowMs = performance.now();
+      const vNorm = 16.67 / Math.max(4, Math.min(36, nowMs - trackPrevTs));
+      trackPrev = {{ x: t.clientX, y: t.clientY }};
+      trackPrevTs = nowMs;
+      if (dist > 4) tMoved = true;
+      if (Math.abs(stepY) >= 0.25 || Math.abs(stepX) >= 0.4) {{
+        tStart.svy = (stepY * vNorm) * 0.65 + tStart.svy * 0.35;
+        tStart.svx = (stepX * vNorm) * 0.65 + tStart.svx * 0.35;
+        const sg = _scrollGain();
+        queueSmoothScroll(stepY * sg, -stepX * (sg * 0.85), null);
+      }}
+      return;
+    }}
+
+    moveTouchPointer(t, stamp, dist);
+  }}, {{ passive: false }});
+
+  function moveTouchPointer(t, stamp, dist) {{
+    const mode = $('liveInputMode').value;
+    if (dist > 4.5) {{
       tMoved = true;
       if (tStart.ringTid) {{ clearTimeout(tStart.ringTid); tStart.ringTid = null; }}
+      if (tStart.holdDragTid) {{ clearTimeout(tStart.holdDragTid); tStart.holdDragTid = null; }}
       if (tLongTimer) {{ clearTimeout(tLongTimer); tLongTimer = null; }}
       hideLongRing();
     }}
 
+    if (touchLab && tMoved) cancelContextTap();
     if (mode === 'trackpad' && trackPrev && tMoved) {{
-      // Tap-and-a-half drag: ONLY engage mouse_down if user actually slides on 2nd tap (never breaks double-click!)
+      // TeamViewer Tap-and-a-Half Drag: sliding on 2nd tap within 420ms engages mouse_down immediately!
       if (tPendingDoubleDrag && !tDoubleHoldDragging) {{
         tPendingDoubleDrag = false;
         tDoubleHoldDragging = true;
         tvCursor.classList.add('dragging');
+        pulseCursorTap(9);
         sendInputFast({{ op: 'mouse_down', x: cursorX, y: cursorY, button: 'left' }});
       }}
-      const nowMs = performance.now();
-      const dt = Math.max(6, nowMs - trackPrevTs);
+      const nowMs = stamp;
+      const dt = Math.max(4, Math.min(touchLab ? 120 : 48, nowMs - trackPrevTs));
       const rawDx = t.clientX - trackPrev.x;
       const rawDy = t.clientY - trackPrev.y;
       trackPrev = {{ x: t.clientX, y: t.clientY }};
       trackPrevTs = nowMs;
-      const speed = Math.hypot(rawDx, rawDy) / dt;
+      // Natural Mouse S-Curve Ballistics + 1-pole velocity smoothing + sub-pixel accumulator (NEVER freezes on slow aim!)
+      const instSpeed = Math.hypot(rawDx, rawDy) / dt;
+      const smoothing = touchLab ? Math.exp(-dt / 18) : .28;
+      trackSmoothV = trackSmoothV > 0 ? instSpeed * (1 - smoothing) + trackSmoothV * smoothing : instSpeed;
       const zoomComp = 1 / Math.sqrt(Math.max(1.0, viewZoom));
-      const gain = trackSens * zoomComp * (0.68 + Math.min(3.1, Math.pow(speed * 1.55, 1.3)));
-      const scaleX = liveRect.width / Math.max(120, mBaseW);
+      let curve = 1.0;
+      if (trackSmoothV < 0.22) {{
+        curve = 0.82 + (trackSmoothV / 0.22) * 0.18;
+      }} else if (trackSmoothV < 0.95) {{
+        curve = 1.0 + ((trackSmoothV - 0.22) / 0.73) * 0.48;
+      }} else {{
+        curve = Math.min(2.35, 1.48 + (trackSmoothV - 0.95) * 0.58);
+      }}
+      const gain = trackSens * zoomComp * curve;
+      const scaleX = liveRect.width / Math.max(180, mBaseW);
       const scaleY = liveRect.height / Math.max(120, mBaseH);
       pulseCursorHalo();
-      const nx = cursorX + rawDx * gain * scaleX * 0.64;
-      const ny = cursorY + rawDy * gain * scaleY * 0.64;
-      queueCursorMove(nx, ny);
+      queueCursorMoveDelta(rawDx * gain * scaleX * 0.86, rawDy * gain * scaleY * 0.86);
       updateMagneticSnap(cursorX, cursorY);
       edgePanForCursor();
     }} else if (mode === 'touch') {{
       tStart.curX = t.clientX; tStart.curY = t.clientY;
       if (tStart.loupeActive) {{
-        // Precision aiming with 3x Loupe: aim pixel-by-pixel without starting accidental drag!
         const lp = clientToDesktop(t.clientX, t.clientY);
         if (lp) {{
-          cursorX = lp.x; cursorY = lp.y; cursorDirty = true; scheduleRaf();
+          cursorX = lp.x; cursorY = lp.y; cursorXf = lp.x; cursorYf = lp.y; cursorDirty = true; scheduleRaf();
           gyroAimBase = null;
           updateMagneticSnap(lp.x, lp.y);
           showTouchLoupe(t.clientX - mStageLeft, t.clientY - mStageTop, lp.x, lp.y);
         }}
-      }} else if (dist > 14) {{
+      }} else if (touchLab ? tMoved || tDirectDragging : dist > 5) {{
         if (tStart.loupeTid) {{ clearTimeout(tStart.loupeTid); tStart.loupeTid = null; }}
         const pt = clientToDesktop(t.clientX, t.clientY);
         if (!pt) return;
+        if (touchLab && tStart.buttonMove) {{
+          queueCursorMove(pt.x, pt.y);
+          return;
+        }}
         if (!tDirectDragging) {{
           tDirectDragging = true;
           tvCursor.classList.add('dragging');
@@ -5326,27 +7597,60 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         queueCursorMove(pt.x, pt.y);
       }}
     }}
-  }}, {{ passive: false }});
+  }}
 
   tvStage.addEventListener('touchend', (ev) => {{
     if (isOverlayControl(ev.target)) return;
     ev.preventDefault();
     if (tStart && tStart.ringTid) {{ clearTimeout(tStart.ringTid); tStart.ringTid = null; }}
     if (tStart && tStart.loupeTid) {{ clearTimeout(tStart.loupeTid); tStart.loupeTid = null; }}
+    if (tStart && tStart.holdDragTid) {{ clearTimeout(tStart.holdDragTid); tStart.holdDragTid = null; }}
     if (tLongTimer) {{ clearTimeout(tLongTimer); tLongTimer = null; }}
     hideLongRing();
     hideTouchLoupe();
     gyroAimBase = null;
     const st = getStageTouches(ev.touches);
+    if (touchLab) {{
+      if (suppressUntilLift) {{
+        if (!st.length) suppressUntilLift = false;
+        return;
+      }}
+      const group = twoState || threeState;
+      endStageTap(st, ev);
+      if (group && !finishContacts(group, st, ev)) {{
+        abortActiveTouch();
+        suppressUntilLift = st.length > 0;
+        return;
+      }}
+      if (st.length) {{
+        if (twoState?.moved && viewZoom > 1.04 && st.length === 1) {{
+          const finger = st[0];
+          twoState.remaining = {{id: finger.identifier}};
+          twoState.motion = newGesture(finger.clientX, finger.clientY, touchTime(ev));
+        }}
+        return;
+      }}
+      if (twoState) {{
+        finishPair(twoState, touchTime(ev));
+        twoState = null;
+        return;
+      }}
+      if (threeState?.moved) {{
+        startTouchFling(threeState.motion, touchTime(ev), threeState.target);
+        threeState = null;
+        return;
+      }}
+    }}
     if (threeState && st.length === 0) {{
-      if (!threeState.moved && (Date.now() - threeState.ts) < 280) {{
+      const tap = touchLab ? isGroupTap(threeState, touchTime(ev)) : Date.now() - threeState.ts < 280;
+      if (!threeState.moved && tap) {{
         const cPt = desktopToStageFast(cursorX, cursorY);
         pulseCursorTap(12);
         showRipple(cPt.x, cPt.y, 'middle');
         sendInputFast({{ op: 'click', x: cursorX, y: cursorY, button: 'middle' }});
-      }} else if (Math.abs(threeState.vy) > 1.4 || Math.abs(threeState.vx) > 1.4) {{
-        scrollVelV = Math.max(-28, Math.min(28, threeState.vy * 1.1));
-        scrollVelH = Math.max(-22, Math.min(22, threeState.vx * 0.9));
+      }} else if (Math.abs(threeState.vy) > 0.9 || Math.abs(threeState.vx) > 0.9) {{
+        scrollVelV = Math.max(-52, Math.min(52, threeState.vy * 1.05));
+        scrollVelH = Math.max(-36, Math.min(36, threeState.vx * 0.85));
         scheduleRaf();
       }}
       threeState = null;
@@ -5361,9 +7665,9 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         if (viewZoom >= 1.38 && Math.abs(velPanX) <= 0.35 && Math.abs(velPanY) <= 0.35) {{
           scheduleRetinaRoi(140, true);
         }}
-      }} else if (twoState.mode === 'scroll' && (Math.abs(twoState.svy) > 1.5 || Math.abs(twoState.svx) > 1.5)) {{
-        scrollVelV = Math.max(-26, Math.min(26, twoState.svy * 1.1));
-        scrollVelH = Math.max(-20, Math.min(20, twoState.svx * 0.9));
+      }} else if (twoState.mode === 'scroll' && (Math.abs(twoState.svy) > 0.85 || Math.abs(twoState.svx) > 0.85)) {{
+        scrollVelV = Math.max(-52, Math.min(52, twoState.svy * 1.05));
+        scrollVelH = Math.max(-36, Math.min(36, twoState.svx * 0.85));
         scheduleRaf();
       }}
       if (!twoState.moved && (Date.now() - twoState.ts) < 280) {{
@@ -5378,7 +7682,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           if (mode === 'touch') {{
             const dp = clientToDesktop(twoState.startMx + mStageLeft, twoState.startMy + mStageTop);
             const rx = dp ? dp.x : cursorX, ry = dp ? dp.y : cursorY;
-            cursorX = rx; cursorY = ry; cursorDirty = true; scheduleRaf();
+            cursorX = rx; cursorY = ry; cursorXf = rx; cursorYf = ry; cursorDirty = true; scheduleRaf();
             pulseCursorTap(12);
             showRipple(twoState.startMx, twoState.startMy, true);
             sendInputFast({{ op: 'click', x: rx, y: ry, button: 'right' }});
@@ -5394,6 +7698,37 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       twoState = null;
       return;
     }}
+    if (touchLab && tStart && !tStart.scrollOnly && !finishPointerContact(tStart, ev)) {{
+      abortActiveTouch(samePointerSession(tStart));
+      return;
+    }}
+    if (touchLab && tStart?.buttonMove) {{
+      if (dragLocked && !tMoved) setDragLock(false, true);
+      tStart = null;
+      trackPrev = null;
+      tPendingDoubleDrag = false;
+      lastTapTs = 0;
+      return;
+    }}
+    if (tStart?.scrollOnly) {{
+      if (touchLab && finishFingerScroll(tStart, ev, tMoved)) {{
+        // The successful tap owns its hit point. Never snap this gesture to
+        // an older cursor target that was highlighted before the swipe.
+        tStart.scrollOnly = false;
+        tStart.tapPoint = tStart.target;
+        activeSnapEl = null;
+        tvSnapBox.classList.add('hidden');
+      }} else {{
+        if (!touchLab && tMoved && (Math.abs(tStart.svy) > 0.85 || Math.abs(tStart.svx) > 0.85)) {{
+          scrollVelV = Math.max(-52, Math.min(52, tStart.svy * 1.05));
+          scrollVelH = Math.max(-36, Math.min(36, tStart.svx * 0.85));
+          scheduleRaf();
+        }}
+        tStart = null;
+        trackPrev = null;
+        return;
+      }}
+    }}
     if (tDoubleHoldDragging) {{
       tDoubleHoldDragging = false;
       tPendingDoubleDrag = false;
@@ -5407,8 +7742,14 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     if (tDirectDragging) {{
       tDirectDragging = false;
       tvCursor.classList.remove('dragging');
-      const endT = ev.changedTouches[0];
-      const pt = clientToDesktop(endT.clientX, endT.clientY) || {{ x: cursorX, y: cursorY }};
+      const endT = Array.from(ev.changedTouches).find(t => t.identifier === tStart?.id);
+      const pt = endT ? clientToDesktop(endT.clientX, endT.clientY) : {{ x: cursorX, y: cursorY }};
+      if (touchLab) {{
+        cursorX = cursorXf = pt.x;
+        cursorY = cursorYf = pt.y;
+        cursorDirty = true;
+        scheduleRaf();
+      }}
       pendingMove = null;
       sendInputFast({{ op: 'mouse_up', x: pt.x, y: pt.y, button: 'left' }});
       tStart = null; trackPrev = null;
@@ -5417,10 +7758,21 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     if (!tStart || tLongFired) {{ tPendingDoubleDrag = false; tStart = null; trackPrev = null; return; }}
     const mode = $('liveInputMode').value;
     if (!tMoved || (tStart && tStart.loupeActive)) {{
+      // If Pick/Drag Lock (✊) is active, a quick tap cleanly RELEASES mouse_up!
+      if (dragLocked && mode === 'trackpad') {{
+        setDragLock(false, true);
+        tPendingDoubleDrag = false;
+        tStart = null; trackPrev = null;
+        return;
+      }}
       const now = Date.now();
       lastTouchTapTs = now;
-      const isDbl = !tStart.loupeActive && (tPendingDoubleDrag || (now - lastTapTs) < 280);
-      lastTapTs = isDbl ? 0 : now;
+      // The first tap already sent one click. On the touch Lab let the
+      // remote OS group successive clicks according to its own settings.
+      const repeated = !tStart.loupeActive && (tPendingDoubleDrag || (now - lastTapTs) < 340);
+      const isDbl = !touchLab && repeated;
+      if (touchLab) cancelContextTap();
+      lastTapTs = repeated ? 0 : now;
       tPendingDoubleDrag = false;
       pulseCursorTap(8);
       if (mode === 'trackpad') {{
@@ -5432,11 +7784,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       }} else {{
         const pickX = tStart.loupeActive ? (tStart.curX || tStart.x) : tStart.x;
         const pickY = tStart.loupeActive ? (tStart.curY || tStart.y) : tStart.y;
-        const p2 = clientToDesktop(pickX, pickY);
+        const p2 = tStart.tapPoint || clientToDesktop(pickX, pickY);
         if (p2) {{
           const tx = activeSnapEl ? activeSnapEl.cx : p2.x;
           const ty = activeSnapEl ? activeSnapEl.cy : p2.y;
-          cursorX = tx; cursorY = ty;
+          cursorX = tx; cursorY = ty; cursorXf = tx; cursorYf = ty;
           cursorDirty = true; scheduleRaf();
           const sp = desktopToStageFast(tx, ty);
           showRipple(sp.x, sp.y, false);
@@ -5450,7 +7802,23 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     trackPrev = null;
   }}, {{ passive: false }});
 
-  tvStage.addEventListener('touchcancel', () => abortActiveTouch());
+  tvStage.addEventListener('touchcancel', (ev) => {{
+    abortActiveTouch();
+    if (touchLab) suppressUntilLift = getStageTouches(ev.touches || []).length > 0;
+  }});
+  if (touchLab) {{
+    document.addEventListener('visibilitychange', () => {{
+      if (document.hidden) {{
+        stopTouchSession();
+        cancelMobileKeyboard();
+      }}
+    }});
+    window.addEventListener('pagehide', () => {{
+      stopTouchSession();
+      cancelMobileKeyboard();
+    }});
+    window.addEventListener('blur', () => stopTouchSession());
+  }}
 
   // --- Floating Pill, Native OS Fullscreen + Keyboard Lock + Edge Auto-Hide ---
   function acquireKeyboardLock() {{
@@ -5528,17 +7896,73 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
 
   function pushWsConfigUpdate() {{
     if (liveMode === 'rtc' || !_wsReady()) return false;
+    if (videoSession?.current() && videoSession.modeRequest) {{
+      // Multiple changes while the previous codec drains need only the
+      // last selection. The new surface sends its own ACK before applying it.
+      videoSession.deferredProfile = true;
+      return true;
+    }}
     const mon = Number($('liveMonitor').value || '1');
     const {{ w, fps, br, q }} = parseQuality();
-    closeH264Decoder();
-    return wsSendJsonTagged(0x11, {{ monitor: mon, max_width: w, quality: q, fps, bitrate_kbps: br, cursor: false, force_full: true }});
+    const chroma444 = !isTouchDevice && chroma444Enabled && chroma444Supported &&
+      !avoid444.has(currentPeer) && autoPilotMode !== 'eco';
+    return wsSendJsonTagged(0x11, {{
+      monitor: mon, max_width: w, quality: q, fps, bitrate_kbps: br, chroma444,
+      cursor: !localCursorEnabled, force_full: true
+    }});
   }}
 
-  $('btnLiveToggle').addEventListener('click', () => (liveRunning ? stopLive() : startLive()));
+  function installTouchProfile() {{
+    if (!isTouchDevice || document.documentElement.hasAttribute('data-view-preview')) return;
+    const button = $('btnTouchProfile');
+    $('tvTouchProfile').classList.remove('hidden');
+    button.disabled = false;
+    button.classList.toggle('on', touchLab);
+    button.textContent = touchLab ? 'Dùng kiểu cũ' : 'Bật nâng cao';
+    button.setAttribute('aria-label', touchLab ? 'Mở lại với cảm ứng kiểu cũ' : 'Mở lại với cảm ứng nâng cao');
+    button.addEventListener('click', () => {{
+      // Installing the gesture handlers requires a fresh document. Never
+      // move text, photos or clipboard contents into a URL or web storage.
+      const draft = (!kbLiveMode && tvKeyInp.value && tvKeyInp.value !== KB_SENTINEL) ||
+        $('tvCompText').value || pendingPhoto || kbComposing || kbPendingVal !== null;
+      if (draft || isKeyDrawerOpen() || !$('tvComposerModal').classList.contains('hidden')) {{
+        setToast('Hãy giữ lại nội dung đang soạn và đóng bàn phím trước khi chuyển.', 'busy');
+        return;
+      }}
+      const next = new URL(location.href);
+      const params = next.searchParams;
+      params.set('tab', 'live');
+      params.set('peer', currentPeer);
+      params.set('monitor', $('liveMonitor').value || '1');
+      if (touchLab) params.set('video', 'legacy');
+      else params.delete('video');
+      if (pausedByUser) params.set('paused', '1');
+      else params.delete('paused');
+      if (viewOnlyMode) params.set('view', 'only');
+      else params.delete('view');
+      if (touchLab) stopTouchSession();
+      location.replace(next.href);
+    }});
+    const monitor = bootQs.get('monitor');
+    if (/^(?:0|[1-9][0-9]?)$/.test(monitor || '')) {{
+      const select = $('liveMonitor');
+      if (!Array.from(select.options).some(o => o.value === monitor)) {{
+        select.add(new Option('Màn ' + monitor, monitor));
+      }}
+      select.value = monitor;
+    }}
+  }}
+
+  $('btnLiveToggle').addEventListener('click', () => {{
+    pausedByUser = liveRunning;
+    if (pausedByUser) stopLive();
+    else startLive();
+  }});
   $('liveMonitor').addEventListener('change', (ev) => {{
     syncToolbarLabels();
     resetZoom(false);
-    if (liveRunning && !pushWsConfigUpdate()) startLive();
+    // PipeWire binds a single monitor for the lifetime of its capture session.
+    if (liveRunning) startLive();
     blurAndRearmKb(ev.target);
   }});
   $('liveQuality').addEventListener('change', (ev) => {{
@@ -5549,6 +7973,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     blurAndRearmKb(ev.target);
   }});
   $('liveInputMode').addEventListener('change', (ev) => {{
+    if (touchLab) {{
+      stopTouchSession();
+      touchScrollMode = touchControlPage && $('liveInputMode').value === 'touch' &&
+        localStorage.getItem('ch_tv_finger_scroll') === '1';
+    }}
     localStorage.setItem('ch_tv_mode', $('liveInputMode').value);
     syncToolbarLabels();
     blurAndRearmKb(ev.target);
@@ -5634,7 +8063,23 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   function setViewOnly(on) {{
+    if (touchLab && Boolean(on) !== viewOnlyMode) stopTouchSession();
+    if (on) cancelMobileKeyboard();
+    const changed = viewOnlyMode !== Boolean(on);
     viewOnlyMode = Boolean(on);
+    if (touchLab) setAxisSocket(axisSocket);
+    if (viewOnlyMode) clearPcTypeBuffer();
+    if (changed) {{
+      if (viewOnlyMode) {{
+        stopClipSyncSession(clipSyncEnabled);
+        smartCtx = {{ profile: 'desktop', process: '', title: '', elements: [], rect: null }};
+        renderContextBar('desktop', '');
+      }} else if (liveRunning && activeTab === 'live') {{
+        if (clipSyncEnabled) startClipSyncSession();
+        pollSmartContext();
+      }}
+    }}
+    syncClipboardControls();
     if ($('btnLiveViewOnly')) $('btnLiveViewOnly').classList.toggle('on', viewOnlyMode);
     if ($('btnPopViewOnly')) {{
       $('btnPopViewOnly').textContent = viewOnlyMode ? 'BẬT' : 'TẮT';
@@ -5665,7 +8110,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         if (b.ok) {{
           vdispActive = true;
           if ($('btnPopVDisp')) {{ $('btnPopVDisp').textContent = 'BẬT'; $('btnPopVDisp').classList.add('on'); }}
-          setToast('📱 Đã xoay màn ' + currentPeer + ' sang dọc khớp iPhone (tự hoàn nguyên sau 15p hoặc khi tắt)', 'ok');
+          setToast('📱 Đã xoay màn ' + currentPeer + ' sang dọc theo điện thoại (tự khôi phục sau 15 phút hoặc khi tắt)', 'ok');
           if (liveRunning) startLive();
         }} else {{
           setToast('Màn dọc chưa hỗ trợ trên driver này (' + (b.error || b.cds_rc || 'err') + ') — dùng nút Khớp ĐT', 'busy');
@@ -5699,10 +8144,15 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       const nicWarn = (b.nic_power_warnings || []).length ? ('⚠ NIC EEE: ' + b.nic_power_warnings.join('; ')) : '✅ NIC Power-Saving: OK';
       const lines = [
         'Host: ' + (b.host || currentPeer) + ' (' + (b.elapsed_ms || 0) + 'ms)',
-        'GPU: H.264=' + (enc.h264 || '?') + ' | HEVC=' + (enc.hevc || 'n/a') + ' | Codec=' + rtcActiveCodec.toUpperCase(),
+        'GPU: H.264=' + (enc.h264 || '?') + ' | HEVC=' + (enc.hevc || 'n/a') + ' | Codec=' + rtcActiveCodec.toUpperCase() + ((rtcSiliconFlags & 0x04) ? ' · SILICON NVENC' : '') + ((rtcSiliconFlags & 0x08) ? ' · RPI' : ''),
+        'PHANTOM: Crystal=' + crystalCrispCount + '/' + CRYSTAL_N + ' ô | BWE=' + (rtcBweKbps || '--') + 'k | Enc=' + (rtcEncKbps || '--') + 'k | NACK=' + rtcNackTx + ' | Swaps=' + rtcSwaps,
         'Tailscale: ' + peers,
         nicWarn,
-        'VDD: ' + (vd.vdd_installed ? 'Sẵn sàng' : 'Chưa cài') + ' | Lock/UAC Helper: ' + (vd.uac_helper_ready ? 'SYSTEM OK' : 'Chưa cài'),
+        'VDD: ' + (vd.vdd_installed ? 'Sẵn sàng' : 'Chưa cài')
+          + ' | Lock/UAC Helper: ' + (vd.uac_helper_live ? (vd.uac_helper_system ? 'SYSTEM LIVE' : 'LIVE') : (vd.uac_helper_ready ? 'Đã cài (chưa chạy)' : 'Chưa cài'))
+          + (vd.session_locked ? ' | Session: LOCKED' : '')
+          + (vd.input_desktop ? (' | Desktop: ' + vd.input_desktop) : '')
+          + (vd.sas_enabled ? ' | SAS: ON' : ''),
       ];
       if (outEl) outEl.textContent = lines.join('\\n');
     }} catch (err) {{
@@ -5772,6 +8222,16 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   if ($('btnLiveBeam')) {{
     $('btnLiveBeam').addEventListener('click', () => {{
       if ($('beamPeerA')) $('beamPeerA').value = currentPeer;
+      if (typeof beamState !== 'undefined') {{
+        if (beamState.A.peer !== currentPeer) {{
+          beamState.A.peer = currentPeer;
+          beamState.A.path = '';
+          beamState.A.parent = '';
+          beamState.A.roots = [];
+          beamState.A.entries = [];
+        }}
+        beamState.uploadSide = 'A';
+      }}
       switchTab('drop');
     }});
   }}
@@ -5855,8 +8315,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   $('btnTvDrawerClose').addEventListener('click', closeMobileKeyboard);
   $('btnTvKeyMode').addEventListener('mousedown', (ev) => ev.preventDefault());
   $('btnTvKeyMode').addEventListener('click', () => {{
+    if (!mobileKeyboardReady() || kbComposing) return;
+    flushMobileLiveDiff();
     kbLiveMode = !kbLiveMode;
     syncKbModeUi();
+    syncKeyboardViewport();
     try {{ tvKeyInp.focus({{ preventScroll: true }}); }} catch (_) {{}}
   }});
   $('btnTvPaste').addEventListener('mousedown', (ev) => ev.preventDefault());
@@ -5877,10 +8340,197 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       const base = (b.getAttribute('data-keys') || '').split(',').filter(Boolean);
       const combo = stickyMods.size ? Array.from(stickyMods).concat(base.filter((k) => !stickyMods.has(k))) : base;
       clearStickyMods();
-      sendInputFast({{ op: 'hotkey', keys: combo }});
+      const kStr = combo.join(',');
+      if (kStr === 'ctrl,c' || kStr === 'ctrl,shift,c') {{
+        syncAndCopyRemote(combo);
+      }} else if (kStr === 'ctrl,v' || kStr === 'ctrl,shift,v') {{
+        syncLocalThenPaste(combo);
+      }} else {{
+        sendInputFast({{ op: 'hotkey', keys: combo }});
+      }}
       if (isKeyDrawerOpen()) {{ try {{ tvKeyInp.focus({{ preventScroll: true }}); }} catch (_) {{}} }}
     }});
   }});
+  // --- v64b 1-Tap Autopilot & CHIMERA Spotlight Command Deck ---
+  function toggleAutoPilotMode(ev) {{
+    autoPilotMode = (autoPilotMode === 'auto') ? 'eco' : 'auto';
+    localStorage.setItem('ch_tv_autopilot', autoPilotMode);
+    const targetVal = (autoPilotMode === 'eco') ? '1280:60:3200' : (isTouchDevice ? '1920:60:5500' : '1920:60:12000');
+    const targetBr = (autoPilotMode === 'eco') ? 3200 : (isTouchDevice ? 5500 : 12000);
+    $('liveQuality').value = targetVal;
+    if ($('tvPopQuality')) $('tvPopQuality').value = targetVal;
+    syncToolbarLabels();
+    if (liveRunning) {{
+      if (_rtcCtrlReady()) {{
+        // 0.075ms live NVENC dynamic bitrate glide (0 reconnect, 0 blackout!)
+        wsSendJsonTagged(0x11, {{ bitrate_kbps: targetBr }});
+      }} else if (liveMode === 'h264' || liveMode === 'ws') {{
+        // A verified native base proves desktop support. A touch client
+        // never requests 4:4:4, so a negotiated v1 worker can keep its
+        // existing 4:2:0 capture across Eco, Auto and Code transitions.
+        const canSwitch = videoLab && videoSession?.current() &&
+          ((liveMode === 'h264' && videoSession.desktopProfiles) ||
+           (videoSession.canSwitch && (isTouchDevice || videoSession.desktop)));
+        if (!canSwitch || !pushWsConfigUpdate()) startLive();
+      }}
+    }}
+    setToast(autoPilotMode === 'eco' ? 'Đã chọn tiết kiệm dữ liệu' : 'Đã chọn chất lượng tự động', 'ok');
+    if (ev && ev.currentTarget) blurAndRearmKb(ev.currentTarget);
+  }}
+
+  function updateSpotlightHealth() {{
+    const el = $('tvSpotHealth');
+    if (!el) return;
+    const stats = window.__chimeraWSStats;
+    if (stats && videoSession) {{
+      const rtt = stats.rttMs === null ? '' : ' · RTT ' + stats.rttMs + ' ms';
+      el.textContent = currentPeer + ' · ' + stats.codec + ' · ' + stats.width + '×' + stats.height +
+        rtt + ' · P95 nhận → vẽ ' + stats.drawP95Ms + ' ms';
+      return;
+    }}
+    const sil = (rtcSiliconFlags & 0x04) ? 'NVENC Silicon' : (liveMode === 'rtc' ? 'WebRTC P2P' : 'WebCodecs High');
+    const rpi = (rtcSiliconFlags & 0x08) ? ' · RPI' : '';
+    const c444 = ((rtcSiliconFlags & 0x10) || (liveMode === 'h264' && chroma444Enabled && chroma444Supported)) ? ' · 4:4:4' : '';
+    const rtt = wsRttMs ? (wsRttMs + 'ms') : '--';
+    el.textContent = '⚡ ' + currentPeer + ' · ' + sil + rpi + c444 + ' · Crystal ' + crystalCrispCount + '/' + CRYSTAL_N + ' ô · ' + rtt + (rtcNackTx ? (' · NACK ' + rtcNackTx) : '');
+  }}
+
+  function renderSpotlightPeers() {{
+    const box = $('tvSpotPeers');
+    if (!box) return;
+    box.innerHTML = '';
+    (CFG.peers || []).forEach((p) => {{
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mini-btn' + (p === currentPeer ? ' on' : '');
+      b.textContent = (p === currentPeer ? '● ' : '') + p;
+      b.addEventListener('click', () => {{
+        closeSpotlight();
+        if (p !== currentPeer) {{
+          sel.value = p;
+          sel.dispatchEvent(new Event('change'));
+        }}
+      }});
+      box.appendChild(b);
+    }});
+  }}
+
+  function openSpotlight() {{
+    const sp = $('tvSpotlight');
+    if (!sp) return;
+    renderSpotlightPeers();
+    updateSpotlightHealth();
+    sp.classList.remove('hidden');
+  }}
+
+  function closeSpotlight() {{
+    const sp = $('tvSpotlight');
+    if (!sp) return;
+    sp.classList.add('hidden');
+    if (!isTouchDevice && liveRunning) setTimeout(focusRemoteKeyboard, 20);
+  }}
+
+  function toggleSpotlight() {{
+    const sp = $('tvSpotlight');
+    if (!sp) return;
+    if (sp.classList.contains('hidden')) openSpotlight();
+    else closeSpotlight();
+  }}
+
+  function downloadLiveScreenshot() {{
+    try {{
+      const cv = document.createElement('canvas');
+      const src = (liveMode === 'rtc' && tvVideo.videoWidth > 0) ? tvVideo : (glActive ? tvGlCanvas : tvCanvas);
+      const sw = src.videoWidth || src.width || 1920;
+      const sh = src.videoHeight || src.height || 1080;
+      cv.width = sw; cv.height = sh;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(src, 0, 0, sw, sh);
+      if (roiActive && tvSharpCanvas.width > 1 && !tvSharpCanvas.classList.contains('hidden')) {{
+        ctx.drawImage(tvSharpCanvas, 0, 0, sw, sh);
+      }}
+      const a = document.createElement('a');
+      a.download = 'chimera_' + currentPeer + '_' + Date.now() + '.png';
+      a.href = cv.toDataURL('image/png');
+      a.click();
+      setToast('📸 Đã tải ảnh màn hình ' + currentPeer + ' (' + sw + '×' + sh + ')', 'ok');
+    }} catch (_) {{
+      setToast('Chưa có khung hình để chụp', 'err');
+    }}
+  }}
+
+  if ($('btnAutoPilot')) $('btnAutoPilot').addEventListener('click', toggleAutoPilotMode);
+  if ($('btnCodeLossless')) {{
+    $('btnCodeLossless').addEventListener('click', (ev) => {{
+      if (liveRunning && videoSession && videoSession.requestMode(liveMode !== 'ws')) {{
+        blurAndRearmKb(ev.currentTarget);
+        return;
+      }}
+      if (liveMode === 'ws') {{
+        liveMode = prevVideoModeBeforeCode || (hasWebCodecs ? 'h264' : 'rtc');
+        setToast('Đã trở lại chế độ video', 'ok');
+      }} else {{
+        prevVideoModeBeforeCode = liveMode;
+        liveMode = 'ws';
+        setToast('Code 1:1 · ưu tiên PNG khi dừng cuộn', 'ok');
+      }}
+      syncToolbarLabels();
+      if (liveRunning) startLive();
+      blurAndRearmKb(ev.currentTarget);
+    }});
+  }}
+  if ($('btnPopAutoPilot')) $('btnPopAutoPilot').addEventListener('click', toggleAutoPilotMode);
+  if ($('btnPopChroma444')) {{
+    $('btnPopChroma444').addEventListener('click', (ev) => {{
+      ev.stopPropagation();
+        chroma444Enabled = !chroma444Enabled;
+        avoid444.delete(currentPeer);
+        localStorage.setItem('ch_tv_chroma444', chroma444Enabled ? '1' : '0');
+      syncToolbarLabels();
+      if (liveRunning && liveMode === 'h264') startLive();
+    }});
+  }}
+  if ($('btnClipQuick')) {{
+    $('btnClipQuick').addEventListener('click', (ev) => {{
+      setClipSyncEnabled(!clipSyncEnabled);
+      blurAndRearmKb(ev.currentTarget);
+    }});
+  }}
+  if ($('btnSpotlight')) $('btnSpotlight').addEventListener('click', () => toggleSpotlight());
+  if ($('btnSpotClose')) $('btnSpotClose').addEventListener('click', () => closeSpotlight());
+  if ($('tvSpotlight')) {{
+    $('tvSpotlight').addEventListener('click', (ev) => {{ if (ev.target === $('tvSpotlight')) closeSpotlight(); }});
+    $('tvSpotlight').querySelectorAll('[data-spot]').forEach((btn) => {{
+      btn.addEventListener('click', () => {{
+        const act = btn.getAttribute('data-spot');
+        closeSpotlight();
+        if (act === 'paste') pasteLocalClipboardToRemote();
+        else if (act === 'shot') downloadLiveScreenshot();
+        else if (act === 'photo') openPhotoTray();
+        else if (act === 'compose') openNativeComposer();
+        else if (act === 'alttab') sendInputFast({{ op: 'hotkey', keys: ['alt', 'tab'] }});
+        else if (act === 'wind') sendInputFast({{ op: 'hotkey', keys: ['win', 'd'] }});
+        else if (act === 'taskmgr') sendInputFast({{ op: 'hotkey', keys: ['ctrl', 'shift', 'esc'] }});
+        else if (act === 'cad') sendInputFast({{ op: 'hotkey', keys: ['ctrl', 'alt', 'delete'] }});
+        else if (act === 'unlock') $('btnTvWakeLock').click();
+        else if (act === 'pip') $('btnLivePip').click();
+        else if (act === 'viewonly') $('btnLiveViewOnly').click();
+        else if (act === 'hostmute') $('btnPopHostMute').click();
+        else if (act === 'awake4h') setAwakeMode(240, false);
+        else if (act === 'monoff') $('btnMonOff').click();
+        else if (act === 'doctor') {{ $('tvPopover').classList.remove('hidden'); runBottleneckDoctor(); }}
+        else if (act === 'eco') toggleAutoPilotMode();
+      }});
+    }});
+  }}
+  if ($('btnInlineGear')) {{
+    $('btnInlineGear').addEventListener('click', (ev) => {{
+      const hidden = $('tvPopover').classList.toggle('hidden');
+      $('btnInlineGear').classList.toggle('on', !hidden);
+      blurAndRearmKb(ev.currentTarget);
+    }});
+  }}
+
   $('btnFloatGear').addEventListener('click', () => {{
     const hidden = $('tvPopover').classList.toggle('hidden');
     $('btnFloatGear').classList.toggle('on', !hidden);
@@ -5908,6 +8558,41 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     directKeysEnabled = !directKeysEnabled;
     syncToolbarLabels();
   }});
+  if ($('btnClipSyncToggle')) {{
+    $('btnClipSyncToggle').addEventListener('click', (ev) => {{
+      setClipSyncEnabled(!clipSyncEnabled);
+      blurAndRearmKb(ev.currentTarget);
+    }});
+  }}
+  if ($('btnPopClipSync')) {{
+    $('btnPopClipSync').addEventListener('click', (ev) => {{
+      ev.stopPropagation();
+      setClipSyncEnabled(!clipSyncEnabled);
+    }});
+  }}
+  if ($('btnClipCopyChip')) {{
+    $('btnClipCopyChip').addEventListener('click', async (ev) => {{
+      ev.stopPropagation();
+      const msg = pendingLocalCopyObj;
+      const gen = clipSessionGen;
+      if (viewOnlyMode || !clipSyncEnabled || !liveRunning || !msg) {{ $('btnClipCopyChip').classList.add('hidden'); return; }}
+      try {{
+        if (msg.kind === 'image' && navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {{
+          await navigator.clipboard.write([new window.ClipboardItem({{ 'image/png': b64ToPngBlob(String(msg.data_b64 || '')) }})]);
+        }} else if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {{
+          await navigator.clipboard.writeText(String(msg.text || ''));
+        }}
+        if (gen !== clipSessionGen) return;
+        if (msg.sha256) lastSyncedClipHash = String(msg.sha256);
+        pendingLocalCopyObj = null;
+        $('btnClipCopyChip').classList.add('hidden');
+        setToast('📋 Đã chép vào clipboard máy này', 'ok');
+      }} catch (_) {{
+        setToast('Trình duyệt từ chối ghi clipboard', 'err');
+      }}
+      blurAndRearmKb(ev.currentTarget);
+    }});
+  }}
   $('btnPopAutoKb').addEventListener('click', () => {{
     autoKbEnabled = !autoKbEnabled;
     localStorage.setItem('ch_tv_autokb', autoKbEnabled ? '1' : '0');
@@ -5927,7 +8612,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       localStorage.setItem('ch_tv_local_cur', localCursorEnabled ? '1' : '0');
       if (!localCursorEnabled) tvStage.style.cursor = 'default';
       syncToolbarLabels();
-      if (liveRunning && liveMode === 'rtc') startLive();
+      if (liveRunning && (liveMode === 'rtc' || liveMode === 'h264' || liveMode === 'ws')) startLive();
     }});
   }}
   $('btnFloatRetina').addEventListener('click', (ev) => {{
@@ -5938,6 +8623,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   // --- Mobile Camera / Photo-to-Chat Paste Engine (CF_DIB Windows + wl-copy Linux -> Ctrl+V into Antigravity/Zalo/Chrome) ---
   function openPhotoTray() {{
     if (!isKeyDrawerOpen()) {{
+      if (touchLab && !canSendTouchPointer()) return;
+      beginKeyboardSession();
       tvKeyDrawer.classList.remove('hidden');
       $('btnFloatKeys').classList.add('on');
       $('btnDockKey').classList.add('held');
@@ -6072,8 +8759,17 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   $('btnPhotoPasteSend').addEventListener('click', () => sendPendingPhoto(true));
   $('btnPopDock').addEventListener('click', () => {{
     dockEnabled = !dockEnabled;
+    localStorage.setItem('ch_tv_dock', dockEnabled ? '1' : '0');
     syncToolbarLabels();
   }});
+  if ($('btnPopRadial')) {{
+    $('btnPopRadial').addEventListener('click', (ev) => {{
+      ev.stopPropagation();
+      radialOrbEnabled = !radialOrbEnabled;
+      localStorage.setItem('ch_tv_radial', radialOrbEnabled ? '1' : '0');
+      syncToolbarLabels();
+    }});
+  }}
 
   // --- v37 Magic Mouse Capsule [ L | Scroll Wheel / Middle | R ] + Split-Hand Multi-Touch ---
   const tvMouseCapsule = $('tvMouseCapsule');
@@ -6095,6 +8791,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         tvMouseCapsule.style.left = Math.max(8, Math.min(maxX, p.x)) + 'px';
         tvMouseCapsule.style.top = Math.max(52, Math.min(maxY, p.y)) + 'px';
         tvMouseCapsule.style.bottom = 'auto';
+        tvMouseCapsule.style.transform = 'none';
       }}
     }} catch (_) {{}}
   }}
@@ -6104,6 +8801,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   let capGripState = null;
   if ($('tvCapGrip')) {{
     const startGrip = (x, y, tid) => {{
+      if (touchLab && capGripState) return;
       const r = tvMouseCapsule.getBoundingClientRect();
       const sb = tvStage.getBoundingClientRect();
       capGripState = {{ tid, ox: x - (r.left - sb.left), oy: y - (r.top - sb.top) }};
@@ -6115,11 +8813,15 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       const sb = tvStage.getBoundingClientRect();
       const cw = tvMouseCapsule.offsetWidth || 170;
       const ch = tvMouseCapsule.offsetHeight || 44;
-      const nx = Math.max(6, Math.min(Math.max(6, sb.width - cw - 6), x - capGripState.ox));
-      const ny = Math.max(52, Math.min(Math.max(52, sb.height - ch - 6), y - capGripState.oy));
+      const px = x - capGripState.ox, py = y - capGripState.oy;
+      const {{ x: nx, y: ny }} = touchLab
+        ? clampCapsule(px, py, cw, ch, sb.width, sb.height)
+        : {{ x: Math.max(6, Math.min(sb.width - cw - 6, px)),
+            y: Math.max(52, Math.min(sb.height - ch - 6, py)) }};
       tvMouseCapsule.style.left = nx.toFixed(0) + 'px';
       tvMouseCapsule.style.top = ny.toFixed(0) + 'px';
       tvMouseCapsule.style.bottom = 'auto';
+      tvMouseCapsule.style.transform = 'none';
       capGripState.nx = nx; capGripState.ny = ny;
     }};
     const endGrip = () => {{
@@ -6130,6 +8832,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       }}
       capGripState = null;
     }};
+    if (touchLab) extraTouchStops.add(() => {{ capGripState = null; }});
     $('tvCapGrip').addEventListener('touchstart', (ev) => {{
       ev.preventDefault(); ev.stopPropagation();
       const t = ev.changedTouches[0];
@@ -6142,8 +8845,19 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         if (ev.touches[i].identifier === capGripState.tid) {{ moveGrip(ev.touches[i].clientX, ev.touches[i].clientY); break; }}
       }}
     }}, {{ passive: false }});
-    $('tvCapGrip').addEventListener('touchend', (ev) => {{ ev.preventDefault(); ev.stopPropagation(); endGrip(); }}, {{ passive: false }});
-    $('tvCapGrip').addEventListener('touchcancel', () => endGrip());
+    const finishGripTouch = (ev) => {{
+      if (ev.cancelable) ev.preventDefault();
+      ev.stopPropagation();
+      if (!capGripState) return;
+      const finger = Array.from(ev.changedTouches).find(t => t.identifier === capGripState.tid);
+      if (touchLab && !finger && (ev.type !== 'touchcancel' || ev.touches.length)) return;
+      if (touchLab && finger && ev.type === 'touchend' && typeof capGripState.nx === 'number') {{
+        moveGrip(finger.clientX, finger.clientY);
+      }}
+      endGrip();
+    }};
+    $('tvCapGrip').addEventListener('touchend', finishGripTouch, {{ passive: false }});
+    $('tvCapGrip').addEventListener('touchcancel', finishGripTouch, {{ passive: false }});
     $('tvCapGrip').addEventListener('pointerdown', (ev) => {{
       if (ev.pointerType === 'touch') return;
       ev.preventDefault(); ev.stopPropagation();
@@ -6169,7 +8883,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   if ($('btnCapLeft')) {{
     let capLTid = null, capLDownTs = 0, capLLastTap = 0;
     const pressCapL = (tid) => {{
-      if (capLTid !== null) return;
+      if (capLTid !== null || (touchLab && !beginButtonMove('left'))) return;
       capLTid = tid;
       if (tid !== null) overlayTouchIds.add(tid);
       capLDownTs = Date.now();
@@ -6181,12 +8895,14 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       showRipple(cPt.x, cPt.y, false);
       sendInputFast({{ op: 'mouse_down', x: cursorX, y: cursorY, button: 'left' }});
     }};
-    const releaseCapL = () => {{
+    const releaseCapL = (deliver = true) => {{
       if (capLTid === null) return;
       if (typeof capLTid === 'number') overlayTouchIds.delete(capLTid);
       capLTid = null;
       $('btnCapLeft').classList.remove('held-l');
+      heldTouchButtons.delete('left');
       tvCursor.classList.remove('dragging');
+      if (!deliver) return;
       sendInputFast({{ op: 'mouse_up', x: cursorX, y: cursorY, button: 'left' }});
       const now = Date.now();
       if ((now - capLDownTs) < 240) {{
@@ -6194,16 +8910,19 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       }}
       setTimeout(pollSmartContext, 360);
     }};
+    if (touchLab) extraTouchStops.add(releaseCapL);
     $('btnCapLeft').addEventListener('touchstart', (ev) => {{
       ev.preventDefault(); ev.stopPropagation();
       const t = ev.changedTouches[0];
       if (t) pressCapL(t.identifier);
     }}, {{ passive: false }});
-    $('btnCapLeft').addEventListener('touchend', (ev) => {{ ev.preventDefault(); ev.stopPropagation(); releaseCapL(); }}, {{ passive: false }});
-    $('btnCapLeft').addEventListener('touchcancel', () => releaseCapL());
+    const finishCapL = ev => finishTouchButton(capLTid, ev, releaseCapL);
+    $('btnCapLeft').addEventListener('touchend', finishCapL, {{ passive: false }});
+    $('btnCapLeft').addEventListener('touchcancel', finishCapL, {{ passive: false }});
     $('btnCapLeft').addEventListener('mousedown', (ev) => {{
       ev.preventDefault(); ev.stopPropagation();
       pressCapL('mouse');
+      if (touchLab && capLTid !== 'mouse') return;
       const up = () => {{ window.removeEventListener('mouseup', up); releaseCapL(); }};
       window.addEventListener('mouseup', up);
     }});
@@ -6213,7 +8932,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   if ($('btnCapRight')) {{
     let capRTid = null;
     const pressCapR = (tid) => {{
-      if (capRTid !== null) return;
+      if (capRTid !== null || (touchLab && !beginButtonMove('right'))) return;
       capRTid = tid;
       if (tid !== null) overlayTouchIds.add(tid);
       scrollVelV = 0; scrollVelH = 0;
@@ -6223,93 +8942,262 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       showRipple(cPt.x, cPt.y, true);
       sendInputFast({{ op: 'mouse_down', x: cursorX, y: cursorY, button: 'right' }});
     }};
-    const releaseCapR = () => {{
+    const releaseCapR = (deliver = true) => {{
       if (capRTid === null) return;
       if (typeof capRTid === 'number') overlayTouchIds.delete(capRTid);
       capRTid = null;
       $('btnCapRight').classList.remove('held-r');
+      heldTouchButtons.delete('right');
+      if (!deliver) return;
       sendInputFast({{ op: 'mouse_up', x: cursorX, y: cursorY, button: 'right' }});
     }};
+    if (touchLab) extraTouchStops.add(releaseCapR);
     $('btnCapRight').addEventListener('touchstart', (ev) => {{
       ev.preventDefault(); ev.stopPropagation();
       const t = ev.changedTouches[0];
       if (t) pressCapR(t.identifier);
     }}, {{ passive: false }});
-    $('btnCapRight').addEventListener('touchend', (ev) => {{ ev.preventDefault(); ev.stopPropagation(); releaseCapR(); }}, {{ passive: false }});
-    $('btnCapRight').addEventListener('touchcancel', () => releaseCapR());
+    const finishCapR = ev => finishTouchButton(capRTid, ev, releaseCapR);
+    $('btnCapRight').addEventListener('touchend', finishCapR, {{ passive: false }});
+    $('btnCapRight').addEventListener('touchcancel', finishCapR, {{ passive: false }});
     $('btnCapRight').addEventListener('mousedown', (ev) => {{
       ev.preventDefault(); ev.stopPropagation();
       pressCapR('mouse');
+      if (touchLab && capRTid !== 'mouse') return;
       const up = () => {{ window.removeEventListener('mouseup', up); releaseCapR(); }};
       window.addEventListener('mouseup', up);
     }});
   }}
 
-  // Tactile Mechanical Scroll Wheel (center of capsule): drag = inertial V/H scroll at ANY zoom, short tap = Middle-Click!
+  // Unified TeamViewer Pick/Hold Drag Lock (synced between Capsule ✊ and Thumb Dock Drag)
+  function setDragLock(on, sendRemote = true) {{
+    const next = Boolean(on);
+    if (next === dragLocked) return;
+    if (touchLab && next && (!canSendTouchPointer() || heldTouchButtons.size ||
+        tDirectDragging || tDoubleHoldDragging)) return;
+    dragLocked = next;
+    if (dragLocked && touchScrollMode) touchScrollMode = false;
+    if ($('btnDockDrag')) $('btnDockDrag').classList.toggle('held', dragLocked);
+    if ($('btnCapHold')) $('btnCapHold').classList.toggle('held-drag', dragLocked);
+    tvCursor.classList.toggle('dragging', dragLocked);
+    pulseCursorTap(10);
+    if (sendRemote) {{
+      sendInputFast({{ op: dragLocked ? 'mouse_down' : 'mouse_up', x: cursorX, y: cursorY, button: 'left' }});
+    }}
+    showImeBadge(dragLocked ? '✊ Đang giữ chuột trái — rê để kéo/bôi chữ, chạm lại để nhả' : '🖐 Đã nhả chuột trái', 1400);
+    syncToolbarLabels();
+  }}
+
+  if ($('btnCapHold')) {{
+    $('btnCapHold').addEventListener('click', (ev) => {{
+      ev.preventDefault(); ev.stopPropagation();
+      setDragLock(!dragLocked, true);
+    }});
+  }}
+
+  if ($('btnCapScrollMode')) {{
+    $('btnCapScrollMode').addEventListener('click', (ev) => {{
+      ev.preventDefault(); ev.stopPropagation();
+      if (touchLab) stopTouchSession();
+      touchScrollMode = !touchScrollMode;
+      if (touchScrollMode && dragLocked) setDragLock(false, true);
+      triggerHaptic(8);
+      rememberFingerScroll();
+      const direct = touchControlPage && $('liveInputMode').value === 'touch';
+      const enabled = direct ? 'Chạm để chọn, vuốt để cuộn. Tắt Cuộn để kéo thả.'
+                             : 'Vuốt một ngón để cuộn. Nhấn Cuộn lần nữa để tắt.';
+      showImeBadge(touchScrollMode ? enabled : direct ? 'Chạm để chọn, giữ và kéo để di chuyển.'
+                                                    : 'Đã tắt cuộn một ngón', 1800);
+      syncToolbarLabels();
+    }});
+  }}
+
+  if ($('btnCapKey')) {{
+    $('btnCapKey').addEventListener('click', (ev) => {{
+      ev.preventDefault(); ev.stopPropagation();
+      if (isKeyDrawerOpen()) closeMobileKeyboard();
+      else openMobileKeyboard();
+    }});
+  }}
+
+  // TeamViewer Scroll Step / Hold-to-Glide Buttons (▲ / ▼)
+  function bindCapScrollButton(btnId, dirSign) {{
+    const btn = $(btnId);
+    if (!btn) return;
+    let holdTid = null, repIv = null, activeTid = null;
+    const stopHold = () => {{
+      if (holdTid) {{ clearTimeout(holdTid); holdTid = null; }}
+      if (repIv) {{ clearInterval(repIv); repIv = null; }}
+      if (typeof activeTid === 'number') overlayTouchIds.delete(activeTid);
+      activeTid = null;
+      btn.classList.remove('held-scroll');
+    }};
+    if (touchLab) extraTouchStops.add(stopHold);
+    const startHold = (tid) => {{
+      if (activeTid !== null || (touchLab && (viewOnlyMode || !liveRunning || document.hidden))) return;
+      if (touchLab) {{
+        cancelContextTap();
+        stopTouchMotion();
+      }}
+      activeTid = tid;
+      if (typeof tid === 'number') overlayTouchIds.add(tid);
+      scrollVelV = 0; scrollVelH = 0;
+      btn.classList.add('held-scroll');
+      triggerHaptic(5);
+      // Instant crisp 1-notch step on press
+      sendInputFast({{ op: 'scroll', delta: dirSign * 120, hdelta: 0, use_current: true }});
+      // Holding >200ms switches into silky 60FPS-feel smooth glide!
+      holdTid = setTimeout(() => {{
+        repIv = setInterval(() => {{
+          if (touchLab && axisSocket === liveWs && axisSocket && axisOption.value !== 'legacy')
+            queueFingerScroll(dirSign * 12, 0, null);
+          else queueSmoothScroll(dirSign * 44, 0, null);
+        }}, 36);
+      }}, 200);
+    }};
+    btn.addEventListener('touchstart', (ev) => {{
+      ev.preventDefault(); ev.stopPropagation();
+      const t = ev.changedTouches[0];
+      if (t) startHold(t.identifier);
+    }}, {{ passive: false }});
+    btn.addEventListener('touchend', (ev) => {{ ev.preventDefault(); ev.stopPropagation(); stopHold(); }}, {{ passive: false }});
+    btn.addEventListener('touchcancel', () => stopHold());
+    btn.addEventListener('pointerdown', (ev) => {{
+      if (ev.pointerType === 'touch') return;
+      ev.preventDefault(); ev.stopPropagation();
+      startHold('mouse');
+      const up = () => {{ window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); stopHold(); }};
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    }});
+  }}
+  bindCapScrollButton('btnCapScrUp', 1);
+  bindCapScrollButton('btnCapScrDn', -1);
+
+  if ($('btnFloatCapsule')) {{
+    $('btnFloatCapsule').addEventListener('click', (ev) => {{
+      ev.stopPropagation();
+      const mobileUi = isTouchDevice || lastInputWasTouch || window.innerWidth <= 540;
+      const cur = (capsulePref === null) ? mobileUi : capsuleEnabled;
+      capsuleEnabled = !cur;
+      capsulePref = capsuleEnabled ? '1' : '0';
+      if (capsuleEnabled) capsuleFolded = false;
+      localStorage.setItem('ch_tv_capsule', capsulePref);
+      localStorage.setItem('ch_tv_cap_fold', capsuleFolded ? '1' : '0');
+      syncToolbarLabels();
+      blurAndRearmKb(ev.currentTarget);
+    }});
+  }}
+
+  // Wheel drags use the inverse of a finger swipe. Only a completed tap clicks.
   if (tvCapWheel) {{
     let wState = null;
-    const startWheel = (x, y, tid) => {{
+    const startWheel = (x, y, tid, stamp = performance.now()) => {{
+      if (wState || (touchLab && !canSendTouchPointer())) return;
+      const braking = touchLab && (Math.abs(scrollVelV) > .18 || Math.abs(scrollVelH) > .18);
+      if (touchLab) {{
+        cancelContextTap();
+        stopTouchMotion();
+      }}
       scrollVelV = 0; scrollVelH = 0;
       if (tid !== null) overlayTouchIds.add(tid);
       tvCapWheel.classList.add('active');
-      wState = {{ tid, sx: x, sy: y, px: x, py: y, vx: 0, vy: 0, moved: false, notchAcc: 0, ts: Date.now() }};
+      wState = {{ tid, sx: x, sy: y, px: x, py: y, vx: 0, vy: 0, moved: false, notchAcc: 0, ts: Date.now(), lastTs: performance.now() }};
+      if (touchLab) {{
+        wState.motion = newGesture(x, y, stamp);
+        wState.peer = currentPeer;
+        wState.generation = wsSessionGen;
+        wState.braking = braking;
+      }}
     }};
-    const moveWheel = (x, y) => {{
+    const moveWheel = (x, y, stamp = performance.now()) => {{
       if (!wState) return;
+      if (touchLab && !wState.moved && Math.hypot(x - wState.sx, y - wState.sy) < 4) return;
+      if (touchLab) wState.moved = true;
       const dy = y - wState.py;
       const dx = x - wState.px;
-      wState.px = x; wState.py = y;
-      if (Math.hypot(x - wState.sx, y - wState.sy) >= 8) wState.moved = true;
-      wState.vy = dy * 0.72 + wState.vy * 0.28;
-      wState.vx = dx * 0.72 + wState.vx * 0.28;
-      wheelVisualPos = (wheelVisualPos + dy * 1.6) % 240;
+      wState.px = x;
+      wState.py = y;
+      if (touchLab) {{
+        applyScrollMotion(wState.motion, x, y, stamp, null, -1);
+      }} else {{
+        const nowMs = performance.now();
+        const vNorm = 16.67 / Math.max(4, Math.min(36, nowMs - (wState.lastTs || nowMs - 16.67)));
+        wState.lastTs = nowMs;
+        if (Math.hypot(x - wState.sx, y - wState.sy) >= 5) wState.moved = true;
+        wState.vy = (dy * vNorm) * 0.68 + wState.vy * 0.32;
+        wState.vx = (dx * vNorm) * 0.68 + wState.vx * 0.32;
+        const sg = _scrollGain();
+        queueSmoothScroll(-dy * sg, dx * (sg * 0.85), null);
+      }}
+      wheelVisualPos = (wheelVisualPos + dy * 1.4) % 240;
       if (tvCapWheelGrooves) tvCapWheelGrooves.style.backgroundPosition = '0 ' + wheelVisualPos.toFixed(1) + 'px';
       wState.notchAcc += Math.abs(dy) + Math.abs(dx) * 0.6;
-      if (wState.notchAcc >= 18) {{
+      if (wState.notchAcc >= 22) {{
         wState.notchAcc = 0;
-        triggerHaptic(5);
+        triggerHaptic(4);
       }}
-      queueScroll(-dy * 13.5, dx * 9.0, null);
     }};
-    const endWheel = () => {{
+    const endWheel = (cancelled = false, stamp = performance.now()) => {{
       if (!wState) return;
       if (wState.tid !== null) overlayTouchIds.delete(wState.tid);
       tvCapWheel.classList.remove('active');
-      if (!wState.moved && (Date.now() - wState.ts) < 250) {{
-        // Short tap on scroll wheel = Middle-Click (close Chrome tab / open new tab / AutoCAD pan)!
+      if (cancelled) {{
+        if (touchLab) stopTouchMotion();
+      }} else if (!wState.moved && !wState.braking && (Date.now() - wState.ts) < 250) {{
         const cPt = desktopToStageFast(cursorX, cursorY);
         pulseCursorTap(12);
         showRipple(cPt.x, cPt.y, 'middle');
         sendInputFast({{ op: 'click', x: cursorX, y: cursorY, button: 'middle' }});
-      }} else if (Math.abs(wState.vy) > 1.3 || Math.abs(wState.vx) > 1.3) {{
-        scrollVelV = Math.max(-30, Math.min(30, -wState.vy * 1.25));
-        scrollVelH = Math.max(-22, Math.min(22, -wState.vx * 0.95));
+      }} else if (touchLab) {{
+        if (wState.moved) startTouchFling(wState.motion, stamp, null, -1);
+      }} else if (Math.abs(wState.vy) > 0.9 || Math.abs(wState.vx) > 0.9) {{
+        scrollVelV = Math.max(-52, Math.min(52, -wState.vy * 1.05));
+        scrollVelH = Math.max(-36, Math.min(36, -wState.vx * 0.85));
         scheduleRaf();
       }}
       wState = null;
     }};
+    if (touchLab) extraTouchStops.add(() => endWheel(true));
     tvCapWheel.addEventListener('touchstart', (ev) => {{
       ev.preventDefault(); ev.stopPropagation();
       const t = ev.changedTouches[0];
-      if (t) startWheel(t.clientX, t.clientY, t.identifier);
+      if (t) startWheel(t.clientX, t.clientY, t.identifier, touchTime(ev));
     }}, {{ passive: false }});
     tvCapWheel.addEventListener('touchmove', (ev) => {{
       ev.preventDefault(); ev.stopPropagation();
       if (!wState) return;
       for (let i = 0; i < ev.touches.length; i++) {{
-        if (ev.touches[i].identifier === wState.tid) {{ moveWheel(ev.touches[i].clientX, ev.touches[i].clientY); break; }}
+        const t = ev.touches[i];
+        if (t.identifier === wState.tid) {{
+          moveWheel(t.clientX, t.clientY, touchTime(ev));
+          break;
+        }}
       }}
     }}, {{ passive: false }});
-    tvCapWheel.addEventListener('touchend', (ev) => {{ ev.preventDefault(); ev.stopPropagation(); endWheel(); }}, {{ passive: false }});
-    tvCapWheel.addEventListener('touchcancel', () => endWheel());
+    tvCapWheel.addEventListener('touchend', (ev) => {{
+      ev.preventDefault();
+      ev.stopPropagation();
+      finishScrollControl(wState, ev, endWheel);
+    }}, {{ passive: false }});
+    tvCapWheel.addEventListener('touchcancel', (ev) => {{
+      ev.stopPropagation();
+      endWheel(true);
+    }});
     tvCapWheel.addEventListener('pointerdown', (ev) => {{
       if (ev.pointerType === 'touch') return;
       ev.preventDefault(); ev.stopPropagation();
       startWheel(ev.clientX, ev.clientY, null);
       const onMove = (e) => moveWheel(e.clientX, e.clientY);
-      const onUp = () => {{ window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); endWheel(); }};
+      const onUp = (e) => {{
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        endWheel(e.type === 'pointercancel');
+      }};
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     }});
   }}
 
@@ -6324,58 +9212,90 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       if (tvEdgeScrollThumb) tvEdgeScrollThumb.style.top = (frac * 100).toFixed(1) + '%';
       return frac;
     }};
-    const startRail = (y, tid) => {{
+    const startRail = (y, tid, stamp) => {{
+      if (railState || (touchLab && !canSendTouchPointer())) return;
+      if (touchLab) {{
+        cancelContextTap();
+        stopTouchMotion();
+      }}
       scrollVelV = 0; scrollVelH = 0;
       if (tid !== null) overlayTouchIds.add(tid);
       tvEdgeScrollRail.classList.add('active');
       const frac = updateRailThumb(y);
-      railState = {{ tid, py: y, vy: 0, notchAcc: 0, frac }};
+      railState = {{ tid, py: y, vy: 0, notchAcc: 0, frac, lastTs: performance.now() }};
+      if (touchLab) {{
+        railState.motion = newGesture(0, y, stamp);
+        railState.peer = currentPeer;
+        railState.generation = wsSessionGen;
+      }}
       triggerHaptic(5);
       stopRailAuto();
       railAutoTimer = setInterval(() => {{
         if (!railState) {{ stopRailAuto(); return; }}
-        if (railState.frac < 0.14) queueScroll(160, 0, null);
-        else if (railState.frac > 0.86) queueScroll(-160, 0, null);
-      }}, 42);
+        if (railState.frac < 0.14) queueFingerScroll(22, 0, null);
+        else if (railState.frac > 0.86) queueFingerScroll(-22, 0, null);
+      }}, 30);
     }};
-    const moveRail = (y) => {{
+    const moveRail = (y, stamp) => {{
       if (!railState) return;
       const dy = y - railState.py;
       railState.py = y;
-      railState.vy = dy * 0.72 + railState.vy * 0.28;
+      if (touchLab) {{
+        applyScrollMotion(railState.motion, 0, y, stamp, null, -1);
+      }} else {{
+        const nowMs = performance.now();
+        const vNorm = 16.67 / Math.max(4, Math.min(36, nowMs - (railState.lastTs || nowMs - 16.67)));
+        railState.lastTs = nowMs;
+        railState.vy = (dy * vNorm) * 0.68 + railState.vy * 0.32;
+        queueSmoothScroll(-dy * _scrollGain(), 0, null);
+      }}
       railState.frac = updateRailThumb(y);
       railState.notchAcc += Math.abs(dy);
-      if (railState.notchAcc >= 22) {{
+      if (railState.notchAcc >= 24) {{
         railState.notchAcc = 0;
         triggerHaptic(4);
       }}
-      queueScroll(-dy * 12.0, 0, null);
     }};
-    const endRail = () => {{
+    const endRail = (cancelled = false, stamp = performance.now()) => {{
       stopRailAuto();
       if (!railState) return;
       if (railState.tid !== null) overlayTouchIds.delete(railState.tid);
       tvEdgeScrollRail.classList.remove('active');
-      if (Math.abs(railState.vy) > 1.5) {{
-        scrollVelV = Math.max(-32, Math.min(32, -railState.vy * 1.25));
+      if (cancelled) {{
+        if (touchLab) stopTouchMotion();
+      }} else if (touchLab) {{
+        startTouchFling(railState.motion, stamp, null, -1);
+      }} else if (Math.abs(railState.vy) > 0.95) {{
+        scrollVelV = Math.max(-52, Math.min(52, -railState.vy * 1.05));
         scheduleRaf();
       }}
       railState = null;
     }};
+    if (touchLab) extraTouchStops.add(() => endRail(true));
     tvEdgeScrollRail.addEventListener('touchstart', (ev) => {{
       ev.preventDefault(); ev.stopPropagation();
       const t = ev.changedTouches[0];
-      if (t) startRail(t.clientY, t.identifier);
+      if (t) startRail(t.clientY, t.identifier, touchTime(ev));
     }}, {{ passive: false }});
     tvEdgeScrollRail.addEventListener('touchmove', (ev) => {{
       ev.preventDefault(); ev.stopPropagation();
       if (!railState) return;
       for (let i = 0; i < ev.touches.length; i++) {{
-        if (ev.touches[i].identifier === railState.tid) {{ moveRail(ev.touches[i].clientY); break; }}
+        if (ev.touches[i].identifier === railState.tid) {{
+          moveRail(ev.touches[i].clientY, touchTime(ev));
+          break;
+        }}
       }}
     }}, {{ passive: false }});
-    tvEdgeScrollRail.addEventListener('touchend', (ev) => {{ ev.preventDefault(); ev.stopPropagation(); endRail(); }}, {{ passive: false }});
-    tvEdgeScrollRail.addEventListener('touchcancel', () => endRail());
+    tvEdgeScrollRail.addEventListener('touchend', (ev) => {{
+      ev.preventDefault();
+      ev.stopPropagation();
+      finishScrollControl(railState, ev, endRail, true);
+    }}, {{ passive: false }});
+    tvEdgeScrollRail.addEventListener('touchcancel', (ev) => {{
+      ev.stopPropagation();
+      endRail(true);
+    }});
   }}
 
   // --- v37 iPhone 15 Plus Gyroscope Sensor (Micro-Aim inside 3x Loupe + Hands-Free Tilt-to-Scroll) ---
@@ -6474,6 +9394,10 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       edgeRailEnabled = !edgeRailEnabled;
       localStorage.setItem('ch_tv_edge_rail', edgeRailEnabled ? '1' : '0');
       syncToolbarLabels();
+      if (touchLab) {{
+        refreshStageMetrics();
+        keepControlsOnScreen();
+      }}
     }});
   }}
   if ($('btnPopHaptic')) {{
@@ -6518,11 +9442,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     sendInputFast({{ op: 'click', x: cursorX, y: cursorY, button: 'right' }});
   }});
   $('btnDockDrag').addEventListener('click', () => {{
-    dragLocked = !dragLocked;
-    $('btnDockDrag').classList.toggle('held', dragLocked);
-    tvCursor.classList.toggle('dragging', dragLocked);
-    pulseCursorTap(10);
-    sendInputFast({{ op: dragLocked ? 'mouse_down' : 'mouse_up', x: cursorX, y: cursorY, button: 'left' }});
+    setDragLock(!dragLocked, true);
   }});
   $('btnDockCam').addEventListener('click', () => openPhotoTray());
   $('btnKbMore').addEventListener('mousedown', (ev) => ev.preventDefault());
@@ -6541,6 +9461,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   $('btnTvScrollDn').addEventListener('click', () => sendInputFast({{ op: 'scroll', delta: -360, use_current: true }}));
   $('btnTvSendTxt').addEventListener('mousedown', (ev) => ev.preventDefault());
   $('btnTvSendTxt').addEventListener('click', async () => {{
+    if (!mobileKeyboardReady() || kbComposing || kbLiveMode) return;
     const txt = tvKeyInp.value.replace(/\\u200B/g, '').normalize('NFC');
     if (!txt) return;
     const r = await sendInputFast({{ op: 'type_text', text: txt, press_enter: false }});
@@ -6548,7 +9469,9 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }});
   $('btnTvSendEnter').addEventListener('mousedown', (ev) => ev.preventDefault());
   $('btnTvSendEnter').addEventListener('click', async () => {{
+    if (!mobileKeyboardReady() || kbComposing) return;
     if (kbLiveMode) {{
+      flushMobileLiveDiff();
       await sendInputFast({{ op: 'hotkey', keys: ['enter'] }});
       resetMobileLiveBuffer();
       try {{ tvKeyInp.focus({{ preventScroll: true }}); }} catch (_) {{}}
@@ -6562,7 +9485,9 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       await sendInputFast({{ op: 'hotkey', keys: ['enter'] }});
     }}
   }});
-  window.addEventListener('resize', () => {{ if (activeTab === 'live') {{ refreshStageMetrics(); syncKeyboardViewport(); }} }});
+  watchTouchViewport();
+  window.addEventListener('resize', () => {{ if (activeTab === 'live') {{ refreshStageMetrics(); redrawLastGlFrame(); syncKeyboardViewport(); }} }});
+  window.addEventListener('scroll', () => {{ if (activeTab === 'live') syncStageBoxFast(); }}, {{ passive: true }});
   syncToolbarLabels();
 
   // --- Status Polling + Live 3-Node Fleet Command Strip ---
@@ -6616,7 +9541,16 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       bFile.addEventListener('click', (ev) => {{
         ev.stopPropagation();
         if (pn !== currentPeer) {{ sel.value = pn; sel.dispatchEvent(new Event('change')); }}
-        if ($('beamPeerA')) $('beamPeerA').value = pn;
+        if (typeof beamState !== 'undefined' && beamState.inited && beamState.B.peer === pn) {{
+          beamState.uploadSide = 'B';
+          beamState.userPickedTarget = true;
+        }} else {{
+          if ($('beamPeerA')) $('beamPeerA').value = pn;
+          if (typeof beamState !== 'undefined') {{
+            beamState.uploadSide = 'A';
+            beamState.userPickedTarget = true;
+          }}
+        }}
         switchTab('drop');
       }});
       acts.append(bLive, bFile);
@@ -6628,38 +9562,80 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }});
   }}
 
+  function pickBestOnlinePeer(excludePeer = '') {{
+    const peers = CFG.peers || [];
+    const online = peers.filter((pn) => {{
+      if (pn === excludePeer) return false;
+      const st = fleetStatusMap[pn];
+      return Boolean(st && (st.state === 'online' || st.state === 'lock'));
+    }});
+    if (!online.length) return '';
+    const pref = ['win-desktop', 'svhome'];
+    for (const target of pref) {{
+      const hit = online.find((pn) => pn.toLowerCase() === target);
+      if (hit) return hit;
+    }}
+    return online[0];
+  }}
+
+  function maybeAutoSwitchOnlinePeer(allowToast = true) {{
+    if (pausedByUser || userPickedPeer || autoSwitchedOfflinePeer) return false;
+    const curSt = fleetStatusMap[currentPeer];
+    if (!curSt || curSt.state !== 'offline') return false;
+    const best = pickBestOnlinePeer(currentPeer);
+    if (!best || best === currentPeer) return false;
+    const prevPeer = currentPeer;
+    autoSwitchedOfflinePeer = true;
+    _autoPeerSwitch = true;
+    try {{
+      sel.value = best;
+      sel.dispatchEvent(new Event('change'));
+    }} finally {{
+      _autoPeerSwitch = false;
+    }}
+    if (allowToast) setToast('⚡ ' + prevPeer + ' đang ngủ → tự chuyển sang ' + best + ' (Online)', 'ok');
+    return true;
+  }}
+
   async function refreshFleetStatuses() {{
     const peers = CFG.peers || [currentPeer];
-    const results = await Promise.allSettled(
-      peers.map((pn) => postJson('/v1/topology/remote-power', {{ target_peer: pn, action: 'status' }}, 6500))
-    );
-    results.forEach((res, idx) => {{
-      const pn = peers[idx];
-      if (res.status === 'fulfilled' && res.value.data && res.value.data.ok) {{
-        const d = res.value.data;
-        const b = d.body || d;
-        const stg = b.stage || d.stage || 'chimera_ready';
-        if (stg === 'os_lockscreen_rdp_ready') {{
-          fleetStatusMap[pn] = {{ state: 'lock', meta: 'Lock Screen · RDP sẵn sàng' }};
-        }} else {{
-          const rtt = d.hop_rtt_ms != null ? Math.round(d.hop_rtt_ms) + 'ms' : 'Local';
-          const via = d.via_hub ? (' · via ' + d.via_hub) : '';
-          const idl = fmtIdle(b.user_idle_s);
-          fleetStatusMap[pn] = {{ state: 'online', meta: 'Online · ' + rtt + via + (idl ? (' · idle ' + idl) : '') }};
+    await Promise.allSettled(
+      peers.map(async (pn) => {{
+        try {{
+          const res = await postJson('/v1/topology/remote-power', {{ target_peer: pn, action: 'status' }}, 3200);
+          if (res && res.data && res.data.ok) {{
+            const d = res.data;
+            const b = d.body || d;
+            const stg = b.stage || d.stage || 'chimera_ready';
+            if (stg === 'os_lockscreen_rdp_ready') {{
+              fleetStatusMap[pn] = {{ state: 'lock', meta: 'Lock Screen · RDP sẵn sàng' }};
+            }} else {{
+              const rtt = d.hop_rtt_ms != null ? Math.round(d.hop_rtt_ms) + 'ms' : 'Local';
+              const via = d.via_hub ? (' · via ' + d.via_hub) : '';
+              const idl = fmtIdle(b.user_idle_s);
+              fleetStatusMap[pn] = {{ state: 'online', meta: 'Online · ' + rtt + via + (idl ? (' · idle ' + idl) : '') }};
+            }}
+          }} else {{
+            fleetStatusMap[pn] = {{ state: 'offline', meta: 'Đang ngủ / Offline' }};
+          }}
+        }} catch (_) {{
+          fleetStatusMap[pn] = {{ state: 'offline', meta: 'Đang ngủ / Offline' }};
         }}
-      }} else {{
-        fleetStatusMap[pn] = {{ state: 'offline', meta: 'Đang ngủ / Offline' }};
-      }}
-    }});
-    renderFleetStrip();
+        renderFleetStrip();
+        syncPeerPills();
+        if (typeof syncBeamLabels === 'function') syncBeamLabels();
+        maybeAutoSwitchOnlinePeer(true);
+      }})
+    );
   }}
 
   async function refreshStatus(silent = true) {{
+    const reqPeer = currentPeer;
     syncPowerContextLabels();
     try {{
       const [peerRes, hubRes] = await Promise.allSettled([
-        postJson('/v1/topology/remote-power', {{ target_peer: currentPeer, action: 'status' }}, 7500),
-        postJson('/v1/topology/remote-power', {{ action: 'status' }}, 4500),
+        postJson('/v1/topology/remote-power', {{ target_peer: reqPeer, action: 'status' }}, 3500),
+        postJson('/v1/topology/remote-power', {{ action: 'status' }}, 3500),
       ]);
       if (hubRes.status === 'fulfilled' && hubRes.value.data && hubRes.value.data.ok) {{
         const px = hubRes.value.data.phantom_wake_proxy;
@@ -6667,6 +9643,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           ? ('W:' + px.stats.cold_wake_hits + ' · F:' + px.stats.fast_path_hits)
           : 'Hub OK';
       }}
+      if (reqPeer !== currentPeer) return;
       const dot = $('statusDot');
       if (peerRes.status === 'fulfilled' && peerRes.value.data && peerRes.value.data.ok) {{
         const d = peerRes.value.data;
@@ -6678,8 +9655,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           $('tState').style.color = '#fbbf24';
           $('tSess').textContent = (b.ssh_ready ? 'SSH' : '-') + ' / ' + (b.rdp_ready ? 'RDP' : '-');
           $('statusText').textContent = 'OS đã dậy (Lock Screen) · bấm Mở RDP để đăng nhập';
-          fleetStatusMap[currentPeer] = {{ state: 'lock', meta: 'Lock Screen · RDP sẵn sàng' }};
-          if (!silent) setToast(currentPeer + ' đang ở màn Lock Screen — bấm Mở RDP!', 'busy');
+          fleetStatusMap[reqPeer] = {{ state: 'lock', meta: 'Lock Screen · RDP sẵn sàng' }};
+          if (!silent) setToast(reqPeer + ' đang ở màn Lock Screen — bấm Mở RDP!', 'busy');
         }} else {{
           const sess = b.active_sessions || {{}};
           const rtt = d.hop_rtt_ms != null ? Math.round(d.hop_rtt_ms) + 'ms' : 'Local';
@@ -6690,13 +9667,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           $('tState').style.color = '#34d399';
           $('tSess').textContent = (sess['22'] || 0) + ' / ' + (sess['3389'] || 0);
           $('statusText').textContent = 'Online · ' + rtt + viaTxt + (idleTxt ? ' · idle ' + idleTxt : '');
-          fleetStatusMap[currentPeer] = {{ state: 'online', meta: 'Online · ' + rtt + viaTxt + (idleTxt ? (' · idle ' + idleTxt) : '') }};
+          fleetStatusMap[reqPeer] = {{ state: 'online', meta: 'Online · ' + rtt + viaTxt + (idleTxt ? (' · idle ' + idleTxt) : '') }};
           autoSleepState = Boolean(b.elastic_auto_sleep);
           const asBtn = $('btnAutoSleep');
           asBtn.textContent = 'Auto-S3: ' + (autoSleepState ? 'BẬT' : 'TẮT');
           asBtn.classList.toggle('on', autoSleepState);
           if (b.awake) renderAwakeBadge(b.awake);
-          if (!silent) setToast(currentPeer + ' đang online (' + rtt + viaTxt + ')', 'ok');
+          if (!silent) setToast(reqPeer + ' đang online (' + rtt + viaTxt + ')', 'ok');
         }}
       }} else {{
         dot.className = 'dot offline';
@@ -6704,11 +9681,15 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         $('tState').style.color = '#f87171';
         $('tSess').textContent = '0 / 0';
         $('statusText').textContent = 'Đang ngủ / tắt · WoL sẵn sàng';
-        fleetStatusMap[currentPeer] = {{ state: 'offline', meta: 'Đang ngủ / Offline' }};
-        if (!silent) setToast(currentPeer + ' đang offline — bấm Bật máy để đánh thức', '');
+        fleetStatusMap[reqPeer] = {{ state: 'offline', meta: 'Đang ngủ / Offline' }};
+        if (!silent) setToast(reqPeer + ' đang offline — bấm Bật máy để đánh thức', '');
+        if (maybeAutoSwitchOnlinePeer(true)) return;
       }}
       renderFleetStrip();
+      syncPeerPills();
+      if (typeof syncBeamLabels === 'function') syncBeamLabels();
     }} catch (err) {{
+      if (reqPeer !== currentPeer) return;
       $('statusDot').className = 'dot offline';
       $('statusText').textContent = 'Mất kết nối ' + (CFG.hubName || 'svhome') + ' (kiểm tra Tailscale)';
     }}
@@ -6965,13 +9946,16 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     setToast('Đã tải ' + r.count + ' nút bấm UI-Tree', 'ok');
   }}
 
-  // --- Tab 4: CHIMERA BEAM v38 (Dual-Machine File Explorer + Zero-RAM Binary Streaming + Direct Machine-to-Machine Transfer) ---
+  // --- Tab 4: CHIMERA BEAM v38+ (1-Tap Visual Dual-Machine File Hub + Zero-RAM Streaming + Auto-Wake Recovery) ---
   const beamState = {{
-    A: {{ peer: currentPeer, path: '', parent: '', roots: [], entries: [] }},
-    B: {{ peer: (CFG.peers || []).find((p) => p !== currentPeer) || currentPeer, path: '', parent: '', roots: [], entries: [] }},
+    A: {{ peer: currentPeer, path: '', parent: '', roots: [], entries: [], status: 'idle', error: '', reqSeq: 0 }},
+    B: {{ peer: (CFG.peers || []).find((p) => p !== currentPeer) || currentPeer, path: '', parent: '', roots: [], entries: [], status: 'idle', error: '', reqSeq: 0 }},
+    uploadSide: 'A',
+    userPickedTarget: false,
     inited: false,
     pollTimer: null,
     localUploads: [],
+    lastServerJobs: [],
   }};
 
   function fileIconFor(entry) {{
@@ -6997,47 +9981,275 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }} catch (_) {{ return ''; }}
   }}
 
+  function friendlyBeamError(rawErr, peerName) {{
+    const s = String(rawErr || '').trim();
+    const low = s.toLowerCase();
+    const pn = peerName || 'máy đích';
+    if (!s || low === 'offline' || low.includes('winerror 10060') || low.includes('timed out') || low.includes('timeout') || low.includes('upload_proxy_connect_failed') || low.includes('download_proxy_failed') || low.includes('peer_unreachable') || low.includes('connect_failed') || low.includes('winerror 10061') || low.includes('connection refused')) {{
+      return {{ text: pn + ' đang ngủ hoặc offline (không phản hồi)', offline: true, raw: s }};
+    }}
+    if (low.includes('network_error') || low.includes('failed to fetch')) {{
+      return {{ text: 'Mất kết nối mạng tạm thời tới máy chủ CHIMERA', offline: false, raw: s }};
+    }}
+    if (low.includes('not_a_directory') || low.includes('not_found') || low.includes('file_not_found')) {{
+      return {{ text: 'Không tìm thấy thư mục hoặc file đích', offline: false, raw: s }};
+    }}
+    if (low.includes('permission') || low.includes('access is denied')) {{
+      return {{ text: 'Không có quyền ghi vào thư mục này', offline: false, raw: s }};
+    }}
+    return {{ text: s, offline: false, raw: s }};
+  }}
+
+  function beamPeerVisualState(side) {{
+    const st = beamState[side];
+    if (st.status === 'loading' || st.status === 'waking') return 'loading';
+    if (st.status === 'online') return 'online';
+    if (st.status === 'offline') return 'offline';
+    const fst = fleetStatusMap[st.peer];
+    if (fst && (fst.state === 'online' || fst.state === 'offline' || fst.state === 'lock')) return fst.state;
+    return 'loading';
+  }}
+
+  function setBeamUploadSide(side, userInitiated = false) {{
+    const s = side === 'B' ? 'B' : 'A';
+    beamState.uploadSide = s;
+    if (userInitiated) beamState.userPickedTarget = true;
+    const upSel = $('beamUploadTarget');
+    if (upSel) upSel.value = s;
+    syncBeamLabels();
+  }}
+
   function syncBeamLabels() {{
     const pA = $('beamPeerA') ? $('beamPeerA').value : beamState.A.peer;
     const pB = $('beamPeerB') ? $('beamPeerB').value : beamState.B.peer;
     beamState.A.peer = pA;
     beamState.B.peer = pB;
-    if ($('beamTitleA')) $('beamTitleA').textContent = 'MÁY A · ' + pA;
-    if ($('beamTitleB')) $('beamTitleB').textContent = 'MÁY B · ' + pB;
+    if ($('beamTitleA')) $('beamTitleA').textContent = pA;
+    if ($('beamTitleB')) $('beamTitleB').textContent = pB;
+
     const upSel = $('beamUploadTarget');
-    if (upSel && upSel.options.length >= 2) {{
-      upSel.options[0].textContent = '→ Máy A (' + pA + ')';
-      upSel.options[1].textContent = '→ Máy B (' + pB + ')';
+    const tgtSide = beamState.uploadSide === 'B' ? 'B' : 'A';
+    if (upSel) {{
+      if (upSel.options.length >= 2) {{
+        upSel.options[0].textContent = '→ Máy A (' + pA + ')';
+        upSel.options[1].textContent = '→ Máy B (' + pB + ')';
+      }}
+      upSel.value = tgtSide;
     }}
-    const tgtSide = (upSel && upSel.value === 'B') ? 'B' : 'A';
-    const tgtPeer = beamState[tgtSide].peer;
-    const tgtDir = beamState[tgtSide].path || 'Desktop\\\\ChimeraInbox';
+
+    ['A', 'B'].forEach((sd) => {{
+      const st = beamState[sd];
+      const vst = beamPeerVisualState(sd);
+      const isTgt = tgtSide === sd;
+      const paneEl = $('beamPane' + sd);
+      if (paneEl) paneEl.classList.toggle('is-target', isTgt);
+      [$('beamDot' + sd), $('beamPaneDot' + sd), $('beamTgtDot' + sd)].forEach((el) => {{
+        if (el) el.className = 'beam-dot ' + vst;
+      }});
+      const badge = $('beamBadge' + sd);
+      if (badge) {{
+        badge.className = 'beam-st-badge ' + vst;
+        badge.textContent = st.status === 'waking' ? 'Đang bật...'
+          : (vst === 'online' ? 'Online' : (vst === 'offline' ? 'Offline' : (vst === 'lock' ? 'Lock' : 'Đang tải')));
+      }}
+      const tBtn = $('beamTargetBtn' + sd);
+      if (tBtn) tBtn.classList.toggle('on', isTgt);
+      const tTxt = $('beamTgtTxt' + sd);
+      if (tTxt) tTxt.textContent = st.peer;
+      const upBtn = $('btnBeamQuickUp' + sd);
+      if (upBtn) {{
+        upBtn.title = 'Chọn file và gửi thẳng vào ' + st.peer + (st.path ? (' → ' + st.path) : '');
+      }}
+      const swOff = $('beamOfflineSwitch' + sd);
+      if (swOff) {{
+        const oSd = sd === 'A' ? 'B' : 'A';
+        const oPeer = beamState[oSd].peer;
+        const showSw = beamPeerVisualState(oSd) === 'online' && oPeer !== st.peer;
+        swOff.classList.toggle('hidden', !showSw);
+        swOff.textContent = '→ Gửi sang ' + oPeer;
+      }}
+      const mask = $('beamDropMask' + sd);
+      if (mask) {{
+        mask.innerHTML = '<span>⬆ Thả file để gửi thẳng vào <b>' + st.peer + '</b></span><span style="font-size:11px;font-weight:600;color:#a7f3d0;">' + (st.path || 'Thư mục Inbox mặc định') + '</span>';
+      }}
+    }});
+
+    const tgtSt = beamState[tgtSide];
+    const tgtDir = tgtSt.path || 'Thư mục Inbox mặc định';
     if ($('beamDropTargetLbl')) {{
-      $('beamDropTargetLbl').textContent = 'Đích hiện tại: ' + tgtPeer + ' → ' + tgtDir;
+      $('beamDropTargetLbl').textContent = 'Đích gửi: ' + tgtSt.peer + ' → ' + tgtDir;
+    }}
+    const warnEl = $('beamOfflineWarn');
+    if (warnEl) {{
+      const tgtVst = beamPeerVisualState(tgtSide);
+      if (tgtVst === 'offline') {{
+        const otherSide = tgtSide === 'A' ? 'B' : 'A';
+        const otherSt = beamState[otherSide];
+        const otherOnline = beamPeerVisualState(otherSide) === 'online';
+        warnEl.innerHTML = '';
+        const msg = document.createElement('span');
+        msg.textContent = '⚠ ' + tgtSt.peer + ' đang ngủ/offline — gửi lúc này sẽ timeout.';
+        const acts = document.createElement('div');
+        acts.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;';
+        if (otherOnline && otherSt.peer !== tgtSt.peer) {{
+          const swBtn = document.createElement('button');
+          swBtn.type = 'button';
+          swBtn.className = 'mini-btn on';
+          swBtn.textContent = '→ Đổi sang ' + otherSt.peer;
+          swBtn.addEventListener('click', () => setBeamUploadSide(otherSide, true));
+          acts.appendChild(swBtn);
+        }}
+        const wkBtn = document.createElement('button');
+        wkBtn.type = 'button';
+        wkBtn.className = 'mini-btn warn';
+        wkBtn.textContent = '⚡ Đánh thức ' + tgtSt.peer;
+        wkBtn.addEventListener('click', () => wakeBeamPeer(tgtSt.peer));
+        acts.appendChild(wkBtn);
+        warnEl.append(msg, acts);
+        warnEl.classList.remove('hidden');
+      }} else {{
+        warnEl.classList.add('hidden');
+        warnEl.innerHTML = '';
+      }}
     }}
   }}
 
-  async function loadBeamPane(side, pathOverride = null) {{
+  async function wakeBeamPeer(peerName) {{
+    const pn = String(peerName || '').trim();
+    if (!pn) return;
+    ['A', 'B'].forEach((sd) => {{
+      if (beamState[sd].peer === pn) beamState[sd].status = 'waking';
+    }});
     syncBeamLabels();
+    setToast('⚡ Đang gửi Wake-on-LAN tới ' + pn + '...', 'busy');
+    const {{ data }} = await postJson('/v1/topology/hold-and-wake', {{ name: pn, verify_timeout_s: 45 }}, 60000);
+    if (data && data.ok) {{
+      fleetStatusMap[pn] = {{ state: 'online', meta: 'Online · vừa đánh thức' }};
+      syncPeerPills();
+      setToast('✅ ' + pn + ' đã thức dậy! Đang tải lại thư mục...', 'ok');
+      ['A', 'B'].forEach((sd) => {{
+        if (beamState[sd].peer === pn) loadBeamPane(sd, '', {{ clearStale: true }});
+      }});
+    }} else {{
+      ['A', 'B'].forEach((sd) => {{
+        if (beamState[sd].peer === pn) beamState[sd].status = 'offline';
+      }});
+      syncBeamLabels();
+      setToast('Không đánh thức được ' + pn + ' — kiểm tra nguồn điện hoặc LAN', 'err');
+    }}
+  }}
+
+  async function loadBeamPane(side, pathOverride = null, opts = {{}}) {{
     const st = beamState[side];
+    const peerSel = $('beamPeer' + side);
+    if (peerSel && peerSel.value && peerSel.value !== st.peer) {{
+      st.peer = peerSel.value;
+      opts = Object.assign({{}}, opts, {{ clearStale: true }});
+    }}
+    if (opts.focusTarget) setBeamUploadSide(side, true);
     const otherSide = side === 'A' ? 'B' : 'A';
-    const otherPeer = beamState[otherSide].peer;
     const listEl = $('beamList' + side);
     const rootsEl = $('beamRoots' + side);
     const pathInp = $('beamPath' + side);
     if (!listEl) return;
-    listEl.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:6px;">Đang đọc thư mục ' + st.peer + '...</div>';
+
+    const reqId = ++st.reqSeq;
+    const reqPeer = st.peer;
+    if (opts.clearStale) {{
+      st.path = '';
+      st.parent = '';
+      st.roots = [];
+      st.entries = [];
+      if (pathInp) pathInp.value = '';
+      if (rootsEl) rootsEl.innerHTML = '';
+    }}
+    st.status = 'loading';
+    st.error = '';
+    syncBeamLabels();
+    listEl.innerHTML = '<div class="beam-empty-state"><div style="font-size:12px;color:#7dd3fc;font-weight:700;">⏳ Đang kết nối tới ' + reqPeer + '...</div></div>';
+
     const reqPath = pathOverride !== null ? pathOverride : st.path;
-    const r = await rcCall('fs_list', {{ target_peer: st.peer, path: reqPath, limit: 240 }}, 18000);
+    const r = await rcCall('fs_list', {{ target_peer: reqPeer, path: reqPath, limit: 240 }}, 14000);
+    if (reqId !== st.reqSeq || st.peer !== reqPeer) return; // Discard stale response after peer/path switch
+
     if (!r || !r.ok) {{
-      listEl.innerHTML = '<div style="font-size:12px;color:#fda4af;padding:6px;">Không đọc được ' + st.peer + ': ' + ((r && r.error) || 'offline') + '</div>';
+      const ferr = friendlyBeamError(r && r.error, reqPeer);
+      st.status = 'offline';
+      st.error = ferr.text;
+      if (ferr.offline) fleetStatusMap[reqPeer] = {{ state: 'offline', meta: 'Đang ngủ / Offline' }};
+      if (opts.clearStale || !st.path) {{
+        st.path = '';
+        st.parent = '';
+        st.roots = [];
+        st.entries = [];
+        if (pathInp) pathInp.value = '';
+        if (rootsEl) rootsEl.innerHTML = '';
+      }}
+      // Auto-select the other pane if this one is offline and user hasn't forced it
+      if (beamState.uploadSide === side && !beamState.userPickedTarget && beamPeerVisualState(otherSide) === 'online') {{
+        beamState.uploadSide = otherSide;
+      }}
+      syncPeerPills();
+      syncBeamLabels();
+
+      listEl.innerHTML = '';
+      const box = document.createElement('div');
+      box.className = 'beam-empty-state offline';
+      const ico = document.createElement('div');
+      ico.style.fontSize = '22px';
+      ico.textContent = ferr.offline ? '🌙' : '⚠';
+      const ttl = document.createElement('div');
+      ttl.className = 'beam-empty-title';
+      ttl.textContent = ferr.text;
+      const sub = document.createElement('div');
+      sub.className = 'beam-empty-sub';
+      sub.textContent = ferr.offline
+        ? 'Bấm Đánh thức (WoL) để bật máy từ xa, hoặc chọn máy đang Online để gửi file ngay.'
+        : (ferr.raw || 'Không đọc được thư mục.');
+      if (ferr.raw) sub.title = ferr.raw;
+      const acts = document.createElement('div');
+      acts.className = 'beam-empty-acts';
+      if (ferr.offline) {{
+        const wkBtn = document.createElement('button');
+        wkBtn.type = 'button';
+        wkBtn.className = 'mini-btn warn';
+        wkBtn.textContent = '⚡ Đánh thức (WoL)';
+        wkBtn.addEventListener('click', () => wakeBeamPeer(reqPeer));
+        acts.appendChild(wkBtn);
+      }}
+      const rtBtn = document.createElement('button');
+      rtBtn.type = 'button';
+      rtBtn.className = 'mini-btn pri';
+      rtBtn.textContent = '↻ Thử lại';
+      rtBtn.addEventListener('click', () => loadBeamPane(side, '', {{ clearStale: true }}));
+      acts.appendChild(rtBtn);
+      const swBtn = document.createElement('button');
+      swBtn.id = 'beamOfflineSwitch' + side;
+      swBtn.type = 'button';
+      const showSw = beamPeerVisualState(otherSide) === 'online' && beamState[otherSide].peer !== reqPeer;
+      swBtn.className = 'mini-btn on' + (showSw ? '' : ' hidden');
+      swBtn.textContent = '→ Gửi sang ' + beamState[otherSide].peer;
+      swBtn.addEventListener('click', () => setBeamUploadSide(otherSide, true));
+      acts.appendChild(swBtn);
+      box.append(ico, ttl, sub, acts);
+      listEl.appendChild(box);
       return;
     }}
+
+    st.status = 'online';
     st.path = r.path || '';
     st.parent = r.parent || '';
     st.roots = r.roots || [];
     st.entries = r.entries || [];
+    if (!fleetStatusMap[reqPeer] || fleetStatusMap[reqPeer].state !== 'online') {{
+      fleetStatusMap[reqPeer] = {{ state: 'online', meta: 'Online' }};
+    }}
+    // If the currently targeted pane is offline and this pane just came online, auto-target this pane!
+    if (beamState.uploadSide !== side && !beamState.userPickedTarget && beamPeerVisualState(beamState.uploadSide) === 'offline') {{
+      beamState.uploadSide = side;
+    }}
     if (pathInp) pathInp.value = st.path;
+    syncPeerPills();
     syncBeamLabels();
 
     if (rootsEl) {{
@@ -7048,14 +10260,29 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         chip.className = 'beam-root-chip' + (st.path.toLowerCase() === String(rt.path || '').toLowerCase() ? ' on' : '');
         chip.textContent = rt.label;
         chip.title = rt.path;
-        chip.addEventListener('click', () => loadBeamPane(side, rt.path));
+        chip.addEventListener('click', () => loadBeamPane(side, rt.path, {{ focusTarget: true }}));
         rootsEl.appendChild(chip);
       }});
     }}
 
+    const otherPeer = beamState[otherSide].peer;
     listEl.innerHTML = '';
     if (!st.entries.length) {{
-      listEl.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:8px;">Thư mục đang trống — kéo thả file vào vùng trên hoặc gửi từ máy bên kia sang.</div>';
+      const emp = document.createElement('div');
+      emp.className = 'beam-empty-state';
+      const ttl = document.createElement('div');
+      ttl.className = 'beam-empty-title';
+      ttl.textContent = 'Thư mục đang trống';
+      const sub = document.createElement('div');
+      sub.className = 'beam-empty-sub';
+      sub.textContent = 'Kéo thả file trực tiếp vào đây hoặc bấm nút bên dưới để gửi file ngay vào ' + reqPeer + '.';
+      const upNow = document.createElement('button');
+      upNow.type = 'button';
+      upNow.className = 'beam-up-btn';
+      upNow.textContent = '⬆ Chọn file gửi vào đây';
+      upNow.addEventListener('click', () => triggerPaneFilePicker(side));
+      emp.append(ttl, sub, upNow);
+      listEl.appendChild(emp);
       return;
     }}
     st.entries.forEach((ent) => {{
@@ -7078,25 +10305,25 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       const acts = document.createElement('div');
       acts.className = 'beam-acts';
       if (ent.is_dir) {{
-        row.addEventListener('click', () => loadBeamPane(side, ent.path));
+        row.addEventListener('click', () => loadBeamPane(side, ent.path, {{ focusTarget: true }}));
         const openBtn = document.createElement('button');
         openBtn.type = 'button';
         openBtn.className = 'mini-btn';
         openBtn.textContent = 'Mở ›';
-        openBtn.addEventListener('click', (ev) => {{ ev.stopPropagation(); loadBeamPane(side, ent.path); }});
+        openBtn.addEventListener('click', (ev) => {{ ev.stopPropagation(); loadBeamPane(side, ent.path, {{ focusTarget: true }}); }});
         acts.appendChild(openBtn);
       }} else {{
         const beamBtn = document.createElement('button');
         beamBtn.type = 'button';
         beamBtn.className = 'mini-btn on';
         beamBtn.textContent = (side === 'A' ? '➡ ' : '⬅ ') + otherPeer;
-        beamBtn.title = 'Chuyển trực tiếp sang ' + otherPeer + ' (' + (beamState[otherSide].path || 'ChimeraInbox') + ')';
+        beamBtn.title = 'Chuyển trực tiếp sang ' + otherPeer + ' (' + (beamState[otherSide].path || 'Inbox') + ')';
         beamBtn.addEventListener('click', () => startBeamTransfer(st.peer, otherPeer, ent.path, beamState[otherSide].path || '', otherSide));
         const dlBtn = document.createElement('button');
         dlBtn.type = 'button';
         dlBtn.className = 'mini-btn pri';
         dlBtn.textContent = '⬇';
-        dlBtn.title = 'Tải trực tiếp về máy/iPhone này';
+        dlBtn.title = 'Tải về thiết bị này';
         dlBtn.addEventListener('click', () => {{
           const url = '/remote/fs/download?peer=' + encodeURIComponent(st.peer) + '&path=' + encodeURIComponent(ent.path);
           const a = document.createElement('a');
@@ -7114,12 +10341,13 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     }});
   }}
 
-  function renderBeamJobs(serverJobs = []) {{
+  function renderBeamJobs(serverJobs = null) {{
+    if (Array.isArray(serverJobs)) beamState.lastServerJobs = serverJobs;
     const box = $('beamJobsList');
     if (!box) return;
-    const all = beamState.localUploads.concat(serverJobs || []);
+    const all = beamState.localUploads.concat(beamState.lastServerJobs || []);
     if (!all.length) {{
-      box.innerHTML = '<div style="font-size:11.5px;color:var(--muted);">Chưa có lượt truyền nào — bấm nút <b>➡ Gửi sang máy kia</b> ở bất kỳ file nào bên dưới hoặc kéo thả file vào vùng trên.</div>';
+      box.innerHTML = '<div style="font-size:11.5px;color:var(--muted);">Chưa có lượt truyền nào — bấm <b>⬆ Tải lên</b> ngay trên khung máy hoặc kéo thả file vào thư mục đích.</div>';
       return;
     }}
     box.innerHTML = '';
@@ -7148,17 +10376,62 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       fill.className = 'beam-prog-fill';
       fill.style.width = Math.max(2, Math.min(100, Number(j.pct || 0))) + '%';
       track.appendChild(fill);
+
+      const foot = document.createElement('div');
+      foot.className = 'beam-job-foot';
       const sub = document.createElement('div');
-      sub.style.cssText = 'font-size:10.5px;color:var(--muted);word-break:break-all;';
+      sub.style.cssText = 'font-size:11px;color:var(--muted);word-break:break-word;flex:1;min-width:140px;';
+      const actRow = document.createElement('div');
+      actRow.style.cssText = 'display:flex;gap:5px;flex-shrink:0;';
+
       if (j.status === 'error') {{
-        sub.style.color = '#fda4af';
-        sub.textContent = 'Lỗi: ' + (j.error || 'unknown');
+        const ferr = friendlyBeamError(j.error, j.dst_peer);
+        sub.style.color = '#fecdd3';
+        sub.textContent = j.user_message || ferr.text;
+        if (ferr.raw) sub.title = ferr.raw;
+        if (j.offline || ferr.offline) {{
+          const wk = document.createElement('button');
+          wk.type = 'button';
+          wk.className = 'mini-btn warn';
+          wk.textContent = '⚡ Đánh thức';
+          wk.addEventListener('click', () => wakeBeamPeer(j.dst_peer));
+          actRow.appendChild(wk);
+        }}
+        if (j._file) {{
+          const rt = document.createElement('button');
+          rt.type = 'button';
+          rt.className = 'mini-btn pri';
+          rt.textContent = '↻ Thử lại';
+          rt.addEventListener('click', () => uploadFilesStreaming([j._file], j.dst_peer, j._dir || '', true));
+          actRow.appendChild(rt);
+        }} else if (j.src_path) {{
+          const rt = document.createElement('button');
+          rt.type = 'button';
+          rt.className = 'mini-btn pri';
+          rt.textContent = '↻ Thử lại';
+          rt.addEventListener('click', () => startBeamTransfer(j.src_peer, j.dst_peer, j.src_path, j.dst_dir || ''));
+          actRow.appendChild(rt);
+        }}
       }} else if (j.status === 'done') {{
         sub.textContent = fmtBytes(j.total_bytes || j.sent_bytes) + (j.dst_path ? (' → ' + j.dst_path) : '');
       }} else {{
         sub.textContent = fmtBytes(j.sent_bytes || 0) + ' / ' + fmtBytes(j.total_bytes || 0);
       }}
-      card.append(top, track, sub);
+      if (j._local && j.status !== 'running') {{
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'mini-btn';
+        rm.textContent = '✕';
+        rm.title = 'Ẩn mục này';
+        rm.addEventListener('click', () => {{
+          beamState.localUploads = beamState.localUploads.filter((x) => x.id !== j.id);
+          renderBeamJobs();
+        }});
+        actRow.appendChild(rm);
+      }}
+      foot.append(sub);
+      if (actRow.childNodes.length) foot.append(actRow);
+      card.append(top, track, foot);
       box.appendChild(card);
     }});
   }}
@@ -7200,8 +10473,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     return new Promise((resolve) => {{
       const upJob = {{
         id: 'up_' + Date.now() + '_' + Math.random().toString(16).slice(2, 6),
+        _local: true,
+        _file: file,
+        _dir: targetDir || '',
         status: 'running',
-        src_peer: isTouchDevice ? '📱 iPhone' : '💻 Máy này',
+        src_peer: isTouchDevice ? '📱 Thiết bị này' : '💻 Máy này',
         dst_peer: targetPeer,
         filename: file.name,
         total_bytes: file.size || 0,
@@ -7209,6 +10485,8 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         pct: 0,
         mbps: 0,
         verified: false,
+        offline: false,
+        user_message: '',
         dst_path: '',
         error: '',
       }};
@@ -7242,13 +10520,16 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
           upJob.mbps = ans.mbps || upJob.mbps;
           upJob.verified = Boolean(ans.sha256);
           upJob.dst_path = ans.path || '';
+          upJob._file = null;
           renderBeamJobs();
           resolve(ans);
         }} else {{
           upJob.status = 'error';
           upJob.error = ans.error || ('HTTP ' + xhr.status);
+          upJob.offline = Boolean(ans.offline);
+          upJob.user_message = ans.user_message || '';
           renderBeamJobs();
-          resolve({{ ok: false, error: upJob.error }});
+          resolve({{ ok: false, error: upJob.error, offline: upJob.offline, user_message: upJob.user_message }});
         }}
       }};
       xhr.onerror = () => {{
@@ -7266,10 +10547,12 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     if (!arr.length) return;
     let okCount = 0;
     let lastPath = '';
+    let lastErr = '';
     for (const f of arr) {{
       setToast('⬆ Đang gửi ' + f.name + ' (' + fmtBytes(f.size) + ') → ' + targetPeer + '...', 'busy');
       const r = await uploadOneFileStreaming(f, targetPeer, targetDir, copyClip);
       if (r && r.ok) {{ okCount++; lastPath = r.path || ''; }}
+      else if (r) {{ lastErr = r.user_message || friendlyBeamError(r.error, targetPeer).text; }}
     }}
     if (okCount > 0) {{
       setToast('✅ Đã gửi ' + okCount + '/' + arr.length + ' file → ' + (lastPath || targetPeer), 'ok');
@@ -7278,7 +10561,17 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
         if (beamState.B.peer === targetPeer) loadBeamPane('B');
       }}
     }} else {{
-      setToast('Lỗi gửi file lên ' + targetPeer, 'err');
+      setToast(lastErr || ('Lỗi gửi file lên ' + targetPeer), 'err');
+    }}
+  }}
+
+  function triggerPaneFilePicker(side) {{
+    const s = side === 'B' ? 'B' : 'A';
+    setBeamUploadSide(s, true);
+    const inp = $('beamPaneFile' + s);
+    if (inp) {{
+      inp.value = '';
+      inp.click();
     }}
   }}
 
@@ -7287,10 +10580,15 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       beamState.inited = true;
       const peers = CFG.peers || [currentPeer];
       if ($('beamPeerA')) $('beamPeerA').value = currentPeer;
-      const other = peers.find((p) => p !== currentPeer) || currentPeer;
+      const other = peers.find((p) => p !== currentPeer && fleetStatusMap[p] && fleetStatusMap[p].state === 'online')
+        || peers.find((p) => p !== currentPeer)
+        || currentPeer;
       if ($('beamPeerB')) $('beamPeerB').value = other;
+      beamState.A.peer = currentPeer;
+      beamState.B.peer = other;
       beamState.A.path = '';
       beamState.B.path = '';
+      beamState.uploadSide = (fleetStatusMap[currentPeer] && fleetStatusMap[currentPeer].state === 'offline' && fleetStatusMap[other] && fleetStatusMap[other].state === 'online') ? 'B' : 'A';
     }}
     syncBeamLabels();
     loadBeamPane('A');
@@ -7299,34 +10597,79 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }}
 
   async function loadInbox() {{
-    await loadBeamPane('A', '');
+    await loadBeamPane(beamState.uploadSide || 'A', '');
   }}
 
-  if ($('beamPeerA')) $('beamPeerA').addEventListener('change', () => {{ beamState.A.path = ''; loadBeamPane('A', ''); }});
-  if ($('beamPeerB')) $('beamPeerB').addEventListener('change', () => {{ beamState.B.path = ''; loadBeamPane('B', ''); }});
-  if ($('beamUploadTarget')) $('beamUploadTarget').addEventListener('change', () => syncBeamLabels());
+  if ($('beamPeerA')) $('beamPeerA').addEventListener('change', () => {{ loadBeamPane('A', '', {{ clearStale: true, focusTarget: true }}); }});
+  if ($('beamPeerB')) $('beamPeerB').addEventListener('change', () => {{ loadBeamPane('B', '', {{ clearStale: true, focusTarget: true }}); }});
+  if ($('beamUploadTarget')) $('beamUploadTarget').addEventListener('change', () => setBeamUploadSide($('beamUploadTarget').value, true));
+  if ($('beamTargetBtnA')) $('beamTargetBtnA').addEventListener('click', () => setBeamUploadSide('A', true));
+  if ($('beamTargetBtnB')) $('beamTargetBtnB').addEventListener('click', () => setBeamUploadSide('B', true));
   if ($('btnBeamSwap')) {{
     $('btnBeamSwap').addEventListener('click', () => {{
       const pA = $('beamPeerA').value, pB = $('beamPeerB').value;
       const pathA = beamState.A.path, pathB = beamState.B.path;
+      const stA = beamState.A.status, stB = beamState.B.status;
       $('beamPeerA').value = pB; $('beamPeerB').value = pA;
+      beamState.A.peer = pB; beamState.B.peer = pA;
       beamState.A.path = pathB; beamState.B.path = pathA;
-      loadBeamPane('A', pathB);
-      loadBeamPane('B', pathA);
+      beamState.A.status = stB; beamState.B.status = stA;
+      beamState.uploadSide = beamState.uploadSide === 'A' ? 'B' : 'A';
+      loadBeamPane('A', pathB, {{ clearStale: !pathB }});
+      loadBeamPane('B', pathA, {{ clearStale: !pathA }});
     }});
   }}
   if ($('btnBeamRefreshJobs')) $('btnBeamRefreshJobs').addEventListener('click', () => pollBeamJobs());
 
   ['A', 'B'].forEach((side) => {{
-    if ($('btnBeamUp' + side)) $('btnBeamUp' + side).addEventListener('click', () => {{
-      if (beamState[side].parent) loadBeamPane(side, beamState[side].parent);
+    const paneEl = $('beamPane' + side);
+    if (paneEl) {{
+      paneEl.addEventListener('pointerdown', (ev) => {{
+        if (!ev.target || !ev.target.closest('button, input, select')) setBeamUploadSide(side, true);
+      }});
+      let _pDrag = 0;
+      paneEl.addEventListener('dragenter', (ev) => {{
+        if (!ev.dataTransfer || !ev.dataTransfer.types || !Array.from(ev.dataTransfer.types).includes('Files')) return;
+        ev.preventDefault();
+        _pDrag++;
+        paneEl.classList.add('drag-over');
+      }});
+      paneEl.addEventListener('dragover', (ev) => {{
+        if (!ev.dataTransfer || !ev.dataTransfer.types || !Array.from(ev.dataTransfer.types).includes('Files')) return;
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = 'copy';
+      }});
+      paneEl.addEventListener('dragleave', () => {{
+        _pDrag = Math.max(0, _pDrag - 1);
+        if (_pDrag === 0) paneEl.classList.remove('drag-over');
+      }});
+      paneEl.addEventListener('drop', async (ev) => {{
+        _pDrag = 0;
+        paneEl.classList.remove('drag-over');
+        const files = ev.dataTransfer && ev.dataTransfer.files;
+        if (!files || !files.length) return;
+        ev.preventDefault();
+        setBeamUploadSide(side, true);
+        await uploadFilesStreaming(files, beamState[side].peer, beamState[side].path || '', true);
+      }});
+    }}
+    if ($('btnBeamQuickUp' + side)) $('btnBeamQuickUp' + side).addEventListener('click', () => triggerPaneFilePicker(side));
+    if ($('beamPaneFile' + side)) $('beamPaneFile' + side).addEventListener('change', async (ev) => {{
+      const inp = ev.currentTarget;
+      if (!inp.files || !inp.files.length) return;
+      setBeamUploadSide(side, true);
+      await uploadFilesStreaming(inp.files, beamState[side].peer, beamState[side].path || '', true);
+      inp.value = '';
     }});
-    if ($('btnBeamReload' + side)) $('btnBeamReload' + side).addEventListener('click', () => loadBeamPane(side));
+    if ($('btnBeamUp' + side)) $('btnBeamUp' + side).addEventListener('click', () => {{
+      if (beamState[side].parent) loadBeamPane(side, beamState[side].parent, {{ focusTarget: true }});
+    }});
+    if ($('btnBeamReload' + side)) $('btnBeamReload' + side).addEventListener('click', () => loadBeamPane(side, null, {{ focusTarget: true }}));
     if ($('btnBeamGo' + side)) $('btnBeamGo' + side).addEventListener('click', () => {{
-      loadBeamPane(side, ($('beamPath' + side).value || '').trim());
+      loadBeamPane(side, ($('beamPath' + side).value || '').trim(), {{ focusTarget: true }});
     }});
     if ($('beamPath' + side)) $('beamPath' + side).addEventListener('keydown', (ev) => {{
-      if (ev.key === 'Enter') loadBeamPane(side, ($('beamPath' + side).value || '').trim());
+      if (ev.key === 'Enter') loadBeamPane(side, ($('beamPath' + side).value || '').trim(), {{ focusTarget: true }});
     }});
     if ($('btnBeamOpen' + side)) $('btnBeamOpen' + side).addEventListener('click', async () => {{
       const r = await rcCall('fs_open', {{ target_peer: beamState[side].peer, path: beamState[side].path }});
@@ -7336,7 +10679,7 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       const nm = prompt('Tên thư mục mới trên ' + beamState[side].peer + ':');
       if (!nm || !nm.trim()) return;
       const r = await rcCall('fs_mkdir', {{ target_peer: beamState[side].peer, parent: beamState[side].path, name: nm.trim() }});
-      if (r.ok) {{ setToast('Đã tạo thư mục ' + r.name, 'ok'); loadBeamPane(side); }}
+      if (r.ok) {{ setToast('Đã tạo thư mục ' + r.name, 'ok'); loadBeamPane(side, null, {{ focusTarget: true }}); }}
       else setToast('Lỗi tạo thư mục: ' + r.error, 'err');
     }});
   }});
@@ -7349,8 +10692,18 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
       ev.preventDefault(); dz.classList.remove('over');
       const files = ev.dataTransfer && ev.dataTransfer.files;
       if (!files || !files.length) return;
-      const side = ($('beamUploadTarget') && $('beamUploadTarget').value === 'B') ? 'B' : 'A';
+      const side = beamState.uploadSide === 'B' ? 'B' : 'A';
       await uploadFilesStreaming(files, beamState[side].peer, beamState[side].path || '', true);
+    }});
+  }}
+
+  if ($('dropFileInput')) {{
+    $('dropFileInput').addEventListener('change', async (ev) => {{
+      const inp = ev.currentTarget;
+      if (!inp.files || !inp.files.length) return;
+      const side = beamState.uploadSide === 'B' ? 'B' : 'A';
+      await uploadFilesStreaming(inp.files, beamState[side].peer, beamState[side].path || '', true);
+      inp.value = '';
     }});
   }}
 
@@ -7368,15 +10721,21 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     setToast(r.ok ? 'Đã gửi & bấm Ctrl+V trên PC!' : ('Lỗi: ' + r.error), r.ok ? 'ok' : 'err');
   }});
   $('btnClipCopyLocal').addEventListener('click', async () => {{
-    try {{ await navigator.clipboard.writeText($('clipInput').value || ''); setToast('Đã copy vào iPhone', 'ok'); }}
+    try {{ await navigator.clipboard.writeText($('clipInput').value || ''); setToast('Đã sao chép vào thiết bị này', 'ok'); }}
     catch (_) {{ setToast('Chọn text và Copy thủ công', ''); }}
   }});
   $('btnDropUpload').addEventListener('click', async () => {{
     const inp = $('dropFileInput');
-    if (!inp.files || !inp.files.length) {{ setToast('Chọn 1 hoặc nhiều file trước', 'err'); return; }}
-    const side = ($('beamUploadTarget') && $('beamUploadTarget').value === 'B') ? 'B' : 'A';
-    await uploadFilesStreaming(inp.files, beamState[side].peer, beamState[side].path || '', true);
-    inp.value = '';
+    if (inp && inp.files && inp.files.length) {{
+      const side = beamState.uploadSide === 'B' ? 'B' : 'A';
+      await uploadFilesStreaming(inp.files, beamState[side].peer, beamState[side].path || '', true);
+      inp.value = '';
+      return;
+    }}
+    if (inp) {{
+      inp.value = '';
+      inp.click();
+    }}
   }});
 
   // --- Tab 5: Voice / Agent / CLI / Macros / Hotkeys ---
@@ -7417,7 +10776,11 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   }});
 
   sel.addEventListener('change', () => {{
+    if (!_autoPeerSwitch) userPickedPeer = true;
     const wasAudio = audioEnabled;
+    roiUseWsForPeer = '';
+    if (touchLab) stopTouchSession();
+    cancelMobileKeyboard();
     currentPeer = sel.value;
     popSel.value = currentPeer;
     syncPeerPills();
@@ -7426,9 +10789,18 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
     disarmSleep();
     disarmLock();
     resetZoom(false);
-    if (activeTab === 'live') {{
+    if (activeTab === 'live' && !pausedByUser) {{
       startLive();
       if (wasAudio) startAudioStream();
+    }} else if (activeTab === 'drop') {{
+      if (beamState.A.peer === currentPeer) {{
+        setBeamUploadSide('A', true);
+      }} else if (beamState.B.peer === currentPeer) {{
+        setBeamUploadSide('B', true);
+      }} else {{
+        if ($('beamPeerA')) $('beamPeerA').value = currentPeer;
+        loadBeamPane('A', '', {{ clearStale: true, focusTarget: true }});
+      }}
     }}
     refreshStatus(false);
     blurAndRearmKb(sel);
@@ -7436,6 +10808,14 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   $('btnWake').addEventListener('click', doWake);
   $('btnSleep').addEventListener('click', doSleep);
   $('btnLock').addEventListener('click', doLock);
+  if ($('btnTvWakeLock')) $('btnTvWakeLock').addEventListener('click', async () => {{
+    const r = await sendInputFast({{ op: 'wake_lockscreen' }});
+    if (r && r.secure_desktop_blocked) {{
+      setToast('⚠ Cần cài ChimeraLockUacHelper (Admin 1 lần) để mở Lock Screen', 'err');
+    }} else {{
+      setToast('🔓 Đã gửi lệnh kéo rèm Lock Screen', 'ok');
+    }}
+  }});
   if ($('btnMonOff')) $('btnMonOff').addEventListener('click', doMonitorOff);
   function downloadRdpShortcut() {{
     const tgt = currentRdpTarget();
@@ -7480,19 +10860,40 @@ body.live-full .tv-edge-notch.show {{ display: flex; }}
   setInterval(() => {{
     if (document.visibilityState === 'visible' && !busy && activeTab === 'power') refreshStatus(true);
   }}, 4000);
+  window.addEventListener('focus', () => {{
+    if (activeTab === 'live' && liveRunning) {{
+      if (!isTouchDevice) setTimeout(focusRemoteKeyboard, 10);
+      if (clipSyncEnabled) pollLocalClipAndPush(false, 0);
+    }}
+  }});
   document.addEventListener('visibilitychange', () => {{
     if (document.visibilityState === 'visible') {{
       renderFleetStrip();
-  syncPowerContextLabels();
-  refreshStatus(true);
-  refreshFleetStatuses();
-      if (activeTab === 'live' && !liveRunning) startLive();
+      syncPowerContextLabels();
+      refreshStatus(true);
+      refreshFleetStatuses();
+      if (activeTab === 'live' && liveRunning) {{
+        refreshStageMetrics();
+        redrawLastGlFrame();
+        if ((liveMode === 'h264' || liveMode === 'ws') && !liveWs) startWsStream();
+        else if (liveMode === 'h264' && !(videoSession && videoSession.desktopBase) &&
+            (!h264GotKey || !h264Decoder || h264Decoder.state !== 'configured')) wsSendPli();
+        if (!isTouchDevice) setTimeout(focusRemoteKeyboard, 10);
+        if (clipSyncEnabled) pollLocalClipAndPush(false, 0);
+      }}
     }}
   }});
   renderFleetStrip();
   syncPowerContextLabels();
   refreshStatus(true);
   refreshFleetStatuses();
+  installTouchProfile();
+  if (bootQs.get('view') === 'only') setViewOnly(true);
+  if (qsTab === 'live' && bootQs.get('paused') === '1') {{
+    pausedByUser = true;
+    stopLive();
+    syncToolbarLabels();
+  }}
   if (['power', 'live', 'win', 'drop', 'cmd'].includes(qsTab) && qsTab !== 'power') {{
     switchTab(qsTab);
   }}

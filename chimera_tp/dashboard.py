@@ -251,10 +251,11 @@ if TYPE_CHECKING:
 class _PeerKeepAlivePool:
     """Thread-safe HTTP/1.1 Keep-Alive + TCP_NODELAY pool for sub-10ms remote frame & input forwarding."""
 
-    def __init__(self, max_per_host: int = 4) -> None:
+    def __init__(self, max_per_host: int = 16, idle_ttl_s: float = 45.0) -> None:
         self._lock = threading.Lock()
         self._max = max(1, int(max_per_host))
-        self._conns: dict[tuple[str, str, int], list[http.client.HTTPConnection]] = {}
+        self._idle_ttl_s = max(0.0, float(idle_ttl_s))
+        self._conns: dict[tuple[str, str, int], list[tuple[http.client.HTTPConnection, float]]] = {}
         self._peer_cache: dict[str, tuple[float, list[str], str, bool]] = {}
 
     def resolve_peer_route(self, mm: Any, peer_name: str, *, force: bool = False) -> tuple[list[str], str, bool] | None:
@@ -290,7 +291,14 @@ class _PeerKeepAlivePool:
             if peer_cfg.get("lan_ip"):
                 ep_l = f"http://{peer_cfg['lan_ip']}:9780"
                 if ep_l not in eps:
-                    eps.insert(0, ep_l)
+                    has_loopback = any(
+                        (urllib.parse.urlparse(str(e)).hostname or "").lower() in ("127.0.0.1", "localhost", "::1")
+                        for e in eps
+                    )
+                    if has_loopback:
+                        eps.append(ep_l)
+                    else:
+                        eps.insert(0, ep_l)
             if peer_cfg.get("tailscale_ip"):
                 ep_t = f"http://{peer_cfg['tailscale_ip']}:9780"
                 if ep_t not in eps:
@@ -310,34 +318,70 @@ class _PeerKeepAlivePool:
         with self._lock:
             self._peer_cache.pop(peer_name.lower(), None)
 
-    def _checkout(self, scheme: str, host: str, port: int, timeout_s: float) -> http.client.HTTPConnection:
+    def _checkout(self, scheme: str, host: str, port: int, timeout_s: float) -> tuple[http.client.HTTPConnection, bool]:
         hkey = (scheme, host, port)
+        now = time.monotonic()
+        expired: list[http.client.HTTPConnection] = []
+        chosen: http.client.HTTPConnection | None = None
         with self._lock:
             bucket = self._conns.get(hkey)
-            if bucket:
-                conn = bucket.pop()
-                conn.timeout = timeout_s
-                if conn.sock is not None:
-                    try:
-                        conn.sock.settimeout(timeout_s)
-                    except Exception:
-                        pass
-                return conn
+            while bucket:
+                conn, idle_since = bucket.pop()
+                if conn.sock is None or (now - idle_since) > self._idle_ttl_s:
+                    expired.append(conn)
+                    continue
+                chosen = conn
+                break
+            if bucket is not None and not bucket:
+                self._conns.pop(hkey, None)
+        for dead in expired:
+            try:
+                dead.close()
+            except Exception:
+                pass
+        if chosen is not None:
+            chosen.timeout = timeout_s
+            if chosen.sock is not None:
+                try:
+                    chosen.sock.settimeout(timeout_s)
+                except Exception:
+                    pass
+            return chosen, True
         if scheme == "https":
-            return http.client.HTTPSConnection(host, port, timeout=timeout_s)
-        return http.client.HTTPConnection(host, port, timeout=timeout_s)
+            return http.client.HTTPSConnection(host, port, timeout=timeout_s), False
+        return http.client.HTTPConnection(host, port, timeout=timeout_s), False
 
     def _checkin(self, scheme: str, host: str, port: int, conn: http.client.HTTPConnection) -> None:
+        if conn.sock is None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+            return
         hkey = (scheme, host, port)
+        now = time.monotonic()
+        to_close: list[http.client.HTTPConnection] = []
         with self._lock:
             bucket = self._conns.setdefault(hkey, [])
-            if len(bucket) < self._max:
-                bucket.append(conn)
-                return
-        try:
-            conn.close()
-        except Exception:
-            pass
+            live: list[tuple[http.client.HTTPConnection, float]] = []
+            for old_conn, idle_since in bucket:
+                if old_conn.sock is None or (now - idle_since) > self._idle_ttl_s:
+                    to_close.append(old_conn)
+                else:
+                    live.append((old_conn, idle_since))
+            if len(live) < self._max:
+                live.append((conn, now))
+            else:
+                to_close.append(conn)
+            if live:
+                self._conns[hkey] = live
+            else:
+                self._conns.pop(hkey, None)
+        for dead in to_close:
+            try:
+                dead.close()
+            except Exception:
+                pass
 
     def request(
         self,
@@ -359,9 +403,16 @@ class _PeerKeepAlivePool:
         if body is not None:
             hdrs.setdefault("Content-Length", str(len(body)))
 
+        stale_errors = (
+            http.client.RemoteDisconnected,
+            http.client.BadStatusLine,
+            BrokenPipeError,
+            ConnectionAbortedError,
+            ConnectionResetError,
+        )
         last_exc: Exception | None = None
         for attempt in range(2):
-            conn = self._checkout(scheme, host, port, timeout_s)
+            conn, reused = self._checkout(scheme, host, port, timeout_s)
             try:
                 if conn.sock is None:
                     conn.connect()
@@ -389,12 +440,13 @@ class _PeerKeepAlivePool:
                     conn.close()
                 except Exception:
                     pass
-                if attempt == 0:
+                if attempt == 0 and (reused or method.upper() in ("GET", "HEAD")) and isinstance(exc, stale_errors):
                     continue
+                break
         raise RuntimeError(str(last_exc or "peer_request_failed"))
 
 
-_REMOTE_KEEPALIVE_POOL = _PeerKeepAlivePool(max_per_host=4)
+_REMOTE_KEEPALIVE_POOL = _PeerKeepAlivePool(max_per_host=16, idle_ttl_s=45.0)
 
 
 _GATEWAY_REQUESTS = frozenset((
@@ -435,6 +487,21 @@ class _ControlHandler(http.server.BaseHTTPRequestHandler):
         return True
 
 
+def _collect_route_consts(value: Any, paths: set[str]) -> None:
+    if isinstance(value, str):
+        if (
+            value.startswith(("/api/", "/v1/", "/remote/"))
+            and len(value) <= 96
+            and value.isascii()
+            and "?" not in value
+            and " " not in value
+        ):
+            paths.add(value)
+    elif isinstance(value, (tuple, frozenset)):
+        for item in value:
+            _collect_route_consts(item, paths)
+
+
 def _control_routes(handler) -> dict[str, str]:
     # Retain the canonical literals from the router, never client strings.
     # No eager import of the optional substrate for a minimal HTTP server.
@@ -446,9 +513,7 @@ def _control_routes(handler) -> dict[str, str]:
         for name in names:
             code = getattr(getattr(owner, name, None), "__code__", None)
             for value in getattr(code, "co_consts", ()):
-                if (isinstance(value, str) and value.startswith(("/api/", "/v1/", "/remote/"))
-                        and len(value) <= 96 and value.isascii() and "?" not in value and " " not in value):
-                    paths.add(value)
+                _collect_route_consts(value, paths)
     return {name: name for name in paths}
 
 
@@ -1915,7 +1980,7 @@ class ChimeraDaemon:
                                 )
                                 h_low = {k.lower(): v for k, v in hdr_u.items()}
                                 xh = {"Cache-Control": "no-store"}
-                                for hk in ("X-Chimera-Roi-Box", "X-Chimera-Roi-Hash", "X-Chimera-Roi-Fmt"):
+                                for hk in ("X-Chimera-Roi-Box", "X-Chimera-Roi-Hash", "X-Chimera-Roi-Fmt", "X-Chimera-Roi-Fallback"):
                                     hv = h_low.get(hk.lower())
                                     if hv:
                                         xh[hk] = hv

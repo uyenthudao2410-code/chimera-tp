@@ -26,6 +26,7 @@ from . import remote_control as _rc
 
 _CHUNK_SIZE = 256 * 1024  # 256 KiB streaming buffer (fast LAN throughput, <0.5 MiB RAM)
 _MAX_STREAM_UPLOAD_BYTES = 4 * 1024 * 1024 * 1024  # 4 GiB
+_CONNECT_TIMEOUT_S = 3.5  # Fast-fail TCP connect before elevating socket timeout for multi-GB streaming
 
 _BEAM_LOCK = threading.Lock()
 _BEAM_JOBS: dict[str, dict[str, Any]] = {}
@@ -204,12 +205,120 @@ def _open_peer_http(endpoint: str, timeout: float = 30.0) -> tuple[http.client.H
     return conn, (u.path or "").rstrip("/")
 
 
+def _connect_peer_http(
+    endpoint: str,
+    *,
+    connect_timeout: float = _CONNECT_TIMEOUT_S,
+    io_timeout: float = 30.0,
+) -> tuple[http.client.HTTPConnection, str]:
+    """Establish TCP/TLS with fast-fail connect timeout, then elevate socket timeout for streaming I/O."""
+    conn, prefix = _open_peer_http(endpoint, timeout=connect_timeout)
+    try:
+        conn.connect()
+        conn.timeout = io_timeout
+        if conn.sock is not None:
+            conn.sock.settimeout(io_timeout)
+        return conn, prefix
+    except Exception:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        raise
+
+
 def _resolve_route(daemon_ref: Any, peer_name: str, pool: Any) -> tuple[list[str], str, bool] | None:
     mm = daemon_ref.platform.mycelium
     if hasattr(pool, "resolve_peer_route"):
         return pool.resolve_peer_route(mm, peer_name)
     r = pool.resolve_peer(mm, peer_name)
     return (r[0], r[1], False) if r else None
+
+
+def _resolve_hub_fallback(daemon_ref: Any, peer_name: str) -> tuple[list[str], str] | None:
+    """Return Hub relay endpoints (e.g. svhome) for 1-hop fallback when direct peer endpoints fail."""
+    mm = daemon_ref.platform.mycelium
+    st_m = mm.status() if hasattr(mm, "status") else {}
+    if not isinstance(st_m, dict) or str(st_m.get("role") or "").lower() == "hub":
+        return None
+    peers_list = list(st_m.get("peers") or [])
+    key = peer_name.lower()
+    target_cfg = next((p for p in peers_list if str(p.get("name") or "").lower() == key), None)
+    relay_via = str((target_cfg or {}).get("relay_via") or "").strip().lower()
+    ordered_hubs: list[dict[str, Any]] = []
+    if relay_via:
+        for p in peers_list:
+            nm = str(p.get("name") or "").lower()
+            if nm == relay_via and nm != key:
+                ordered_hubs.append(p)
+    for p in peers_list:
+        nm = str(p.get("name") or "").lower()
+        if str(p.get("role") or "").lower() == "hub" and nm != key and p not in ordered_hubs:
+            ordered_hubs.append(p)
+    hub_eps: list[str] = []
+    for hp in ordered_hubs:
+        for hep in hp.get("endpoints") or []:
+            ep = str(hep or "").strip()
+            if ep and ep not in hub_eps:
+                hub_eps.append(ep)
+    if not hub_eps:
+        return None
+    sec = (mm.get_peer_secret() or "") if hasattr(mm, "get_peer_secret") else ""
+    return hub_eps, sec
+
+
+def _candidate_routes(
+    daemon_ref: Any,
+    peer_name: str,
+    pool: Any,
+    *,
+    hop: int = 0,
+) -> list[tuple[str, str, bool]] | None:
+    """Build ordered (endpoint, secret, via_hub) attempts: direct first, then 1-hop Hub fallback."""
+    resolved = _resolve_route(daemon_ref, peer_name, pool)
+    if not resolved:
+        return None
+    eps, sec, via_hub = resolved
+    out: list[tuple[str, str, bool]] = []
+    seen: set[str] = set()
+    for ep in eps:
+        e = str(ep or "").strip()
+        if e and e not in seen:
+            seen.add(e)
+            out.append((e, sec, via_hub))
+    if not via_hub and hop == 0:
+        hub_fb = _resolve_hub_fallback(daemon_ref, peer_name)
+        if hub_fb:
+            hub_eps, hub_sec = hub_fb
+            for hep in hub_eps:
+                if hep not in seen:
+                    seen.add(hep)
+                    out.append((hep, hub_sec or sec, True))
+    return out
+
+
+def _read_hop_count(qs: dict[str, list[str]], handler: Any) -> int:
+    q_hop = 0
+    h_hop = 0
+    try:
+        q_hop = int((qs.get("hop") or ["0"])[0] or "0")
+    except ValueError:
+        q_hop = 0
+    try:
+        h_hop = int(handler.headers.get("X-Chimera-Relay-Hop") or "0")
+    except Exception:
+        h_hop = 0
+    return max(0, q_hop, h_hop)
+
+
+def _offline_error_payload(code_prefix: str, peer_name: str, detail: str) -> dict[str, Any]:
+    return {
+        "ok": False,
+        "error": f"{code_prefix}:{detail}",
+        "offline": True,
+        "peer": peer_name,
+        "user_message": f"{peer_name} đang offline hoặc đang ngủ — hãy đánh thức (WoL) hoặc chọn máy đang online.",
+    }
 
 
 def handle_fs_download(handler: Any, daemon_ref: Any, parsed: Any, pool: Any) -> None:
@@ -224,19 +333,26 @@ def handle_fs_download(handler: Any, daemon_ref: Any, parsed: Any, pool: Any) ->
 
     mm = daemon_ref.platform.mycelium
     if peer_q and peer_q.lower() != mm.node_name.lower():
-        resolved = _resolve_route(daemon_ref, peer_q, pool)
-        if not resolved:
+        hop = _read_hop_count(qs, handler)
+        if hop >= 2:
+            handler._send_json(400, {"ok": False, "error": "max_relay_hops_exceeded"})
+            return
+        candidates = _candidate_routes(daemon_ref, peer_q, pool, hop=hop)
+        if not candidates:
             handler._send_json(404, {"ok": False, "error": f"unknown_peer:{peer_q}"})
             return
-        eps, sec, via_hub = resolved
-        route_flag = f"peer={urllib.parse.quote(peer_q, safe='')}" if via_hub else "local=1"
-        fwd_path = f"/remote/fs/download?{route_flag}&path=" + urllib.parse.quote(path_q, safe="")
-        hdrs = {"X-Chimera-Peer-Auth": sec} if sec else {}
         last_err = "peer_unreachable"
-        for ep in eps:
+        for ep, sec, via_hub in candidates:
+            route_flag = f"peer={urllib.parse.quote(peer_q, safe='')}&hop={hop + 1}" if via_hub else "local=1"
+            fwd_path = f"/remote/fs/download?{route_flag}&path=" + urllib.parse.quote(path_q, safe="")
+            hdrs: dict[str, str] = {}
+            if sec:
+                hdrs["X-Chimera-Peer-Auth"] = sec
+            if via_hub:
+                hdrs["X-Chimera-Relay-Hop"] = str(hop + 1)
             conn = None
             try:
-                conn, prefix = _open_peer_http(ep, timeout=30.0)
+                conn, prefix = _connect_peer_http(ep, connect_timeout=_CONNECT_TIMEOUT_S, io_timeout=30.0)
                 conn.request("GET", prefix + fwd_path, headers=hdrs)
                 resp = conn.getresponse()
                 if resp.status != 200:
@@ -272,7 +388,7 @@ def handle_fs_download(handler: Any, daemon_ref: Any, parsed: Any, pool: Any) ->
                     except Exception:
                         pass
         pool.invalidate_peer(peer_q)
-        handler._send_json(502, {"ok": False, "error": f"download_proxy_failed:{last_err}"})
+        handler._send_json(502, _offline_error_payload("download_proxy_failed", peer_q, last_err))
         return
 
     fp = Path(path_q).expanduser()
@@ -324,31 +440,36 @@ def handle_fs_upload(handler: Any, daemon_ref: Any, parsed: Any, pool: Any) -> N
 
     mm = daemon_ref.platform.mycelium
     if peer_q and peer_q.lower() != mm.node_name.lower():
-        resolved = _resolve_route(daemon_ref, peer_q, pool)
-        if not resolved:
+        hop = _read_hop_count(qs, handler)
+        if hop >= 2:
+            handler._send_json(400, {"ok": False, "error": "max_relay_hops_exceeded"})
+            return
+        candidates = _candidate_routes(daemon_ref, peer_q, pool, hop=hop)
+        if not candidates:
             handler._send_json(404, {"ok": False, "error": f"unknown_peer:{peer_q}"})
             return
-        eps, sec, via_hub = resolved
-        route_flag = f"peer={urllib.parse.quote(peer_q, safe='')}" if via_hub else "local=1"
-        fwd_q = (
-            f"{route_flag}&name="
-            + urllib.parse.quote(name_q, safe="")
-            + "&dir="
-            + urllib.parse.quote(dir_q, safe="")
-            + ("&clip=1" if clip_q else "&clip=0")
-        )
-        hdrs = {
-            "Content-Type": "application/octet-stream",
-            "Content-Length": str(clen),
-        }
-        if sec:
-            hdrs["X-Chimera-Peer-Auth"] = sec
-        # Pick first reachable endpoint and stream directly
+        # Pick first reachable endpoint with fast-fail TCP connect and stream directly
         conn = None
         last_err = "peer_unreachable"
-        for ep in eps:
+        for ep, sec, via_hub in candidates:
+            route_flag = f"peer={urllib.parse.quote(peer_q, safe='')}&hop={hop + 1}" if via_hub else "local=1"
+            fwd_q = (
+                f"{route_flag}&name="
+                + urllib.parse.quote(name_q, safe="")
+                + "&dir="
+                + urllib.parse.quote(dir_q, safe="")
+                + ("&clip=1" if clip_q else "&clip=0")
+            )
+            hdrs = {
+                "Content-Type": "application/octet-stream",
+                "Content-Length": str(clen),
+            }
+            if sec:
+                hdrs["X-Chimera-Peer-Auth"] = sec
+            if via_hub:
+                hdrs["X-Chimera-Relay-Hop"] = str(hop + 1)
             try:
-                conn, prefix = _open_peer_http(ep, timeout=120.0)
+                conn, prefix = _connect_peer_http(ep, connect_timeout=_CONNECT_TIMEOUT_S, io_timeout=120.0)
                 conn.putrequest("POST", prefix + "/remote/fs/upload?" + fwd_q)
                 for hk, hv in hdrs.items():
                     conn.putheader(hk, hv)
@@ -364,17 +485,27 @@ def handle_fs_upload(handler: Any, daemon_ref: Any, parsed: Any, pool: Any) -> N
                 conn = None
         if conn is None:
             pool.invalidate_peer(peer_q)
-            handler._send_json(502, {"ok": False, "error": f"upload_proxy_connect_failed:{last_err}"})
+            handler._send_json(502, _offline_error_payload("upload_proxy_connect_failed", peer_q, last_err))
             return
         try:
             rem = clen
+            send_exc: Exception | None = None
             while rem > 0:
                 buf = handler.rfile.read(min(_CHUNK_SIZE, rem))
                 if not buf:
                     break
-                conn.send(buf)
+                try:
+                    conn.send(buf)
+                except OSError as exc:
+                    send_exc = exc
+                    break
                 rem -= len(buf)
-            resp = conn.getresponse()
+            try:
+                resp = conn.getresponse()
+            except Exception:
+                if send_exc is not None:
+                    raise send_exc
+                raise
             body = resp.read(65536)
             conn.close()
             handler._send_bytes(resp.status, "application/json; charset=utf-8", body)
@@ -536,18 +667,22 @@ def start_beam_job(
                 local_fh = fp.open("rb")
                 read_chunk = lambda: local_fh.read(_CHUNK_SIZE)
             else:
-                res_s = _resolve_route(daemon_ref, sp, pool)
-                if not res_s:
+                cands_s = _candidate_routes(daemon_ref, sp, pool, hop=0)
+                if not cands_s:
                     raise RuntimeError(f"unknown_src_peer:{sp}")
-                eps_s, sec_s, via_hub_s = res_s
                 resp_s = None
                 last_e = "src_unreachable"
-                rf_s = f"peer={urllib.parse.quote(sp, safe='')}" if via_hub_s else "local=1"
-                dl_q = f"/remote/fs/download?{rf_s}&path=" + urllib.parse.quote(src_p, safe="")
-                for ep in eps_s:
+                for ep, sec_s, via_hub_s in cands_s:
+                    rf_s = f"peer={urllib.parse.quote(sp, safe='')}&hop=1" if via_hub_s else "local=1"
+                    dl_q = f"/remote/fs/download?{rf_s}&path=" + urllib.parse.quote(src_p, safe="")
+                    hdr_s: dict[str, str] = {}
+                    if sec_s:
+                        hdr_s["X-Chimera-Peer-Auth"] = sec_s
+                    if via_hub_s:
+                        hdr_s["X-Chimera-Relay-Hop"] = "1"
                     try:
-                        c, pfx = _open_peer_http(ep, timeout=60.0)
-                        c.request("GET", pfx + dl_q, headers={"X-Chimera-Peer-Auth": sec_s} if sec_s else {})
+                        c, pfx = _connect_peer_http(ep, connect_timeout=_CONNECT_TIMEOUT_S, io_timeout=60.0)
+                        c.request("GET", pfx + dl_q, headers=hdr_s)
                         r = c.getresponse()
                         if r.status == 200:
                             src_conn = c
@@ -575,27 +710,28 @@ def start_beam_job(
                 dst_fh = tmp_dst.open("wb")
                 write_chunk = dst_fh.write
             else:
-                res_d = _resolve_route(daemon_ref, dp, pool)
-                if not res_d:
+                cands_d = _candidate_routes(daemon_ref, dp, pool, hop=0)
+                if not cands_d:
                     raise RuntimeError(f"unknown_dst_peer:{dp}")
-                eps_d, sec_d, via_hub_d = res_d
-                rf_d = f"peer={urllib.parse.quote(dp, safe='')}" if via_hub_d else "local=1"
-                up_q = (
-                    f"/remote/fs/upload?{rf_d}&name="
-                    + urllib.parse.quote(fname, safe="")
-                    + "&dir="
-                    + urllib.parse.quote(str(dst_dir or "").strip(), safe="")
-                    + ("&clip=1" if copy_clipboard else "&clip=0")
-                )
                 last_e = "dst_unreachable"
-                for ep in eps_d:
+                for ep, sec_d, via_hub_d in cands_d:
+                    rf_d = f"peer={urllib.parse.quote(dp, safe='')}&hop=1" if via_hub_d else "local=1"
+                    up_q = (
+                        f"/remote/fs/upload?{rf_d}&name="
+                        + urllib.parse.quote(fname, safe="")
+                        + "&dir="
+                        + urllib.parse.quote(str(dst_dir or "").strip(), safe="")
+                        + ("&clip=1" if copy_clipboard else "&clip=0")
+                    )
                     try:
-                        c, pfx = _open_peer_http(ep, timeout=180.0)
+                        c, pfx = _connect_peer_http(ep, connect_timeout=_CONNECT_TIMEOUT_S, io_timeout=180.0)
                         c.putrequest("POST", pfx + up_q)
                         c.putheader("Content-Type", "application/octet-stream")
                         c.putheader("Content-Length", str(total))
                         if sec_d:
                             c.putheader("X-Chimera-Peer-Auth", sec_d)
+                        if via_hub_d:
+                            c.putheader("X-Chimera-Relay-Hop", "1")
                         c.endheaders()
                         dst_conn = c
                         break

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.chimera.lab.webview"
+    android:versionCode="1"
+    android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:allowBackup="false"
+        android:label="Chimera Touch Lab"
+        android:networkSecurityConfig="@xml/loopback"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <!-- Only the test shell may select the ephemeral forwarded port. -->
+        <activity
+            android:name=".ChimeraTouchLab"
+            android:permission="android.permission.DUMP"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

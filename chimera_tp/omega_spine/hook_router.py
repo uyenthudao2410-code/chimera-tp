@@ -2383,6 +2383,13 @@ class HookRouter:
                 oldest = next(iter(self._self_written_files))
                 self._self_written_files.pop(oldest, None)
 
+    def _watchdog_edits(self, cid: str) -> tuple[str, ...]:
+        cutoff = time.monotonic() - 300.0
+        with self._lock:
+            edits = self._self_written_files.get(cid, {})
+            files = sorted((p for p in edits if edits[p] >= cutoff), key=edits.get, reverse=True)
+        return tuple(files[:5])
+
     def _get_self_written_rels(self, cid: str, *, ttl_s: float = 300.0) -> set[str]:
         if not cid:
             return set()
@@ -2906,6 +2913,23 @@ class HookRouter:
 
         if ev == "pre_tool_use":
             res = self._on_pre_tool_use(body, strict_wire=bool(strict_wire and not codex))
+        elif ev in ("session_start", "pre_invocation", "post_invocation") and (
+            os.environ.get("CHIMERA_CACHE_WATCHDOG", "").strip().lower() in ("shadow", "capsule", "guard")
+        ):
+            from .agy_quota_slayer import get_agy_quota_slayer
+
+            cid = _extract_conversation_id(body)
+            ws = _extract_workspace(body, self.sessions, cid)
+            hub = get_agy_quota_slayer()
+            # Genesis and polling must refer to the same file, even on the first
+            # PreInvocation after a daemon restart. Keep normal hooks on bad input.
+            path = hub.watchdog_path(cid, ws, body)
+            res = fn(body) if ev == "post_invocation" else fn(body, watchdog_path=path)
+            if path is not None and ev != "session_start":
+                hub.watch_invocation(
+                    res, cid, ws, self._get_exo_mnemosyne, lambda: self._watchdog_edits(cid),
+                    path=path, hook_event=ev, strict_wire=strict_wire,
+                )
         else:
             res = fn(body)
         ms = round((time.perf_counter() - t0) * 1000.0, 3)
@@ -2973,9 +2997,27 @@ class HookRouter:
         except Exception:
             return False
 
+    def _watchdog_genesis(self, cid: str, ws: str, path: Path | None) -> str:
+        mode = os.environ.get("CHIMERA_CACHE_WATCHDOG", "").strip().lower()
+        if path is None or not ws or mode not in ("capsule", "guard"):
+            return ""
+        try:
+            from .agy_quota_slayer import get_agy_quota_slayer
+            from .cache_watchdog import is_fresh_transcript
+
+            if not is_fresh_transcript(get_agy_quota_slayer().sentinel.brain_root, cid, path=path):
+                return ""
+            memory = self._get_exo_mnemosyne()
+            return memory.claim_watchdog_handoff(ws, cid) if memory is not None else ""
+        except Exception:
+            # A failed supplemental handoff must never prevent normal Genesis.
+            return ""
+
     # --- Event 1: session_start ---
 
-    def _on_session_start(self, body: dict[str, Any]) -> dict[str, Any]:
+    def _on_session_start(
+        self, body: dict[str, Any], *, watchdog_path: Path | None = None,
+    ) -> dict[str, Any]:
         cid = _extract_conversation_id(body)
         ws = _extract_workspace(body, self.sessions, cid)
         if ws:
@@ -3138,10 +3180,15 @@ class HookRouter:
             except Exception:
                 pass
 
-        # Always mark cid as Turn-0 primed on SessionStart so subsequent PreInvocation turns stay warm & silent!
+        with self._lock:
+            fresh = cid not in self._genesis_injected_cids
         self._mark_genesis_injected(cid)
+        handoff = self._watchdog_genesis(cid, ws, watchdog_path) if fresh and not has_phoenix else ""
+        if handoff:
+            parts.insert(1, handoff)
+            has_genesis = True
 
-        sys_msg = " | ".join(parts)[:6800 if has_phoenix else (4400 if has_genesis else 2800)]
+        sys_msg = " | ".join(parts)[:6800 if has_phoenix or handoff else (4400 if has_genesis else 2800)]
         badge = (
             f"**CHIMERA Omega-Spine** | `{repo_name}`"
             + (f" (`{branch}`)" if branch else "")
@@ -4715,7 +4762,9 @@ class HookRouter:
 
     # --- Event 4: pre_invocation (Zero-Drift Policy: 2-Slot Cache-Safe!) ---
 
-    def _on_pre_invocation(self, body: dict[str, Any]) -> dict[str, Any]:
+    def _on_pre_invocation(
+        self, body: dict[str, Any], *, watchdog_path: Path | None = None,
+    ) -> dict[str, Any]:
         cid = _extract_conversation_id(body)
         with self._lock:
             self._worker_heartbeats[cid] = time.time()
@@ -4909,6 +4958,7 @@ class HookRouter:
         # (b) Turn 0 of a fresh conversationId -> Slot A Genesis Capsule + Phoenix Soul Implant ONCE (0 warm-cache drift!)
         self._capture_antigravity_ls_endpoint(cid, body)
         has_phoenix_inv = False
+        handoff = ""
         with self._lock:
             is_fresh_cid = cid not in self._genesis_injected_cids
         if is_fresh_cid:
@@ -4934,6 +4984,11 @@ class HookRouter:
                 )
                 badge_bits.append(f"Phoenix:G{phx_inv['generation']}")
                 has_phoenix_inv = True
+            else:
+                handoff = self._watchdog_genesis(cid, ws, watchdog_path)
+                if handoff:
+                    sections.insert(0, handoff)
+                    badge_bits.append("Genesis: cache handoff")
         elif cur_user_input and cur_user_input != prev_user_input:
             exo_mn = self._get_exo_mnemosyne()
             if exo_mn is not None and hasattr(exo_mn, "recall_topic_vetoes"):
@@ -5015,7 +5070,7 @@ class HookRouter:
             "injectSteps": [
                 {
                     "systemMessage": {
-                        "systemMessage": " | ".join(sections)[:6600 if has_phoenix_inv else 4200],
+                        "systemMessage": " | ".join(sections)[:6600 if has_phoenix_inv or handoff else 4200],
                         "metadata": {
                             "user_markdown": "**CHIMERA Pulse** | " + " | ".join(all_badges),
                         },

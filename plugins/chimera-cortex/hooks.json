@@ -4,7 +4,7 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "E:\\dev\\chimera-tp\\bin\\chimera-hook.exe session_start",
+        "command": ".\\bin\\chimera-hook.exe session_start",
         "timeout": 5
       }
     ],
@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "E:\\dev\\chimera-tp\\bin\\chimera-hook.exe pre_tool_use",
+            "command": ".\\bin\\chimera-hook.exe pre_tool_use",
             "timeout": 5
           }
         ]
@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "E:\\dev\\chimera-tp\\bin\\chimera-hook.exe post_tool_use",
+            "command": ".\\bin\\chimera-hook.exe post_tool_use",
             "timeout": 5
           }
         ]
@@ -35,14 +35,21 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "E:\\dev\\chimera-tp\\bin\\chimera-hook.exe pre_invocation",
+        "command": ".\\bin\\chimera-hook.exe pre_invocation",
+        "timeout": 5
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": ".\\bin\\chimera-hook.exe post_invocation",
         "timeout": 5
       }
     ],
     "Stop": [
       {
         "type": "command",
-        "command": "E:\\dev\\chimera-tp\\bin\\chimera-hook.exe stop",
+        "command": ".\\bin\\chimera-hook.exe stop",
         "timeout": 5
       }
     ]

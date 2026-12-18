@@ -380,14 +380,118 @@ def audit_antigravity_static_tax(home_dir: str | Path | None = None) -> dict[str
     }
 
 
+_ANTIGRAVITY_CLIENTS = ("antigravity", "antigravity-cli", "antigravity-ide")
+
+
+def _check_local_transcript(path: Path) -> None:
+    """Check every existing component before following a client-provided path."""
+    import stat
+
+    if not path.is_absolute() or path.as_posix().startswith("//") or ".." in path.parts:
+        raise ValueError("expected a local absolute transcript path")
+    if os.name == "nt":
+        import ctypes
+
+        if ctypes.windll.kernel32.GetDriveTypeW(path.anchor) == 4:  # DRIVE_REMOTE
+            raise ValueError("network transcript")
+        if any(":" in part or part.endswith((" ", ".")) or Path(part).is_reserved()
+               for part in path.parts[1:]):
+            raise ValueError("invalid Windows path component")
+
+    current = Path(path.anchor)
+    for part in path.parts[1:]:
+        current /= part
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            return  # SessionStart may precede creation of the conversation directory.
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError("linked transcript path")
+        if current == path:
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink > 1:
+                raise ValueError("expected a regular transcript")
+        elif not stat.S_ISDIR(info.st_mode):
+            raise ValueError("invalid transcript directory")
+
+
+def resolved_transcript_path(brain: Path, cid: str, repo: str, supplied: object = None) -> Path:
+    """Allow a CID-bound profile log or the documented workspace-local transcript."""
+    from .cache_watchdog import LOG_SUFFIX
+
+    if cid == "default" or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", cid):
+        raise ValueError("invalid conversation id")
+    default = brain / cid / LOG_SUFFIX
+    if supplied is None:
+        path = default
+    else:
+        if not isinstance(supplied, str) or not supplied or "\x00" in supplied:
+            raise ValueError("invalid transcript path")
+        path = Path(supplied)
+        # Match the complete layout before touching the filesystem. Only sibling
+        # clients in this profile can provide a different brain for the same CID.
+        profile = brain.parent.parent
+        if profile.name != ".gemini" or brain.parent.name not in _ANTIGRAVITY_CLIENTS:
+            profile = Path.home() / ".gemini"
+        if path != default and not any(
+            path == profile / client / "brain" / cid / LOG_SUFFIX
+            or (repo and path == Path(repo) / ".gemini" / client / "transcript.jsonl")
+            for client in _ANTIGRAVITY_CLIENTS
+        ):
+            raise ValueError("transcript does not match conversation or workspace")
+    _check_local_transcript(path)
+    return path
+
+
 class AntigravityQuotaSlayerHub:
     def __init__(self) -> None:
         self.sentinel = TranscriptQuotaSentinel()
         self.codex_hand = ZeroGoogleTokenCodexHand()
+        self._guard_lock = threading.Lock()
+        self._cache_guard = None
+        self._invalid_paths = 0
+
+    def watchdog_path(self, cid: str, repo: str, body: dict[str, Any]) -> Path | None:
+        """Resolve once per hook. An invalid supplied path must never trigger fallback."""
+        try:
+            key = "transcriptPath" if "transcriptPath" in body else "transcript_path"
+            supplied = body.get(key)
+            if key in body and supplied is None:
+                raise ValueError("null transcript path")
+            return resolved_transcript_path(self.sentinel.brain_root, cid, repo, supplied)
+        except (OSError, ValueError, RuntimeError):
+            with self._guard_lock:
+                self._invalid_paths += 1
+            return None
+
+    def watch_invocation(
+        self, response: dict[str, Any], cid: str, repo: str, memory_provider: Any, recent_files: Any = None,
+        *, path: Path | None = None, hook_event: str = "pre_invocation", strict_wire: bool = False,
+    ) -> None:
+        from .cache_guard import CacheGuard, configured_mode
+
+        mode = configured_mode()
+        if mode == "off":
+            return
+        with self._guard_lock:
+            if self._cache_guard is None:
+                self._cache_guard = CacheGuard(self.sentinel.brain_root)
+            guard = self._cache_guard
+        guard.on_invocation(
+            response, cid, repo, mode, memory_provider, recent_files,
+            path=path, hook_event=hook_event, strict_wire=strict_wire,
+        )
 
     def status(self) -> dict[str, Any]:
+        from .cache_guard import configured_mode
+
+        with self._guard_lock:
+            guard, invalid_paths = self._cache_guard, self._invalid_paths
+        watchdog = guard.status() if guard is not None else {}
+        if invalid_paths:
+            watchdog.setdefault("counts", {})["invalid_path"] = invalid_paths
         return {
             "ok": True,
+            "cache_watchdog": {"mode": configured_mode(), **watchdog},
             "static_tax_audit": audit_antigravity_static_tax(),
             "sentinel": self.sentinel.stats(),
             "active_sessions": self.sentinel.scan_active_sessions(limit=6),
