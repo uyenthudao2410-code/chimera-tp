@@ -23,7 +23,14 @@ if MACHINE in {"amd64", "x86_64"}:
         NATIVE_SUFFIX = ".so"
 
 NATIVE_FILES = ("chimera_tp/_chimera_core", "chimera_tp/platform/frontier/_axiom_numeric")
-HAS_NATIVE = bool(NATIVE_SUFFIX and any((ROOT / (name + NATIVE_SUFFIX)).is_file() for name in NATIVE_FILES))
+if NATIVE_SUFFIX == ".so":
+    NATIVE_FILES += ("chimera_tp/platform/_chimera_pipewire", "chimera_tp/platform/_chimera_x264")
+RTC = "chimera-rtc.exe" if NATIVE_SUFFIX == ".dll" else "chimera-rtc"
+HAS_NATIVE = bool(NATIVE_SUFFIX and (
+    any((ROOT / (name + NATIVE_SUFFIX)).is_file() for name in NATIVE_FILES)
+    or (ROOT / "chimera_tp" / "_bin" / RTC).is_file()
+    or (NATIVE_SUFFIX == ".dll" and (ROOT / "chimera_tp/_bin/chimera_nvenc.dll").is_file())
+))
 
 
 class DistributionWithCtLibrary(Distribution):
@@ -33,12 +40,16 @@ class DistributionWithCtLibrary(Distribution):
 
 
 class HostPackageData(build_py):
+    @staticmethod
+    def host_file(filename):
+        path = Path(filename)
+        if path.name in {"chimera-rtc", "chimera-rtc.exe"}:
+            return bool(NATIVE_SUFFIX and path.name == RTC)
+        return path.suffix not in {".dll", ".so"} or path.suffix == NATIVE_SUFFIX
+
     def find_data_files(self, package, src_dir):
-        return [
-            filename
-            for filename in super().find_data_files(package, src_dir)
-            if Path(filename).suffix not in {".dll", ".so"} or Path(filename).suffix == NATIVE_SUFFIX
-        ]
+        return [filename for filename in super().find_data_files(package, src_dir)
+                if self.host_file(filename)]
 
 
 class PlatformWheel(bdist_wheel):

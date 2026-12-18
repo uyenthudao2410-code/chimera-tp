@@ -1,0 +1,7359 @@
+{
+  "schema": "chimera.mobile-pointer.v1",
+  "peer": "svhome",
+  "limits": {
+    "memory_mib": 640,
+    "memory_high_mib": 512,
+    "swap_bytes": 0,
+    "tasks": 122,
+    "cpu_quota_pct": 100
+  },
+  "bundle_sha256": "fad953b9c882ffc7453f6af6297726f224edd253ec40021b36758a09d917cd69",
+  "sources": {
+    "benchmarks/run_display_matrix.py": "42933c7b26c3765cb6ee35d4d08c9667da658f4aa95750b0b142aab740f3f6bb",
+    "benchmarks/bench_display_pair.py": "63021698418c24d9ad0b4929ad83191f72520cc8607ab7e975f14984e90d90c5",
+    "benchmarks/display_analysis.py": "bab4ca0081f01d1eaacb5567a9fe07f435d60ca13459cceff35141f74f6473ed",
+    "benchmarks/display_clients.py": "f82d449bc4da202fddecc1392a2a0b07f9ce1f8d9aa3d21916f18867feb7a340",
+    "benchmarks/DisplayRdp.cs": "4cd46bde8b0d9f27f5a612aa2b23fff45da6501b03a4ccb635166a31e86659a3",
+    "benchmarks/display_transport.py": "fe7a6b29108f0b657d30aa7bfe01065fe014d7a2c56cb6ea9a69b8ad0a3c7430",
+    "benchmarks/display_session.py": "355616395500fc17c6b8658263b37c55de02a9ca54f5c82e63c0d50c9a8fe5bf",
+    "benchmarks/display_pattern.py": "e815acc85bc34fa63e2bb099f9d02b91fdc25e4b70dcda29394e9d13ad549f37",
+    "benchmarks/display_scene.py": "6d8796047e2d5b58609910e6118c3d95656fd693b3e5679ec851aeb5c64b54e8",
+    "benchmarks/display_trace.py": "b83516ee5150af13a0512e757579f9f64c3d682890e29bcccf46d5c5c48969c3",
+    "benchmarks/display_quality.py": "c72607d0c0b79ed37b18207e836711ffdcdb50a37a3b6421fa18722289b8e2b8",
+    "benchmarks/display_travel.py": "6b4011b487e7de6dd689bfa79bcabd07bbf03ac419ee15fb9bb688a9c1018e43",
+    "native/chimera_pipewire/capture.c": "d220d37de066bc030e93cf5eab97e54659c9f749ba2b328535084960903dd5e2",
+    "native/chimera_x264/encode.c": "9fccb9dcd78259a73f6d64636c2df724322394841ffcba8055226e1b170d6025",
+    "scripts/build_pipewire.py": "679d9281b6bf66c0c2d351e7fe1b48307f45c5dc543eb69d83ad248caf077752",
+    "chimera_tp/platform/remote_mobile_ui.py": "fa16a58e6f49f2c866421b4a1f482efd263c8412e46f53102e5c52b760ab276f",
+    "chimera_tp/platform/remote_touch_ui.py": "a821df0b5b8aac091926d9f900fd72d63ea1c87855cebd6cc2f14f7e091bbbcf",
+    "chimera_tp/platform/remote_video_ui.py": "d5b76af1ec1679dcd2205ae4d06baad06283727d351fd4cba4232b7d7c567d57",
+    "chimera_tp/platform/remote_ws.py": "fdb9d380f8dff7974c1f7078c0d14c32ee5748596df754b65ed5d4eb0b6c53b5",
+    "chimera_tp/platform/linux_remote_worker.py": "67a75ed9fa0b09299cb8b494deca26e5e8bc8829578d8f4e0b1a96be64998805",
+    "chimera_tp/platform/linux_video_stream.py": "12b02ac351b2d85f18cf8010ec8ea36193f9f13381238a3387e1a0c86f4dd58d",
+    "chimera_tp/platform/linux_keyboard.py": "7b7d28ee83b2207054d3f6fb6cceeff8cc4af8e40df40624d4d87456c0c65a62",
+    "chimera_tp/platform/linux_pipewire.py": "1657cdac608c2851c65da65d9328795ef0c03809ff58e1cdd60c83caee75692d",
+    "chimera_tp/platform/linux_x264.py": "f425b14e361c24510c760ff367343e37bc4d05ee3ada3a074ebb2a977da30abb",
+    "chimera_tp/platform/remote_tiles.py": "f693f4f09da89d66bb7f621df5a4b9100a48e76bcefa9482da8aa16ed213762a",
+    "chimera_tp/platform/remote_scroll.py": "7fe006e394166fd259503b26f059b599581f4950476fc939c469f5d7f089c033",
+    "chimera_tp/platform/remote_damage.py": "96eba78027ee94b02e4ea9c08c3f8d4afee7147ec49a297b312820c2d85c667e",
+    "chimera_tp/platform/remote_pan.py": "cb9ed243a1286909a434ee770f7c5b5a8bae21d82b83547d9303cda267150b00",
+    "chimera_tp/platform/remote_panes.py": "49d5b47af615208c60cbfda063aceb97ad6fdc4eafabbb942d961198f5731c3f",
+    "chimera_tp/platform/remote_video.py": "5f8b4e139c1154532f6c015d2202343a2ee5677d21bf27100bc8812f00d3366b",
+    "chimera_tp/platform/h264_stream.py": "c8187625e76eeb20977266b355452ec9c61ffcb2917bb92dc9a74fcc0c39b282",
+    "benchmarks/bench_display_touch.py": "ce47897fe88777e1073d9e5df0df8437fd8795b56e105528872594a9e90a0c1f",
+    "benchmarks/display_pointer.py": "70dc1d40443dd58961ec4185ad09f95f24c20624203f74640a40ff50fb504e7d",
+    "benchmarks/display_swipe.py": "a827b4ffb0fb732a9172c1153545f611c58dd0e764a4f8be73981275b82cf72c"
+  },
+  "plan": [
+    {
+      "turn": 1,
+      "orientation": "portrait",
+      "arm": "rdp"
+    },
+    {
+      "turn": 1,
+      "orientation": "portrait",
+      "arm": "tiles420"
+    },
+    {
+      "turn": 1,
+      "orientation": "landscape",
+      "arm": "tiles420"
+    },
+    {
+      "turn": 1,
+      "orientation": "landscape",
+      "arm": "rdp"
+    },
+    {
+      "turn": 2,
+      "orientation": "portrait",
+      "arm": "tiles420"
+    },
+    {
+      "turn": 2,
+      "orientation": "portrait",
+      "arm": "rdp"
+    },
+    {
+      "turn": 2,
+      "orientation": "landscape",
+      "arm": "rdp"
+    },
+    {
+      "turn": 2,
+      "orientation": "landscape",
+      "arm": "tiles420"
+    }
+  ],
+  "web_scroll": {
+    "version": 1,
+    "mode": "text",
+    "unit": "1/16 remote pixel"
+  },
+  "scope": "Chrome mobile CDP vs Microsoft ActiveX, private GTK, 1366x768, SSH TCP, poll 4 ms",
+  "timing": "pointer dispatch to next verified marker per viewer, single outstanding action",
+  "mstscax_sha256": "5ef90d7157f4a681301a60021d0bef019d8a98c1292797a74c58e41d2f7b1373",
+  "rdp_renderer": "software",
+  "limits_of_comparison": "RDP receives mouse input on its own control. Chrome receives emulated touch. The guest redraws identically for one smooth step or one wheel notch. No physical phone, panel latency or kinetic throughput is measured.",
+  "chrome": "159.0.8154.59",
+  "summary": {
+    "rdp": {
+      "trials": 4,
+      "open_ms": {
+        "n": 4,
+        "p50": 939.29,
+        "p95": 1012.46,
+        "p99": 1012.46,
+        "max": 1012.46
+      },
+      "tap_ms": {
+        "n": 32,
+        "p50": 52.7,
+        "p95": 84.7,
+        "p99": 110.0,
+        "max": 110.0
+      },
+      "scroll_ms": {
+        "n": 48,
+        "p50": 198.05,
+        "p95": 350.89,
+        "p99": 543.64,
+        "max": 543.64
+      },
+      "first_scroll_ms": {
+        "n": 4,
+        "p50": 394.58,
+        "p95": 543.64,
+        "p99": 543.64,
+        "max": 543.64
+      },
+      "initial_exact": 0,
+      "final_exact": 0,
+      "rx": 31537312,
+      "tx": 51287,
+      "tap_down_bytes": 158506,
+      "scroll_down_bytes": 27713656,
+      "cpu_s": {
+        "n": 4,
+        "p50": 2.19,
+        "p95": 2.32,
+        "p99": 2.32,
+        "max": 2.32
+      },
+      "peak_mib": {
+        "n": 4,
+        "p50": 349.66,
+        "p95": 352.19,
+        "p99": 352.19,
+        "max": 352.19
+      },
+      "invalid_live_reads": 0.0
+    },
+    "tiles420": {
+      "trials": 4,
+      "open_ms": {
+        "n": 4,
+        "p50": 404.45,
+        "p95": 416.4,
+        "p99": 416.4,
+        "max": 416.4
+      },
+      "tap_ms": {
+        "n": 32,
+        "p50": 52.6,
+        "p95": 57.1,
+        "p99": 61.0,
+        "max": 61.0
+      },
+      "scroll_ms": {
+        "n": 48,
+        "p50": 55.0,
+        "p95": 86.1,
+        "p99": 104.5,
+        "max": 104.5
+      },
+      "first_scroll_ms": {
+        "n": 4,
+        "p50": 75.3,
+        "p95": 90.0,
+        "p99": 90.0,
+        "max": 90.0
+      },
+      "initial_exact": 4,
+      "final_exact": 4,
+      "rx": 609944,
+      "tx": 4924,
+      "tap_down_bytes": 18108,
+      "scroll_down_bytes": 260224,
+      "cpu_s": {
+        "n": 4,
+        "p50": 1.02,
+        "p95": 1.04,
+        "p99": 1.04,
+        "max": 1.04
+      },
+      "peak_mib": {
+        "n": 4,
+        "p50": 329.26,
+        "p95": 330.31,
+        "p99": 330.31,
+        "max": 330.31
+      },
+      "invalid_live_reads": 0
+    }
+  },
+  "cases": [
+    "001-portrait-rdp-1",
+    "002-portrait-tiles420-1",
+    "003-landscape-tiles420-1",
+    "004-landscape-rdp-1",
+    "005-portrait-tiles420-1",
+    "006-portrait-rdp-1",
+    "007-landscape-rdp-1",
+    "008-landscape-tiles420-1"
+  ],
+  "failed": 0,
+  "raw_sha256": {
+    "001-portrait-rdp-1.json": "78781aed1016cefaac9f415f56118fd7e3d129896d0d83c8f7da32f7c16dd2de",
+    "002-portrait-tiles420-1.json": "a77b11bf710bef3d9243405196345dab073b20811b710eada2176c43006afd6b",
+    "003-landscape-tiles420-1.json": "ef49cfdc0b4963846b35ce8d9887db6f7691da3422ce693f97785736ff5e4939",
+    "004-landscape-rdp-1.json": "d6712b67f40fb409b9a54f8adcf43992012d91a3169e15aa2679aec635d6f7b9",
+    "005-portrait-tiles420-1.json": "93ff439e22307e486c59368337903b428cf5632453cdb2137f76e2602c5f68d4",
+    "006-portrait-rdp-1.json": "2527411227df13f655b2b15f43d380499124dbe80df20ecbc0cbd7ff38fd3994",
+    "007-landscape-rdp-1.json": "cb2c5713649ce6d0f5deb238579e0560bd603fc80bd25f033a48d37abe950922",
+    "008-landscape-tiles420-1.json": "cdf57fe3836d2405b5d1db51674e7f3b636ade50832985bf467a7687738c4908"
+  },
+  "failed_trials": [],
+  "records": [
+    {
+      "turn": 1,
+      "orientation": "portrait",
+      "arm": "rdp",
+      "at": "2026-12-17T22:00:47.206607+00:00",
+      "capacity": "load=0.76 cpu=1.05 io=0.00",
+      "ok": true,
+      "case": "001-portrait-rdp-1",
+      "tap_down_bytes": 39559,
+      "scroll_down_bytes": 6928444,
+      "events": [
+        [
+          0.178,
+          "start"
+        ],
+        [
+          0.312,
+          "renderer",
+          "software"
+        ],
+        [
+          717.711,
+          "connected"
+        ],
+        [
+          1012.461,
+          "frame",
+          40960,
+          1366,
+          768,
+          0.0
+        ],
+        [
+          1583.703,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          1626.995,
+          "frame",
+          40961,
+          1366,
+          768,
+          1619.027
+        ],
+        [
+          1694.329,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1718.242,
+          "frame",
+          40962,
+          1366,
+          768,
+          1709.228
+        ],
+        [
+          1789.281,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          1815.034,
+          "frame",
+          40963,
+          1366,
+          768,
+          1805.229
+        ],
+        [
+          1885.103,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1921.559,
+          "frame",
+          40964,
+          1366,
+          768,
+          1913.48
+        ],
+        [
+          1973.837,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          2016.333,
+          "frame",
+          40965,
+          1366,
+          768,
+          2008.251
+        ],
+        [
+          2082.304,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          2141.376,
+          "frame",
+          40966,
+          1366,
+          768,
+          2134.158
+        ],
+        [
+          2213.275,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          2267.706,
+          "frame",
+          40967,
+          1366,
+          768,
+          2259.961
+        ],
+        [
+          2337.773,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          2396.157,
+          "frame",
+          40968,
+          1366,
+          768,
+          2388.673
+        ],
+        [
+          2467.024,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          3010.66,
+          "frame",
+          41993,
+          1366,
+          768,
+          3004.037
+        ],
+        [
+          3012.103,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          3194.968,
+          "frame",
+          41994,
+          1366,
+          768,
+          3188.513
+        ],
+        [
+          3202.078,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          3386.497,
+          "frame",
+          41995,
+          1366,
+          768,
+          3378.856
+        ],
+        [
+          3389.995,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          3587.8,
+          "frame",
+          41996,
+          1366,
+          768,
+          3581.625
+        ],
+        [
+          3595.186,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          3771.065,
+          "frame",
+          41997,
+          1366,
+          768,
+          3763.653
+        ],
+        [
+          3782.667,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          4005.567,
+          "frame",
+          41998,
+          1366,
+          768,
+          3999.642
+        ],
+        [
+          4013.889,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          4206.114,
+          "frame",
+          41999,
+          1366,
+          768,
+          4195.296
+        ],
+        [
+          4212.551,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          4423.628,
+          "frame",
+          42000,
+          1366,
+          768,
+          4416.536
+        ],
+        [
+          4430.116,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          4608.409,
+          "frame",
+          42001,
+          1366,
+          768,
+          4601.946
+        ],
+        [
+          4616.078,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          4820.809,
+          "frame",
+          42002,
+          1366,
+          768,
+          4813.869
+        ],
+        [
+          4827.588,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          5028.97,
+          "frame",
+          42003,
+          1366,
+          768,
+          5021.48
+        ],
+        [
+          5035.786,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          5223.732,
+          "frame",
+          42004,
+          1366,
+          768,
+          5216.686
+        ],
+        [
+          6073.43,
+          "disconnect",
+          "1"
+        ]
+      ],
+      "errors": [],
+      "observer": {
+        "reads": 1060.0,
+        "invalid": 57.0,
+        "capture_ms": 2617.13,
+        "poll_ms": 4.0,
+        "invalid_live": 0.0,
+        "exit_code": 0
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 2100391,
+          "throttled_usec": 638134,
+          "peak_bytes": 365879296,
+          "peak_tasks": 95,
+          "time_ns": 7216682833,
+          "boot_cpu_usec": 7077385,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3260718485,
+            "cpu_permille": [
+              3.666,
+              7.743,
+              2.532
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4260936249491182
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              799,
+              384,
+              4260937113660253
+            ],
+            [
+              "release-1",
+              2,
+              567,
+              384,
+              4260937223128667
+            ],
+            [
+              "release-1",
+              3,
+              799,
+              384,
+              4260937318239840
+            ],
+            [
+              "release-1",
+              4,
+              567,
+              384,
+              4260937414121673
+            ],
+            [
+              "release-1",
+              5,
+              799,
+              384,
+              4260937503991001
+            ],
+            [
+              "release-1",
+              6,
+              567,
+              384,
+              4260937613412860
+            ],
+            [
+              "release-1",
+              7,
+              799,
+              384,
+              4260937744320323
+            ],
+            [
+              "release-1",
+              8,
+              567,
+              384,
+              4260937867379488
+            ],
+            [
+              "scroll-down",
+              9,
+              683,
+              558,
+              4260938221452326
+            ],
+            [
+              "scroll-down",
+              10,
+              683,
+              558,
+              4260938540996290
+            ],
+            [
+              "scroll-down",
+              11,
+              683,
+              558,
+              4260938731186696
+            ],
+            [
+              "scroll-down",
+              12,
+              683,
+              558,
+              4260938919232546
+            ],
+            [
+              "scroll-down",
+              13,
+              683,
+              558,
+              4260939123524604
+            ],
+            [
+              "scroll-down",
+              14,
+              683,
+              558,
+              4260939312661579
+            ],
+            [
+              "scroll-down",
+              15,
+              683,
+              558,
+              4260939543087499
+            ],
+            [
+              "scroll-down",
+              16,
+              683,
+              558,
+              4260939741211549
+            ],
+            [
+              "scroll-down",
+              17,
+              683,
+              558,
+              4260939960363453
+            ],
+            [
+              "scroll-down",
+              18,
+              683,
+              558,
+              4260940146056317
+            ],
+            [
+              "scroll-down",
+              19,
+              683,
+              558,
+              4260940355702221
+            ],
+            [
+              "scroll-down",
+              20,
+              683,
+              558,
+              4260940564656123
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 8256.7,
+            "1": 2342.2
+          }
+        }
+      },
+      "rx": 7884304,
+      "tx": 12780,
+      "exit_code": 0,
+      "admission": [
+        "admission ok 0.75634765625"
+      ],
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "1a5e9a5f545a92e067d302953c8fce4ac2f209d1075136d589329aca9d71de05",
+        "mean_absolute_error": 1.85839,
+        "psnr_db": 37.32,
+        "exact_rgb": false
+      },
+      "summary": {
+        "open_ms": 1012.46,
+        "tap_ms": {
+          "n": 8,
+          "p50": 42.89,
+          "p95": 59.07,
+          "p99": 59.07,
+          "max": 59.07
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 195.01,
+          "p95": 543.64,
+          "p99": 543.64,
+          "max": 543.64
+        },
+        "samples_ms": {
+          "tap": [
+            43.292,
+            23.913,
+            25.753,
+            36.456,
+            42.496,
+            59.072,
+            54.431,
+            58.384
+          ],
+          "scroll": [
+            543.636,
+            182.865,
+            184.419,
+            197.805,
+            175.879,
+            222.9,
+            192.225,
+            211.077,
+            178.293,
+            204.731,
+            201.382,
+            187.946
+          ]
+        }
+      },
+      "dispatch_summary": {
+        "open_ms": 1012.46,
+        "tap_ms": {
+          "n": 8,
+          "p50": 42.89,
+          "p95": 59.07,
+          "p99": 59.07,
+          "max": 59.07
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 195.01,
+          "p95": 543.64,
+          "p99": 543.64,
+          "max": 543.64
+        },
+        "samples_ms": {
+          "tap": [
+            43.292,
+            23.913,
+            25.753,
+            36.456,
+            42.496,
+            59.072,
+            54.431,
+            58.384
+          ],
+          "scroll": [
+            543.636,
+            182.865,
+            184.419,
+            197.805,
+            175.879,
+            222.9,
+            192.225,
+            211.077,
+            178.293,
+            204.731,
+            201.382,
+            187.946
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "orientation": "portrait",
+      "arm": "tiles420",
+      "at": "2026-12-17T22:01:14.295847+00:00",
+      "capacity": "load=0.70 cpu=2.60 io=0.04",
+      "ok": true,
+      "case": "002-portrait-tiles420-1",
+      "chrome": "159.0.8154.59",
+      "origin": [
+        195,
+        468
+      ],
+      "tap_down_bytes": 4527,
+      "scroll_down_bytes": 65056,
+      "events": [
+        [
+          0,
+          "start",
+          "?peer=fixture&codec=h264&monitor=1&w=1920&q=82&fps=60&br=5500&cursor=0&adaptive=1&copyrect=1&switch=1&tiles420=1&columns=1&repeat=1&axis=1"
+        ],
+        [
+          12.599999994039536,
+          "connected"
+        ],
+        [
+          309.70000000298023,
+          "axis-format",
+          1,
+          1
+        ],
+        [
+          411.20000000298023,
+          "frame",
+          40960,
+          1366,
+          768,
+          396.79999999701977
+        ],
+        [
+          910.4000000059605,
+          "touchstart",
+          1,
+          908.2000000029802
+        ],
+        [
+          919.4000000059605,
+          "touchend",
+          0,
+          917.5
+        ],
+        [
+          920.2999999970198,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          969.4000000059605,
+          "frame",
+          40961,
+          1366,
+          768,
+          964.2000000029802
+        ],
+        [
+          1047.2000000029802,
+          "touchstart",
+          1,
+          1043.9000000059605
+        ],
+        [
+          1057.2999999970198,
+          "touchend",
+          0,
+          1052.5
+        ],
+        [
+          1057.5,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1114.5999999940395,
+          "frame",
+          40962,
+          1366,
+          768,
+          1110.7999999970198
+        ],
+        [
+          1212.2999999970198,
+          "touchstart",
+          1,
+          1202.0999999940395
+        ],
+        [
+          1222,
+          "touchend",
+          0,
+          1218.2999999970198
+        ],
+        [
+          1222.2000000029802,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          1249.7999999970198,
+          "frame",
+          40963,
+          1366,
+          768,
+          1246.7999999970198
+        ],
+        [
+          1340.7999999970198,
+          "touchstart",
+          1,
+          1333.7999999970198
+        ],
+        [
+          1350.7999999970198,
+          "touchend",
+          0,
+          1346.7000000029802
+        ],
+        [
+          1351,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1386,
+          "frame",
+          40964,
+          1366,
+          768,
+          1383
+        ],
+        [
+          1467,
+          "touchstart",
+          1,
+          1463.0999999940395
+        ],
+        [
+          1477.0999999940395,
+          "touchend",
+          0,
+          1473.2000000029802
+        ],
+        [
+          1477.2999999970198,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          1533.0999999940395,
+          "frame",
+          40965,
+          1366,
+          768,
+          1530.5999999940395
+        ],
+        [
+          1633,
+          "touchstart",
+          1,
+          1623.5999999940395
+        ],
+        [
+          1643.2000000029802,
+          "touchend",
+          0,
+          1638.7999999970198
+        ],
+        [
+          1643.2999999970198,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1680.9000000059605,
+          "frame",
+          40966,
+          1366,
+          768,
+          1678.5999999940395
+        ],
+        [
+          1768.0999999940395,
+          "touchstart",
+          1,
+          1756.7000000029802
+        ],
+        [
+          1777.7999999970198,
+          "touchend",
+          0,
+          1775.2999999970198
+        ],
+        [
+          1778,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          1813.5999999940395,
+          "frame",
+          40967,
+          1366,
+          768,
+          1811.7000000029802
+        ],
+        [
+          1920.9000000059605,
+          "touchstart",
+          1,
+          1917.5999999940395
+        ],
+        [
+          1930.2000000029802,
+          "touchend",
+          0,
+          1926.7000000029802
+        ],
+        [
+          1930.4000000059605,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1981.7000000029802,
+          "frame",
+          40968,
+          1366,
+          768,
+          1979.5
+        ],
+        [
+          2067.2000000029802,
+          "touchstart",
+          1,
+          2060.2999999970198
+        ],
+        [
+          2067.5,
+          "touchstart",
+          2,
+          2060.2999999970198
+        ],
+        [
+          2084.7000000029802,
+          "touchmove",
+          2,
+          2073.0999999940395
+        ],
+        [
+          2085.5999999940395,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2085.5999999940395,
+          "axis-unit",
+          0
+        ],
+        [
+          2165.2999999970198,
+          "frame",
+          41993,
+          1366,
+          768,
+          2159.9000000059605
+        ],
+        [
+          2199.4000000059605,
+          "touchmove",
+          2,
+          2185.7000000029802
+        ],
+        [
+          2199.5,
+          "pointer",
+          5,
+          683,
+          558,
+          -462
+        ],
+        [
+          2199.5,
+          "axis-unit",
+          0
+        ],
+        [
+          2253.4000000059605,
+          "frame",
+          41994,
+          1366,
+          768,
+          2247.5999999940395
+        ],
+        [
+          2275.9000000059605,
+          "touchmove",
+          2,
+          2261.4000000059605
+        ],
+        [
+          2276,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2276,
+          "axis-unit",
+          0
+        ],
+        [
+          2330.2999999970198,
+          "frame",
+          41995,
+          1366,
+          768,
+          2325.0999999940395
+        ],
+        [
+          2356.5,
+          "touchmove",
+          2,
+          2339.4000000059605
+        ],
+        [
+          2356.5999999940395,
+          "pointer",
+          5,
+          683,
+          558,
+          -462
+        ],
+        [
+          2356.5999999940395,
+          "axis-unit",
+          0
+        ],
+        [
+          2398.5,
+          "frame",
+          41996,
+          1366,
+          768,
+          2392.5999999940395
+        ],
+        [
+          2423.5999999940395,
+          "touchmove",
+          2,
+          2419.7999999970198
+        ],
+        [
+          2423.7000000029802,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2423.7000000029802,
+          "axis-unit",
+          0
+        ],
+        [
+          2486.7999999970198,
+          "frame",
+          41997,
+          1366,
+          768,
+          2481.5999999940395
+        ],
+        [
+          2511.7999999970198,
+          "touchmove",
+          2,
+          2500.2000000029802
+        ],
+        [
+          2512,
+          "pointer",
+          5,
+          683,
+          558,
+          -462
+        ],
+        [
+          2512,
+          "axis-unit",
+          0
+        ],
+        [
+          2555.5999999940395,
+          "frame",
+          41998,
+          1366,
+          768,
+          2549.7999999970198
+        ],
+        [
+          2579.4000000059605,
+          "touchmove",
+          2,
+          2576.7000000029802
+        ],
+        [
+          2579.5,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2579.5,
+          "axis-unit",
+          0
+        ],
+        [
+          2625.7999999970198,
+          "frame",
+          41999,
+          1366,
+          768,
+          2620.4000000059605
+        ],
+        [
+          2651,
+          "touchmove",
+          2,
+          2642.2000000029802
+        ],
+        [
+          2651,
+          "pointer",
+          5,
+          683,
+          558,
+          -462
+        ],
+        [
+          2651,
+          "axis-unit",
+          0
+        ],
+        [
+          2737.0999999940395,
+          "frame",
+          42000,
+          1366,
+          768,
+          2731.4000000059605
+        ],
+        [
+          2761.9000000059605,
+          "touchmove",
+          2,
+          2747.2000000029802
+        ],
+        [
+          2762,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2762,
+          "axis-unit",
+          0
+        ],
+        [
+          2814.0999999940395,
+          "frame",
+          42001,
+          1366,
+          768,
+          2808.4000000059605
+        ],
+        [
+          2836.2000000029802,
+          "touchmove",
+          2,
+          2826.2999999970198
+        ],
+        [
+          2836.2999999970198,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2836.2999999970198,
+          "axis-unit",
+          0
+        ],
+        [
+          2890.7999999970198,
+          "frame",
+          42002,
+          1366,
+          768,
+          2885.7999999970198
+        ],
+        [
+          2916.5,
+          "touchmove",
+          2,
+          2899.5999999940395
+        ],
+        [
+          2916.5,
+          "pointer",
+          5,
+          683,
+          558,
+          -462
+        ],
+        [
+          2916.5,
+          "axis-unit",
+          0
+        ],
+        [
+          2971.7000000029802,
+          "frame",
+          42003,
+          1366,
+          768,
+          2965.5999999940395
+        ],
+        [
+          2996.7999999970198,
+          "touchmove",
+          2,
+          2981.7999999970198
+        ],
+        [
+          2996.9000000059605,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2996.9000000059605,
+          "axis-unit",
+          0
+        ],
+        [
+          3051.2999999970198,
+          "frame",
+          42004,
+          1366,
+          768,
+          3046.0999999940395
+        ],
+        [
+          3223.4000000059605,
+          "touchend",
+          1,
+          3222.2000000029802
+        ],
+        [
+          3223.5,
+          "touchend",
+          0,
+          3222.2000000029802
+        ]
+      ],
+      "errors": [],
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 2.6999999433755875,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "PNG 1:1",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 23,
+          "repeatedEdges": 11,
+          "cachedTiles": 5,
+          "rgbPatches": 0,
+          "tileCacheHits": 11,
+          "repaintPending": false,
+          "rttMs": 8,
+          "decodeP95Ms": 1.6,
+          "drawP95Ms": 3.7,
+          "samples": 21,
+          "fps": 10,
+          "kbps": 274,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 1000488,
+          "throttled_usec": 57866,
+          "peak_bytes": 344449024,
+          "peak_tasks": 88,
+          "time_ns": 4288792049,
+          "boot_cpu_usec": 6889075,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3768570480,
+            "cpu_permille": [
+              7.716,
+              7.433,
+              7.686
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4260962725443170
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              799,
+              384,
+              4260963432255165
+            ],
+            [
+              "release-1",
+              2,
+              567,
+              384,
+              4260963567426877
+            ],
+            [
+              "release-1",
+              3,
+              799,
+              384,
+              4260963731904550
+            ],
+            [
+              "release-1",
+              4,
+              567,
+              384,
+              4260963856684682
+            ],
+            [
+              "release-1",
+              5,
+              799,
+              384,
+              4260963987027738
+            ],
+            [
+              "release-1",
+              6,
+              567,
+              384,
+              4260964150296482
+            ],
+            [
+              "release-1",
+              7,
+              799,
+              384,
+              4260964284813563
+            ],
+            [
+              "release-1",
+              8,
+              567,
+              384,
+              4260964441335787
+            ],
+            [
+              "scroll-down",
+              9,
+              683,
+              558,
+              4260964595079928
+            ],
+            [
+              "scroll-down",
+              10,
+              683,
+              558,
+              4260964707057868
+            ],
+            [
+              "scroll-down",
+              11,
+              683,
+              558,
+              4260964784659846
+            ],
+            [
+              "scroll-down",
+              12,
+              683,
+              558,
+              4260964862405177
+            ],
+            [
+              "scroll-down",
+              13,
+              683,
+              558,
+              4260964931149829
+            ],
+            [
+              "scroll-down",
+              14,
+              683,
+              558,
+              4260965019828811
+            ],
+            [
+              "scroll-down",
+              15,
+              683,
+              558,
+              4260965085640085
+            ],
+            [
+              "scroll-down",
+              16,
+              683,
+              558,
+              4260965158630599
+            ],
+            [
+              "scroll-down",
+              17,
+              683,
+              558,
+              4260965275110482
+            ],
+            [
+              "scroll-down",
+              18,
+              683,
+              558,
+              4260965341624864
+            ],
+            [
+              "scroll-down",
+              19,
+              683,
+              558,
+              4260965421782861
+            ],
+            [
+              "scroll-down",
+              20,
+              683,
+              558,
+              4260965502163277
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7160.6,
+            "1": 905.6
+          }
+        }
+      },
+      "rx": 152485,
+      "tx": 1231,
+      "exit_code": 0,
+      "admission": [
+        "admission ok 0.69677734375"
+      ],
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "summary": {
+        "open_ms": 411.2,
+        "tap_ms": {
+          "n": 8,
+          "p50": 43.85,
+          "p95": 57.3,
+          "p99": 57.3,
+          "max": 57.3
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 54.45,
+          "p95": 86.1,
+          "p99": 86.1,
+          "max": 86.1
+        },
+        "samples_ms": {
+          "tap": [
+            50.0,
+            57.3,
+            27.8,
+            35.2,
+            56.0,
+            37.7,
+            35.8,
+            51.5
+          ],
+          "scroll": [
+            80.6,
+            54.0,
+            54.4,
+            42.0,
+            63.2,
+            43.8,
+            46.4,
+            86.1,
+            52.2,
+            54.6,
+            55.2,
+            54.5
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            1.9,
+            4.8,
+            3.7,
+            4.1,
+            3.9,
+            4.4,
+            2.5,
+            3.5
+          ],
+          "handler": [
+            0.9,
+            0.2,
+            0.2,
+            0.2,
+            0.2,
+            0.1,
+            0.2,
+            0.2
+          ],
+          "wire_to_first_image": [
+            43.9,
+            53.3,
+            24.6,
+            32,
+            53.3,
+            35.3,
+            33.7,
+            49.1
+          ],
+          "browser": [
+            5.2,
+            3.8,
+            3.0,
+            3,
+            2.5,
+            2.3,
+            1.9,
+            2.2
+          ],
+          "stamp_to_marker": [
+            51.9,
+            62.1,
+            31.5,
+            39.3,
+            59.9,
+            42.1,
+            38.3,
+            55.0
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            11.6,
+            13.7,
+            14.5,
+            17.1,
+            3.8,
+            11.6,
+            2.7,
+            8.8,
+            14.7,
+            9.9,
+            16.9,
+            15.0
+          ],
+          "handler": [
+            0.9,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.2,
+            0.1,
+            0,
+            0.1,
+            0.1,
+            0.0,
+            0.1
+          ],
+          "wire_to_first_image": [
+            74.3,
+            48.1,
+            49.1,
+            36.0,
+            57.9,
+            37.8,
+            40.9,
+            80.4,
+            46.4,
+            49.5,
+            49.1,
+            49.2
+          ],
+          "browser": [
+            5.4,
+            5.8,
+            5.2,
+            5.9,
+            5.2,
+            5.8,
+            5.4,
+            5.7,
+            5.7,
+            5.0,
+            6.1,
+            5.2
+          ],
+          "stamp_to_marker": [
+            92.2,
+            67.7,
+            68.9,
+            59.1,
+            67.0,
+            55.4,
+            49.1,
+            94.9,
+            66.9,
+            64.5,
+            72.1,
+            69.5
+          ]
+        }
+      },
+      "dispatch_summary": {
+        "open_ms": 411.2,
+        "tap_ms": {
+          "n": 8,
+          "p50": 43.35,
+          "p95": 57.1,
+          "p99": 57.1,
+          "max": 57.1
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 54.35,
+          "p95": 86.1,
+          "p99": 86.1,
+          "max": 86.1
+        },
+        "samples_ms": {
+          "tap": [
+            49.1,
+            57.1,
+            27.6,
+            35,
+            55.8,
+            37.6,
+            35.6,
+            51.3
+          ],
+          "scroll": [
+            79.7,
+            53.9,
+            54.3,
+            41.9,
+            63.1,
+            43.6,
+            46.3,
+            86.1,
+            52.1,
+            54.5,
+            55.2,
+            54.4
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "orientation": "landscape",
+      "arm": "tiles420",
+      "at": "2026-12-17T22:01:28.683012+00:00",
+      "capacity": "load=0.70 cpu=5.87 io=0.00",
+      "ok": true,
+      "case": "003-landscape-tiles420-1",
+      "chrome": "159.0.8154.59",
+      "origin": [
+        492,
+        220
+      ],
+      "tap_down_bytes": 4527,
+      "scroll_down_bytes": 65056,
+      "events": [
+        [
+          0,
+          "start",
+          "?peer=fixture&codec=h264&monitor=1&w=1920&q=82&fps=60&br=5500&cursor=0&adaptive=1&copyrect=1&switch=1&tiles420=1&columns=1&repeat=1&axis=1"
+        ],
+        [
+          25.799999997019768,
+          "connected"
+        ],
+        [
+          311.5,
+          "axis-format",
+          1,
+          1
+        ],
+        [
+          416.3999999910593,
+          "frame",
+          40960,
+          1366,
+          768,
+          406
+        ],
+        [
+          936.3999999910593,
+          "touchstart",
+          1,
+          934.2999999970198
+        ],
+        [
+          945,
+          "touchend",
+          0,
+          943.2999999970198
+        ],
+        [
+          945.7999999970198,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          990.7000000029802,
+          "frame",
+          40961,
+          1366,
+          768,
+          987
+        ],
+        [
+          1081.5,
+          "touchstart",
+          1,
+          1075.5999999940395
+        ],
+        [
+          1090.3999999910593,
+          "touchend",
+          0,
+          1087.7999999970198
+        ],
+        [
+          1090.5999999940395,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1134.5999999940395,
+          "frame",
+          40962,
+          1366,
+          768,
+          1129.7000000029802
+        ],
+        [
+          1229,
+          "touchstart",
+          1,
+          1218.0999999940395
+        ],
+        [
+          1237.5999999940395,
+          "touchend",
+          0,
+          1234.7999999970198
+        ],
+        [
+          1237.7999999970198,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          1290.5999999940395,
+          "frame",
+          40963,
+          1366,
+          768,
+          1288
+        ],
+        [
+          1374.0999999940395,
+          "touchstart",
+          1,
+          1366.5
+        ],
+        [
+          1382.7999999970198,
+          "touchend",
+          0,
+          1380.2000000029802
+        ],
+        [
+          1383,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1439,
+          "frame",
+          40964,
+          1366,
+          768,
+          1436
+        ],
+        [
+          1517.5,
+          "touchstart",
+          1,
+          1514
+        ],
+        [
+          1526.2999999970198,
+          "touchend",
+          0,
+          1523.2000000029802
+        ],
+        [
+          1526.5999999940395,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          1578.7999999970198,
+          "frame",
+          40965,
+          1366,
+          768,
+          1577.5
+        ],
+        [
+          1661.2000000029802,
+          "touchstart",
+          1,
+          1658.2000000029802
+        ],
+        [
+          1670.0999999940395,
+          "touchend",
+          0,
+          1668
+        ],
+        [
+          1670.2000000029802,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1726.7999999970198,
+          "frame",
+          40966,
+          1366,
+          768,
+          1723.5999999940395
+        ],
+        [
+          1822.7000000029802,
+          "touchstart",
+          1,
+          1816.5
+        ],
+        [
+          1832,
+          "touchend",
+          0,
+          1828.5999999940395
+        ],
+        [
+          1832.2000000029802,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          1886.3999999910593,
+          "frame",
+          40967,
+          1366,
+          768,
+          1884.7000000029802
+        ],
+        [
+          1967.7000000029802,
+          "touchstart",
+          1,
+          1965
+        ],
+        [
+          1985.8999999910593,
+          "touchend",
+          0,
+          1974.5999999940395
+        ],
+        [
+          1986.0999999940395,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          2043,
+          "frame",
+          40968,
+          1366,
+          768,
+          2037.7000000029802
+        ],
+        [
+          2120.5999999940395,
+          "touchstart",
+          1,
+          2117.2000000029802
+        ],
+        [
+          2121,
+          "touchstart",
+          2,
+          2117.2000000029802
+        ],
+        [
+          2137.2000000029802,
+          "touchmove",
+          2,
+          2126.7999999970198
+        ],
+        [
+          2138.0999999940395,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2138.0999999940395,
+          "axis-unit",
+          0
+        ],
+        [
+          2196.5,
+          "frame",
+          41993,
+          1366,
+          768,
+          2189
+        ],
+        [
+          2223.2000000029802,
+          "touchmove",
+          2,
+          2210.2999999970198
+        ],
+        [
+          2223.2999999970198,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2223.3999999910593,
+          "axis-unit",
+          0
+        ],
+        [
+          2327.7999999970198,
+          "frame",
+          41994,
+          1366,
+          768,
+          2322.5999999940395
+        ],
+        [
+          2348,
+          "touchmove",
+          2,
+          2334.8999999910593
+        ],
+        [
+          2348.0999999940395,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2348.0999999940395,
+          "axis-unit",
+          0
+        ],
+        [
+          2403.5,
+          "frame",
+          41995,
+          1366,
+          768,
+          2397.7000000029802
+        ],
+        [
+          2421.2000000029802,
+          "touchmove",
+          2,
+          2415.0999999940395
+        ],
+        [
+          2421.2999999970198,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2421.2999999970198,
+          "axis-unit",
+          0
+        ],
+        [
+          2486.8999999910593,
+          "frame",
+          41996,
+          1366,
+          768,
+          2478.2999999970198
+        ],
+        [
+          2528.7000000029802,
+          "touchmove",
+          2,
+          2512.5999999940395
+        ],
+        [
+          2528.7999999970198,
+          "pointer",
+          5,
+          684,
+          496,
+          -297
+        ],
+        [
+          2528.7999999970198,
+          "axis-unit",
+          0
+        ],
+        [
+          2591.5,
+          "frame",
+          41997,
+          1366,
+          768,
+          2586.5999999940395
+        ],
+        [
+          2617.2999999970198,
+          "touchmove",
+          2,
+          2611.2000000029802
+        ],
+        [
+          2617.2999999970198,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2617.2999999970198,
+          "axis-unit",
+          0
+        ],
+        [
+          2678.7000000029802,
+          "frame",
+          41998,
+          1366,
+          768,
+          2673.3999999910593
+        ],
+        [
+          2714.2999999970198,
+          "touchmove",
+          2,
+          2700.7999999970198
+        ],
+        [
+          2714.2999999970198,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2714.2999999970198,
+          "axis-unit",
+          0
+        ],
+        [
+          2773.7000000029802,
+          "frame",
+          41999,
+          1366,
+          768,
+          2768.3999999910593
+        ],
+        [
+          2808.7000000029802,
+          "touchmove",
+          2,
+          2795.2999999970198
+        ],
+        [
+          2808.7999999970198,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2808.7999999970198,
+          "axis-unit",
+          0
+        ],
+        [
+          2846.8999999910593,
+          "frame",
+          42000,
+          1366,
+          768,
+          2842.0999999940395
+        ],
+        [
+          2872.3999999910593,
+          "touchmove",
+          2,
+          2858.0999999940395
+        ],
+        [
+          2872.5999999940395,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2872.5999999940395,
+          "axis-unit",
+          0
+        ],
+        [
+          2916,
+          "frame",
+          42001,
+          1366,
+          768,
+          2912.2999999970198
+        ],
+        [
+          2939.5999999940395,
+          "touchmove",
+          2,
+          2934.0999999940395
+        ],
+        [
+          2939.7000000029802,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2939.7000000029802,
+          "axis-unit",
+          0
+        ],
+        [
+          3001,
+          "frame",
+          42002,
+          1366,
+          768,
+          2996.5
+        ],
+        [
+          3026.8999999910593,
+          "touchmove",
+          2,
+          3017.0999999940395
+        ],
+        [
+          3027,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          3027,
+          "axis-unit",
+          0
+        ],
+        [
+          3089.2999999970198,
+          "frame",
+          42003,
+          1366,
+          768,
+          3084.5
+        ],
+        [
+          3115.5999999940395,
+          "touchmove",
+          2,
+          3104.3999999910593
+        ],
+        [
+          3115.7000000029802,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          3115.7000000029802,
+          "axis-unit",
+          0
+        ],
+        [
+          3172.8999999910593,
+          "frame",
+          42004,
+          1366,
+          768,
+          3167.5
+        ],
+        [
+          3378.2000000029802,
+          "touchend",
+          1,
+          3377.0999999940395
+        ],
+        [
+          3378.3999999910593,
+          "touchend",
+          0,
+          3377.0999999940395
+        ]
+      ],
+      "errors": [],
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 2.9000000059604645,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "PNG 1:1",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 23,
+          "repeatedEdges": 11,
+          "cachedTiles": 5,
+          "rgbPatches": 0,
+          "tileCacheHits": 11,
+          "repaintPending": false,
+          "rttMs": 9,
+          "decodeP95Ms": 2.4,
+          "drawP95Ms": 5,
+          "samples": 20,
+          "fps": 11,
+          "kbps": 457,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 1043494,
+          "throttled_usec": 62088,
+          "peak_bytes": 346058752,
+          "peak_tasks": 83,
+          "time_ns": 4507336683,
+          "boot_cpu_usec": 6829539,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3515399908,
+            "cpu_permille": [
+              7.578,
+              7.542,
+              4.783
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4260976979430618
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              759,
+              384,
+              4260977703444730
+            ],
+            [
+              "release-1",
+              2,
+              610,
+              384,
+              4260977851459632
+            ],
+            [
+              "release-1",
+              3,
+              759,
+              384,
+              4260977996918065
+            ],
+            [
+              "release-1",
+              4,
+              610,
+              384,
+              4260978141708926
+            ],
+            [
+              "release-1",
+              5,
+              759,
+              384,
+              4260978283247081
+            ],
+            [
+              "release-1",
+              6,
+              610,
+              384,
+              4260978429617852
+            ],
+            [
+              "release-1",
+              7,
+              759,
+              384,
+              4260978592733409
+            ],
+            [
+              "release-1",
+              8,
+              610,
+              384,
+              4260978745692453
+            ],
+            [
+              "scroll-down",
+              9,
+              684,
+              496,
+              4260978898271832
+            ],
+            [
+              "scroll-down",
+              10,
+              684,
+              496,
+              4260978979312305
+            ],
+            [
+              "scroll-down",
+              11,
+              684,
+              496,
+              4260979105545082
+            ],
+            [
+              "scroll-down",
+              12,
+              684,
+              496,
+              4260979178798903
+            ],
+            [
+              "scroll-down",
+              13,
+              684,
+              496,
+              4260979286356532
+            ],
+            [
+              "scroll-down",
+              14,
+              684,
+              496,
+              4260979374726032
+            ],
+            [
+              "scroll-down",
+              15,
+              684,
+              496,
+              4260979472121074
+            ],
+            [
+              "scroll-down",
+              16,
+              684,
+              496,
+              4260979564089582
+            ],
+            [
+              "scroll-down",
+              17,
+              684,
+              496,
+              4260979628125861
+            ],
+            [
+              "scroll-down",
+              18,
+              684,
+              496,
+              4260979697475970
+            ],
+            [
+              "scroll-down",
+              19,
+              684,
+              496,
+              4260979784945079
+            ],
+            [
+              "scroll-down",
+              20,
+              684,
+              496,
+              4260979873199220
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7021.9,
+            "1": 974.3
+          }
+        }
+      },
+      "rx": 152487,
+      "tx": 1231,
+      "exit_code": 0,
+      "admission": [
+        "admission ok 0.6962890625"
+      ],
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "summary": {
+        "open_ms": 416.4,
+        "tap_ms": {
+          "n": 8,
+          "p50": 53.7,
+          "p95": 57.1,
+          "p99": 57.1,
+          "max": 57.1
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 60.4,
+          "p95": 104.6,
+          "p99": 104.6,
+          "max": 104.6
+        },
+        "samples_ms": {
+          "tap": [
+            45.7,
+            44.2,
+            53.0,
+            56.2,
+            52.5,
+            56.7,
+            54.4,
+            57.1
+          ],
+          "scroll": [
+            59.3,
+            104.6,
+            55.5,
+            65.7,
+            62.8,
+            61.4,
+            59.4,
+            38.2,
+            43.6,
+            61.4,
+            62.4,
+            57.3
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            1.7,
+            2.6,
+            2.8,
+            2.6,
+            3.1,
+            2.1,
+            3.4,
+            11.3
+          ],
+          "handler": [
+            0.8,
+            0.2,
+            0.2,
+            0.2,
+            0.3,
+            0.1,
+            0.2,
+            0.2
+          ],
+          "wire_to_first_image": [
+            41.2,
+            39.1,
+            50.2,
+            53,
+            50.9,
+            53.4,
+            52.5,
+            51.6
+          ],
+          "browser": [
+            3.7,
+            4.9,
+            2.6,
+            3,
+            1.3,
+            3.2,
+            1.7,
+            5.3
+          ],
+          "stamp_to_marker": [
+            47.4,
+            46.8,
+            55.8,
+            58.8,
+            55.6,
+            58.8,
+            57.8,
+            68.4
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            10.4,
+            12.9,
+            13.1,
+            6.1,
+            16.1,
+            6.1,
+            13.5,
+            13.4,
+            14.3,
+            5.5,
+            9.8,
+            11.2
+          ],
+          "handler": [
+            0.9,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.0,
+            0.0,
+            0.1,
+            0.2,
+            0.1,
+            0.1,
+            0.1
+          ],
+          "wire_to_first_image": [
+            50.9,
+            99.3,
+            49.6,
+            57.0,
+            57.8,
+            56.1,
+            54.1,
+            33.3,
+            39.7,
+            56.8,
+            57.5,
+            51.8
+          ],
+          "browser": [
+            7.5,
+            5.2,
+            5.8,
+            8.6,
+            4.9,
+            5.3,
+            5.3,
+            4.8,
+            3.7,
+            4.5,
+            4.8,
+            5.4
+          ],
+          "stamp_to_marker": [
+            69.7,
+            117.5,
+            68.6,
+            71.8,
+            78.9,
+            67.5,
+            72.9,
+            51.6,
+            57.9,
+            66.9,
+            72.2,
+            68.5
+          ]
+        }
+      },
+      "dispatch_summary": {
+        "open_ms": 416.4,
+        "tap_ms": {
+          "n": 8,
+          "p50": 53.5,
+          "p95": 56.9,
+          "p99": 56.9,
+          "max": 56.9
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 60.35,
+          "p95": 104.5,
+          "p99": 104.5,
+          "max": 104.5
+        },
+        "samples_ms": {
+          "tap": [
+            44.9,
+            44.0,
+            52.8,
+            56,
+            52.2,
+            56.6,
+            54.2,
+            56.9
+          ],
+          "scroll": [
+            58.4,
+            104.5,
+            55.4,
+            65.6,
+            62.7,
+            61.4,
+            59.4,
+            38.1,
+            43.4,
+            61.3,
+            62.3,
+            57.2
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "orientation": "landscape",
+      "arm": "rdp",
+      "at": "2026-12-17T22:01:53.547759+00:00",
+      "capacity": "load=0.68 cpu=2.73 io=0.00",
+      "ok": true,
+      "case": "004-landscape-rdp-1",
+      "tap_down_bytes": 39613,
+      "scroll_down_bytes": 6928270,
+      "events": [
+        [
+          0.225,
+          "start"
+        ],
+        [
+          0.366,
+          "renderer",
+          "software"
+        ],
+        [
+          630.216,
+          "connected"
+        ],
+        [
+          916.012,
+          "frame",
+          40960,
+          1366,
+          768,
+          0.0
+        ],
+        [
+          1499.31,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          1542.664,
+          "frame",
+          40961,
+          1366,
+          768,
+          1535.106
+        ],
+        [
+          1616.571,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1657.882,
+          "frame",
+          40962,
+          1366,
+          768,
+          1650.378
+        ],
+        [
+          1724.412,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          1776.288,
+          "frame",
+          40963,
+          1366,
+          768,
+          1768.625
+        ],
+        [
+          1855.729,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1912.14,
+          "frame",
+          40964,
+          1366,
+          768,
+          1904.926
+        ],
+        [
+          1996.626,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          2038.061,
+          "frame",
+          40965,
+          1366,
+          768,
+          2030.523
+        ],
+        [
+          2103.278,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          2162.659,
+          "frame",
+          40966,
+          1366,
+          768,
+          2154.858
+        ],
+        [
+          2220.001,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          2275.782,
+          "frame",
+          40967,
+          1366,
+          768,
+          2269.354
+        ],
+        [
+          2346.701,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          2391.142,
+          "frame",
+          40968,
+          1366,
+          768,
+          2384.205
+        ],
+        [
+          2454.961,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          2802.869,
+          "frame",
+          41993,
+          1366,
+          768,
+          2794.941
+        ],
+        [
+          2815.166,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          3002.875,
+          "frame",
+          41994,
+          1366,
+          768,
+          2994.803
+        ],
+        [
+          3009.582,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          3208.156,
+          "frame",
+          41995,
+          1366,
+          768,
+          3201.798
+        ],
+        [
+          3218.975,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          3416.532,
+          "frame",
+          41996,
+          1366,
+          768,
+          3408.854
+        ],
+        [
+          3424.847,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          3618.35,
+          "frame",
+          41997,
+          1366,
+          768,
+          3611.68
+        ],
+        [
+          3620.278,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          3818.242,
+          "frame",
+          41998,
+          1366,
+          768,
+          3811.96
+        ],
+        [
+          3829.184,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          4014.505,
+          "frame",
+          41999,
+          1366,
+          768,
+          4005.373
+        ],
+        [
+          4024.556,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          4196.436,
+          "frame",
+          42000,
+          1366,
+          768,
+          4187.957
+        ],
+        [
+          4202.715,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          4411.207,
+          "frame",
+          42001,
+          1366,
+          768,
+          4403.712
+        ],
+        [
+          4420.406,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          4591.684,
+          "frame",
+          42002,
+          1366,
+          768,
+          4584.525
+        ],
+        [
+          4597.626,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          4797.839,
+          "frame",
+          42003,
+          1366,
+          768,
+          4790.216
+        ],
+        [
+          4808.927,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          5016.308,
+          "frame",
+          42004,
+          1366,
+          768,
+          5009.612
+        ],
+        [
+          5855.28,
+          "disconnect",
+          "1"
+        ]
+      ],
+      "errors": [],
+      "observer": {
+        "reads": 1035.0,
+        "invalid": 55.0,
+        "capture_ms": 2629.64,
+        "poll_ms": 4.0,
+        "invalid_live": 0.0,
+        "exit_code": 0
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 1937596,
+          "throttled_usec": 308473,
+          "peak_bytes": 369299456,
+          "peak_tasks": 93,
+          "time_ns": 7006665433,
+          "boot_cpu_usec": 7288653,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3264968037,
+            "cpu_permille": [
+              6.48,
+              4.823,
+              9.203
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4261002847895146
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              759,
+              384,
+              4261003707262615
+            ],
+            [
+              "release-1",
+              2,
+              610,
+              384,
+              4261003823313754
+            ],
+            [
+              "release-1",
+              3,
+              759,
+              384,
+              4261003931247297
+            ],
+            [
+              "release-1",
+              4,
+              610,
+              384,
+              4261004076929920
+            ],
+            [
+              "release-1",
+              5,
+              759,
+              384,
+              4261004205629188
+            ],
+            [
+              "release-1",
+              6,
+              610,
+              384,
+              4261004312293741
+            ],
+            [
+              "release-1",
+              7,
+              759,
+              384,
+              4261004427140929
+            ],
+            [
+              "release-1",
+              8,
+              610,
+              384,
+              4261004555405394
+            ],
+            [
+              "scroll-down",
+              9,
+              684,
+              496,
+              4261004820354242
+            ],
+            [
+              "scroll-down",
+              10,
+              684,
+              496,
+              4261005021493053
+            ],
+            [
+              "scroll-down",
+              11,
+              684,
+              496,
+              4261005215916815
+            ],
+            [
+              "scroll-down",
+              12,
+              684,
+              496,
+              4261005425690937
+            ],
+            [
+              "scroll-down",
+              13,
+              684,
+              496,
+              4261005632720958
+            ],
+            [
+              "scroll-down",
+              14,
+              684,
+              496,
+              4261005827902108
+            ],
+            [
+              "scroll-down",
+              15,
+              684,
+              496,
+              4261006036877858
+            ],
+            [
+              "scroll-down",
+              16,
+              684,
+              496,
+              4261006232819170
+            ],
+            [
+              "scroll-down",
+              17,
+              684,
+              496,
+              4261006410618756
+            ],
+            [
+              "scroll-down",
+              18,
+              684,
+              496,
+              4261006627986473
+            ],
+            [
+              "scroll-down",
+              19,
+              684,
+              496,
+              4261006804115055
+            ],
+            [
+              "scroll-down",
+              20,
+              684,
+              496,
+              4261007015436528
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 8484.4,
+            "1": 2195.3
+          }
+        }
+      },
+      "rx": 7884184,
+      "tx": 12781,
+      "exit_code": 0,
+      "admission": [
+        "admission ok 0.67626953125"
+      ],
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "1a5e9a5f545a92e067d302953c8fce4ac2f209d1075136d589329aca9d71de05",
+        "mean_absolute_error": 1.85839,
+        "psnr_db": 37.32,
+        "exact_rgb": false
+      },
+      "summary": {
+        "open_ms": 916.01,
+        "tap_ms": {
+          "n": 8,
+          "p50": 48.16,
+          "p95": 59.38,
+          "p99": 59.38,
+          "max": 59.38
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 197.76,
+          "p95": 347.91,
+          "p99": 347.91,
+          "max": 347.91
+        },
+        "samples_ms": {
+          "tap": [
+            43.354,
+            41.311,
+            51.876,
+            56.411,
+            41.435,
+            59.381,
+            55.781,
+            44.441
+          ],
+          "scroll": [
+            347.908,
+            187.709,
+            198.574,
+            197.557,
+            193.503,
+            197.964,
+            185.321,
+            171.88,
+            208.492,
+            171.278,
+            200.213,
+            207.381
+          ]
+        }
+      },
+      "dispatch_summary": {
+        "open_ms": 916.01,
+        "tap_ms": {
+          "n": 8,
+          "p50": 48.16,
+          "p95": 59.38,
+          "p99": 59.38,
+          "max": 59.38
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 197.76,
+          "p95": 347.91,
+          "p99": 347.91,
+          "max": 347.91
+        },
+        "samples_ms": {
+          "tap": [
+            43.354,
+            41.311,
+            51.876,
+            56.411,
+            41.435,
+            59.381,
+            55.781,
+            44.441
+          ],
+          "scroll": [
+            347.908,
+            187.709,
+            198.574,
+            197.557,
+            193.503,
+            197.964,
+            185.321,
+            171.88,
+            208.492,
+            171.278,
+            200.213,
+            207.381
+          ]
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "orientation": "portrait",
+      "arm": "tiles420",
+      "at": "2026-12-17T22:02:31.045746+00:00",
+      "capacity": "load=0.77 cpu=1.00 io=0.00",
+      "ok": true,
+      "case": "005-portrait-tiles420-1",
+      "chrome": "159.0.8154.59",
+      "origin": [
+        195,
+        468
+      ],
+      "tap_down_bytes": 4527,
+      "scroll_down_bytes": 65056,
+      "events": [
+        [
+          0,
+          "start",
+          "?peer=fixture&codec=h264&monitor=1&w=1920&q=82&fps=60&br=5500&cursor=0&adaptive=1&copyrect=1&switch=1&tiles420=1&columns=1&repeat=1&axis=1"
+        ],
+        [
+          18.099999994039536,
+          "connected"
+        ],
+        [
+          314.3999999910593,
+          "axis-format",
+          1,
+          1
+        ],
+        [
+          397.69999998807907,
+          "frame",
+          40960,
+          1366,
+          768,
+          387.29999999701977
+        ],
+        [
+          911.7999999970198,
+          "touchstart",
+          1,
+          909.5
+        ],
+        [
+          920.8999999910593,
+          "touchend",
+          0,
+          917.7999999970198
+        ],
+        [
+          921.7999999970198,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          971.0999999940395,
+          "frame",
+          40961,
+          1366,
+          768,
+          968.7999999970198
+        ],
+        [
+          1046.0999999940395,
+          "touchstart",
+          1,
+          1043.5999999940395
+        ],
+        [
+          1056.7999999970198,
+          "touchend",
+          0,
+          1051.199999988079
+        ],
+        [
+          1057.0999999940395,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1110.7999999970198,
+          "frame",
+          40962,
+          1366,
+          768,
+          1106.0999999940395
+        ],
+        [
+          1191.699999988079,
+          "touchstart",
+          1,
+          1180.7999999970198
+        ],
+        [
+          1201,
+          "touchend",
+          0,
+          1196.8999999910593
+        ],
+        [
+          1201.0999999940395,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          1254.5,
+          "frame",
+          40963,
+          1366,
+          768,
+          1252.199999988079
+        ],
+        [
+          1336.2999999970198,
+          "touchstart",
+          1,
+          1329.199999988079
+        ],
+        [
+          1346.0999999940395,
+          "touchend",
+          0,
+          1341.5999999940395
+        ],
+        [
+          1346.2999999970198,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1403.199999988079,
+          "frame",
+          40964,
+          1366,
+          768,
+          1397.7999999970198
+        ],
+        [
+          1500.3999999910593,
+          "touchstart",
+          1,
+          1489.699999988079
+        ],
+        [
+          1509.3999999910593,
+          "touchend",
+          0,
+          1506.5
+        ],
+        [
+          1509.5999999940395,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          1563.3999999910593,
+          "frame",
+          40965,
+          1366,
+          768,
+          1562.2999999970198
+        ],
+        [
+          1645.699999988079,
+          "touchstart",
+          1,
+          1639.5999999940395
+        ],
+        [
+          1655.0999999940395,
+          "touchend",
+          0,
+          1650.7999999970198
+        ],
+        [
+          1655.3999999910593,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1694.699999988079,
+          "frame",
+          40966,
+          1366,
+          768,
+          1691.5999999940395
+        ],
+        [
+          1789.2999999970198,
+          "touchstart",
+          1,
+          1779.3999999910593
+        ],
+        [
+          1798.8999999910593,
+          "touchend",
+          0,
+          1794.5
+        ],
+        [
+          1799.0999999940395,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          1850.5999999940395,
+          "frame",
+          40967,
+          1366,
+          768,
+          1847.5999999940395
+        ],
+        [
+          1924.5,
+          "touchstart",
+          1,
+          1922.3999999910593
+        ],
+        [
+          1934.3999999910593,
+          "touchend",
+          0,
+          1930
+        ],
+        [
+          1934.5,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1986.8999999910593,
+          "frame",
+          40968,
+          1366,
+          768,
+          1983.199999988079
+        ],
+        [
+          2070.7999999970198,
+          "touchstart",
+          1,
+          2061.699999988079
+        ],
+        [
+          2071.0999999940395,
+          "touchstart",
+          2,
+          2061.699999988079
+        ],
+        [
+          2088.5999999940395,
+          "touchmove",
+          2,
+          2076.699999988079
+        ],
+        [
+          2089.199999988079,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2089.199999988079,
+          "axis-unit",
+          0
+        ],
+        [
+          2160.0999999940395,
+          "frame",
+          41993,
+          1366,
+          768,
+          2156.3999999910593
+        ],
+        [
+          2185.5999999940395,
+          "touchmove",
+          2,
+          2166.0999999940395
+        ],
+        [
+          2185.7999999970198,
+          "pointer",
+          5,
+          683,
+          558,
+          -462
+        ],
+        [
+          2185.7999999970198,
+          "axis-unit",
+          0
+        ],
+        [
+          2227.5,
+          "frame",
+          41994,
+          1366,
+          768,
+          2221.8999999910593
+        ],
+        [
+          2261.199999988079,
+          "touchmove",
+          2,
+          2247.5
+        ],
+        [
+          2261.2999999970198,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2261.2999999970198,
+          "axis-unit",
+          0
+        ],
+        [
+          2324.199999988079,
+          "frame",
+          41995,
+          1366,
+          768,
+          2319.5
+        ],
+        [
+          2350.5999999940395,
+          "touchmove",
+          2,
+          2338
+        ],
+        [
+          2350.5999999940395,
+          "pointer",
+          5,
+          683,
+          558,
+          -462
+        ],
+        [
+          2350.5999999940395,
+          "axis-unit",
+          0
+        ],
+        [
+          2405.3999999910593,
+          "frame",
+          41996,
+          1366,
+          768,
+          2400.3999999910593
+        ],
+        [
+          2421.5999999940395,
+          "touchmove",
+          2,
+          2410.8999999910593
+        ],
+        [
+          2421.5999999940395,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2421.5999999940395,
+          "axis-unit",
+          0
+        ],
+        [
+          2478.5999999940395,
+          "frame",
+          41997,
+          1366,
+          768,
+          2473.199999988079
+        ],
+        [
+          2502,
+          "touchmove",
+          2,
+          2498.5999999940395
+        ],
+        [
+          2502.0999999940395,
+          "pointer",
+          5,
+          683,
+          558,
+          -462
+        ],
+        [
+          2502.0999999940395,
+          "axis-unit",
+          0
+        ],
+        [
+          2555.8999999910593,
+          "frame",
+          41998,
+          1366,
+          768,
+          2550.5999999940395
+        ],
+        [
+          2590.5,
+          "touchmove",
+          2,
+          2577.699999988079
+        ],
+        [
+          2590.5,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2590.5,
+          "axis-unit",
+          0
+        ],
+        [
+          2648,
+          "frame",
+          41999,
+          1366,
+          768,
+          2642.8999999910593
+        ],
+        [
+          2683.2999999970198,
+          "touchmove",
+          2,
+          2668.5
+        ],
+        [
+          2683.3999999910593,
+          "pointer",
+          5,
+          683,
+          558,
+          -462
+        ],
+        [
+          2683.3999999910593,
+          "axis-unit",
+          0
+        ],
+        [
+          2731.0999999940395,
+          "frame",
+          42000,
+          1366,
+          768,
+          2725
+        ],
+        [
+          2755.199999988079,
+          "touchmove",
+          2,
+          2742.0999999940395
+        ],
+        [
+          2755.2999999970198,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2755.2999999970198,
+          "axis-unit",
+          0
+        ],
+        [
+          2817,
+          "frame",
+          42001,
+          1366,
+          768,
+          2812.3999999910593
+        ],
+        [
+          2843.2999999970198,
+          "touchmove",
+          2,
+          2829.0999999940395
+        ],
+        [
+          2843.5,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          2843.5,
+          "axis-unit",
+          0
+        ],
+        [
+          2887.699999988079,
+          "frame",
+          42002,
+          1366,
+          768,
+          2882.8999999910593
+        ],
+        [
+          2913,
+          "touchmove",
+          2,
+          2901.199999988079
+        ],
+        [
+          2913,
+          "pointer",
+          5,
+          683,
+          558,
+          -462
+        ],
+        [
+          2913,
+          "axis-unit",
+          0
+        ],
+        [
+          2975.199999988079,
+          "frame",
+          42003,
+          1366,
+          768,
+          2970.0999999940395
+        ],
+        [
+          3001,
+          "touchmove",
+          2,
+          2986.699999988079
+        ],
+        [
+          3001,
+          "pointer",
+          5,
+          683,
+          558,
+          -463
+        ],
+        [
+          3001,
+          "axis-unit",
+          0
+        ],
+        [
+          3059.199999988079,
+          "frame",
+          42004,
+          1366,
+          768,
+          3054.5
+        ],
+        [
+          3253.7999999970198,
+          "touchend",
+          1,
+          3252.5999999940395
+        ],
+        [
+          3254,
+          "touchend",
+          0,
+          3252.5999999940395
+        ]
+      ],
+      "errors": [],
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 2.5999999791383743,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "PNG 1:1",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 23,
+          "repeatedEdges": 11,
+          "cachedTiles": 5,
+          "rgbPatches": 0,
+          "tileCacheHits": 11,
+          "repaintPending": false,
+          "rttMs": 9,
+          "decodeP95Ms": 1.8,
+          "drawP95Ms": 3.4,
+          "samples": 21,
+          "fps": 11,
+          "kbps": 493,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 921745,
+          "throttled_usec": 44127,
+          "peak_bytes": 343621632,
+          "peak_tasks": 82,
+          "time_ns": 4347471529,
+          "boot_cpu_usec": 6930464,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3511671440,
+            "cpu_permille": [
+              4.849,
+              8.49,
+              2.892
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4261039262319354
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              799,
+              384,
+              4261039953557212
+            ],
+            [
+              "release-1",
+              2,
+              567,
+              384,
+              4261040088143919
+            ],
+            [
+              "release-1",
+              3,
+              799,
+              384,
+              4261040232627923
+            ],
+            [
+              "release-1",
+              4,
+              567,
+              384,
+              4261040375767839
+            ],
+            [
+              "release-1",
+              5,
+              799,
+              384,
+              4261040542603218
+            ],
+            [
+              "release-1",
+              6,
+              567,
+              384,
+              4261040692656067
+            ],
+            [
+              "release-1",
+              7,
+              799,
+              384,
+              4261040836593454
+            ],
+            [
+              "release-1",
+              8,
+              567,
+              384,
+              4261040963909266
+            ],
+            [
+              "scroll-down",
+              9,
+              683,
+              558,
+              4261041118425068
+            ],
+            [
+              "scroll-down",
+              10,
+              683,
+              558,
+              4261041214354904
+            ],
+            [
+              "scroll-down",
+              11,
+              683,
+              558,
+              4261041289758084
+            ],
+            [
+              "scroll-down",
+              12,
+              683,
+              558,
+              4261041378975159
+            ],
+            [
+              "scroll-down",
+              13,
+              683,
+              558,
+              4261041450321074
+            ],
+            [
+              "scroll-down",
+              14,
+              683,
+              558,
+              4261041530289575
+            ],
+            [
+              "scroll-down",
+              15,
+              683,
+              558,
+              4261041618793919
+            ],
+            [
+              "scroll-down",
+              16,
+              683,
+              558,
+              4261041713684593
+            ],
+            [
+              "scroll-down",
+              17,
+              683,
+              558,
+              4261041785965846
+            ],
+            [
+              "scroll-down",
+              18,
+              683,
+              558,
+              4261041872130569
+            ],
+            [
+              "scroll-down",
+              19,
+              683,
+              558,
+              4261041943475240
+            ],
+            [
+              "scroll-down",
+              20,
+              683,
+              558,
+              4261042031580454
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 6913.0,
+            "1": 914.3
+          }
+        }
+      },
+      "rx": 152487,
+      "tx": 1231,
+      "exit_code": 0,
+      "admission": [
+        "admission ok 0.77392578125"
+      ],
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "summary": {
+        "open_ms": 397.7,
+        "tap_ms": {
+          "n": 8,
+          "p50": 53.0,
+          "p95": 57.1,
+          "p99": 57.1,
+          "max": 57.1
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 57.25,
+          "p95": 71.5,
+          "p99": 71.5,
+          "max": 71.5
+        },
+        "samples_ms": {
+          "tap": [
+            50.2,
+            54.0,
+            53.5,
+            57.1,
+            54.0,
+            39.6,
+            51.7,
+            52.5
+          ],
+          "scroll": [
+            71.5,
+            41.9,
+            63.0,
+            54.8,
+            57.0,
+            53.9,
+            57.5,
+            47.8,
+            61.8,
+            44.4,
+            62.2,
+            58.2
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            3.1,
+            5.6,
+            4.1,
+            4.5,
+            2.9,
+            4.3,
+            4.4,
+            4.4
+          ],
+          "handler": [
+            0.9,
+            0.3,
+            0.1,
+            0.2,
+            0.2,
+            0.3,
+            0.2,
+            0.1
+          ],
+          "wire_to_first_image": [
+            47.0,
+            49.0,
+            51.1,
+            51.5,
+            52.7,
+            36.2,
+            48.5,
+            48.7
+          ],
+          "browser": [
+            2.3,
+            4.7,
+            2.3,
+            5.4,
+            1.1,
+            3.1,
+            3.0,
+            3.7
+          ],
+          "stamp_to_marker": [
+            53.3,
+            59.6,
+            57.6,
+            61.6,
+            56.9,
+            43.9,
+            56.1,
+            56.9
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            11.9,
+            19.5,
+            13.7,
+            12.6,
+            10.7,
+            3.4,
+            12.8,
+            14.8,
+            13.1,
+            14.2,
+            11.8,
+            14.3
+          ],
+          "handler": [
+            0.6,
+            0.2,
+            0.1,
+            0.0,
+            0.0,
+            0.1,
+            0.0,
+            0.1,
+            0.1,
+            0.2,
+            0,
+            0
+          ],
+          "wire_to_first_image": [
+            67.2,
+            36.1,
+            58.2,
+            49.8,
+            51.6,
+            48.5,
+            52.4,
+            41.6,
+            57.1,
+            39.4,
+            57.1,
+            53.5
+          ],
+          "browser": [
+            3.7,
+            5.6,
+            4.7,
+            5.0,
+            5.4,
+            5.3,
+            5.1,
+            6.1,
+            4.6,
+            4.8,
+            5.1,
+            4.7
+          ],
+          "stamp_to_marker": [
+            83.4,
+            61.4,
+            76.7,
+            67.4,
+            67.7,
+            57.3,
+            70.3,
+            62.6,
+            74.9,
+            58.6,
+            74.0,
+            72.5
+          ]
+        }
+      },
+      "dispatch_summary": {
+        "open_ms": 397.7,
+        "tap_ms": {
+          "n": 8,
+          "p50": 52.9,
+          "p95": 56.9,
+          "p99": 56.9,
+          "max": 56.9
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 57.25,
+          "p95": 70.9,
+          "p99": 70.9,
+          "max": 70.9
+        },
+        "samples_ms": {
+          "tap": [
+            49.3,
+            53.7,
+            53.4,
+            56.9,
+            53.8,
+            39.3,
+            51.5,
+            52.4
+          ],
+          "scroll": [
+            70.9,
+            41.7,
+            62.9,
+            54.8,
+            57.0,
+            53.8,
+            57.5,
+            47.7,
+            61.7,
+            44.2,
+            62.2,
+            58.2
+          ]
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "orientation": "portrait",
+      "arm": "rdp",
+      "at": "2026-12-17T22:02:55.676150+00:00",
+      "capacity": "load=0.74 cpu=2.51 io=0.00",
+      "ok": true,
+      "case": "006-portrait-rdp-1",
+      "tap_down_bytes": 39667,
+      "scroll_down_bytes": 6928390,
+      "events": [
+        [
+          0.207,
+          "start"
+        ],
+        [
+          0.347,
+          "renderer",
+          "software"
+        ],
+        [
+          669.206,
+          "connected"
+        ],
+        [
+          927.911,
+          "frame",
+          40960,
+          1366,
+          768,
+          0.0
+        ],
+        [
+          1494.094,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          1542.428,
+          "frame",
+          40961,
+          1366,
+          768,
+          1535.032
+        ],
+        [
+          1610.241,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1660.647,
+          "frame",
+          40962,
+          1366,
+          768,
+          1653.08
+        ],
+        [
+          1713.566,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          1779.867,
+          "frame",
+          40963,
+          1366,
+          768,
+          1772.442
+        ],
+        [
+          1837.07,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          1876.038,
+          "frame",
+          40964,
+          1366,
+          768,
+          1868.165
+        ],
+        [
+          1945.476,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          2055.471,
+          "frame",
+          40965,
+          1366,
+          768,
+          2047.997
+        ],
+        [
+          2121.248,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          2162.432,
+          "frame",
+          40966,
+          1366,
+          768,
+          2155.702
+        ],
+        [
+          2231.175,
+          "pointer",
+          3,
+          799,
+          384,
+          0
+        ],
+        [
+          2287.081,
+          "frame",
+          40967,
+          1366,
+          768,
+          2279.444
+        ],
+        [
+          2358.102,
+          "pointer",
+          3,
+          567,
+          384,
+          0
+        ],
+        [
+          2415.185,
+          "frame",
+          40968,
+          1366,
+          768,
+          2407.96
+        ],
+        [
+          2482.945,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          2921.214,
+          "frame",
+          41993,
+          1366,
+          768,
+          2913.867
+        ],
+        [
+          2924.072,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          3197.78,
+          "frame",
+          41994,
+          1366,
+          768,
+          3189.967
+        ],
+        [
+          3203.776,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          3404.807,
+          "frame",
+          41995,
+          1366,
+          768,
+          3397.405
+        ],
+        [
+          3408.518,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          3599.848,
+          "frame",
+          41996,
+          1366,
+          768,
+          3593.899
+        ],
+        [
+          3603.215,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          3801.357,
+          "frame",
+          41997,
+          1366,
+          768,
+          3794.443
+        ],
+        [
+          3808.539,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          4018.622,
+          "frame",
+          41998,
+          1366,
+          768,
+          4011.414
+        ],
+        [
+          4024.291,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          4222.154,
+          "frame",
+          41999,
+          1366,
+          768,
+          4215.483
+        ],
+        [
+          4230.061,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          4415.753,
+          "frame",
+          42000,
+          1366,
+          768,
+          4409.273
+        ],
+        [
+          4417.055,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          4595.257,
+          "frame",
+          42001,
+          1366,
+          768,
+          4589.244
+        ],
+        [
+          4606.306,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          4800.503,
+          "frame",
+          42002,
+          1366,
+          768,
+          4792.957
+        ],
+        [
+          4809.221,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          5002.331,
+          "frame",
+          42003,
+          1366,
+          768,
+          4994.859
+        ],
+        [
+          5005.84,
+          "pointer",
+          4,
+          683,
+          558,
+          -120
+        ],
+        [
+          5218.643,
+          "frame",
+          42004,
+          1366,
+          768,
+          5211.197
+        ],
+        [
+          6067.132,
+          "disconnect",
+          "1"
+        ]
+      ],
+      "errors": [],
+      "observer": {
+        "reads": 1078.0,
+        "invalid": 49.0,
+        "capture_ms": 2592.4,
+        "poll_ms": 4.0,
+        "invalid_live": 0.0,
+        "exit_code": 0
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 2272884,
+          "throttled_usec": 755813,
+          "peak_bytes": 365969408,
+          "peak_tasks": 93,
+          "time_ns": 6704865133,
+          "boot_cpu_usec": 7240930,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3260890346,
+            "cpu_permille": [
+              2.665,
+              4.761,
+              5.418
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4261064295400053
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              799,
+              384,
+              4261065116299746
+            ],
+            [
+              "release-1",
+              2,
+              567,
+              384,
+              4261065231632870
+            ],
+            [
+              "release-1",
+              3,
+              799,
+              384,
+              4261065334624795
+            ],
+            [
+              "release-1",
+              4,
+              567,
+              384,
+              4261065457138268
+            ],
+            [
+              "release-1",
+              5,
+              799,
+              384,
+              4261065617650467
+            ],
+            [
+              "release-1",
+              6,
+              567,
+              384,
+              4261065742782579
+            ],
+            [
+              "release-1",
+              7,
+              799,
+              384,
+              4261065853061674
+            ],
+            [
+              "release-1",
+              8,
+              567,
+              384,
+              4261065979936536
+            ],
+            [
+              "scroll-down",
+              9,
+              683,
+              558,
+              4261066272920597
+            ],
+            [
+              "scroll-down",
+              10,
+              683,
+              558,
+              4261066544766378
+            ],
+            [
+              "scroll-down",
+              11,
+              683,
+              558,
+              4261066824450426
+            ],
+            [
+              "scroll-down",
+              12,
+              683,
+              558,
+              4261067029179314
+            ],
+            [
+              "scroll-down",
+              13,
+              683,
+              558,
+              4261067223952699
+            ],
+            [
+              "scroll-down",
+              14,
+              683,
+              558,
+              4261067429164209
+            ],
+            [
+              "scroll-down",
+              15,
+              683,
+              558,
+              4261067644951168
+            ],
+            [
+              "scroll-down",
+              16,
+              683,
+              558,
+              4261067850724798
+            ],
+            [
+              "scroll-down",
+              17,
+              683,
+              558,
+              4261068037338660
+            ],
+            [
+              "scroll-down",
+              18,
+              683,
+              558,
+              4261068226784257
+            ],
+            [
+              "scroll-down",
+              19,
+              683,
+              558,
+              4261068429882577
+            ],
+            [
+              "scroll-down",
+              20,
+              683,
+              558,
+              4261068626642377
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7875.8,
+            "1": 2353.1
+          }
+        }
+      },
+      "rx": 7884304,
+      "tx": 12680,
+      "exit_code": 0,
+      "admission": [
+        "admission ok 0.744140625"
+      ],
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "1a5e9a5f545a92e067d302953c8fce4ac2f209d1075136d589329aca9d71de05",
+        "mean_absolute_error": 1.85839,
+        "psnr_db": 37.32,
+        "exact_rgb": false
+      },
+      "summary": {
+        "open_ms": 927.91,
+        "tap_ms": {
+          "n": 8,
+          "p50": 53.16,
+          "p95": 110.0,
+          "p99": 110.0,
+          "max": 110.0
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 198.0,
+          "p95": 438.27,
+          "p99": 438.27,
+          "max": 438.27
+        },
+        "samples_ms": {
+          "tap": [
+            48.334,
+            50.406,
+            66.301,
+            38.968,
+            109.995,
+            41.184,
+            55.906,
+            57.083
+          ],
+          "scroll": [
+            438.269,
+            273.708,
+            201.031,
+            191.33,
+            198.142,
+            210.083,
+            197.863,
+            185.692,
+            178.202,
+            194.197,
+            193.11,
+            212.803
+          ]
+        }
+      },
+      "dispatch_summary": {
+        "open_ms": 927.91,
+        "tap_ms": {
+          "n": 8,
+          "p50": 53.16,
+          "p95": 110.0,
+          "p99": 110.0,
+          "max": 110.0
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 198.0,
+          "p95": 438.27,
+          "p99": 438.27,
+          "max": 438.27
+        },
+        "samples_ms": {
+          "tap": [
+            48.334,
+            50.406,
+            66.301,
+            38.968,
+            109.995,
+            41.184,
+            55.906,
+            57.083
+          ],
+          "scroll": [
+            438.269,
+            273.708,
+            201.031,
+            191.33,
+            198.142,
+            210.083,
+            197.863,
+            185.692,
+            178.202,
+            194.197,
+            193.11,
+            212.803
+          ]
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "orientation": "landscape",
+      "arm": "rdp",
+      "at": "2026-12-17T22:03:22.160557+00:00",
+      "capacity": "load=0.61 cpu=3.55 io=0.00",
+      "ok": true,
+      "case": "007-landscape-rdp-1",
+      "tap_down_bytes": 39667,
+      "scroll_down_bytes": 6928552,
+      "events": [
+        [
+          0.182,
+          "start"
+        ],
+        [
+          0.334,
+          "renderer",
+          "software"
+        ],
+        [
+          633.227,
+          "connected"
+        ],
+        [
+          950.682,
+          "frame",
+          40960,
+          1366,
+          768,
+          0.0
+        ],
+        [
+          1517.508,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          1563.071,
+          "frame",
+          40961,
+          1366,
+          768,
+          1555.724
+        ],
+        [
+          1633.89,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1702.865,
+          "frame",
+          40962,
+          1366,
+          768,
+          1695.101
+        ],
+        [
+          1767.672,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          1835.311,
+          "frame",
+          40963,
+          1366,
+          768,
+          1827.157
+        ],
+        [
+          1892.758,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1950.068,
+          "frame",
+          40964,
+          1366,
+          768,
+          1942.367
+        ],
+        [
+          2022.07,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          2075.593,
+          "frame",
+          40965,
+          1366,
+          768,
+          2067.729
+        ],
+        [
+          2148.622,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          2206.797,
+          "frame",
+          40966,
+          1366,
+          768,
+          2199.388
+        ],
+        [
+          2278.543,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          2323.073,
+          "frame",
+          40967,
+          1366,
+          768,
+          2316.008
+        ],
+        [
+          2394.148,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          2478.844,
+          "frame",
+          40968,
+          1366,
+          768,
+          2471.347
+        ],
+        [
+          2551.185,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          2902.071,
+          "frame",
+          41993,
+          1366,
+          768,
+          2894.239
+        ],
+        [
+          2907.592,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          3164.25,
+          "frame",
+          41994,
+          1366,
+          768,
+          3156.176
+        ],
+        [
+          3170.897,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          3378.48,
+          "frame",
+          41995,
+          1366,
+          768,
+          3370.746
+        ],
+        [
+          3386.0,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          3583.57,
+          "frame",
+          41996,
+          1366,
+          768,
+          3576.076
+        ],
+        [
+          3591.431,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          3776.877,
+          "frame",
+          41997,
+          1366,
+          768,
+          3769.351
+        ],
+        [
+          3790.026,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          4016.569,
+          "frame",
+          41998,
+          1366,
+          768,
+          4009.311
+        ],
+        [
+          4022.486,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          4295.81,
+          "frame",
+          41999,
+          1366,
+          768,
+          4288.627
+        ],
+        [
+          4303.171,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          4559.091,
+          "frame",
+          42000,
+          1366,
+          768,
+          4549.829
+        ],
+        [
+          4565.414,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          4758.075,
+          "frame",
+          42001,
+          1366,
+          768,
+          4752.09
+        ],
+        [
+          4761.622,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          5016.871,
+          "frame",
+          42002,
+          1366,
+          768,
+          5009.904
+        ],
+        [
+          5022.987,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          5254.81,
+          "frame",
+          42003,
+          1366,
+          768,
+          5248.398
+        ],
+        [
+          5260.59,
+          "pointer",
+          4,
+          684,
+          496,
+          -120
+        ],
+        [
+          5456.65,
+          "frame",
+          42004,
+          1366,
+          768,
+          5449.749
+        ],
+        [
+          6296.446,
+          "disconnect",
+          "1"
+        ]
+      ],
+      "errors": [],
+      "observer": {
+        "reads": 1123.0,
+        "invalid": 61.0,
+        "capture_ms": 2784.55,
+        "poll_ms": 4.0,
+        "invalid_live": 0.0,
+        "exit_code": 0
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 2318749,
+          "throttled_usec": 1149420,
+          "peak_bytes": 367321088,
+          "peak_tasks": 92,
+          "time_ns": 6892054211,
+          "boot_cpu_usec": 6974261,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3263273362,
+            "cpu_permille": [
+              3.486,
+              7.467,
+              3.721
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4261090476472168
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              759,
+              384,
+              4261091350754124
+            ],
+            [
+              "release-1",
+              2,
+              610,
+              384,
+              4261091468471919
+            ],
+            [
+              "release-1",
+              3,
+              759,
+              384,
+              4261091601616217
+            ],
+            [
+              "release-1",
+              4,
+              610,
+              384,
+              4261091726587425
+            ],
+            [
+              "release-1",
+              5,
+              759,
+              384,
+              4261091854097376
+            ],
+            [
+              "release-1",
+              6,
+              610,
+              384,
+              4261091982725934
+            ],
+            [
+              "release-1",
+              7,
+              759,
+              384,
+              4261092111930544
+            ],
+            [
+              "release-1",
+              8,
+              610,
+              384,
+              4261092270222320
+            ],
+            [
+              "scroll-down",
+              9,
+              684,
+              496,
+              4261092442347689
+            ],
+            [
+              "scroll-down",
+              10,
+              684,
+              496,
+              4261092742483671
+            ],
+            [
+              "scroll-down",
+              11,
+              684,
+              496,
+              4261093004239233
+            ],
+            [
+              "scroll-down",
+              12,
+              684,
+              496,
+              4261093217686281
+            ],
+            [
+              "scroll-down",
+              13,
+              684,
+              496,
+              4261093423211981
+            ],
+            [
+              "scroll-down",
+              14,
+              684,
+              496,
+              4261093622615461
+            ],
+            [
+              "scroll-down",
+              15,
+              684,
+              496,
+              4261093854045026
+            ],
+            [
+              "scroll-down",
+              16,
+              684,
+              496,
+              4261094136113630
+            ],
+            [
+              "scroll-down",
+              17,
+              684,
+              496,
+              4261094398215902
+            ],
+            [
+              "scroll-down",
+              18,
+              684,
+              496,
+              4261094594392764
+            ],
+            [
+              "scroll-down",
+              19,
+              684,
+              496,
+              4261094856298806
+            ],
+            [
+              "scroll-down",
+              20,
+              684,
+              496,
+              4261095093436216
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7722.8,
+            "1": 2650.9
+          }
+        }
+      },
+      "rx": 7884520,
+      "tx": 13046,
+      "exit_code": 0,
+      "admission": [
+        "admission ok 0.61376953125"
+      ],
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "1a5e9a5f545a92e067d302953c8fce4ac2f209d1075136d589329aca9d71de05",
+        "mean_absolute_error": 1.85839,
+        "psnr_db": 37.32,
+        "exact_rgb": false
+      },
+      "summary": {
+        "open_ms": 950.68,
+        "tap_ms": {
+          "n": 8,
+          "p50": 57.74,
+          "p95": 84.7,
+          "p99": 84.7,
+          "max": 84.7
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 229.18,
+          "p95": 350.89,
+          "p99": 350.89,
+          "max": 350.89
+        },
+        "samples_ms": {
+          "tap": [
+            45.563,
+            68.975,
+            67.639,
+            57.31,
+            53.523,
+            58.175,
+            44.53,
+            84.696
+          ],
+          "scroll": [
+            350.886,
+            256.658,
+            207.583,
+            197.57,
+            185.446,
+            226.543,
+            273.324,
+            255.92,
+            192.661,
+            255.249,
+            231.823,
+            196.06
+          ]
+        }
+      },
+      "dispatch_summary": {
+        "open_ms": 950.68,
+        "tap_ms": {
+          "n": 8,
+          "p50": 57.74,
+          "p95": 84.7,
+          "p99": 84.7,
+          "max": 84.7
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 229.18,
+          "p95": 350.89,
+          "p99": 350.89,
+          "max": 350.89
+        },
+        "samples_ms": {
+          "tap": [
+            45.563,
+            68.975,
+            67.639,
+            57.31,
+            53.523,
+            58.175,
+            44.53,
+            84.696
+          ],
+          "scroll": [
+            350.886,
+            256.658,
+            207.583,
+            197.57,
+            185.446,
+            226.543,
+            273.324,
+            255.92,
+            192.661,
+            255.249,
+            231.823,
+            196.06
+          ]
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "orientation": "landscape",
+      "arm": "tiles420",
+      "at": "2026-12-17T22:04:09.345346+00:00",
+      "capacity": "load=0.75 cpu=0.62 io=0.00",
+      "ok": true,
+      "case": "008-landscape-tiles420-1",
+      "chrome": "159.0.8154.59",
+      "origin": [
+        492,
+        220
+      ],
+      "tap_down_bytes": 4527,
+      "scroll_down_bytes": 65056,
+      "events": [
+        [
+          0,
+          "start",
+          "?peer=fixture&codec=h264&monitor=1&w=1920&q=82&fps=60&br=5500&cursor=0&adaptive=1&copyrect=1&switch=1&tiles420=1&columns=1&repeat=1&axis=1"
+        ],
+        [
+          22.799999997019768,
+          "connected"
+        ],
+        [
+          309.59999999403954,
+          "axis-format",
+          1,
+          1
+        ],
+        [
+          379.5,
+          "frame",
+          40960,
+          1366,
+          768,
+          370.29999999701977
+        ],
+        [
+          878.7999999970198,
+          "touchstart",
+          1,
+          876.5999999940395
+        ],
+        [
+          888,
+          "touchend",
+          0,
+          884.6999999880791
+        ],
+        [
+          888.6999999880791,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          949.6999999880791,
+          "frame",
+          40961,
+          1366,
+          768,
+          945.7999999970198
+        ],
+        [
+          1033.5999999940395,
+          "touchstart",
+          1,
+          1022.3999999910593
+        ],
+        [
+          1042.2999999970198,
+          "touchend",
+          0,
+          1038.699999988079
+        ],
+        [
+          1042.5,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1098.5,
+          "frame",
+          40962,
+          1366,
+          768,
+          1094
+        ],
+        [
+          1185.5999999940395,
+          "touchstart",
+          1,
+          1176.199999988079
+        ],
+        [
+          1194.5,
+          "touchend",
+          0,
+          1190.5999999940395
+        ],
+        [
+          1194.699999988079,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          1249.699999988079,
+          "frame",
+          40963,
+          1366,
+          768,
+          1248
+        ],
+        [
+          1331.199999988079,
+          "touchstart",
+          1,
+          1329.2999999970198
+        ],
+        [
+          1340,
+          "touchend",
+          0,
+          1336.5
+        ],
+        [
+          1340.199999988079,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1394.3999999910593,
+          "frame",
+          40964,
+          1366,
+          768,
+          1392.5
+        ],
+        [
+          1483.0999999940395,
+          "touchstart",
+          1,
+          1477.199999988079
+        ],
+        [
+          1492.199999988079,
+          "touchend",
+          0,
+          1488.199999988079
+        ],
+        [
+          1492.3999999910593,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          1546,
+          "frame",
+          40965,
+          1366,
+          768,
+          1544.699999988079
+        ],
+        [
+          1624.199999988079,
+          "touchstart",
+          1,
+          1618.5999999940395
+        ],
+        [
+          1633.5999999940395,
+          "touchend",
+          0,
+          1629.0999999940395
+        ],
+        [
+          1633.699999988079,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1658.2999999970198,
+          "frame",
+          40966,
+          1366,
+          768,
+          1656.0999999940395
+        ],
+        [
+          1747.3999999910593,
+          "touchstart",
+          1,
+          1740.2999999970198
+        ],
+        [
+          1757,
+          "touchend",
+          0,
+          1754.3999999910593
+        ],
+        [
+          1757.199999988079,
+          "pointer",
+          3,
+          759,
+          384,
+          0
+        ],
+        [
+          1806.8999999910593,
+          "frame",
+          40967,
+          1366,
+          768,
+          1805.7999999970198
+        ],
+        [
+          1900.199999988079,
+          "touchstart",
+          1,
+          1896.699999988079
+        ],
+        [
+          1909.2999999970198,
+          "touchend",
+          0,
+          1905.199999988079
+        ],
+        [
+          1909.5,
+          "pointer",
+          3,
+          610,
+          384,
+          0
+        ],
+        [
+          1949.5999999940395,
+          "frame",
+          40968,
+          1366,
+          768,
+          1945.3999999910593
+        ],
+        [
+          2043.199999988079,
+          "touchstart",
+          1,
+          2033.199999988079
+        ],
+        [
+          2043.3999999910593,
+          "touchstart",
+          2,
+          2033.199999988079
+        ],
+        [
+          2060.8999999910593,
+          "touchmove",
+          2,
+          2049.199999988079
+        ],
+        [
+          2061.5999999940395,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2061.5999999940395,
+          "axis-unit",
+          0
+        ],
+        [
+          2151.5999999940395,
+          "frame",
+          41993,
+          1366,
+          768,
+          2147.0999999940395
+        ],
+        [
+          2187.2999999970198,
+          "touchmove",
+          2,
+          2174.5999999940395
+        ],
+        [
+          2187.3999999910593,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2187.3999999910593,
+          "axis-unit",
+          0
+        ],
+        [
+          2240.5,
+          "frame",
+          41994,
+          1366,
+          768,
+          2235.3999999910593
+        ],
+        [
+          2262.3999999910593,
+          "touchmove",
+          2,
+          2249
+        ],
+        [
+          2262.5,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2262.5,
+          "axis-unit",
+          0
+        ],
+        [
+          2321.7999999970198,
+          "frame",
+          41995,
+          1366,
+          768,
+          2316.5
+        ],
+        [
+          2347.3999999910593,
+          "touchmove",
+          2,
+          2341.8999999910593
+        ],
+        [
+          2347.3999999910593,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2347.3999999910593,
+          "axis-unit",
+          0
+        ],
+        [
+          2395.0999999940395,
+          "frame",
+          41996,
+          1366,
+          768,
+          2389.699999988079
+        ],
+        [
+          2420.3999999910593,
+          "touchmove",
+          2,
+          2407.199999988079
+        ],
+        [
+          2420.5,
+          "pointer",
+          5,
+          684,
+          496,
+          -297
+        ],
+        [
+          2420.5,
+          "axis-unit",
+          0
+        ],
+        [
+          2461.5999999940395,
+          "frame",
+          41997,
+          1366,
+          768,
+          2456.199999988079
+        ],
+        [
+          2487.5999999940395,
+          "touchmove",
+          2,
+          2482.699999988079
+        ],
+        [
+          2487.699999988079,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2487.699999988079,
+          "axis-unit",
+          0
+        ],
+        [
+          2535.7999999970198,
+          "frame",
+          41998,
+          1366,
+          768,
+          2530.7999999970198
+        ],
+        [
+          2561.8999999910593,
+          "touchmove",
+          2,
+          2546.2999999970198
+        ],
+        [
+          2562,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2562,
+          "axis-unit",
+          0
+        ],
+        [
+          2617.699999988079,
+          "frame",
+          41999,
+          1366,
+          768,
+          2612.2999999970198
+        ],
+        [
+          2651.8999999910593,
+          "touchmove",
+          2,
+          2638.3999999910593
+        ],
+        [
+          2652,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2652,
+          "axis-unit",
+          0
+        ],
+        [
+          2701,
+          "frame",
+          42000,
+          1366,
+          768,
+          2695.8999999910593
+        ],
+        [
+          2726.7999999970198,
+          "touchmove",
+          2,
+          2711.699999988079
+        ],
+        [
+          2727,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2727,
+          "axis-unit",
+          0
+        ],
+        [
+          2772.7999999970198,
+          "frame",
+          42001,
+          1366,
+          768,
+          2768.0999999940395
+        ],
+        [
+          2798.5,
+          "touchmove",
+          2,
+          2785.8999999910593
+        ],
+        [
+          2798.5999999940395,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2798.5999999940395,
+          "axis-unit",
+          0
+        ],
+        [
+          2844.7999999970198,
+          "frame",
+          42002,
+          1366,
+          768,
+          2839.5999999940395
+        ],
+        [
+          2869.8999999910593,
+          "touchmove",
+          2,
+          2857.699999988079
+        ],
+        [
+          2869.8999999910593,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2869.8999999910593,
+          "axis-unit",
+          0
+        ],
+        [
+          2911.8999999910593,
+          "frame",
+          42003,
+          1366,
+          768,
+          2906.5999999940395
+        ],
+        [
+          2937.7999999970198,
+          "touchmove",
+          2,
+          2929.699999988079
+        ],
+        [
+          2937.7999999970198,
+          "pointer",
+          5,
+          684,
+          496,
+          -298
+        ],
+        [
+          2937.7999999970198,
+          "axis-unit",
+          0
+        ],
+        [
+          2982.3999999910593,
+          "frame",
+          42004,
+          1366,
+          768,
+          2977.699999988079
+        ],
+        [
+          3180.0999999940395,
+          "touchend",
+          1,
+          3179.0999999940395
+        ],
+        [
+          3180.0999999940395,
+          "touchend",
+          0,
+          3179.0999999940395
+        ]
+      ],
+      "errors": [],
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 2.5,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "PNG 1:1",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 23,
+          "repeatedEdges": 11,
+          "cachedTiles": 5,
+          "rgbPatches": 0,
+          "tileCacheHits": 11,
+          "repaintPending": false,
+          "rttMs": 8,
+          "decodeP95Ms": 1.8,
+          "drawP95Ms": 3.5,
+          "samples": 21,
+          "fps": 12,
+          "kbps": 519,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 1044601,
+          "throttled_usec": 68146,
+          "peak_bytes": 346357760,
+          "peak_tasks": 85,
+          "time_ns": 4251989035,
+          "boot_cpu_usec": 6879402,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 4017292844,
+            "cpu_permille": [
+              6.848,
+              8.116,
+              8.043
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4261137995595813
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              759,
+              384,
+              4261138666949005
+            ],
+            [
+              "release-1",
+              2,
+              610,
+              384,
+              4261138816084003
+            ],
+            [
+              "release-1",
+              3,
+              759,
+              384,
+              4261138969244253
+            ],
+            [
+              "release-1",
+              4,
+              610,
+              384,
+              4261139115859351
+            ],
+            [
+              "release-1",
+              5,
+              759,
+              384,
+              4261139268047074
+            ],
+            [
+              "release-1",
+              6,
+              610,
+              384,
+              4261139408329722
+            ],
+            [
+              "release-1",
+              7,
+              759,
+              384,
+              4261139529945930
+            ],
+            [
+              "release-1",
+              8,
+              610,
+              384,
+              4261139681354721
+            ],
+            [
+              "scroll-down",
+              9,
+              684,
+              496,
+              4261139836147112
+            ],
+            [
+              "scroll-down",
+              10,
+              684,
+              496,
+              4261139961199707
+            ],
+            [
+              "scroll-down",
+              11,
+              684,
+              496,
+              4261140034172067
+            ],
+            [
+              "scroll-down",
+              12,
+              684,
+              496,
+              4261140120437754
+            ],
+            [
+              "scroll-down",
+              13,
+              684,
+              496,
+              4261140191382738
+            ],
+            [
+              "scroll-down",
+              14,
+              684,
+              496,
+              4261140260485908
+            ],
+            [
+              "scroll-down",
+              15,
+              684,
+              496,
+              4261140332953979
+            ],
+            [
+              "scroll-down",
+              16,
+              684,
+              496,
+              4261140424391315
+            ],
+            [
+              "scroll-down",
+              17,
+              684,
+              496,
+              4261140499575063
+            ],
+            [
+              "scroll-down",
+              18,
+              684,
+              496,
+              4261140571472475
+            ],
+            [
+              "scroll-down",
+              19,
+              684,
+              496,
+              4261140642643480
+            ],
+            [
+              "scroll-down",
+              20,
+              684,
+              496,
+              4261140709041124
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7385.9,
+            "1": 870.7
+          }
+        }
+      },
+      "rx": 152485,
+      "tx": 1231,
+      "exit_code": 0,
+      "admission": [
+        "admission ok 0.74560546875"
+      ],
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "summary": {
+        "open_ms": 379.5,
+        "tap_ms": {
+          "n": 8,
+          "p50": 54.1,
+          "p95": 61.7,
+          "p99": 61.7,
+          "max": 61.7
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 47.95,
+          "p95": 90.7,
+          "p99": 90.7,
+          "max": 90.7
+        },
+        "samples_ms": {
+          "tap": [
+            61.7,
+            56.2,
+            55.2,
+            54.4,
+            53.8,
+            24.7,
+            49.9,
+            40.3
+          ],
+          "scroll": [
+            90.7,
+            53.2,
+            59.4,
+            47.7,
+            41.2,
+            48.2,
+            55.8,
+            49.1,
+            46.0,
+            46.3,
+            42.0,
+            44.6
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            3.3,
+            3.6,
+            3.9,
+            3.5,
+            4.0,
+            4.5,
+            2.6,
+            4.1
+          ],
+          "handler": [
+            0.7,
+            0.2,
+            0.2,
+            0.2,
+            0.2,
+            0.1,
+            0.2,
+            0.2
+          ],
+          "wire_to_first_image": [
+            57.1,
+            51.5,
+            53.3,
+            52.3,
+            52.3,
+            22.4,
+            48.6,
+            35.9
+          ],
+          "browser": [
+            3.9,
+            4.5,
+            1.7,
+            1.9,
+            1.3,
+            2.2,
+            1.1,
+            4.2
+          ],
+          "stamp_to_marker": [
+            65.0,
+            59.8,
+            59.1,
+            57.9,
+            57.8,
+            29.2,
+            52.5,
+            44.4
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            11.7,
+            12.7,
+            13.4,
+            5.5,
+            13.2,
+            4.9,
+            15.6,
+            13.5,
+            15.1,
+            12.6,
+            12.2,
+            8.1
+          ],
+          "handler": [
+            0.7,
+            0.1,
+            0.1,
+            0.0,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.2,
+            0.1,
+            0.0,
+            0.0
+          ],
+          "wire_to_first_image": [
+            85.5,
+            48.0,
+            54.0,
+            42.3,
+            35.7,
+            43.1,
+            50.3,
+            43.9,
+            41.1,
+            41.0,
+            36.7,
+            39.9
+          ],
+          "browser": [
+            4.5,
+            5.1,
+            5.3,
+            5.4,
+            5.4,
+            5.0,
+            5.4,
+            5.1,
+            4.7,
+            5.2,
+            5.3,
+            4.7
+          ],
+          "stamp_to_marker": [
+            102.4,
+            65.9,
+            72.8,
+            53.2,
+            54.4,
+            53.1,
+            71.4,
+            62.6,
+            61.1,
+            58.9,
+            54.2,
+            52.7
+          ]
+        }
+      },
+      "dispatch_summary": {
+        "open_ms": 379.5,
+        "tap_ms": {
+          "n": 8,
+          "p50": 53.9,
+          "p95": 61.0,
+          "p99": 61.0,
+          "max": 61.0
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 47.9,
+          "p95": 90.0,
+          "p99": 90.0,
+          "max": 90.0
+        },
+        "samples_ms": {
+          "tap": [
+            61.0,
+            56.0,
+            55.0,
+            54.2,
+            53.6,
+            24.6,
+            49.7,
+            40.1
+          ],
+          "scroll": [
+            90.0,
+            53.1,
+            59.3,
+            47.7,
+            41.1,
+            48.1,
+            55.7,
+            49,
+            45.8,
+            46.2,
+            42.0,
+            44.6
+          ]
+        }
+      }
+    }
+  ],
+  "portrait": {
+    "rdp": {
+      "trials": 2,
+      "open_ms": {
+        "n": 2,
+        "p50": 970.18,
+        "p95": 1012.46,
+        "p99": 1012.46,
+        "max": 1012.46
+      },
+      "tap_ms": {
+        "n": 16,
+        "p50": 49.37,
+        "p95": 110.0,
+        "p99": 110.0,
+        "max": 110.0
+      },
+      "scroll_ms": {
+        "n": 24,
+        "p50": 197.83,
+        "p95": 438.27,
+        "p99": 543.64,
+        "max": 543.64
+      },
+      "first_scroll_ms": {
+        "n": 2,
+        "p50": 490.95,
+        "p95": 543.64,
+        "p99": 543.64,
+        "max": 543.64
+      },
+      "initial_exact": 0,
+      "final_exact": 0,
+      "rx": 15768608,
+      "tx": 25460,
+      "tap_down_bytes": 79226,
+      "scroll_down_bytes": 13856834,
+      "cpu_s": {
+        "n": 2,
+        "p50": 2.19,
+        "p95": 2.27,
+        "p99": 2.27,
+        "max": 2.27
+      },
+      "peak_mib": {
+        "n": 2,
+        "p50": 348.97,
+        "p95": 349.02,
+        "p99": 349.02,
+        "max": 349.02
+      },
+      "invalid_live_reads": 0.0
+    },
+    "tiles420": {
+      "trials": 2,
+      "open_ms": {
+        "n": 2,
+        "p50": 404.45,
+        "p95": 411.2,
+        "p99": 411.2,
+        "max": 411.2
+      },
+      "tap_ms": {
+        "n": 16,
+        "p50": 51.4,
+        "p95": 57.1,
+        "p99": 57.1,
+        "max": 57.1
+      },
+      "scroll_ms": {
+        "n": 24,
+        "p50": 54.65,
+        "p95": 79.7,
+        "p99": 86.1,
+        "max": 86.1
+      },
+      "first_scroll_ms": {
+        "n": 2,
+        "p50": 75.3,
+        "p95": 79.7,
+        "p99": 79.7,
+        "max": 79.7
+      },
+      "initial_exact": 2,
+      "final_exact": 2,
+      "rx": 304972,
+      "tx": 2462,
+      "tap_down_bytes": 9054,
+      "scroll_down_bytes": 130112,
+      "cpu_s": {
+        "n": 2,
+        "p50": 0.96,
+        "p95": 1.0,
+        "p99": 1.0,
+        "max": 1.0
+      },
+      "peak_mib": {
+        "n": 2,
+        "p50": 328.1,
+        "p95": 328.49,
+        "p99": 328.49,
+        "max": 328.49
+      },
+      "invalid_live_reads": 0
+    }
+  },
+  "landscape": {
+    "rdp": {
+      "trials": 2,
+      "open_ms": {
+        "n": 2,
+        "p50": 933.35,
+        "p95": 950.68,
+        "p99": 950.68,
+        "max": 950.68
+      },
+      "tap_ms": {
+        "n": 16,
+        "p50": 54.65,
+        "p95": 84.7,
+        "p99": 84.7,
+        "max": 84.7
+      },
+      "scroll_ms": {
+        "n": 24,
+        "p50": 199.39,
+        "p95": 347.91,
+        "p99": 350.89,
+        "max": 350.89
+      },
+      "first_scroll_ms": {
+        "n": 2,
+        "p50": 349.4,
+        "p95": 350.89,
+        "p99": 350.89,
+        "max": 350.89
+      },
+      "initial_exact": 0,
+      "final_exact": 0,
+      "rx": 15768704,
+      "tx": 25827,
+      "tap_down_bytes": 79280,
+      "scroll_down_bytes": 13856822,
+      "cpu_s": {
+        "n": 2,
+        "p50": 2.13,
+        "p95": 2.32,
+        "p99": 2.32,
+        "max": 2.32
+      },
+      "peak_mib": {
+        "n": 2,
+        "p50": 351.25,
+        "p95": 352.19,
+        "p99": 352.19,
+        "max": 352.19
+      },
+      "invalid_live_reads": 0.0
+    },
+    "tiles420": {
+      "trials": 2,
+      "open_ms": {
+        "n": 2,
+        "p50": 397.95,
+        "p95": 416.4,
+        "p99": 416.4,
+        "max": 416.4
+      },
+      "tap_ms": {
+        "n": 16,
+        "p50": 53.9,
+        "p95": 61.0,
+        "p99": 61.0,
+        "max": 61.0
+      },
+      "scroll_ms": {
+        "n": 24,
+        "p50": 55.55,
+        "p95": 90.0,
+        "p99": 104.5,
+        "max": 104.5
+      },
+      "first_scroll_ms": {
+        "n": 2,
+        "p50": 74.2,
+        "p95": 90.0,
+        "p99": 90.0,
+        "max": 90.0
+      },
+      "initial_exact": 2,
+      "final_exact": 2,
+      "rx": 304972,
+      "tx": 2462,
+      "tap_down_bytes": 9054,
+      "scroll_down_bytes": 130112,
+      "cpu_s": {
+        "n": 2,
+        "p50": 1.04,
+        "p95": 1.04,
+        "p99": 1.04,
+        "max": 1.04
+      },
+      "peak_mib": {
+        "n": 2,
+        "p50": 330.17,
+        "p95": 330.31,
+        "p99": 330.31,
+        "max": 330.31
+      },
+      "invalid_live_reads": 0
+    }
+  }
+}

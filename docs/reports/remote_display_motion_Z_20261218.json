@@ -1,0 +1,352 @@
+{
+  "schema": "chimera.display.motion.v1",
+  "size": [
+    1366,
+    768
+  ],
+  "frames": 48,
+  "scope": "Thread CPU time for motion_tiles only. Same images, pane state and byte budget. No socket, capture, fallback video or display timing.",
+  "files": {
+    "bench_display_motion.py": "4339c1bd90fa4c6b057a864a5a069e9b90afaad8ae80a21d457c377d9d00eaa6",
+    "linux_video_stream.py": "c193cf40905a12f8f61c76aa47e194d7641fd4085a8032bbbf6af09e58704db1",
+    "remote_scroll.py": "7076e32383153b25ef52cc5acabd61c065320c16bc780170843dbcfc36d3bb66",
+    "_chimera_pipewire.so": "e97f983c98654b7bf0b73638d6b0490ff5d71afd09bc00a5abf121bbd7177848",
+    "display_scene.py": "6d8796047e2d5b58609910e6118c3d95656fd693b3e5679ec851aeb5c64b54e8",
+    "bench_display_repairs.py": "4ab367bf925aaee6756d16563218878f8452f2e239f0e974c46cbeb3765b0f44",
+    "bench_display_pixels.py": "7227940e02385f48c122d144434454ab21bb2af23526058b46b241576fa3be89"
+  },
+  "cases": {
+    "steady-1": {
+      "source_sha256": "51e17e183d70b46b6310d068158b80845cc50262b9faa73cb1c7d3b624cc35b2",
+      "pairs": 48,
+      "fallback": [],
+      "identical_rgb": 48,
+      "bytes_per_arm": 146284,
+      "hint_faster": 46,
+      "arms": {
+        "control": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 1238.2,
+            "p95": 1715.2,
+            "p99": 1966.7,
+            "max": 1966.7
+          },
+          "total_cpu_ms": 60.558
+        },
+        "hint": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 871.6,
+            "p95": 1451.6,
+            "p99": 2438.4,
+            "max": 2438.4
+          },
+          "total_cpu_ms": 44.498
+        }
+      }
+    },
+    "steady-2": {
+      "source_sha256": "a727373e9a685ceec126c4d928a8defde03b7054b3da9dac8f24c8dcc481c54d",
+      "pairs": 48,
+      "fallback": [],
+      "identical_rgb": 48,
+      "bytes_per_arm": 255554,
+      "hint_faster": 46,
+      "arms": {
+        "control": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 1353.5,
+            "p95": 1637.0,
+            "p99": 1858.6,
+            "max": 1858.6
+          },
+          "total_cpu_ms": 66.386
+        },
+        "hint": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 1027.35,
+            "p95": 1481.5,
+            "p99": 1831.0,
+            "max": 1831.0
+          },
+          "total_cpu_ms": 49.62
+        }
+      }
+    },
+    "steady-3": {
+      "source_sha256": "714531153073628e17b693affcf6063ae143580c8b2d8ef402bd24a3fd166998",
+      "pairs": 48,
+      "fallback": [],
+      "identical_rgb": 48,
+      "bytes_per_arm": 307528,
+      "hint_faster": 45,
+      "arms": {
+        "control": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 1419.25,
+            "p95": 1724.5,
+            "p99": 1876.4,
+            "max": 1876.4
+          },
+          "total_cpu_ms": 68.535
+        },
+        "hint": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 1080.45,
+            "p95": 1318.3,
+            "p99": 1491.9,
+            "max": 1491.9
+          },
+          "total_cpu_ms": 51.287
+        }
+      }
+    },
+    "steady-5": {
+      "source_sha256": "5d9862fa6e2c641db8cda32c489161c712171f5ac25b5c862b6c26bc4b385f48",
+      "pairs": 48,
+      "fallback": [],
+      "identical_rgb": 48,
+      "bytes_per_arm": 276138,
+      "hint_faster": 44,
+      "arms": {
+        "control": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 1471.45,
+            "p95": 1745.9,
+            "p99": 2011.9,
+            "max": 2011.9
+          },
+          "total_cpu_ms": 70.262
+        },
+        "hint": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 1086.75,
+            "p95": 1404.5,
+            "p99": 1468.9,
+            "max": 1468.9
+          },
+          "total_cpu_ms": 51.896
+        }
+      }
+    },
+    "reverse-and-vary": {
+      "source_sha256": "4345999f088d39845439d17fab5a4fa0b4a523d973b40ad4bf0959377a9e8e47",
+      "pairs": 29,
+      "fallback": [],
+      "identical_rgb": 29,
+      "bytes_per_arm": 143316,
+      "hint_faster": 21,
+      "arms": {
+        "control": {
+          "cpu_us": {
+            "n": 29,
+            "p50": 1262.8,
+            "p95": 1567.5,
+            "p99": 1999.9,
+            "max": 1999.9
+          },
+          "total_cpu_ms": 37.492
+        },
+        "hint": {
+          "cpu_us": {
+            "n": 29,
+            "p50": 1041.4,
+            "p95": 1597.9,
+            "p99": 1639.2,
+            "max": 1639.2
+          },
+          "total_cpu_ms": 32.378
+        }
+      }
+    },
+    "change-scenes": {
+      "source_sha256": "af6ab307205390c2ef98a4b4ff32946ea726e8d5107d16ce2bf03b21ab0959f3",
+      "pairs": 47,
+      "fallback": [
+        8,
+        16,
+        24,
+        32,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "identical_rgb": 35,
+      "bytes_per_arm": 149793,
+      "hint_faster": 32,
+      "arms": {
+        "control": {
+          "cpu_us": {
+            "n": 47,
+            "p50": 1121.4,
+            "p95": 2682.1,
+            "p99": 2786.2,
+            "max": 2786.2
+          },
+          "total_cpu_ms": 57.291
+        },
+        "hint": {
+          "cpu_us": {
+            "n": 47,
+            "p50": 929.2,
+            "p95": 2120.5,
+            "p99": 3213.8,
+            "max": 3213.8
+          },
+          "total_cpu_ms": 49.924
+        }
+      }
+    },
+    "two-panes": {
+      "source_sha256": "081d8e83a14708837454963a7fdea79ee1b7e5de2f52741ecccad85bd7d9ca1c",
+      "pairs": 48,
+      "fallback": [],
+      "identical_rgb": 48,
+      "bytes_per_arm": 329612,
+      "hint_faster": 24,
+      "arms": {
+        "control": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 1514.8,
+            "p95": 2130.6,
+            "p99": 3214.5,
+            "max": 3214.5
+          },
+          "total_cpu_ms": 72.137
+        },
+        "hint": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 1528.7,
+            "p95": 1925.7,
+            "p99": 3533.1,
+            "max": 3533.1
+          },
+          "total_cpu_ms": 72.467
+        }
+      }
+    },
+    "pan": {
+      "source_sha256": "5c1fc42cd330b459026080e0b6e6511311f552773fcda7064c355fd5818b435c",
+      "pairs": 48,
+      "fallback": [],
+      "identical_rgb": 48,
+      "bytes_per_arm": 250790,
+      "hint_faster": 24,
+      "arms": {
+        "control": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 928.55,
+            "p95": 1153.0,
+            "p99": 1329.6,
+            "max": 1329.6
+          },
+          "total_cpu_ms": 44.837
+        },
+        "hint": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 927.15,
+            "p95": 1328.9,
+            "p99": 1351.5,
+            "max": 1351.5
+          },
+          "total_cpu_ms": 44.642
+        }
+      }
+    },
+    "rotation": {
+      "source_sha256": "49e0ceacc6dff010d2ad4f2bbe7abe34156acf63e9d2703559225f4ae8569d5c",
+      "pairs": 48,
+      "fallback": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48
+      ],
+      "identical_rgb": 0,
+      "bytes_per_arm": 0,
+      "hint_faster": 24,
+      "arms": {
+        "control": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 996.55,
+            "p95": 1523.7,
+            "p99": 1725.7,
+            "max": 1725.7
+          },
+          "total_cpu_ms": 48.131
+        },
+        "hint": {
+          "cpu_us": {
+            "n": 48,
+            "p50": 1010.15,
+            "p95": 1450.1,
+            "p99": 1944.0,
+            "max": 1944.0
+          },
+          "total_cpu_ms": 47.912
+        }
+      }
+    }
+  }
+}

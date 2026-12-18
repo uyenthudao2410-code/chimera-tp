@@ -1,0 +1,640 @@
+{
+  "schema": 1,
+  "scope": "Chrome CDP to isolated Wayland GTK adjustment and observed marker.",
+  "interpretation": "Same finger paths. Scroll distances change. Traffic is per gesture set.",
+  "vectors_css": [
+    72,
+    -36,
+    48,
+    -48
+  ],
+  "step_css": 4,
+  "hold_ms": 260,
+  "environment": {
+    "peer": "svhome",
+    "chrome": "159.0.8154.112",
+    "native": "0e27885323993068cd5107d815eb7ed916e67af804ab5fb4b012804f9c2c03bf",
+    "codec": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9"
+  },
+  "sources": {
+    "AA": {
+      "bundle_sha256": "fc601767bd73c50c02e85f71183c3e88c4ebf4a1ac21374d254bbcb8553ceea6",
+      "files": {
+        "benchmarks/run_display_matrix.py": "42933c7b26c3765cb6ee35d4d08c9667da658f4aa95750b0b142aab740f3f6bb",
+        "benchmarks/bench_display_pair.py": "63021698418c24d9ad0b4929ad83191f72520cc8607ab7e975f14984e90d90c5",
+        "benchmarks/display_analysis.py": "bab4ca0081f01d1eaacb5567a9fe07f435d60ca13459cceff35141f74f6473ed",
+        "benchmarks/display_clients.py": "3ad7eb6ff9ab0f83b4aa70c6661bddae7561250fb4492e41178df97b1ad36103",
+        "benchmarks/DisplayRdp.cs": "4cd46bde8b0d9f27f5a612aa2b23fff45da6501b03a4ccb635166a31e86659a3",
+        "benchmarks/display_transport.py": "fe7a6b29108f0b657d30aa7bfe01065fe014d7a2c56cb6ea9a69b8ad0a3c7430",
+        "benchmarks/display_session.py": "355616395500fc17c6b8658263b37c55de02a9ca54f5c82e63c0d50c9a8fe5bf",
+        "benchmarks/display_pattern.py": "e815acc85bc34fa63e2bb099f9d02b91fdc25e4b70dcda29394e9d13ad549f37",
+        "benchmarks/display_scene.py": "6d8796047e2d5b58609910e6118c3d95656fd693b3e5679ec851aeb5c64b54e8",
+        "benchmarks/display_trace.py": "58c0677277b6a750b2aac0ad7f40e62f1f55fe971eeb1c24fea2ec64fbb3e9e9",
+        "benchmarks/display_quality.py": "c72607d0c0b79ed37b18207e836711ffdcdb50a37a3b6421fa18722289b8e2b8",
+        "benchmarks/display_travel.py": "6b4011b487e7de6dd689bfa79bcabd07bbf03ac419ee15fb9bb688a9c1018e43",
+        "native/chimera_pipewire/capture.c": "02e313a55ad14d61ddc9f48f5154d0e64ad7a66dbb1c411bda4e8332b72b35b1",
+        "native/chimera_x264/encode.c": "3998fff918ac321169953ffbc74341777aa595d875cc20604eb3844e1261a378",
+        "scripts/build_pipewire.py": "679d9281b6bf66c0c2d351e7fe1b48307f45c5dc543eb69d83ad248caf077752",
+        "chimera_tp/platform/remote_mobile_ui.py": "d9ad2c794d7b452eac1f538368fd09e1cacb0943c244f7b7ab06c68e34a5baf6",
+        "chimera_tp/platform/remote_touch_ui.py": "19b2404b645131eb054c5616a889c27604986bf070a9bc3ea3adf11ebbec350d",
+        "chimera_tp/platform/remote_video_ui.py": "1ce67f12b53c2ec7cdec137f7ac4211cec96d4d69aaa4d68129df5b1371dae4e",
+        "chimera_tp/platform/remote_ws.py": "b9cd2f9702edab4dc9cf61c5f4fd6bf071df77e97a814f7e407c63bb5a8e4304",
+        "chimera_tp/platform/linux_remote_worker.py": "0cfc472f361b15afe0319d0a1a3fd936b6bd2e24ed46844428c1caabbe725198",
+        "chimera_tp/platform/linux_video_stream.py": "0c2b87e16d68a29583f8a81ecd594957c1c913539689ef8c9a119a02814964cc",
+        "chimera_tp/platform/linux_keyboard.py": "7b7d28ee83b2207054d3f6fb6cceeff8cc4af8e40df40624d4d87456c0c65a62",
+        "chimera_tp/platform/linux_pipewire.py": "1657cdac608c2851c65da65d9328795ef0c03809ff58e1cdd60c83caee75692d",
+        "chimera_tp/platform/linux_x264.py": "78ace6491c25f585ea0b55d7e54401d4d5768690b4b601fc456f084ad6e75bb5",
+        "chimera_tp/platform/remote_tiles.py": "f693f4f09da89d66bb7f621df5a4b9100a48e76bcefa9482da8aa16ed213762a",
+        "chimera_tp/platform/remote_scroll.py": "7076e32383153b25ef52cc5acabd61c065320c16bc780170843dbcfc36d3bb66",
+        "chimera_tp/platform/remote_damage.py": "a265b4442f48012042c3b4b4f2cfa65080e69a8400c363be973325e16dd8cd24",
+        "chimera_tp/platform/remote_pan.py": "cb9ed243a1286909a434ee770f7c5b5a8bae21d82b83547d9303cda267150b00",
+        "chimera_tp/platform/remote_panes.py": "49d5b47af615208c60cbfda063aceb97ad6fdc4eafabbb942d961198f5731c3f",
+        "chimera_tp/platform/remote_video.py": "33fcca53fe06c62f6e6c3f0af9963bd8f1585b1215ad9717deccba4602a988c8",
+        "chimera_tp/platform/h264_stream.py": "c8187625e76eeb20977266b355452ec9c61ffcb2917bb92dc9a74fcc0c39b282",
+        "benchmarks/bench_display_touch.py": "1cf18f9958cb393fc6b77c3cf130a6395f1e8f6245814b6841ed623b72edefee",
+        "benchmarks/display_pointer.py": "70dc1d40443dd58961ec4185ad09f95f24c20624203f74640a40ff50fb504e7d",
+        "benchmarks/display_swipe.py": "ed93588fe795596fdd8aadfebffb1846256cb20d04d1c7d032039367e9654578",
+        "benchmarks/bench_display_travel.py": "899a177762d80000ff4df3a8d73bd7f353117f4e299f480c23632223e5a0a141"
+      }
+    }
+  },
+  "records": [
+    {
+      "group": "AA",
+      "file": "travelAAvertical.json",
+      "sha256": "347f96c4ec0c7b765262ac530edaf5eb0a861cb1359d29988f666fcca61245f9",
+      "at": "2026-12-18T04:29:45.419231+00:00",
+      "orientation": "portrait",
+      "viewport": [
+        390,
+        844
+      ],
+      "origin": [
+        195,
+        468
+      ],
+      "scale": 3.613756613756614,
+      "gtk": 3,
+      "gtk_version": [
+        3,
+        24,
+        52
+      ],
+      "units": "text",
+      "capacities": "load=0.41 cpu=4.92 io=0.06",
+      "admission": [
+        "admission ok 0.4130859375"
+      ],
+      "drags": [
+        {
+          "drag_css": 72,
+          "expected_px": 260.19,
+          "actual_px": 260.371,
+          "ratio": 1.00069,
+          "error_css": 0.05,
+          "command_px": 260.1875,
+          "frames": 16,
+          "first_ms": 46.8,
+          "settled_after_move_ms": 30.5,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 15,
+            "p50": 35.1,
+            "p95": 62.1,
+            "p99": 62.1,
+            "max": 62.1
+          }
+        },
+        {
+          "drag_css": -36,
+          "expected_px": -130.095,
+          "actual_px": -130.218,
+          "ratio": 1.00094,
+          "error_css": -0.034,
+          "command_px": -130.125,
+          "frames": 8,
+          "first_ms": 61.3,
+          "settled_after_move_ms": 69.9,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 7,
+            "p50": 35.3,
+            "p95": 55.6,
+            "p99": 55.6,
+            "max": 55.6
+          }
+        },
+        {
+          "drag_css": 48,
+          "expected_px": 173.46,
+          "actual_px": 173.559,
+          "ratio": 1.00057,
+          "error_css": 0.027,
+          "command_px": 173.4375,
+          "frames": 12,
+          "first_ms": 53.2,
+          "settled_after_move_ms": 42.1,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 11,
+            "p50": 35.1,
+            "p95": 64.6,
+            "p99": 64.6,
+            "max": 64.6
+          }
+        },
+        {
+          "drag_css": -48,
+          "expected_px": -173.46,
+          "actual_px": -173.559,
+          "ratio": 1.00057,
+          "error_css": -0.027,
+          "command_px": -173.4375,
+          "frames": 12,
+          "first_ms": 63.2,
+          "settled_after_move_ms": 56.5,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 11,
+            "p50": 32.1,
+            "p95": 55.7,
+            "p99": 55.7,
+            "max": 55.7
+          }
+        }
+      ],
+      "moves": 51,
+      "commands": 51,
+      "gtk_events": 51,
+      "adjustments": 51,
+      "paints": 52,
+      "markers": 49,
+      "rx_bytes": 347278,
+      "tx_bytes": 2041,
+      "cpu_usec": 1952162,
+      "peak_bytes": 313741312,
+      "viewer": {
+        "codec": "PNG 1:1",
+        "drawn": 49,
+        "received": 49,
+        "dropped": 0,
+        "errors": 0,
+        "copies": 84,
+        "lastAck": 49,
+        "decodeP95Ms": 2,
+        "drawP95Ms": 4
+      }
+    },
+    {
+      "group": "AA",
+      "file": "travelAAhorizontal.json",
+      "sha256": "d1e898a4e41c7afdde173e0779d36345b40475c6ee63873ec115e382630a7a27",
+      "at": "2026-12-18T04:30:03.616372+00:00",
+      "orientation": "landscape",
+      "viewport": [
+        844,
+        390
+      ],
+      "origin": [
+        492,
+        220
+      ],
+      "scale": 2.327272727272727,
+      "gtk": 3,
+      "gtk_version": [
+        3,
+        24,
+        52
+      ],
+      "units": "text",
+      "capacities": "load=0.36 cpu=5.34 io=0.06",
+      "admission": [
+        "admission ok 0.36328125"
+      ],
+      "drags": [
+        {
+          "drag_css": 72,
+          "expected_px": 167.564,
+          "actual_px": 167.4,
+          "ratio": 0.99902,
+          "error_css": -0.07,
+          "command_px": 167.5625,
+          "frames": 16,
+          "first_ms": 68,
+          "settled_after_move_ms": 33.2,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 15,
+            "p50": 32.8,
+            "p95": 58.4,
+            "p99": 58.4,
+            "max": 58.4
+          }
+        },
+        {
+          "drag_css": -36,
+          "expected_px": -83.782,
+          "actual_px": -83.733,
+          "ratio": 0.99941,
+          "error_css": 0.021,
+          "command_px": -83.8125,
+          "frames": 7,
+          "first_ms": 61.4,
+          "settled_after_move_ms": 31.9,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 6,
+            "p50": 33.8,
+            "p95": 80.6,
+            "p99": 80.6,
+            "max": 80.6
+          }
+        },
+        {
+          "drag_css": 48,
+          "expected_px": 111.709,
+          "actual_px": 111.578,
+          "ratio": 0.99883,
+          "error_css": -0.056,
+          "command_px": 111.6875,
+          "frames": 11,
+          "first_ms": 64.4,
+          "settled_after_move_ms": 34.2,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 10,
+            "p50": 29.9,
+            "p95": 64.3,
+            "p99": 64.3,
+            "max": 64.3
+          }
+        },
+        {
+          "drag_css": -48,
+          "expected_px": -111.709,
+          "actual_px": -111.578,
+          "ratio": 0.99883,
+          "error_css": 0.056,
+          "command_px": -111.6875,
+          "frames": 11,
+          "first_ms": 61.9,
+          "settled_after_move_ms": 38.8,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 10,
+            "p50": 26.7,
+            "p95": 54.3,
+            "p99": 54.3,
+            "max": 54.3
+          }
+        }
+      ],
+      "moves": 51,
+      "commands": 51,
+      "gtk_events": 51,
+      "adjustments": 51,
+      "paints": 51,
+      "markers": 46,
+      "rx_bytes": 279086,
+      "tx_bytes": 2014,
+      "cpu_usec": 1735906,
+      "peak_bytes": 311996416,
+      "viewer": {
+        "codec": "PNG 1:1",
+        "drawn": 46,
+        "received": 46,
+        "dropped": 0,
+        "errors": 0,
+        "copies": 72,
+        "lastAck": 46,
+        "decodeP95Ms": 1.8,
+        "drawP95Ms": 3.4
+      }
+    },
+    {
+      "group": "AA",
+      "file": "travelAAGtk4vertical.json",
+      "sha256": "f05ffc3085f94021ea8e5487c35eaad914506dc18b1bd0b98a49fb53a4317d57",
+      "at": "2026-12-18T04:29:08.484754+00:00",
+      "orientation": "portrait",
+      "viewport": [
+        390,
+        844
+      ],
+      "origin": [
+        195,
+        468
+      ],
+      "scale": 3.613756613756614,
+      "gtk": 4,
+      "gtk_version": [
+        4,
+        22,
+        4
+      ],
+      "units": "gtk4",
+      "capacities": "load=0.27 cpu=0.90 io=0.00",
+      "admission": [
+        "admission ok 0.271484375"
+      ],
+      "drags": [
+        {
+          "drag_css": 72,
+          "expected_px": 260.19,
+          "actual_px": 260.156,
+          "ratio": 0.99987,
+          "error_css": -0.009,
+          "command_px": 104.0625,
+          "frames": 14,
+          "first_ms": 121.4,
+          "settled_after_move_ms": 45.7,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 13,
+            "p50": 35.3,
+            "p95": 59.4,
+            "p99": 59.4,
+            "max": 59.4
+          }
+        },
+        {
+          "drag_css": -36,
+          "expected_px": -130.095,
+          "actual_px": -130.156,
+          "ratio": 1.00047,
+          "error_css": -0.017,
+          "command_px": -52.0625,
+          "frames": 7,
+          "first_ms": 49.8,
+          "settled_after_move_ms": 49.8,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 6,
+            "p50": 44.7,
+            "p95": 88.5,
+            "p99": 88.5,
+            "max": 88.5
+          }
+        },
+        {
+          "drag_css": 48,
+          "expected_px": 173.46,
+          "actual_px": 173.438,
+          "ratio": 0.99987,
+          "error_css": -0.006,
+          "command_px": 69.375,
+          "frames": 12,
+          "first_ms": 51.6,
+          "settled_after_move_ms": 44.6,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 11,
+            "p50": 29.6,
+            "p95": 47.8,
+            "p99": 47.8,
+            "max": 47.8
+          }
+        },
+        {
+          "drag_css": -48,
+          "expected_px": -173.46,
+          "actual_px": -173.438,
+          "ratio": 0.99987,
+          "error_css": 0.006,
+          "command_px": -69.375,
+          "frames": 11,
+          "first_ms": 66.4,
+          "settled_after_move_ms": 35.8,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 10,
+            "p50": 27.35,
+            "p95": 54.4,
+            "p99": 54.4,
+            "max": 54.4
+          }
+        }
+      ],
+      "moves": 51,
+      "commands": 51,
+      "gtk_events": 51,
+      "adjustments": 51,
+      "paints": 52,
+      "markers": 45,
+      "rx_bytes": 367419,
+      "tx_bytes": 2005,
+      "cpu_usec": 1935403,
+      "peak_bytes": 316522496,
+      "viewer": {
+        "codec": "PNG 1:1",
+        "drawn": 45,
+        "received": 45,
+        "dropped": 0,
+        "errors": 0,
+        "copies": 77,
+        "lastAck": 45,
+        "decodeP95Ms": 3.9,
+        "drawP95Ms": 5.7
+      }
+    },
+    {
+      "group": "AA",
+      "file": "travelAAGtk4horizontal.json",
+      "sha256": "f939160c77135edf5c04dc262914c716c80e7965ce4b9dda49d87eccef06c45d",
+      "at": "2026-12-18T04:29:27.071933+00:00",
+      "orientation": "landscape",
+      "viewport": [
+        844,
+        390
+      ],
+      "origin": [
+        492,
+        220
+      ],
+      "scale": 2.327272727272727,
+      "gtk": 4,
+      "gtk_version": [
+        4,
+        22,
+        4
+      ],
+      "units": "gtk4",
+      "capacities": "load=0.29 cpu=4.90 io=0.28",
+      "admission": [
+        "admission ok 0.3486328125"
+      ],
+      "drags": [
+        {
+          "drag_css": 72,
+          "expected_px": 167.564,
+          "actual_px": 167.5,
+          "ratio": 0.99962,
+          "error_css": -0.027,
+          "command_px": 67.0,
+          "frames": 14,
+          "first_ms": 76.5,
+          "settled_after_move_ms": 57.6,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 13,
+            "p50": 37.4,
+            "p95": 63.0,
+            "p99": 63.0,
+            "max": 63.0
+          }
+        },
+        {
+          "drag_css": -36,
+          "expected_px": -83.782,
+          "actual_px": -83.75,
+          "ratio": 0.99962,
+          "error_css": 0.014,
+          "command_px": -33.5,
+          "frames": 8,
+          "first_ms": 44.5,
+          "settled_after_move_ms": 41.4,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 7,
+            "p50": 35.2,
+            "p95": 51.5,
+            "p99": 51.5,
+            "max": 51.5
+          }
+        },
+        {
+          "drag_css": 48,
+          "expected_px": 111.709,
+          "actual_px": 111.719,
+          "ratio": 1.00009,
+          "error_css": 0.004,
+          "command_px": 44.6875,
+          "frames": 11,
+          "first_ms": 53.7,
+          "settled_after_move_ms": 60.3,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 10,
+            "p50": 32.8,
+            "p95": 59.6,
+            "p99": 59.6,
+            "max": 59.6
+          }
+        },
+        {
+          "drag_css": -48,
+          "expected_px": -111.709,
+          "actual_px": -111.719,
+          "ratio": 1.00009,
+          "error_css": -0.004,
+          "command_px": -44.6875,
+          "frames": 10,
+          "first_ms": 45.4,
+          "settled_after_move_ms": 44.9,
+          "after_lift": 0,
+          "gap_ms": {
+            "n": 9,
+            "p50": 38.0,
+            "p95": 56.5,
+            "p99": 56.5,
+            "max": 56.5
+          }
+        }
+      ],
+      "moves": 51,
+      "commands": 51,
+      "gtk_events": 51,
+      "adjustments": 51,
+      "paints": 52,
+      "markers": 44,
+      "rx_bytes": 301872,
+      "tx_bytes": 1996,
+      "cpu_usec": 1959242,
+      "peak_bytes": 311074816,
+      "viewer": {
+        "codec": "PNG 1:1",
+        "drawn": 44,
+        "received": 44,
+        "dropped": 0,
+        "errors": 0,
+        "copies": 67,
+        "lastAck": 44,
+        "decodeP95Ms": 2.6,
+        "drawP95Ms": 3.2
+      }
+    }
+  ],
+  "failed_trials": [],
+  "summary": {
+    "AA_gtk3_text": {
+      "sessions": 2,
+      "gestures": 8,
+      "max_abs_error_css": 0.07,
+      "ratio": {
+        "n": 8,
+        "p50": 1.0,
+        "p95": 1.0,
+        "p99": 1.0,
+        "max": 1.0
+      },
+      "first_image_ms": {
+        "n": 8,
+        "p50": 61.65,
+        "p95": 68,
+        "p99": 68,
+        "max": 68
+      },
+      "settled_after_last_move_ms": {
+        "n": 8,
+        "p50": 36.5,
+        "p95": 69.9,
+        "p99": 69.9,
+        "max": 69.9
+      },
+      "max_gap_ms": 80.6,
+      "frames_after_lift": 0,
+      "rx_bytes": 626364,
+      "tx_bytes": 4055,
+      "cpu_usec": 3688068,
+      "peak_bytes": 313741312,
+      "drawn": 95,
+      "dropped": 0,
+      "copies": 156
+    },
+    "AA_gtk4_gtk4": {
+      "sessions": 2,
+      "gestures": 8,
+      "max_abs_error_css": 0.027,
+      "ratio": {
+        "n": 8,
+        "p50": 1.0,
+        "p95": 1.0,
+        "p99": 1.0,
+        "max": 1.0
+      },
+      "first_image_ms": {
+        "n": 8,
+        "p50": 52.65,
+        "p95": 121.4,
+        "p99": 121.4,
+        "max": 121.4
+      },
+      "settled_after_last_move_ms": {
+        "n": 8,
+        "p50": 45.3,
+        "p95": 60.3,
+        "p99": 60.3,
+        "max": 60.3
+      },
+      "max_gap_ms": 88.5,
+      "frames_after_lift": 0,
+      "rx_bytes": 669291,
+      "tx_bytes": 4001,
+      "cpu_usec": 3894645,
+      "peak_bytes": 316522496,
+      "drawn": 89,
+      "dropped": 0,
+      "copies": 144
+    }
+  }
+}

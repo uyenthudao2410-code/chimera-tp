@@ -1,0 +1,322 @@
+{
+  "after": [
+    {
+      "blocked": 0,
+      "codec": "H.264",
+      "connect": 12.799999997019768,
+      "decodeP95Ms": 6.1,
+      "dns": 0,
+      "draw": 1775.2000000029802,
+      "drawP95Ms": 15.1,
+      "engine": "chrome",
+      "first": 1508.8999999910593,
+      "firstDrawMs": 1458,
+      "frames": 60,
+      "https": true,
+      "ok": true,
+      "openToDrawMs": 1255,
+      "paintedAt": 1774.5,
+      "responseEnd": 106.5,
+      "responseStart": 62.3999999910593,
+      "rttMs": 104,
+      "ttfb": 32.5,
+      "version": "159.0.8154.112",
+      "wsOpen": 518.2999999970198,
+      "wsStart": 315
+    },
+    {
+      "blocked": 0,
+      "codec": "H.264",
+      "connect": 31.700000002980232,
+      "decodeP95Ms": 5.9,
+      "dns": 0,
+      "draw": 1423.7000000029802,
+      "drawP95Ms": 12.1,
+      "engine": "chrome",
+      "first": 1167,
+      "firstDrawMs": 1164,
+      "frames": 60,
+      "https": true,
+      "ok": true,
+      "openToDrawMs": 955,
+      "paintedAt": 1423,
+      "responseEnd": 89.1000000089407,
+      "responseStart": 51.6000000089407,
+      "rttMs": 76,
+      "ttfb": 10.800000011920929,
+      "version": "159.0.8154.112",
+      "wsOpen": 466.79999999701977,
+      "wsStart": 256.6000000089407
+    },
+    {
+      "blocked": 0,
+      "codec": "H.264",
+      "connect": 14.200000002980232,
+      "decodeP95Ms": 16.1,
+      "dns": 0,
+      "draw": 1565.8999999910593,
+      "drawP95Ms": 16.4,
+      "engine": "chrome",
+      "first": 1310.7999999970198,
+      "firstDrawMs": 1331,
+      "frames": 66,
+      "https": true,
+      "ok": true,
+      "openToDrawMs": 1127,
+      "paintedAt": 1564.8999999910593,
+      "responseEnd": 72.19999998807907,
+      "responseStart": 33.599999994039536,
+      "rttMs": 14,
+      "ttfb": 8.599999994039536,
+      "version": "159.0.8154.112",
+      "wsOpen": 436.79999999701977,
+      "wsStart": 232.19999998807907
+    },
+    {
+      "blocked": 0,
+      "codec": "PNG 1:1",
+      "connect": 63,
+      "decodeP95Ms": 92,
+      "dns": 4,
+      "draw": 3547,
+      "drawP95Ms": 92,
+      "engine": "webkit",
+      "first": 3166,
+      "firstDrawMs": 1627,
+      "frames": 34,
+      "https": true,
+      "ok": true,
+      "openToDrawMs": 1363,
+      "paintedAt": 3206,
+      "responseEnd": 129,
+      "responseStart": 87.00000000000001,
+      "rttMs": 45,
+      "ttfb": 8.000000000000014,
+      "version": "18.0",
+      "wsOpen": 2150,
+      "wsStart": 1886.0000000000002
+    },
+    {
+      "blocked": 0,
+      "codec": "PNG 1:1",
+      "connect": 57,
+      "decodeP95Ms": 90,
+      "dns": 4,
+      "draw": 3598,
+      "drawP95Ms": 91,
+      "engine": "webkit",
+      "first": 3141,
+      "firstDrawMs": 1717,
+      "frames": 39,
+      "https": true,
+      "ok": true,
+      "openToDrawMs": 1460,
+      "paintedAt": 3164,
+      "responseEnd": 119.00000000000001,
+      "responseStart": 78,
+      "rttMs": 62,
+      "ttfb": 9,
+      "version": "18.0",
+      "wsOpen": 2103,
+      "wsStart": 1845
+    },
+    {
+      "blocked": 0,
+      "codec": "PNG 1:1",
+      "connect": 63,
+      "decodeP95Ms": 93,
+      "dns": 5.000000000000002,
+      "draw": 3650,
+      "drawP95Ms": 94,
+      "engine": "webkit",
+      "first": 3236,
+      "firstDrawMs": 1696,
+      "frames": 36,
+      "https": true,
+      "ok": true,
+      "openToDrawMs": 1437,
+      "paintedAt": 3265,
+      "responseEnd": 119.00000000000001,
+      "responseStart": 84,
+      "rttMs": 52,
+      "ttfb": 8,
+      "version": "18.0",
+      "wsOpen": 2180,
+      "wsStart": 1920
+    }
+  ],
+  "before": [
+    {
+      "blocked": 0,
+      "codec": "H.264",
+      "connect": 9.899999991059303,
+      "decodeP95Ms": 5.2,
+      "dns": 0,
+      "draw": 3553.7999999970198,
+      "drawP95Ms": 14.4,
+      "engine": "chrome",
+      "first": 3290.699999988079,
+      "firstDrawMs": 3277,
+      "frames": 105,
+      "https": true,
+      "ok": true,
+      "openToDrawMs": 716,
+      "paintedAt": 3552.7999999970198,
+      "responseEnd": 66,
+      "responseStart": 30.899999991059303,
+      "rttMs": 14,
+      "ttfb": 8.099999994039536,
+      "version": "159.0.8154.112",
+      "wsOpen": 2836.3999999910593,
+      "wsStart": 274.3999999910593
+    },
+    {
+      "blocked": 0,
+      "codec": "PNG 1:1",
+      "connect": 37.00000000000001,
+      "decodeP95Ms": 90,
+      "dns": 4.999999999999998,
+      "draw": 5192,
+      "drawP95Ms": 90,
+      "engine": "webkit",
+      "first": 5078,
+      "firstDrawMs": 3342,
+      "frames": 38,
+      "https": true,
+      "ok": true,
+      "openToDrawMs": 735,
+      "paintedAt": 5107,
+      "responseEnd": 101,
+      "responseStart": 59.00000000000001,
+      "rttMs": 38,
+      "ttfb": 8,
+      "version": "18.0",
+      "wsOpen": 4422,
+      "wsStart": 1815
+    }
+  ],
+  "build": {
+    "codec_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+    "sdist_sha256": "13d6bdbf5891424360e531773055b24ca951c0835a43053769d710f01bc11812",
+    "ubuntu_exit": 0,
+    "ubuntu_sha256": "e8a4c6e44b11762b6b6dc00e9e4696f5cf1fd603006c8d47d300afc10856e596",
+    "windows_exit": 0,
+    "windows_sha256": "39cf9b5953b1a2830c58ff6bd4d215fe6dcfa1f893873c826dbef06a67b0e754"
+  },
+  "epoch": "infra_r123_20261218_screen_31d4f42fa5cc",
+  "local_control": [
+    {
+      "blocked": 0,
+      "codec": "H.264",
+      "connect": 0,
+      "decodeP95Ms": 3.3,
+      "dns": 0,
+      "draw": 943.2999999970198,
+      "drawP95Ms": 19.9,
+      "engine": "chrome",
+      "first": 659,
+      "firstDrawMs": 670,
+      "frames": 82,
+      "https": false,
+      "ok": true,
+      "openToDrawMs": 606,
+      "paintedAt": 942.5,
+      "responseEnd": 15.5,
+      "responseStart": 14,
+      "rttMs": 1,
+      "ttfb": 1.1000000089406967,
+      "version": "159.0.8154.112",
+      "wsOpen": 335.3999999910593,
+      "wsStart": 271
+    }
+  ],
+  "reference": "infra_r123_20261218_screen_74c970432627",
+  "routes_before": [
+    {
+      "route": "tailnet",
+      "status": "TimeoutError",
+      "total_ms": 2503.9
+    },
+    {
+      "connect_ms": 0.22,
+      "expected_windows": true,
+      "route": "tunnel",
+      "status": 200,
+      "total_ms": 19.1
+    }
+  ],
+  "schema": "chimera.display.startup.1",
+  "scope": "Configured svhome routes to the Windows peer, existing Windows Chrome and Playwright WebKit. Touch viewport 390x844 with no control or clipboard commands. The original version has one detailed HTTPS stage measurement per engine and AU has three consecutively opened ephemeral contexts. No physical device or WAN conclusion.",
+  "source": {
+    "chimera_tp/platform/remote_ws.py": "f56fe7233d9c9dd02e4fbfca5a5cbca3c34aedf6ed9e58fb8a2d24fc575c66a9",
+    "tests/test_remote_video_relay.py": "6f2b6e51a269df8921e387d69aecbc8fa9b42c13894c0f7f129abbce9ee5877f"
+  },
+  "staged_tcp": {
+    "attempts": [
+      [
+        "TimeoutError",
+        150.32
+      ],
+      [
+        "tcp",
+        0.1
+      ]
+    ],
+    "duration_ms": 169,
+    "windows": true
+  },
+  "tests": [
+    {
+      "exit_code": 0,
+      "log_sha256": "e49f654b6ee79d51ae78d88cfe9f50c5a99a386a19f4ca03e9754fec60f7c763",
+      "name": "nativeSuiteAU",
+      "summary": "427 passed in 69.76s (0:01:09)"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "129a7c638a0bf260cb9caf47dcf7004e996931a22a354c8bd3eead893b1d2b11",
+      "name": "coreAU",
+      "summary": "910 passed, 8 skipped in 38.78s"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "9f63eccff06fc7b463785336437d294d5e9e738c429e89c8dc0ae3845d678d55",
+      "name": "compatibilityAU",
+      "summary": "4 passed, 21 deselected in 0.46s"
+    },
+    {
+      "exit_code": 1,
+      "log_sha256": "78c31e32cbe02124a428f8f299e93dafcb74f5e8a5bc28acc85c7da80b95bd92",
+      "name": "relayRedAT",
+      "summary": "5 failed, 4 passed in 0.24s"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "2d9199435670cf3bc51eb6458c99e8fcea6611128e9eeb87a51a58b74444afdb",
+      "name": "relayGreenAU",
+      "summary": "84 passed in 2.74s"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "923a65b460c0c532f49472bcfe0de4a4da92cc1285adb34064699992c2b839c4",
+      "name": "recheckAU",
+      "summary": "243 passed in 215.69s (0:03:35)"
+    }
+  ],
+  "timing": "Times in milliseconds. wsOpen minus wsStart measures socket opening. first is receipt of a video packet or tile. paintedAt is the first ACK, which may precede full PNG composition. draw is first animation callback observing at least one completed viewer draw. Browser timing is not a photodiode measurement.",
+  "tree_sha256": "31d4f42fa5cc249cbf1e02bc0673a915433dece3d429c28b17f31c1ea412f2bc",
+  "validation": [
+    [
+      "runtime_syntax",
+      0
+    ],
+    [
+      "display_whitespace",
+      0
+    ],
+    [
+      "display_lint",
+      0
+    ]
+  ]
+}

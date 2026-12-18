@@ -212,6 +212,12 @@ if os.name == "nt":
     _kernel32.GlobalUnlock.restype = _wt.BOOL
     _kernel32.GlobalFree.argtypes = [_wt.HGLOBAL]
     _kernel32.GlobalFree.restype = _wt.HGLOBAL
+    _kernel32.GlobalSize.argtypes = [_wt.HGLOBAL]
+    _kernel32.GlobalSize.restype = ctypes.c_size_t
+    _user32.GetClipboardSequenceNumber.argtypes = []
+    _user32.GetClipboardSequenceNumber.restype = _wt.DWORD
+    _user32.IsClipboardFormatAvailable.argtypes = [_wt.UINT]
+    _user32.IsClipboardFormatAvailable.restype = _wt.BOOL
 
     _user32.OpenClipboard.argtypes = [_wt.HWND]
     _user32.OpenClipboard.restype = _wt.BOOL
@@ -443,6 +449,15 @@ if os.name == "nt":
     def is_text_input_cursor(*, include_caret: bool = False, caret_only: bool = False) -> bool:
         """Ultra-fast (~0.01ms) Windows text-field detector via Win32 caret and optional IDC_IBEAM cursor."""
         try:
+            from . import win_secure_desktop as _wsd
+
+            if _wsd.should_use_secure_helper("cursor"):
+                ci_sd = _wsd.get_client().cursor_info()
+                if ci_sd and ci_sd.get("ok"):
+                    return bool(ci_sd.get("is_text"))
+        except Exception:
+            pass
+        try:
             if include_caret or caret_only:
                 gti = _GUITHREADINFO(cbSize=ctypes.sizeof(_GUITHREADINFO))
                 if _user32.GetGUIThreadInfo(0, ctypes.byref(gti)):
@@ -473,6 +488,30 @@ if os.name == "nt":
 
         Returns `(payload_bytes, adler32_hash, rx, ry, rw, rh, fmt)` where `fmt=2` is PNG and `fmt=1` is JPEG 4:4:4.
         """
+        try:
+            from . import win_secure_desktop as _wsd
+
+            if _wsd.should_use_secure_helper("capture"):
+                res_sd = _wsd.get_client().capture_frame(
+                    roi=[int(left), int(top), int(width), int(height)],
+                    quality=int(quality),
+                    prev_hash=int(prev_hash),
+                    draw_cursor=False,
+                )
+                if res_sd is not None:
+                    hdr_sd, body_sd = res_sd
+                    if hdr_sd.get("ok"):
+                        return (
+                            body_sd,
+                            int(hdr_sd.get("hash") or 0),
+                            int(hdr_sd.get("left", left)),
+                            int(hdr_sd.get("top", top)),
+                            int(hdr_sd.get("width", width)),
+                            int(hdr_sd.get("height", height)),
+                            int(hdr_sd.get("fmt") or 2),
+                        )
+        except Exception:
+            pass
         vx = int(_user32.GetSystemMetrics(76))
         vy = int(_user32.GetSystemMetrics(77))
         vw = max(1, int(_user32.GetSystemMetrics(78)) or int(_user32.GetSystemMetrics(0)))
@@ -1191,6 +1230,64 @@ def capture_frame_jpeg(
     if os.name != "nt":
         return _linux_oneshot_frame(monitor=monitor, max_width=max_width, quality=quality, draw_cursor=draw_cursor)
 
+    # Seamless SYSTEM Secure Desktop capture when Windows is locked / on Winlogon / UAC
+    try:
+        from . import win_secure_desktop as _wsd
+
+        if _wsd.should_use_secure_helper("capture"):
+            res_sd = _wsd.get_client().capture_frame(
+                monitor=int(monitor),
+                max_width=int(max_width),
+                quality=int(quality),
+                draw_cursor=bool(draw_cursor),
+                raw_bgra=False,
+            )
+            if res_sd is not None:
+                hdr_sd, body_sd = res_sd
+                if hdr_sd.get("ok") and body_sd:
+                    out_w_sd = int(hdr_sd.get("width") or max_width)
+                    out_h_sd = int(hdr_sd.get("height") or 1)
+                    sig_hex = f"{int(hdr_sd.get('hash') or 0):08x}-{out_w_sd}x{out_h_sd}-sd"
+                    if prev_sig and prev_sig == sig_hex:
+                        return (
+                            str(hdr_sd.get("mime") or "image/jpeg"),
+                            b"",
+                            {
+                                "monitor": int(monitor),
+                                "monitors": int(hdr_sd.get("monitors") or 1),
+                                "rect": str(hdr_sd.get("rect") or f"0,0,{out_w_sd},{out_h_sd}"),
+                                "cursor": str(hdr_sd.get("cursor") or "0,0"),
+                                "sig": sig_hex,
+                                "unchanged": True,
+                                "width": out_w_sd,
+                                "height": out_h_sd,
+                                "bytes": 0,
+                                "desktop": str(hdr_sd.get("desktop") or ""),
+                                "via_system_helper": True,
+                                "capture_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                            },
+                        )
+                    return (
+                        str(hdr_sd.get("mime") or "image/jpeg"),
+                        body_sd,
+                        {
+                            "monitor": int(monitor),
+                            "monitors": int(hdr_sd.get("monitors") or 1),
+                            "rect": str(hdr_sd.get("rect") or f"0,0,{out_w_sd},{out_h_sd}"),
+                            "cursor": str(hdr_sd.get("cursor") or "0,0"),
+                            "sig": sig_hex,
+                            "unchanged": False,
+                            "width": out_w_sd,
+                            "height": out_h_sd,
+                            "bytes": len(body_sd),
+                            "desktop": str(hdr_sd.get("desktop") or ""),
+                            "via_system_helper": True,
+                            "capture_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                        },
+                    )
+    except Exception:
+        pass
+
     left, top, w, ht, mon_count = _resolve_monitor_rect(monitor)
     out_w = min(w, max(320, int(max_width)))
     out_h = max(1, int(round(ht * (out_w / max(1, w)))))
@@ -1369,33 +1466,51 @@ def iter_mjpeg_frames(
     try:
         while (time.monotonic() - t_start) < max_duration_s:
             t_frame = time.monotonic()
-            ok_blt = (
-                _gdi32.BitBlt(mem_dc, 0, 0, out_w, out_h, scr_dc, left, top, 0x00CC0020)
-                if exact_1to1
-                else _gdi32.StretchBlt(mem_dc, 0, 0, out_w, out_h, scr_dc, left, top, w, ht, 0x00CC0020)
-            )
-            if ok_blt and _gdi32.GetDIBits(mem_dc, hbmp, 0, out_h, buf, ctypes.byref(bmi), 0):
-                raw = buf.raw
-                cur_x, cur_y = _win_get_cursor_pos()
-                sig = (zlib.adler32(raw[::64]), cur_x if draw_cursor else 0, cur_y if draw_cursor else 0)
-                now = time.monotonic()
-                if sig != last_sig or (now - last_sent) >= 1.5:
-                    last_sig = sig
-                    last_sent = now
-                    in_mon = (left <= cur_x < left + w) and (top <= cur_y < top + ht)
-                    rel_cx = int((cur_x - left) * out_w / max(1, w))
-                    rel_cy = int((cur_y - top) * out_h / max(1, ht))
-                    if has_pil:
-                        img = Image.frombuffer("RGB", (out_w, out_h), raw, "raw", "BGRX", 0, 1)
-                        if draw_cursor and in_mon:
-                            img = img.copy()
-                            _draw_cursor_on_pil(img, rel_cx, rel_cy)
-                        bio = io.BytesIO()
-                        img.save(bio, format="JPEG", quality=q, subsampling=sub)
-                        yield bio.getvalue()
-                    else:
-                        _, frame_b, _, _ = _bgra_to_encoded_image(raw, out_w, out_h, max_width=out_w, prefer_jpeg=True)
-                        yield frame_b
+            sd_yielded = False
+            try:
+                from . import win_secure_desktop as _wsd_mj
+
+                if _wsd_mj.should_use_secure_helper("capture"):
+                    res_mj = _wsd_mj.get_client().capture_frame(
+                        monitor=int(monitor),
+                        max_width=out_w,
+                        quality=q,
+                        draw_cursor=bool(draw_cursor),
+                        raw_bgra=False,
+                    )
+                    if res_mj is not None and res_mj[0].get("ok") and res_mj[1]:
+                        yield res_mj[1]
+                        sd_yielded = True
+            except Exception:
+                pass
+            if not sd_yielded:
+                ok_blt = (
+                    _gdi32.BitBlt(mem_dc, 0, 0, out_w, out_h, scr_dc, left, top, 0x00CC0020)
+                    if exact_1to1
+                    else _gdi32.StretchBlt(mem_dc, 0, 0, out_w, out_h, scr_dc, left, top, w, ht, 0x00CC0020)
+                )
+                if ok_blt and _gdi32.GetDIBits(mem_dc, hbmp, 0, out_h, buf, ctypes.byref(bmi), 0):
+                    raw = buf.raw
+                    cur_x, cur_y = _win_get_cursor_pos()
+                    sig = (zlib.adler32(raw[::64]), cur_x if draw_cursor else 0, cur_y if draw_cursor else 0)
+                    now = time.monotonic()
+                    if sig != last_sig or (now - last_sent) >= 1.5:
+                        last_sig = sig
+                        last_sent = now
+                        in_mon = (left <= cur_x < left + w) and (top <= cur_y < top + ht)
+                        rel_cx = int((cur_x - left) * out_w / max(1, w))
+                        rel_cy = int((cur_y - top) * out_h / max(1, ht))
+                        if has_pil:
+                            img = Image.frombuffer("RGB", (out_w, out_h), raw, "raw", "BGRX", 0, 1)
+                            if draw_cursor and in_mon:
+                                img = img.copy()
+                                _draw_cursor_on_pil(img, rel_cx, rel_cy)
+                            bio = io.BytesIO()
+                            img.save(bio, format="JPEG", quality=q, subsampling=sub)
+                            yield bio.getvalue()
+                        else:
+                            _, frame_b, _, _ = _bgra_to_encoded_image(raw, out_w, out_h, max_width=out_w, prefer_jpeg=True)
+                            yield frame_b
             elapsed = time.monotonic() - t_frame
             if elapsed < interval:
                 time.sleep(interval - elapsed)
@@ -1440,6 +1555,79 @@ def ui_action(
         return {"ok": False, "error": "windows_only"}
 
     act = str(op or "").strip().lower()
+
+    # Delegate transparently to ChimeraLockUacHelper (SYSTEM in active session) when on Lock/Winlogon/UAC/SAS
+    _sd_params = {
+        "op": act,
+        "x": int(x),
+        "y": int(y),
+        "x2": int(x2),
+        "y2": int(y2),
+        "dx": int(dx),
+        "dy": int(dy),
+        "delta": int(delta),
+        "hdelta": int(hdelta),
+        "hwnd": int(hwnd),
+        "text": str(text or ""),
+        "keys": list(keys or []),
+        "double": bool(double),
+        "right": bool(right),
+        "button": str(button or ""),
+        "use_current": bool(use_current),
+        "press_enter": bool(press_enter),
+        "backspaces": int(backspaces or 0),
+    }
+    _sd_needed = False
+    try:
+        from . import win_secure_desktop as _wsd
+
+        _sd_needed = _wsd.should_use_secure_helper(act, keys=keys)
+        if _sd_needed:
+            _sd_res = _wsd.get_client().ui_action(_sd_params)
+            if _sd_res is not None:
+                return _sd_res
+            if act == "send_sas" or (act == "hotkey" and _wsd.is_ctrl_alt_del(keys)):
+                return {
+                    "ok": False,
+                    "op": "send_sas",
+                    "error": "system_helper_not_running",
+                    "secure_desktop_blocked": True,
+                    "installer_script": "scripts/install_chimera_vdd_and_uac_helper.ps1",
+                }
+            if act == "wake_lockscreen":
+                return {
+                    "ok": False,
+                    "op": "wake_lockscreen",
+                    "error": "system_helper_not_running",
+                    "secure_desktop_blocked": True,
+                    "installer_script": "scripts/install_chimera_vdd_and_uac_helper.ps1",
+                }
+    except Exception:
+        pass
+
+    if act == "send_sas":
+        return {"ok": False, "op": "send_sas", "error": "system_helper_unavailable", "secure_desktop_blocked": True}
+    if act == "wake_lockscreen":
+        return {"ok": False, "op": "wake_lockscreen", "error": "system_helper_unavailable", "secure_desktop_blocked": True}
+
+    def _uipi_retry_if_blocked(local_res: dict[str, Any]) -> dict[str, Any]:
+        if local_res.get("ok"):
+            if _sd_needed:
+                local_res["secure_desktop_warning"] = "session_locked_or_uipi_helper_offline"
+            return local_res
+        try:
+            from . import win_secure_desktop as _wsd2
+
+            retry = _wsd2.get_client().ui_action(_sd_params)
+            if retry is not None:
+                return retry
+        except Exception:
+            pass
+        if _sd_needed:
+            local_res["secure_desktop_blocked"] = True
+            local_res["installer_script"] = "scripts/install_chimera_vdd_and_uac_helper.ps1"
+        return local_res
+
     if act == "move":
         ix, iy = int(x), int(y)
         _user32.SetCursorPos(ix, iy)
@@ -1468,7 +1656,7 @@ def ui_action(
             seq.append(_INPUT(type=0, u=_INPUT_UNION(mi=_MOUSEINPUT(dwFlags=down_flag))))
             seq.append(_INPUT(type=0, u=_INPUT_UNION(mi=_MOUSEINPUT(dwFlags=up_flag))))
         sent = _send_inputs(seq)
-        return {"ok": sent > 0, "op": "click", "x": int(x), "y": int(y), "events": sent}
+        return _uipi_retry_if_blocked({"ok": sent > 0, "op": "click", "x": int(x), "y": int(y), "events": sent})
 
     if act == "mouse_down":
         if not use_current:
@@ -1552,7 +1740,7 @@ def ui_action(
             seq.append(_INPUT(type=1, u=_INPUT_UNION(ki=_KEYBDINPUT(wVk=0x0D, dwFlags=0))))
             seq.append(_INPUT(type=1, u=_INPUT_UNION(ki=_KEYBDINPUT(wVk=0x0D, dwFlags=0x0002))))
         sent = _send_inputs(seq)
-        return {"ok": sent > 0, "op": "type_text", "chars": len(raw[:2000]), "backspaces": bs_n, "events": sent}
+        return _uipi_retry_if_blocked({"ok": sent > 0, "op": "type_text", "chars": len(raw[:2000]), "backspaces": bs_n, "events": sent})
 
     if act == "hotkey":
         klist = [str(k).strip().lower() for k in (keys or []) if str(k).strip()]
@@ -1566,7 +1754,7 @@ def ui_action(
         seq = [_INPUT(type=1, u=_INPUT_UNION(ki=_KEYBDINPUT(wVk=vk, dwFlags=0))) for vk in vks]
         seq += [_INPUT(type=1, u=_INPUT_UNION(ki=_KEYBDINPUT(wVk=vk, dwFlags=0x0002))) for vk in reversed(vks)]
         sent = _send_inputs(seq)
-        return {"ok": sent > 0, "op": "hotkey", "keys": klist, "events": sent}
+        return _uipi_retry_if_blocked({"ok": sent > 0, "op": "hotkey", "keys": klist, "events": sent})
 
     return {"ok": False, "error": f"unknown_ui_op:{act}"}
 
@@ -1577,6 +1765,15 @@ def ui_action_batch(events: list[dict[str, Any]]) -> dict[str, Any]:
         return {"ok": False, "error": "windows_only"}
     if not isinstance(events, list) or not events:
         return {"ok": False, "error": "empty_batch"}
+    try:
+        from . import win_secure_desktop as _wsd
+
+        if _wsd.should_use_secure_helper("batch"):
+            res_sd = _wsd.get_client().ui_action_batch(events)
+            if res_sd is not None:
+                return res_sd
+    except Exception:
+        pass
     done = 0
     last_res: dict[str, Any] = {"ok": True}
     for ev in events[:32]:
@@ -1608,91 +1805,268 @@ def ui_action_batch(events: list[dict[str, Any]]) -> dict[str, Any]:
 
 # --- 3) Zero-Cloud Clipboard & Drop-Teleport ---
 
-def clipboard_get(*, max_chars: int = 65536) -> dict[str, Any]:
-    if os.name != "nt":
-        env = _linux_session_env()
-        for cmd in (["wl-paste", "--no-newline"], ["xclip", "-o", "-selection", "clipboard"]):
-            try:
-                p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=3.0, check=False)
-                if p.returncode == 0:
-                    txt = p.stdout or ""
-                    return {"ok": True, "text": txt[:max_chars], "chars": len(txt), "truncated": len(txt) > max_chars}
-            except FileNotFoundError:
-                continue
-        return {"ok": True, "text": "", "chars": 0}
-    opened = False
+_CLIP_MAX_CHARS = 524_288
+_CLIP_MAX_IMAGE_BYTES = 3_500_000
+_CLIP_MAX_IMAGE_DIM = 8192
+_CLIP_MAX_RAW_DIB_BYTES = 64 * 1024 * 1024
+
+
+def clipboard_sequence() -> int:
+    return int(_user32.GetClipboardSequenceNumber()) if os.name == 'nt' else 0
+
+
+def _clip_sha256_bytes(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _clip_sha256_text(text: str) -> str:
+    return _clip_sha256_bytes(text.encode('utf-8'))
+
+
+def _clip_dimensions(w, h):
+    if min(w, h) < 1 or max(w, h) > _CLIP_MAX_IMAGE_DIM or w * h * 4 > _CLIP_MAX_RAW_DIB_BYTES:
+        raise ValueError('clipboard_image_too_large')
+
+
+def _dib_to_png_bytes(dib: bytes, *, max_bytes: int = _CLIP_MAX_IMAGE_BYTES) -> tuple[bytes, int, int]:
+    import io
+    from PIL import Image
+    if not 40 <= len(dib) <= _CLIP_MAX_RAW_DIB_BYTES:
+        raise ValueError('invalid_dib')
+    size = struct.unpack_from('<I', dib)[0]
+    if 40 <= size <= len(dib):
+        bits, compression = struct.unpack_from('<HI', dib, 14)
+        used = struct.unpack_from('<I', dib, 32)[0]
+        palette = 4 * (used or (1 << bits if bits <= 8 else 0))
+        if size == 40 and compression == 3:
+            palette += 12
+    elif size == 12:
+        bits = struct.unpack_from('<H', dib, 10)[0]
+        palette = (1 << bits) * 3 if bits <= 8 else 0
+    else:
+        raise ValueError('invalid_dib')
+    if size + palette >= len(dib):
+        raise ValueError('invalid_dib')
+    header = b'BM' + struct.pack('<IHHI', len(dib) + 14, 0, 0, 14 + size + palette)
+    with Image.open(io.BytesIO(header + dib), formats=['BMP']) as source:
+        _clip_dimensions(*source.size)
+        im = source
+        for attempt in range(4):
+            buf = io.BytesIO()
+            im.save(buf, 'PNG', compress_level=1)
+            raw = buf.getvalue()
+            if len(raw) <= max_bytes:
+                return raw, im.width, im.height
+            if attempt < 3:
+                scale = min(.85, (max(0, max_bytes) / len(raw)) ** .5)
+                im = im.resize(tuple(max(1, int(n * scale)) for n in im.size))
+    raise ValueError('clipboard_image_too_large')
+
+
+def _clip_command(cmd, timeout, data=None):
+    try:
+        proc = subprocess.run(cmd, input=data, env=_linux_session_env(), timeout=timeout,
+                              stdout=subprocess.PIPE if data is None else subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, check=False,
+                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0)
+        if proc.returncode == 0:
+            return proc.stdout or b''
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+def _clip_open():
     for _ in range(5):
         if _user32.OpenClipboard(0):
-            opened = True
-            break
-        time.sleep(0.02)
-    if not opened:
-        return {"ok": False, "error": "clipboard_locked"}
+            return True
+        time.sleep(.02)
+    return False
+
+
+def _clip_read_win(fmt):
+    if not _clip_open():
+        raise ValueError('clipboard_locked')
     try:
-        h = _user32.GetClipboardData(13)  # CF_UNICODETEXT
-        if not h:
-            return {"ok": True, "text": "", "chars": 0}
-        ptr = _kernel32.GlobalLock(h)
+        handle = _user32.GetClipboardData(fmt)
+        if not handle:
+            return '' if fmt == 13 else b''
+        if fmt == 8:
+            size = int(_kernel32.GlobalSize(handle))
+            if not 40 <= size <= _CLIP_MAX_RAW_DIB_BYTES:
+                raise ValueError('clipboard_image_too_large')
+        ptr = _kernel32.GlobalLock(handle)
         if not ptr:
-            return {"ok": True, "text": "", "chars": 0}
+            raise ValueError('clipboard_locked')
         try:
-            txt = ctypes.wstring_at(ptr)
+            return ctypes.wstring_at(ptr) if fmt == 13 else ctypes.string_at(ptr, size)
         finally:
-            _kernel32.GlobalUnlock(h)
-        return {"ok": True, "text": txt[:max_chars], "chars": len(txt), "truncated": len(txt) > max_chars}
+            _kernel32.GlobalUnlock(handle)
     finally:
         _user32.CloseClipboard()
+
+
+def clipboard_get(*, max_chars: int = _CLIP_MAX_CHARS) -> dict[str, Any]:
+    limit = max(0, min(max_chars, _CLIP_MAX_CHARS))
+    txt = ''
+    try:
+        if os.name == 'nt':
+            txt = _clip_read_win(13)
+        else:
+            for cmd in (['wl-paste', '--no-newline', '--type', 'text/plain;charset=utf-8'],
+                        ['wl-paste', '--no-newline'], ['xclip', '-o', '-selection', 'clipboard']):
+                raw = _clip_command(cmd, 2.5)
+                if raw is not None:
+                    txt = raw.decode('utf-8', 'replace')
+                    break
+        return dict(ok=True, text=txt[:limit], chars=len(txt), truncated=len(txt) > limit,
+                    seq=clipboard_sequence(), sha256=_clip_sha256_text(txt) if txt and len(txt) <= limit else '')
+    except UnicodeError:
+        return dict(ok=False, error='invalid_clipboard_text')
+    except ValueError as exc:
+        return dict(ok=False, error=str(exc))
+
+
+def _clip_write(fmt, data, auto_paste):
+    if os.name != 'nt':
+        mime = 'image/png' if fmt == 8 else 'text/plain;charset=utf-8'
+        for cmd in (['wl-copy', '--type', mime], ['xclip', '-i', '-selection', 'clipboard', '-t', mime if fmt == 8 else 'UTF8_STRING']):
+            if _clip_command(cmd, 3, data) is not None:
+                break
+        else:
+            return dict(ok=False, error='clipboard_tool_not_found')
+    else:
+        if not _clip_open():
+            return dict(ok=False, error='clipboard_locked')
+        handle = None
+        transferred = False
+        try:
+            handle = _kernel32.GlobalAlloc(2, len(data))
+            if not handle:
+                return dict(ok=False, error='global_alloc_failed')
+            ptr = _kernel32.GlobalLock(handle)
+            if not ptr:
+                return dict(ok=False, error='global_lock_failed')
+            try:
+                ctypes.memmove(ptr, data, len(data))
+            finally:
+                _kernel32.GlobalUnlock(handle)
+            if not _user32.EmptyClipboard() or not _user32.SetClipboardData(fmt, handle):
+                return dict(ok=False, error='set_clipboard_failed')
+            transferred = True
+        finally:
+            if handle and not transferred:
+                _kernel32.GlobalFree(handle)
+            _user32.CloseClipboard()
+    seq = clipboard_sequence()
+    pasted = False
+    if auto_paste:
+        time.sleep(.05)
+        pasted = bool(ui_action(op='hotkey', keys=['ctrl', 'v']).get('ok'))
+    return dict(ok=True, seq=seq, pasted=pasted)
 
 
 def clipboard_set(text: str, *, auto_paste: bool = False) -> dict[str, Any]:
-    val = str(text or "")
-    if os.name != "nt":
-        env = _linux_session_env()
-        for cmd in (["wl-copy"], ["xclip", "-i", "-selection", "clipboard"]):
-            try:
-                p = subprocess.run(cmd, input=val.encode("utf-8"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, timeout=3.0, check=False)
-                if p.returncode == 0:
-                    return {"ok": True, "chars": len(val), "pasted": False}
-            except FileNotFoundError:
-                continue
-        return {"ok": False, "error": "clipboard_tool_not_found"}
-    encoded = (val + "\x00").encode("utf-16le")
-    opened = False
-    for _ in range(5):
-        if _user32.OpenClipboard(0):
-            opened = True
-            break
-        time.sleep(0.02)
-    if not opened:
-        return {"ok": False, "error": "clipboard_locked"}
-    hmem = None
-    transferred = False
+    val = str(text or '')
+    if len(val) > _CLIP_MAX_CHARS or '\x00' in val:
+        return dict(ok=False, error='invalid_clipboard_text')
     try:
-        _user32.EmptyClipboard()
-        hmem = _kernel32.GlobalAlloc(0x0002, len(encoded))  # GMEM_MOVEABLE
-        if not hmem:
-            return {"ok": False, "error": "global_alloc_failed"}
-        ptr = _kernel32.GlobalLock(hmem)
-        if not ptr:
-            return {"ok": False, "error": "global_lock_failed"}
-        try:
-            ctypes.memmove(ptr, encoded, len(encoded))
-        finally:
-            _kernel32.GlobalUnlock(hmem)
-        if not _user32.SetClipboardData(13, hmem):
-            return {"ok": False, "error": "set_clipboard_failed"}
-        transferred = True
-    finally:
-        if hmem and not transferred:
-            _kernel32.GlobalFree(hmem)
-        _user32.CloseClipboard()
+        data = (val + '\x00').encode('utf-16le') if os.name == 'nt' else val.encode('utf-8')
+    except UnicodeError:
+        return dict(ok=False, error='invalid_clipboard_text')
+    result = _clip_write(13, data, auto_paste)
+    if result['ok']:
+        result.update(chars=len(val), sha256=_clip_sha256_text(val) if val else '')
+    return result
 
-    pasted = False
-    if auto_paste:
-        time.sleep(0.05)
-        res = ui_action(op="hotkey", keys=["ctrl", "v"])
-        pasted = bool(res.get("ok"))
-    return {"ok": True, "chars": len(val), "pasted": pasted}
+
+def _clip_types():
+    return (_clip_command(['wl-paste', '--list-types'], 2) or b'').decode('ascii', 'ignore').splitlines()
+
+
+def clipboard_get_image_png(*, max_bytes: int = _CLIP_MAX_IMAGE_BYTES) -> dict[str, Any]:
+    limit = min(max_bytes, _CLIP_MAX_IMAGE_BYTES)
+    result = dict(ok=True, kind='empty', bytes=0, sha256='', seq=clipboard_sequence())
+    try:
+        if os.name == 'nt':
+            if not _user32.IsClipboardFormatAvailable(8):
+                return result
+            raw, w, h = _dib_to_png_bytes(_clip_read_win(8), max_bytes=limit)
+        else:
+            if 'image/png' not in _clip_types():
+                return result
+            raw = _clip_command(['wl-paste', '--type', 'image/png'], 3)
+            if not raw or not raw.startswith(b'\x89PNG\r\n\x1a\n') or len(raw) < 24:
+                return dict(ok=False, error='invalid_png')
+            w, h = struct.unpack_from('>II', raw, 16)
+            _clip_dimensions(w, h)
+            if len(raw) > limit:
+                raise ValueError('clipboard_image_too_large')
+        result.update(kind='image', mime='image/png', data_b64=base64.b64encode(raw).decode('ascii'),
+                      bytes=len(raw), width=w, height=h, sha256=_clip_sha256_bytes(raw))
+        return result
+    except (ImportError, ValueError, OSError, OverflowError) as exc:
+        return dict(ok=False, error=str(exc) if isinstance(exc, ValueError) else 'clipboard_image_read_failed')
+
+
+def clipboard_set_image_png(data_b64: str, *, auto_paste: bool = False) -> dict[str, Any]:
+    import io
+    if not data_b64 or len(data_b64) > 4 * ((_CLIP_MAX_IMAGE_BYTES + 2) // 3):
+        return dict(ok=False, error='invalid_png_size')
+    try:
+        from PIL import Image
+        raw = base64.b64decode(data_b64, validate=True)
+        if len(raw) > _CLIP_MAX_IMAGE_BYTES:
+            return dict(ok=False, error='clipboard_image_too_large')
+        with Image.open(io.BytesIO(raw), formats=['PNG']) as im:
+            w, h = im.size
+            _clip_dimensions(w, h)
+            im.load()
+            data = raw
+            if os.name == 'nt':
+                buf = io.BytesIO()
+                im.convert('RGB').save(buf, 'BMP')
+                data = buf.getvalue()[14:]
+    except Exception:
+        return dict(ok=False, error='invalid_clipboard_image')
+    result = _clip_write(8, data, auto_paste)
+    if result['ok']:
+        result.update(kind='image', bytes=len(raw), width=w, height=h, sha256=_clip_sha256_bytes(raw))
+    return result
+
+
+def clipboard_poll(*, last_seq: int = -1, last_hash: str = '', include_image: bool = True,
+                   max_chars: int = _CLIP_MAX_CHARS, max_image_bytes: int = _CLIP_MAX_IMAGE_BYTES,
+                   baseline_only: bool = False) -> dict[str, Any]:
+    seq = clipboard_sequence()
+    meta = dict(ok=True, changed=False, seq=seq, kind='empty', sha256='')
+    if os.name == 'nt':
+        if last_seq >= 0 and seq == last_seq and not baseline_only:
+            return dict(ok=True, changed=False, seq=seq, kind='unchanged')
+        text = _user32.IsClipboardFormatAvailable(13)
+        image = include_image and _user32.IsClipboardFormatAvailable(8)
+    else:
+        meta['mode'] = 'mutter_push'
+        types = _clip_types()
+        text = any(m in types for m in ('text/plain', 'text/plain;charset=utf-8', 'UTF8_STRING'))
+        image = include_image and 'image/png' in types
+    for kind, present in [('text', text), ('image', image)]:
+        if not present:
+            continue
+        item = clipboard_get(max_chars=max_chars) if kind == 'text' else clipboard_get_image_png(max_bytes=max_image_bytes)
+        if item.get('truncated') or item.get('error') == 'clipboard_image_too_large':
+            return dict(meta, kind='too_large', chars=item.get('chars', 0))
+        if not item.get('ok'):
+            return dict(ok=False, changed=False, error=item.get('error'))
+        if seq != clipboard_sequence():
+            return dict(ok=False, changed=False, error='clipboard_changed_during_read')
+        digest = item.get('sha256')
+        if digest:
+            meta.update(kind=kind, sha256=digest)
+            if not baseline_only and digest != last_hash:
+                meta.update(item, changed=True)
+            break
+    return meta
 
 
 def paste_image(
@@ -2385,7 +2759,16 @@ def dispatch_remote_control(op: str, payload: dict[str, Any] | None = None) -> d
     if act == "monitors":
         return {"ok": True, "monitors": list_monitors()}
     if act == "clipboard_get":
-        return clipboard_get(max_chars=int(p.get("max_chars") or 65536))
+        return clipboard_get(max_chars=int(p.get('max_chars') or _CLIP_MAX_CHARS))
+    if act == 'clipboard_get_image':
+        return clipboard_get_image_png(max_bytes=int(p.get('max_bytes') or _CLIP_MAX_IMAGE_BYTES))
+    if act == 'clipboard_set_image':
+        return clipboard_set_image_png(str(p.get('data_b64') or ''), auto_paste=bool(p.get('auto_paste')))
+    if act == 'clipboard_poll':
+        return clipboard_poll(last_seq=int(p.get('last_seq', -1)), last_hash=str(p.get('last_hash') or ''),
+                              include_image=bool(p.get('include_image', True)), baseline_only=bool(p.get('baseline_only')),
+                              max_chars=int(p.get('max_chars') or _CLIP_MAX_CHARS),
+                              max_image_bytes=int(p.get('max_image_bytes') or _CLIP_MAX_IMAGE_BYTES))
     if act == "clipboard_set":
         return clipboard_set(str(p.get("text") or ""), auto_paste=bool(p.get("auto_paste", False)))
     if act == "paste_image":
@@ -2429,6 +2812,44 @@ def dispatch_remote_control(op: str, payload: dict[str, Any] | None = None) -> d
             target_h=int(p.get("target_h") or 940),
             hwnd=int(p.get("hwnd") or 0),
         )
+    if act == "net_doctor":
+        from . import omega_tail_ops as _ot
+
+        return _ot.run_net_doctor()
+    if act == "host_mute":
+        from . import omega_tail_ops as _ot
+
+        mute_val = p.get("mute")
+        return _ot.set_host_mute(
+            mute=(None if mute_val is None else bool(mute_val)),
+            dry_run=bool(p.get("dry_run", False)),
+        )
+    if act == "vdisplay_status":
+        from . import omega_tail_ops as _ot
+
+        return _ot.vdisplay_status()
+    if act == "vdisplay_apply":
+        from . import omega_tail_ops as _ot
+
+        return _ot.vdisplay_apply(
+            target_w=int(p.get("target_w") or 1080),
+            target_h=int(p.get("target_h") or 1920),
+            portrait=bool(p.get("portrait", True)),
+            watchdog_s=int(p.get("watchdog_s") or 900),
+            dry_run=bool(p.get("dry_run", False)),
+        )
+    if act == "vdisplay_restore":
+        from . import omega_tail_ops as _ot
+
+        return _ot.vdisplay_restore()
+    if act == "secure_desktop_status":
+        from . import win_secure_desktop as _wsd
+
+        return _wsd.get_secure_desktop_status(force_probe=bool(p.get("force_probe", True)))
+    if act == "send_sas":
+        return ui_action(op="send_sas")
+    if act == "wake_lockscreen":
+        return ui_action(op="wake_lockscreen")
     if act == "run_intent":
         return run_intent(
             str(p.get("prompt") or ""),

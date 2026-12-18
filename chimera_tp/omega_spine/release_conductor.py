@@ -73,11 +73,14 @@ def _host_native_relpaths() -> tuple[str, ...]:
             "chimera_tp/platform/frontier/_axiom_numeric.dll",
             "chimera_tp/platform/_silicon_stream.dll",
             "chimera_tp/_bin/chimera-rtc.exe",
+            "chimera_tp/_bin/chimera_nvenc.dll",
         )
     return (
         "chimera_tp/_chimera_core.so",
         "chimera_tp/platform/frontier/_axiom_numeric.so",
         "chimera_tp/platform/_silicon_stream.so",
+        "chimera_tp/platform/_chimera_pipewire.so",
+        "chimera_tp/platform/_chimera_x264.so",
         "chimera_tp/_bin/chimera-rtc",
     )
 
@@ -563,7 +566,7 @@ class ReleaseConductor:
                         suf = Path(n).suffix.lower()
                         if n in _SKIP_DIR_NAMES or suf in _SKIP_SUFFIXES or suf in cross_suffixes:
                             skip.add(n)
-                        elif n.lower().startswith("chimera-hook") and not _is_host_hook_name(n):
+                        elif not _is_host_hook_name(n):
                             skip.add(n)
                     return skip
 

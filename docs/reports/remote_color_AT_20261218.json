@@ -1,0 +1,685 @@
+{
+  "chrome": [
+    {
+      "acks": 32,
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "engine": "159.0.8154.112",
+      "fps": 30,
+      "frames": 32,
+      "kbps": 8000,
+      "maxima": [
+        9.03632,
+        9.37965
+      ],
+      "mean": [
+        7.10428,
+        8.43385
+      ],
+      "mode": "viewer_444",
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AS"
+    },
+    {
+      "acks": 32,
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "engine": "159.0.8154.112",
+      "fps": 24,
+      "frames": 32,
+      "kbps": 4200,
+      "maxima": [
+        21.33625,
+        12.79422
+      ],
+      "mean": [
+        17.39074,
+        11.85415
+      ],
+      "mode": "viewer_444",
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AS"
+    },
+    {
+      "acks": 32,
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "engine": "159.0.8154.112",
+      "fps": 24,
+      "frames": 32,
+      "kbps": 1600,
+      "maxima": [
+        32.06375,
+        16.33208
+      ],
+      "mean": [
+        21.53563,
+        14.20872
+      ],
+      "mode": "viewer_444",
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AS"
+    },
+    {
+      "acks": 32,
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "engine": "159.0.8154.112",
+      "fps": 30,
+      "frames": 32,
+      "kbps": 8000,
+      "maxima": [
+        16.28052,
+        12.67544
+      ],
+      "mean": [
+        12.64773,
+        10.74961
+      ],
+      "mode": "viewer_444",
+      "scene": 1,
+      "source_sha256": "3763e8129c91ad90a13c8783e3d25977a4d15caefad83f22ec26dbb82594a944",
+      "tag": "AS"
+    },
+    {
+      "acks": 32,
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "engine": "159.0.8154.112",
+      "fps": 30,
+      "frames": 32,
+      "kbps": 8000,
+      "maxima": [
+        10.17636,
+        10.22324
+      ],
+      "mean": [
+        4.47962,
+        5.76254
+      ],
+      "mode": "viewer_444",
+      "scene": 2,
+      "source_sha256": "181b021f73fe4a2c993c4e5c20d78abb8c849a7c6f44a160fc6a848353c409c6",
+      "tag": "AS"
+    },
+    {
+      "acks": 32,
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "engine": "159.0.8154.112",
+      "fps": 30,
+      "frames": 32,
+      "kbps": 8000,
+      "maxima": [
+        0.0184,
+        3.45279
+      ],
+      "mean": [
+        0.00487,
+        2.96097
+      ],
+      "mode": "viewer_444",
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AT"
+    },
+    {
+      "acks": 32,
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "engine": "159.0.8154.112",
+      "fps": 24,
+      "frames": 32,
+      "kbps": 4200,
+      "maxima": [
+        0.01325,
+        5.84538
+      ],
+      "mean": [
+        0.00211,
+        5.19683
+      ],
+      "mode": "viewer_444",
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AT"
+    },
+    {
+      "acks": 32,
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "engine": "159.0.8154.112",
+      "fps": 24,
+      "frames": 32,
+      "kbps": 1600,
+      "maxima": [
+        0.01992,
+        10.32598
+      ],
+      "mean": [
+        0.01172,
+        9.30095
+      ],
+      "mode": "viewer_444",
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AT"
+    },
+    {
+      "acks": 32,
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "engine": "159.0.8154.112",
+      "fps": 30,
+      "frames": 32,
+      "kbps": 8000,
+      "maxima": [
+        0.04537,
+        6.56762
+      ],
+      "mean": [
+        0.00882,
+        5.11003
+      ],
+      "mode": "viewer_444",
+      "scene": 1,
+      "source_sha256": "3763e8129c91ad90a13c8783e3d25977a4d15caefad83f22ec26dbb82594a944",
+      "tag": "AT"
+    },
+    {
+      "acks": 32,
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "engine": "159.0.8154.112",
+      "fps": 30,
+      "frames": 32,
+      "kbps": 8000,
+      "maxima": [
+        0.02726,
+        2.77935
+      ],
+      "mean": [
+        0.01721,
+        1.23568
+      ],
+      "mode": "viewer_444",
+      "scene": 2,
+      "source_sha256": "181b021f73fe4a2c993c4e5c20d78abb8c849a7c6f44a160fc6a848353c409c6",
+      "tag": "AT"
+    }
+  ],
+  "chrome_fields": [
+    "violet_pct",
+    "mean_absolute_error_rgb_sampled_every_16th_pixel"
+  ],
+  "chrome_scope": "All canvas samples used for violet percentage. RGB MAE uses the same subsampling phase on both sides. Sequence numbers cross 65535 to 0. Chrome 159.0.8154.112.",
+  "design": "Paired deterministic synthetic desktop 1366x768, Consolas 15, random seed 25, 32 frames per condition. BGRX input, one encoding thread. Ubuntu WSL with the exact svhome x264 build ABI 165. The production sidecars are identified by digest. Decode on Windows with FFmpeg and independently via the Chimera viewer in Chrome over loopback. No real desktop content in these samples.",
+  "epoch": "infra_r123_20261218_screen_74c970432627",
+  "ffmpeg": [
+    {
+      "cpu_ms_p50_p95": [
+        6.9216,
+        10.1277
+      ],
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "fps": 30,
+      "frames": 32,
+      "idr": [
+        128596,
+        2.3,
+        4.2205,
+        9.5467
+      ],
+      "kbps": 8000,
+      "last": [
+        35903,
+        7.5165,
+        9.0236,
+        15.2853
+      ],
+      "maxima": [
+        128596,
+        9.0363,
+        9.3956,
+        17.3379
+      ],
+      "mean": [
+        37977.5938,
+        7.1043,
+        8.4317,
+        14.891
+      ],
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AS",
+      "tail_mbps": 8.057
+    },
+    {
+      "cpu_ms_p50_p95": [
+        5.8027,
+        6.3818
+      ],
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "fps": 24,
+      "frames": 32,
+      "idr": [
+        62857,
+        10.2785,
+        9.066,
+        17.8322
+      ],
+      "kbps": 4200,
+      "last": [
+        22081,
+        20.7839,
+        12.7027,
+        24.5859
+      ],
+      "maxima": [
+        62857,
+        21.3362,
+        12.8203,
+        26.1333
+      ],
+      "mean": [
+        24135.8438,
+        17.3907,
+        11.8582,
+        22.7854
+      ],
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AS",
+      "tail_mbps": 4.21
+    },
+    {
+      "cpu_ms_p50_p95": [
+        4.7304,
+        5.7562
+      ],
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "fps": 24,
+      "frames": 32,
+      "idr": [
+        30905,
+        8.0222,
+        10.2382,
+        14.3799
+      ],
+      "kbps": 1600,
+      "last": [
+        8267,
+        32.0638,
+        16.3477,
+        43.6948
+      ],
+      "maxima": [
+        30905,
+        32.0638,
+        16.3477,
+        43.6948
+      ],
+      "mean": [
+        9188.875,
+        21.5356,
+        14.2099,
+        32.7598
+      ],
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AS",
+      "tail_mbps": 1.607
+    },
+    {
+      "cpu_ms_p50_p95": [
+        6.1979,
+        8.8588
+      ],
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "fps": 60,
+      "frames": 32,
+      "idr": [
+        128598,
+        2.3,
+        4.2205,
+        9.5467
+      ],
+      "kbps": 8000,
+      "last": [
+        18934,
+        23.6561,
+        13.4979,
+        32.3799
+      ],
+      "maxima": [
+        128598,
+        23.9204,
+        13.8971,
+        33.3538
+      ],
+      "mean": [
+        21932.4688,
+        17.0119,
+        11.6287,
+        26.5082
+      ],
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AS",
+      "tail_mbps": 8.062
+    },
+    {
+      "cpu_ms_p50_p95": [
+        7.9835,
+        10.3828
+      ],
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "fps": 30,
+      "frames": 32,
+      "idr": [
+        128596,
+        2.3,
+        4.2205,
+        9.5467
+      ],
+      "kbps": 8000,
+      "last": [
+        31240,
+        14.6373,
+        12.2099,
+        20.8098
+      ],
+      "maxima": [
+        128596,
+        16.2805,
+        12.5587,
+        20.8098
+      ],
+      "mean": [
+        37850.5625,
+        12.6477,
+        10.7976,
+        18.4337
+      ],
+      "scene": 1,
+      "source_sha256": "3763e8129c91ad90a13c8783e3d25977a4d15caefad83f22ec26dbb82594a944",
+      "tag": "AS",
+      "tail_mbps": 7.998
+    },
+    {
+      "cpu_ms_p50_p95": [
+        5.6905,
+        8.045
+      ],
+      "encoder_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9",
+      "fps": 30,
+      "frames": 32,
+      "idr": [
+        128596,
+        2.3,
+        4.2205,
+        9.5467
+      ],
+      "kbps": 8000,
+      "last": [
+        30754,
+        10.1764,
+        10.1829,
+        19.3023
+      ],
+      "maxima": [
+        128596,
+        10.1764,
+        10.1829,
+        19.3023
+      ],
+      "mean": [
+        37849.3125,
+        4.4796,
+        5.7627,
+        10.0153
+      ],
+      "scene": 2,
+      "source_sha256": "181b021f73fe4a2c993c4e5c20d78abb8c849a7c6f44a160fc6a848353c409c6",
+      "tag": "AS",
+      "tail_mbps": 7.959
+    },
+    {
+      "cpu_ms_p50_p95": [
+        5.7978,
+        6.9202
+      ],
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "fps": 30,
+      "frames": 32,
+      "idr": [
+        149031,
+        0.0189,
+        1.0531,
+        0.3573
+      ],
+      "kbps": 8000,
+      "last": [
+        33394,
+        0.0032,
+        3.0854,
+        4.8377
+      ],
+      "maxima": [
+        149031,
+        0.0189,
+        3.476,
+        5.4091
+      ],
+      "mean": [
+        38628.0625,
+        0.0049,
+        3.0001,
+        4.6201
+      ],
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AT",
+      "tail_mbps": 8.041
+    },
+    {
+      "cpu_ms_p50_p95": [
+        6.0361,
+        7.8171
+      ],
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "fps": 24,
+      "frames": 32,
+      "idr": [
+        81367,
+        0.0037,
+        2.9921,
+        3.3842
+      ],
+      "kbps": 4200,
+      "last": [
+        23375,
+        0.0008,
+        5.4427,
+        7.4631
+      ],
+      "maxima": [
+        81367,
+        0.0132,
+        5.7457,
+        7.7804
+      ],
+      "mean": [
+        25084.9375,
+        0.0021,
+        5.1704,
+        7.043
+      ],
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AT",
+      "tail_mbps": 4.166
+    },
+    {
+      "cpu_ms_p50_p95": [
+        7.2024,
+        11.4024
+      ],
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "fps": 24,
+      "frames": 32,
+      "idr": [
+        35226,
+        0.0146,
+        6.0119,
+        8.2831
+      ],
+      "kbps": 1600,
+      "last": [
+        9594,
+        0.0082,
+        9.6805,
+        13.4789
+      ],
+      "maxima": [
+        35226,
+        0.0234,
+        10.1865,
+        14.1389
+      ],
+      "mean": [
+        9576.5938,
+        0.0133,
+        9.2508,
+        12.5675
+      ],
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AT",
+      "tail_mbps": 1.606
+    },
+    {
+      "cpu_ms_p50_p95": [
+        7.344,
+        11.8959
+      ],
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "fps": 60,
+      "frames": 32,
+      "idr": [
+        149033,
+        0.0189,
+        1.0531,
+        0.3573
+      ],
+      "kbps": 8000,
+      "last": [
+        17881,
+        0.0029,
+        5.5051,
+        7.918
+      ],
+      "maxima": [
+        149033,
+        0.0189,
+        5.6364,
+        7.9504
+      ],
+      "mean": [
+        23847.8125,
+        0.005,
+        4.8041,
+        6.8157
+      ],
+      "scene": 0,
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "tag": "AT",
+      "tail_mbps": 8.029
+    },
+    {
+      "cpu_ms_p50_p95": [
+        6.6608,
+        9.0233
+      ],
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "fps": 30,
+      "frames": 32,
+      "idr": [
+        149031,
+        0.0189,
+        1.0531,
+        0.3573
+      ],
+      "kbps": 8000,
+      "last": [
+        37253,
+        0.0105,
+        5.2632,
+        8.5632
+      ],
+      "maxima": [
+        149031,
+        0.0461,
+        6.409,
+        9.9212
+      ],
+      "mean": [
+        38892.375,
+        0.0089,
+        5.0624,
+        7.9562
+      ],
+      "scene": 1,
+      "source_sha256": "3763e8129c91ad90a13c8783e3d25977a4d15caefad83f22ec26dbb82594a944",
+      "tag": "AT",
+      "tail_mbps": 8.128
+    },
+    {
+      "cpu_ms_p50_p95": [
+        5.6823,
+        7.7998
+      ],
+      "encoder_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+      "fps": 30,
+      "frames": 32,
+      "idr": [
+        149031,
+        0.0189,
+        1.0531,
+        0.3573
+      ],
+      "kbps": 8000,
+      "last": [
+        8644,
+        0.0153,
+        1.0808,
+        0.2697
+      ],
+      "maxima": [
+        149031,
+        0.0276,
+        2.7682,
+        4.297
+      ],
+      "mean": [
+        32824.1562,
+        0.0175,
+        1.2492,
+        0.8366
+      ],
+      "scene": 2,
+      "source_sha256": "181b021f73fe4a2c993c4e5c20d78abb8c849a7c6f44a160fc6a848353c409c6",
+      "tag": "AT",
+      "tail_mbps": 5.984
+    }
+  ],
+  "ffmpeg_fields": [
+    "access_unit_bytes",
+    "violet_pct",
+    "mean_absolute_error_rgb",
+    "error_over_25_pct_any_channel"
+  ],
+  "ffmpeg_scope": "All samples in each frame. Tail Mbps covers frames 17 through 32 at the configured frame rate. CPU timing uses process_time_ns around encode only, excluding the first IDR. Host contention varies and low bitrate CPU increased in some runs.",
+  "formula": "Violet percent counts all displayed samples satisfying G < 56 and min(R,B)-G > 17. This metric is specific to these nearly neutral dark fixtures. RGB MAE is 8-bit absolute error averaged over channels. No skip allowed on Chrome: send next unit after viewer ACK. No FPS or end-to-end latency conclusion from this test.",
+  "reference_epoch": "infra_r123_20261218_screen_90582db8f5dd",
+  "scenes": [
+    "Two columns scrolling 13 and 37 rows per frame",
+    "Full text replacement each frame",
+    "Pan 53 columns per frame"
+  ],
+  "schema": "chimera.display.color.1",
+  "tree_sha256": "74c970432627be36c14db45ff3ce2014c98bd4af14e516001f51051d526f02ac"
+}

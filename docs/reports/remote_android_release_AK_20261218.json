@@ -1,0 +1,98 @@
+{
+  "trial_version": "AJ",
+  "viewer_tree_sha256": "943437112671ae83aab88ef58c4b8289f17e40e76244b70ee061b73d82a8ba26",
+  "scope": "Synthetic replay of recorded Android event and delivery clocks normalized to one upward finger. Explicit endpoint at the programmed 440 ms. Approximate CSS distances from wire units. No measurement of handsets or physical scan-out.",
+  "trial_sha256": "36589ae4317b0f5d0866c00ea3f30a8a50d03d1ae0efde98cbede65fba7ca8ff",
+  "rows": [
+    {
+      "engine": "chromium",
+      "record": 9,
+      "measured": 20.02,
+      "lift_ms": 490.0,
+      "end_distance": 96.0,
+      "last_move": [
+        419.0,
+        568.7,
+        91.4183
+      ],
+      "observed": 20.016,
+      "explicit": 20.016,
+      "ideal": 53.182
+    },
+    {
+      "engine": "chromium",
+      "record": 45,
+      "measured": 45.93,
+      "lift_ms": 462.0,
+      "end_distance": 96.0,
+      "last_move": [
+        437.0,
+        475.3,
+        95.3455
+      ],
+      "observed": 49.02,
+      "explicit": 49.02,
+      "ideal": 53.182
+    },
+    {
+      "engine": "chromium",
+      "record": 46,
+      "measured": 53.18,
+      "lift_ms": 444.0,
+      "end_distance": 96.0,
+      "last_move": [
+        427.0,
+        447.1,
+        93.1637
+      ],
+      "observed": 53.182,
+      "explicit": 53.182,
+      "ideal": 53.182
+    },
+    {
+      "engine": "webkit",
+      "record": 9,
+      "measured": 20.02,
+      "lift_ms": 490.0,
+      "end_distance": 96.0,
+      "last_move": [
+        419.0,
+        568.7,
+        91.4183
+      ],
+      "observed": 17.276,
+      "explicit": 18.404,
+      "ideal": 53.934
+    },
+    {
+      "engine": "webkit",
+      "record": 45,
+      "measured": 45.93,
+      "lift_ms": 462.0,
+      "end_distance": 96.0,
+      "last_move": [
+        437.0,
+        475.3,
+        95.3455
+      ],
+      "observed": 46.522,
+      "explicit": 46.522,
+      "ideal": 53.854
+    },
+    {
+      "engine": "webkit",
+      "record": 46,
+      "measured": 53.18,
+      "lift_ms": 444.0,
+      "end_distance": 96.0,
+      "last_move": [
+        427.0,
+        447.1,
+        93.1637
+      ],
+      "observed": 53.504,
+      "explicit": 52.162,
+      "ideal": 53.504
+    }
+  ]
+}

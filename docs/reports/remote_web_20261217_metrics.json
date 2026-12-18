@@ -1,0 +1,792 @@
+{
+  "date_local": "2026-12-17",
+  "timezone": "Asia/Saigon",
+  "status": "Lab",
+  "deployed": false,
+  "preview": "http://127.0.0.1:19780/remote?tab=live&peer=svhome&video=lab",
+  "nodes": [
+    {
+      "name": "win-desktop",
+      "release": "infra_verified_r123_20261217_v64g_glass",
+      "version": "18.0.0",
+      "pid": 10336
+    },
+    {
+      "name": "svhome",
+      "release": "infra_verified_r123_20261217_v64g_glass",
+      "version": "18.0.0",
+      "pid": 1077276
+    }
+  ],
+  "viewer_sha256": "65d977b7ae75f8ea19ba9a982621b673421f10771555eae492ea115eefa01307",
+  "files_sha256": {
+    "benchmarks/check_remote_web.py": "a2b8da0aa37e6b961f54b06462fd75a61ec4854895284fd7df6f4806a24252cf",
+    "benchmarks/remote_preview_page.py": "88de2ef23fd27d524bfe7a966e9d9cb889fdfc4e3e0c05d11ffeca28dec7f4e0",
+    "benchmarks/serve_remote_preview.py": "b6f6d3e157c3bdbbccd246701c7e444f870b8e8aa2fe35a72664683fa0150766",
+    "tests/test_remote_preview.py": "105434bd021095adfbded184cf381d225c05aabf439633e68cc8499fc033e4f6"
+  },
+  "method": {
+    "mode": "Chrome headless on Windows. Two desktop viewports and two emulated touch viewports. Real existing svhome host through the running relay. No screen image, input, clipboard or audio recorded.",
+    "live": "The 9780 page was loaded directly in an isolated browser. Only video signaling and the video channel were allowed to reach the service. First observed canvas draw measured from browser navigation.",
+    "matrix": "New viewer on 127.0.0.1:19780. Cold open times include navigation. Other durations include button interaction and polling every 75 ms. Actions in each viewport were run once. Not OS input latency.",
+    "manual": "The view-only bridge renegotiates manual quality via a WS reconnect. This does not test live reconfiguration of the Lab encoder on the peer.",
+    "reconnect": "The test closed the active WebSocket in Chrome, with both servers running. No physical network interruption was introduced.",
+    "steady": "Separate static session. One cold ping followed by 16 matched application request/reply pairs in the browser. No FPS conclusion can be drawn from an idle desktop."
+  },
+  "summary": {
+    "displayed_steps": 26,
+    "failed_steps": 0,
+    "test_count": 16,
+    "pytest_exit": 0,
+    "ruff_exit": 0,
+    "command": "python -B -m pytest -q --tb=short tests/test_remote_video_browser.py tests/test_remote_preview.py",
+    "open_or_switch_to_first_observed_draw": {
+      "auto": {
+        "n": 2,
+        "min_ms": 508.9,
+        "max_ms": 805.0
+      },
+      "code": {
+        "n": 4,
+        "min_ms": 514.6,
+        "max_ms": 655.1
+      },
+      "eco": {
+        "n": 2,
+        "min_ms": 573.3,
+        "max_ms": 608.7
+      },
+      "manual": {
+        "n": 2,
+        "min_ms": 1540.1,
+        "max_ms": 1621.9
+      },
+      "open": {
+        "n": 4,
+        "min_ms": 1421.5,
+        "max_ms": 1983.6
+      },
+      "reconnect": {
+        "n": 4,
+        "min_ms": 1508.4,
+        "max_ms": 1744.0
+      },
+      "resume": {
+        "n": 4,
+        "min_ms": 508.9,
+        "max_ms": 608.2
+      },
+      "video": {
+        "n": 4,
+        "min_ms": 506.0,
+        "max_ms": 651.1
+      }
+    }
+  },
+  "running_9780": {
+    "surface": [
+      [
+        "tvGlCanvas",
+        1366,
+        768
+      ]
+    ],
+    "audit": {
+      "draws": 1,
+      "first": 2148,
+      "skipped": 0,
+      "sent": 4,
+      "tags": [
+        18,
+        20
+      ],
+      "wsFrames": 1
+    },
+    "safe": true,
+    "hasLabViewer": false,
+    "activePeer": true,
+    "status": 200,
+    "offers": [
+      [
+        503,
+        false,
+        "rtc_windows_primary_use_ws"
+      ]
+    ],
+    "ws": [
+      [
+        "h264"
+      ]
+    ],
+    "blocked_nonvideo_requests": 8,
+    "pageerrors": 0,
+    "chrome": "159.0.8154.59"
+  },
+  "compatibility": [
+    {
+      "requested": "h264",
+      "http_upgrade": 101,
+      "browser": "159.0.8154.59",
+      "actual": "H.264 4:4:4",
+      "size": [
+        1366,
+        768
+      ],
+      "packets": 4,
+      "drawn": 4,
+      "bytes": 224110,
+      "first_packet_ms": 1641.1,
+      "first_complete_ack_ms": 1657.9,
+      "local_draw_p95_ms": 14,
+      "host_level": null,
+      "js_errors": 0,
+      "decode_errors": 0
+    },
+    {
+      "requested": "tile",
+      "http_upgrade": 101,
+      "browser": "159.0.8154.59",
+      "actual": "PNG 1:1",
+      "size": [
+        1366,
+        768
+      ],
+      "packets": 1,
+      "drawn": 1,
+      "bytes": 243056,
+      "first_packet_ms": 518.6,
+      "first_complete_ack_ms": 533.0,
+      "local_draw_p95_ms": 11.3,
+      "host_level": null,
+      "js_errors": 0,
+      "decode_errors": 0
+    }
+  ],
+  "matrix": [
+    {
+      "mobile_emulation": false,
+      "layout": {
+        "width": 1440,
+        "height": 900,
+        "scroll": 1440,
+        "inside": true,
+        "right": 1432,
+        "bottom": 894
+      },
+      "fullscreen": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 900
+      },
+      "steps": [
+        {
+          "step": "open",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 1705.0,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 208,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 12000
+        },
+        {
+          "step": "code",
+          "requested": "tile",
+          "actual": "PNG 1:1",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 655.1,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 309,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 12000
+        },
+        {
+          "step": "video",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 506.0,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 264,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 12000
+        },
+        {
+          "step": "eco",
+          "requested": "h264",
+          "actual": "H.264",
+          "width": 1280,
+          "height": 720,
+          "canvas": "tvGlCanvas",
+          "first_draw_observed_ms": 608.7,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 255,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 3200
+        },
+        {
+          "step": "auto",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 805.0,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 508,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 12000
+        },
+        {
+          "step": "manual",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1280,
+          "height": 720,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 1621.9,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 226,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 3200
+        },
+        {
+          "step": "reconnect",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1280,
+          "height": 720,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 1591.9,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 239,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 3200
+        },
+        {
+          "step": "resume",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1280,
+          "height": 720,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 608.2,
+          "drawn": 3,
+          "dropped": 0,
+          "rtt_ms": 252,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 3200
+        }
+      ],
+      "client_packet_types": [
+        17,
+        18,
+        20
+      ],
+      "clipboard_disable_only": 6,
+      "browser_errors": [],
+      "connections": 8,
+      "browser": "159.0.8154.59",
+      "peer": "svhome",
+      "acks_delta": 10,
+      "source": "http://127.0.0.1:19780"
+    },
+    {
+      "mobile_emulation": false,
+      "layout": {
+        "width": 1366,
+        "height": 768,
+        "scroll": 1366,
+        "inside": true,
+        "right": 1358,
+        "bottom": 762
+      },
+      "fullscreen": {
+        "x": 0,
+        "y": 0,
+        "width": 1366,
+        "height": 768
+      },
+      "steps": [
+        {
+          "step": "open",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 1421.5,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 225,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 12000
+        },
+        {
+          "step": "code",
+          "requested": "tile",
+          "actual": "PNG 1:1",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 514.6,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 267,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 12000
+        },
+        {
+          "step": "video",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 508.5,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 250,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 12000
+        },
+        {
+          "step": "eco",
+          "requested": "h264",
+          "actual": "H.264",
+          "width": 1280,
+          "height": 720,
+          "canvas": "tvGlCanvas",
+          "first_draw_observed_ms": 573.3,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 261,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 3200
+        },
+        {
+          "step": "auto",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 508.9,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 242,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 12000
+        },
+        {
+          "step": "manual",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1280,
+          "height": 720,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 1540.1,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 225,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 3200
+        },
+        {
+          "step": "reconnect",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1280,
+          "height": 720,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 1680.1,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 241,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 3200
+        },
+        {
+          "step": "resume",
+          "requested": "h264",
+          "actual": "H.264 4:4:4",
+          "width": 1280,
+          "height": 720,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 550.3,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 284,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 3200
+        }
+      ],
+      "client_packet_types": [
+        17,
+        18,
+        20
+      ],
+      "clipboard_disable_only": 6,
+      "browser_errors": [],
+      "connections": 8,
+      "browser": "159.0.8154.59",
+      "peer": "svhome",
+      "acks_delta": 8,
+      "source": "http://127.0.0.1:19780"
+    },
+    {
+      "mobile_emulation": true,
+      "layout": {
+        "width": 390,
+        "height": 844,
+        "scroll": 390,
+        "inside": true,
+        "right": 382,
+        "bottom": 838
+      },
+      "fullscreen": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 844
+      },
+      "steps": [
+        {
+          "step": "open",
+          "requested": "h264",
+          "actual": "H.264",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvGlCanvas",
+          "first_draw_observed_ms": 1983.6,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 240,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 5500
+        },
+        {
+          "step": "code",
+          "requested": "tile",
+          "actual": "PNG 1:1",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 582.8,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 265,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 5500
+        },
+        {
+          "step": "video",
+          "requested": "h264",
+          "actual": "H.264",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvGlCanvas",
+          "first_draw_observed_ms": 651.1,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 260,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 5500
+        },
+        {
+          "step": "reconnect",
+          "requested": "h264",
+          "actual": "H.264",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvGlCanvas",
+          "first_draw_observed_ms": 1508.4,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 230,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 5500
+        },
+        {
+          "step": "resume",
+          "requested": "h264",
+          "actual": "H.264",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvGlCanvas",
+          "first_draw_observed_ms": 508.9,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 220,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 5500
+        }
+      ],
+      "client_packet_types": [
+        18,
+        20
+      ],
+      "clipboard_disable_only": 4,
+      "browser_errors": [],
+      "connections": 5,
+      "browser": "159.0.8154.59",
+      "peer": "svhome",
+      "acks_delta": 7,
+      "source": "http://127.0.0.1:19780"
+    },
+    {
+      "mobile_emulation": true,
+      "layout": {
+        "width": 844,
+        "height": 390,
+        "scroll": 844,
+        "inside": true,
+        "right": 836,
+        "bottom": 386
+      },
+      "fullscreen": {
+        "x": 0,
+        "y": 0,
+        "width": 844,
+        "height": 390
+      },
+      "steps": [
+        {
+          "step": "open",
+          "requested": "h264",
+          "actual": "H.264",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvGlCanvas",
+          "first_draw_observed_ms": 1683.8,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 279,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 5500
+        },
+        {
+          "step": "code",
+          "requested": "tile",
+          "actual": "PNG 1:1",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvCanvas",
+          "first_draw_observed_ms": 605.6,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 317,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 5500
+        },
+        {
+          "step": "video",
+          "requested": "h264",
+          "actual": "H.264",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvGlCanvas",
+          "first_draw_observed_ms": 645.9,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 258,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 5500
+        },
+        {
+          "step": "reconnect",
+          "requested": "h264",
+          "actual": "H.264",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvGlCanvas",
+          "first_draw_observed_ms": 1744.0,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 299,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 5500
+        },
+        {
+          "step": "resume",
+          "requested": "h264",
+          "actual": "H.264",
+          "width": 1366,
+          "height": 768,
+          "canvas": "tvGlCanvas",
+          "first_draw_observed_ms": 528.8,
+          "drawn": 1,
+          "dropped": 0,
+          "rtt_ms": 222,
+          "errors": 0,
+          "host_level": null,
+          "bitrate_requested_kbps": 5500
+        }
+      ],
+      "client_packet_types": [
+        18,
+        20
+      ],
+      "clipboard_disable_only": 4,
+      "browser_errors": [],
+      "connections": 5,
+      "browser": "159.0.8154.59",
+      "peer": "svhome",
+      "acks_delta": 5,
+      "source": "http://127.0.0.1:19780"
+    }
+  ],
+  "static_session": {
+    "browser": "159.0.8154.59",
+    "cold": {
+      "step": "cold",
+      "requested": "h264",
+      "actual": "H.264 4:4:4",
+      "width": 1366,
+      "height": 768,
+      "canvas": "tvCanvas",
+      "first_draw_observed_ms": 1578.2,
+      "drawn": 1,
+      "dropped": 2,
+      "rtt_ms": 284,
+      "errors": 0,
+      "host_level": null,
+      "bitrate_requested_kbps": 12000
+    },
+    "pings": [
+      {
+        "since_open_ms": 278.8,
+        "rtt_ms": 276.5
+      },
+      {
+        "since_open_ms": 1508.0,
+        "rtt_ms": 8.96
+      },
+      {
+        "since_open_ms": 3006.3,
+        "rtt_ms": 7.43
+      },
+      {
+        "since_open_ms": 4504.0,
+        "rtt_ms": 8.7
+      },
+      {
+        "since_open_ms": 6005.9,
+        "rtt_ms": 7.77
+      },
+      {
+        "since_open_ms": 7506.2,
+        "rtt_ms": 7.93
+      },
+      {
+        "since_open_ms": 9006.1,
+        "rtt_ms": 8.06
+      },
+      {
+        "since_open_ms": 10504.3,
+        "rtt_ms": 6.53
+      },
+      {
+        "since_open_ms": 12007.4,
+        "rtt_ms": 8.64
+      },
+      {
+        "since_open_ms": 13506.1,
+        "rtt_ms": 7.98
+      },
+      {
+        "since_open_ms": 15006.9,
+        "rtt_ms": 8.48
+      },
+      {
+        "since_open_ms": 16509.4,
+        "rtt_ms": 2.79
+      },
+      {
+        "since_open_ms": 18006.0,
+        "rtt_ms": 7.25
+      },
+      {
+        "since_open_ms": 19505.6,
+        "rtt_ms": 7.67
+      },
+      {
+        "since_open_ms": 21005.2,
+        "rtt_ms": 7.27
+      },
+      {
+        "since_open_ms": 22507.2,
+        "rtt_ms": 8.73
+      },
+      {
+        "since_open_ms": 24017.5,
+        "rtt_ms": 19.09
+      }
+    ],
+    "snapshot": {
+      "codec": "H.264 4:4:4",
+      "width": 1366,
+      "height": 768,
+      "received": 5,
+      "drawn": 3,
+      "dropped": 2,
+      "errors": 0,
+      "rttMs": 9,
+      "decodeP95Ms": 204.1,
+      "drawP95Ms": 606.5,
+      "samples": 3,
+      "queue": 0,
+      "copies": 0,
+      "fps": 0,
+      "kbps": 0,
+      "level": null
+    },
+    "after_first_ping_median_ms": 7.96,
+    "connections": 1,
+    "browser_errors": []
+  },
+  "delivery_copy": {
+    "parent_sha256": "16d514ef7cc14b399a4fc84b9db0771833679b09e6c7a9b8fcc878f14848943c",
+    "note": "Dropped the description of a historical transfer test. All measurement values retained."
+  }
+}

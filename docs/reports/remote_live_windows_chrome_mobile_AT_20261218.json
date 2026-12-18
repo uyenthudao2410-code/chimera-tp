@@ -1,0 +1,68 @@
+{
+  "schema": "chimera.live.display.v1",
+  "checked": "2026-12-18T11:06:22.985173+00:00",
+  "engine": "chrome",
+  "viewport": [
+    390,
+    844
+  ],
+  "seconds": 10,
+  "https": true,
+  "mobile": true,
+  "version": "159.0.8154.112",
+  "wire": {
+    "opened": 1,
+    "closed": [],
+    "blocked": 0,
+    "disabled": 0,
+    "frames": 289,
+    "hints": 0,
+    "ack": 281,
+    "query": {
+      "codec": "h264",
+      "adaptive": "1",
+      "copyrect": "1",
+      "tiles420": "1",
+      "switch": "1",
+      "columns": "1",
+      "repeat": "1",
+      "atlas": "1"
+    },
+    "last": 289,
+    "paintedAt": 3593.4000000059605,
+    "ping": 9
+  },
+  "only": true,
+  "stats": {
+    "drawn": 281,
+    "received": 289,
+    "errors": 0,
+    "queue": 0,
+    "dropped": 8,
+    "width": 1920,
+    "height": 1080,
+    "lastAck": 289,
+    "codec": "H.264",
+    "mode": "h264",
+    "avcInitAttempted": false,
+    "avcInitUsed": false,
+    "decoderFallbacks": 0
+  },
+  "http": 200,
+  "blocked_http": [],
+  "errors": [],
+  "credits": [
+    {
+      "packets": 289,
+      "acks": 281,
+      "covered": 289,
+      "cumulative_extra": 8,
+      "outstanding": 0,
+      "max_outstanding": 2,
+      "last_seq": 289,
+      "last_ack": 289,
+      "errors": []
+    }
+  ],
+  "ok": true
+}

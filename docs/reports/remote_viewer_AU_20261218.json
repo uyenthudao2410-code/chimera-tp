@@ -1,0 +1,158 @@
+{
+  "checks": [
+    {
+      "coverage": 1,
+      "error_over_30_pct": 0.0815,
+      "first": [
+        0.008,
+        0.374,
+        9.557,
+        11.458,
+        70.762,
+        75.85
+      ],
+      "height": 768,
+      "idr_bytes": [
+        135158,
+        134526,
+        136244
+      ],
+      "last": [
+        0.005,
+        0.36,
+        9.6,
+        11.534,
+        70.991,
+        76.894
+      ],
+      "peak_violet": 0.01,
+      "received": 109,
+      "reference_png_stats": [
+        0.001,
+        0.329,
+        9.403,
+        11.582,
+        83.478,
+        86.673
+      ],
+      "requested_kbps": 8000,
+      "rgb_mae": 0.9614,
+      "variant": "AU",
+      "video_frames": 8,
+      "width": 1366
+    },
+    {
+      "coverage": 1,
+      "error_over_30_pct": 1.5068,
+      "first": [
+        0.014,
+        0.395,
+        9.527,
+        11.18,
+        73.457,
+        77.771
+      ],
+      "height": 768,
+      "idr_bytes": [
+        73728
+      ],
+      "last": [
+        0.014,
+        0.395,
+        9.527,
+        11.18,
+        73.457,
+        77.771
+      ],
+      "peak_violet": 0.014,
+      "received": 42,
+      "reference_png_stats": [
+        0.001,
+        0.329,
+        9.402,
+        11.57,
+        83.479,
+        86.676
+      ],
+      "requested_kbps": 4200,
+      "rgb_mae": 2.6937,
+      "variant": "AU",
+      "video_frames": 1,
+      "width": 1366
+    }
+  ],
+  "code_only": {
+    "blocked_http": [],
+    "credits": [
+      {
+        "acks": 10,
+        "covered": 10,
+        "cumulative_extra": 0,
+        "errors": [],
+        "last_ack": 10,
+        "last_seq": 10,
+        "max_outstanding": 1,
+        "outstanding": 0,
+        "packets": 10
+      }
+    ],
+    "engine": "chrome",
+    "errors": [],
+    "http": 200,
+    "mobile": false,
+    "mode": "video=code",
+    "ok": true,
+    "only": true,
+    "stats": {
+      "avcInitAttempted": false,
+      "avcInitUsed": false,
+      "codec": "PNG 1:1",
+      "decoderFallbacks": 0,
+      "drawn": 10,
+      "dropped": 0,
+      "errors": 0,
+      "height": 768,
+      "lastAck": 10,
+      "mode": "tile",
+      "queue": 0,
+      "received": 10,
+      "width": 1366
+    },
+    "target": "svhome",
+    "version": "159.0.8154.112",
+    "wire": {
+      "ack": 10,
+      "blocked": 0,
+      "closed": [],
+      "disabled": 0,
+      "frames": 10,
+      "hints": 0,
+      "last": 10,
+      "opened": 1,
+      "paintedAt": 576.6999999880791,
+      "ping": 5,
+      "query": {
+        "atlas": "1",
+        "codec": "tile",
+        "columns": "1",
+        "copyrect": "1",
+        "lossless": "1",
+        "repeat": "1",
+        "surface": "1"
+      }
+    }
+  },
+  "epoch": "infra_r123_20261218_screen_31d4f42fa5cc",
+  "live_frame_fields": [
+    "violet_pct",
+    "dark_saturated_pct",
+    "mean_dy",
+    "mean_dx",
+    "flat_y_pct",
+    "flat_x_pct"
+  ],
+  "memory_scope": "Three separate 36-second observations. Working set below 80 MiB applies to the resident daemon only. The capture process has a separate working set and can exceed 80 MiB.",
+  "schema": "chimera.display.live-color.1",
+  "scope": "Live svhome to Windows. Data-only probe, no control. Two 8-second runs with an optional keyframe request after 1.4 s if the desktop remained in PNG mode. Frame fields use every second pixel in each dimension. FFmpeg decoded each H.264 access unit without error. Final PNG and last video picture were captured sequentially. Video-frame versus PNG differences can include real desktop changes.",
+  "tree_sha256": "31d4f42fa5cc249cbf1e02bc0673a915433dece3d429c28b17f31c1ea412f2bc"
+}

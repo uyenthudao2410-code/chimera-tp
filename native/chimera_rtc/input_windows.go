@@ -204,18 +204,27 @@ func resolveVK(name string) (uint16, bool) {
 	return vk, ok
 }
 
-func nativeTypeUnicode(text string, pressEnter bool) bool {
-	if text == "" && !pressEnter {
-		return true
+func buildUnicodeKeyInputs(backspaces int, text string, pressEnter bool) []winKeyInput {
+	if backspaces < 0 {
+		backspaces = 0
+	} else if backspaces > 64 {
+		backspaces = 64
 	}
 	u16 := utf16.Encode([]rune(text))
-	items := make([]winKeyInput, 0, len(u16)*2+2)
+	items := make([]winKeyInput, 0, backspaces*2+len(u16)*2+2)
+	for i := 0; i < backspaces; i++ {
+		items = append(items, makeVkInput(0x08, false), makeVkInput(0x08, true))
+	}
 	for _, code := range u16 {
 		if code == '\r' {
 			continue
 		}
 		if code == '\n' {
 			items = append(items, makeVkInput(0x0D, false), makeVkInput(0x0D, true))
+			continue
+		}
+		if code == '\t' {
+			items = append(items, makeVkInput(0x09, false), makeVkInput(0x09, true))
 			continue
 		}
 		items = append(items,
@@ -226,6 +235,14 @@ func nativeTypeUnicode(text string, pressEnter bool) bool {
 	if pressEnter {
 		items = append(items, makeVkInput(0x0D, false), makeVkInput(0x0D, true))
 	}
+	return items
+}
+
+func nativeTypeUnicode(backspaces int, text string, pressEnter bool) bool {
+	if backspaces <= 0 && text == "" && !pressEnter {
+		return true
+	}
+	items := buildUnicodeKeyInputs(backspaces, text, pressEnter)
 	// Batch in chunks of 64 events so Win32 SendInput never truncates long strings
 	for i := 0; i < len(items); i += 64 {
 		end := i + 64
@@ -243,6 +260,7 @@ type keyPayloadJSON struct {
 	Keys       []string `json:"keys"`
 	Text       string   `json:"text"`
 	PressEnter bool     `json:"press_enter"`
+	Backspaces int      `json:"backspaces"`
 }
 
 // Native 0.2ms Go Win32 keyboard fast-path (bypasses Python + localhost HTTP completely!)
@@ -295,7 +313,7 @@ func nativeHandleKeyJSON(raw []byte) bool {
 		sendKeyInputs(items)
 		return true
 	case "type_text", "text":
-		return nativeTypeUnicode(p.Text, p.PressEnter)
+		return nativeTypeUnicode(p.Backspaces, p.Text, p.PressEnter)
 	default:
 		return false
 	}

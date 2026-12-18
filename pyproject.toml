@@ -54,7 +54,11 @@ include = ["chimera_tp*"]
 
 [tool.setuptools.package-data]
 "chimera_tp.omega_spine" = ["dotnet_receipt.targets"]
-chimera_tp = ["_chimera_core.dll", "_chimera_core.so"]
+chimera_tp = [
+    "_chimera_core.dll", "_chimera_core.so",
+    "_bin/chimera_nvenc.dll", "_bin/chimera-rtc.exe", "_bin/chimera-rtc",
+]
+"chimera_tp.platform" = ["_chimera_pipewire.so", "_chimera_x264.so"]
 "chimera_tp.platform.frontier" = ["_axiom_numeric.dll", "_axiom_numeric.so", "axiom_reactor.ptx"]
 
 [tool.setuptools.exclude-package-data]

@@ -1,0 +1,457 @@
+{
+  "codec_sha256": {
+    "AU": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+    "AV": "81c15d789aadff4070d6a1a852d025646370eb6c4756738181b496b4dd23fe9c"
+  },
+  "decoder": "9.0.2-essentials_build-www.gyan.dev",
+  "frames_total": 796,
+  "libx264_165_sha256": "5331dc304a788428ab86c6f1130e8e61d23e65fb06c62fb7acf6ba2b3a540f8f",
+  "measurement": "FFmpeg -xerror -threads 1 rgb24. Mean and median of per-frame absolute RGB errors, max over every channel. Purple if min(R,B)-G>17 and G<56. Added purple excludes matching source. Mbps includes initial keyframe burst.",
+  "numpy": "1.26.4",
+  "records": [
+    {
+      "added_violet_pct_peak": 0.004003,
+      "build": "AU",
+      "decoded_sha256": "ba100652cf24624a4fd8a78abd006da719bc01bd1dd03e183bb744c990c9fb9b",
+      "encoded_sha256": "f97d646b90388cda4dadc0029146185db4439f8fd9abca7abaeab4f9df70eb54",
+      "encoder_cpu_ms_after_first": {
+        "p50": 7.4123,
+        "p95": 15.0422,
+        "p99": 16.8238
+      },
+      "encoder_cpu_ms_first": 10.4913,
+      "fps": 30,
+      "frames": 125,
+      "keys": [
+        0,
+        90
+      ],
+      "mae_mean": 0.594966,
+      "mae_median": 0.593896,
+      "mae_worst": 0.656574,
+      "max_channel_error": 30,
+      "output_mbps": 5.23242,
+      "psnr_db": 47.82276,
+      "scene": "rotation",
+      "source_sha256": "f2c9725ec38cdacbe4118f7853ae38865d56e60abf4b6b288ebe7cbefc420c34",
+      "target_kbps": 8000,
+      "threads": 1,
+      "violet_pct_peak": 0.007244
+    },
+    {
+      "added_violet_pct_peak": 0.003432,
+      "build": "AV",
+      "decoded_sha256": "bb0cf2ad9ca3e2cef217f211dac2f17fb8559eeb77a3b1111c4e0ba320a8a98f",
+      "encoded_sha256": "c84d88b9b868ae5ef1ddce073d5b70e46360e19145aaf9072a2f9ccf2e64ed26",
+      "encoder_cpu_ms_after_first": {
+        "p50": 8.1469,
+        "p95": 13.0898,
+        "p99": 16.9012
+      },
+      "encoder_cpu_ms_first": 7.7262,
+      "fps": 30,
+      "frames": 125,
+      "keys": [
+        0,
+        90
+      ],
+      "mae_mean": 0.165343,
+      "mae_median": 0.163495,
+      "mae_worst": 0.24288,
+      "max_channel_error": 11,
+      "output_mbps": 8.052478,
+      "psnr_db": 54.79844,
+      "scene": "rotation",
+      "source_sha256": "f2c9725ec38cdacbe4118f7853ae38865d56e60abf4b6b288ebe7cbefc420c34",
+      "target_kbps": 8000,
+      "threads": 1,
+      "violet_pct_peak": 0.007054
+    },
+    {
+      "added_violet_pct_peak": 0.003336,
+      "build": "AV",
+      "decoded_sha256": "cff2dd52718bbd2747e7cc8b66f46f0067bd96391509917ad48eed55c91e0bb8",
+      "encoded_sha256": "306a6ef781451f0d69ba02d64c4578a93421660c934398a6d194aa68888035b0",
+      "encoder_cpu_ms_after_first": {
+        "p50": 9.0608,
+        "p95": 15.1056,
+        "p99": 16.5083
+      },
+      "encoder_cpu_ms_first": 23.9544,
+      "fps": 60,
+      "frames": 65,
+      "keys": [
+        0
+      ],
+      "mae_mean": 0.643228,
+      "mae_median": 0.638515,
+      "mae_worst": 0.688302,
+      "max_channel_error": 34,
+      "output_mbps": 6.493152,
+      "psnr_db": 46.90914,
+      "scene": "rotation",
+      "source_sha256": "fe939318dfb203fe7cc4e8a973e7b9f5f94954e9bbc36ec8b89c11a09faa1020",
+      "target_kbps": 8000,
+      "threads": 1,
+      "violet_pct_peak": 0.004194
+    },
+    {
+      "added_violet_pct_peak": 0.003336,
+      "build": "AU",
+      "decoded_sha256": "cff2dd52718bbd2747e7cc8b66f46f0067bd96391509917ad48eed55c91e0bb8",
+      "encoded_sha256": "306a6ef781451f0d69ba02d64c4578a93421660c934398a6d194aa68888035b0",
+      "encoder_cpu_ms_after_first": {
+        "p50": 6.166,
+        "p95": 9.9328,
+        "p99": 13.4599
+      },
+      "encoder_cpu_ms_first": 7.9972,
+      "fps": 60,
+      "frames": 65,
+      "keys": [
+        0
+      ],
+      "mae_mean": 0.643228,
+      "mae_median": 0.638515,
+      "mae_worst": 0.688302,
+      "max_channel_error": 34,
+      "output_mbps": 6.493152,
+      "psnr_db": 46.90914,
+      "scene": "rotation",
+      "source_sha256": "fe939318dfb203fe7cc4e8a973e7b9f5f94954e9bbc36ec8b89c11a09faa1020",
+      "target_kbps": 8000,
+      "threads": 1,
+      "violet_pct_peak": 0.004194
+    },
+    {
+      "added_violet_pct_peak": 0.018874,
+      "build": "AU",
+      "decoded_sha256": "539392c2d7ab9dade9213a7a8c4bf7640875fcb25dbc81d6d7bddfd4265ac31c",
+      "encoded_sha256": "b67f01dd265d7a23516004c088085de3ecdd21f9f42af106eab35e03c14cf079",
+      "encoder_cpu_ms_after_first": {
+        "p50": 5.4494,
+        "p95": 8.0842,
+        "p99": 9.3516
+      },
+      "encoder_cpu_ms_first": 11.8451,
+      "fps": 30,
+      "frames": 32,
+      "keys": [
+        0
+      ],
+      "mae_mean": 3.000106,
+      "mae_median": 3.083191,
+      "mae_worst": 3.475976,
+      "max_channel_error": 209,
+      "output_mbps": 9.270735,
+      "psnr_db": 28.48939,
+      "scene": "scroll",
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "target_kbps": 8000,
+      "threads": 1,
+      "violet_pct_peak": 0.018874
+    },
+    {
+      "added_violet_pct_peak": 0.018874,
+      "build": "AV",
+      "decoded_sha256": "539392c2d7ab9dade9213a7a8c4bf7640875fcb25dbc81d6d7bddfd4265ac31c",
+      "encoded_sha256": "b67f01dd265d7a23516004c088085de3ecdd21f9f42af106eab35e03c14cf079",
+      "encoder_cpu_ms_after_first": {
+        "p50": 5.6778,
+        "p95": 6.4719,
+        "p99": 7.3505
+      },
+      "encoder_cpu_ms_first": 9.0714,
+      "fps": 30,
+      "frames": 32,
+      "keys": [
+        0
+      ],
+      "mae_mean": 3.000106,
+      "mae_median": 3.083191,
+      "mae_worst": 3.475976,
+      "max_channel_error": 209,
+      "output_mbps": 9.270735,
+      "psnr_db": 28.48939,
+      "scene": "scroll",
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "target_kbps": 8000,
+      "threads": 1,
+      "violet_pct_peak": 0.018874
+    },
+    {
+      "added_violet_pct_peak": 0.018874,
+      "build": "AV",
+      "decoded_sha256": "56a993272198cea621d661ce5868f5aba5cf962994d171589188daa34f4f7d9f",
+      "encoded_sha256": "2c45a91f6890b8fd0f02f459198dafb4e4714589a3c7624533a16a0bd49ea85b",
+      "encoder_cpu_ms_after_first": {
+        "p50": 5.4607,
+        "p95": 9.2309,
+        "p99": 10.8847
+      },
+      "encoder_cpu_ms_first": 11.3928,
+      "fps": 60,
+      "frames": 32,
+      "keys": [
+        0
+      ],
+      "mae_mean": 4.804054,
+      "mae_median": 5.237384,
+      "mae_worst": 5.636427,
+      "max_channel_error": 238,
+      "output_mbps": 11.44695,
+      "psnr_db": 23.87918,
+      "scene": "scroll",
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "target_kbps": 8000,
+      "threads": 1,
+      "violet_pct_peak": 0.018874
+    },
+    {
+      "added_violet_pct_peak": 0.018874,
+      "build": "AU",
+      "decoded_sha256": "56a993272198cea621d661ce5868f5aba5cf962994d171589188daa34f4f7d9f",
+      "encoded_sha256": "2c45a91f6890b8fd0f02f459198dafb4e4714589a3c7624533a16a0bd49ea85b",
+      "encoder_cpu_ms_after_first": {
+        "p50": 7.8597,
+        "p95": 16.7664,
+        "p99": 17.6872
+      },
+      "encoder_cpu_ms_first": 10.1445,
+      "fps": 60,
+      "frames": 32,
+      "keys": [
+        0
+      ],
+      "mae_mean": 4.804054,
+      "mae_median": 5.237384,
+      "mae_worst": 5.636427,
+      "max_channel_error": 238,
+      "output_mbps": 11.44695,
+      "psnr_db": 23.87918,
+      "scene": "scroll",
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "target_kbps": 8000,
+      "threads": 1,
+      "violet_pct_peak": 0.018874
+    },
+    {
+      "added_violet_pct_peak": 0.01325,
+      "build": "AU",
+      "decoded_sha256": "e3bf7da6272fba2461b297f0fceb81bba15f3dd25428dfeb63276cb0ec603bc9",
+      "encoded_sha256": "b2cfab78f5e3b6f3dee8cf409a845904fb02420725d34bde166a4c3eab8f9968",
+      "encoder_cpu_ms_after_first": {
+        "p50": 5.2892,
+        "p95": 7.5,
+        "p99": 11.4129
+      },
+      "encoder_cpu_ms_first": 9.6663,
+      "fps": 24,
+      "frames": 32,
+      "keys": [
+        0
+      ],
+      "mae_mean": 5.170405,
+      "mae_median": 5.34127,
+      "mae_worst": 5.745665,
+      "max_channel_error": 229,
+      "output_mbps": 4.816308,
+      "psnr_db": 24.82493,
+      "scene": "scroll",
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "target_kbps": 4200,
+      "threads": 1,
+      "violet_pct_peak": 0.01325
+    },
+    {
+      "added_violet_pct_peak": 0.01325,
+      "build": "AV",
+      "decoded_sha256": "e3bf7da6272fba2461b297f0fceb81bba15f3dd25428dfeb63276cb0ec603bc9",
+      "encoded_sha256": "b2cfab78f5e3b6f3dee8cf409a845904fb02420725d34bde166a4c3eab8f9968",
+      "encoder_cpu_ms_after_first": {
+        "p50": 5.5076,
+        "p95": 6.6319,
+        "p99": 6.7986
+      },
+      "encoder_cpu_ms_first": 7.4049,
+      "fps": 24,
+      "frames": 32,
+      "keys": [
+        0
+      ],
+      "mae_mean": 5.170405,
+      "mae_median": 5.34127,
+      "mae_worst": 5.745665,
+      "max_channel_error": 229,
+      "output_mbps": 4.816308,
+      "psnr_db": 24.82493,
+      "scene": "scroll",
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "target_kbps": 4200,
+      "threads": 1,
+      "violet_pct_peak": 0.01325
+    },
+    {
+      "added_violet_pct_peak": 0.023354,
+      "build": "AV",
+      "decoded_sha256": "0d11aa26249fd194699e102b466178fdef198271fe715e6dce06f945d6821468",
+      "encoded_sha256": "a310c3c884370df5dc3ec20df0c2d943f929fc13b923c18a700366cd001c07a9",
+      "encoder_cpu_ms_after_first": {
+        "p50": 5.3684,
+        "p95": 7.2649,
+        "p99": 8.8818
+      },
+      "encoder_cpu_ms_first": 9.9865,
+      "fps": 24,
+      "frames": 32,
+      "keys": [
+        0
+      ],
+      "mae_mean": 9.250777,
+      "mae_median": 9.601778,
+      "mae_worst": 10.186525,
+      "max_channel_error": 238,
+      "output_mbps": 1.838706,
+      "psnr_db": 20.27924,
+      "scene": "scroll",
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "target_kbps": 1600,
+      "threads": 1,
+      "violet_pct_peak": 0.023354
+    },
+    {
+      "added_violet_pct_peak": 0.023354,
+      "build": "AU",
+      "decoded_sha256": "0d11aa26249fd194699e102b466178fdef198271fe715e6dce06f945d6821468",
+      "encoded_sha256": "a310c3c884370df5dc3ec20df0c2d943f929fc13b923c18a700366cd001c07a9",
+      "encoder_cpu_ms_after_first": {
+        "p50": 7.8052,
+        "p95": 11.5782,
+        "p99": 13.838
+      },
+      "encoder_cpu_ms_first": 7.8905,
+      "fps": 24,
+      "frames": 32,
+      "keys": [
+        0
+      ],
+      "mae_mean": 9.250777,
+      "mae_median": 9.601778,
+      "mae_worst": 10.186525,
+      "max_channel_error": 238,
+      "output_mbps": 1.838706,
+      "psnr_db": 20.27924,
+      "scene": "scroll",
+      "source_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "target_kbps": 1600,
+      "threads": 1,
+      "violet_pct_peak": 0.023354
+    },
+    {
+      "added_violet_pct_peak": 0.020589,
+      "build": "AU",
+      "decoded_sha256": "699e637136a286987ade3ac17e72457e41035876bd15682c186d8a212241e50c",
+      "encoded_sha256": "ac89b79b6d49271affe1ba789eefb51e1c33d59e6a75488788bd767c762d5e1b",
+      "encoder_cpu_ms_after_first": {
+        "p50": 8.0967,
+        "p95": 11.0046,
+        "p99": 13.348
+      },
+      "encoder_cpu_ms_first": 20.117,
+      "fps": 30,
+      "frames": 80,
+      "keys": [
+        0
+      ],
+      "mae_mean": 1.594192,
+      "mae_median": 0.797303,
+      "mae_worst": 3.821158,
+      "max_channel_error": 222,
+      "output_mbps": 6.784347,
+      "psnr_db": 32.42014,
+      "scene": "transition",
+      "sections": [
+        {
+          "end_exclusive": 30,
+          "mae_mean": 0.580909,
+          "max_channel_error": 28,
+          "start": 0,
+          "violet_pct_peak": 0.001334
+        },
+        {
+          "end_exclusive": 60,
+          "mae_mean": 3.071394,
+          "max_channel_error": 222,
+          "start": 30,
+          "violet_pct_peak": 0.020589
+        },
+        {
+          "end_exclusive": 80,
+          "mae_mean": 0.898313,
+          "max_channel_error": 97,
+          "start": 60,
+          "violet_pct_peak": 0.01182
+        }
+      ],
+      "source_sha256": "92498813ee34e4b32dffe8023475664d20a68281705c26ce543c42971ea4c489",
+      "target_kbps": 8000,
+      "threads": 2,
+      "violet_pct_peak": 0.020589
+    },
+    {
+      "added_violet_pct_peak": 0.020303,
+      "build": "AV",
+      "decoded_sha256": "40fa2d3f715ebc725b065c33b57e132f811c871bd79abd088dffa24df1e092a5",
+      "encoded_sha256": "45c69e4d908a1094452fc3d842e8222d5d9f4e25cad4348a9a2e0c349fcc3c45",
+      "encoder_cpu_ms_after_first": {
+        "p50": 6.3522,
+        "p95": 8.7146,
+        "p99": 10.136
+      },
+      "encoder_cpu_ms_first": 6.4521,
+      "fps": 30,
+      "frames": 80,
+      "keys": [
+        0,
+        30
+      ],
+      "mae_mean": 1.646832,
+      "mae_median": 0.800282,
+      "mae_worst": 4.046448,
+      "max_channel_error": 222,
+      "output_mbps": 7.520559,
+      "psnr_db": 31.24469,
+      "scene": "transition",
+      "sections": [
+        {
+          "end_exclusive": 30,
+          "mae_mean": 0.148075,
+          "max_channel_error": 11,
+          "start": 0,
+          "violet_pct_peak": 0.001239
+        },
+        {
+          "end_exclusive": 60,
+          "mae_mean": 3.622647,
+          "max_channel_error": 222,
+          "start": 30,
+          "violet_pct_peak": 0.020303
+        },
+        {
+          "end_exclusive": 80,
+          "mae_mean": 0.931244,
+          "max_channel_error": 135,
+          "start": 60,
+          "violet_pct_peak": 0.0163
+        }
+      ],
+      "source_sha256": "92498813ee34e4b32dffe8023475664d20a68281705c26ce543c42971ea4c489",
+      "target_kbps": 8000,
+      "threads": 2,
+      "violet_pct_peak": 0.020303
+    }
+  ],
+  "runner_sha256": "da22aa738db6772234edb3d5a5d1d16624bbb2470383c2a5f711234654b77a47",
+  "schema": "chimera.display.sweep.1",
+  "scope": "Local synthetic 1366x768 BGRX, all RGB samples. No network or desktop input. CPU timings measured once per case."
+}

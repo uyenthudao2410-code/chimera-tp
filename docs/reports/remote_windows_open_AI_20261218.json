@@ -1,0 +1,707 @@
+{
+  "tree_sha256": "128093be9a62844e54972acf98fd5b8b6afefad9e00fc886388c9f87c3023fba",
+  "epoch": "infra_r123_20261218_screen_128093be9a62",
+  "rounds": 6,
+  "scope": "Local real Windows screen. Loopback Chrome. New host, capture child and browser per trial. No pixels retained. Live content varies. Alternating arms and size order. Host peak and capture child peak are separate. GPU and FFmpeg process RSS excluded.",
+  "arm": "CHIMERA_WIN_FAST_OPEN",
+  "rows": {
+    "winColdAI_0_444_0.json": {
+      "round": 0,
+      "fast": false,
+      "sha256": "1eed5328dcabdae269b929e488dfe35e36f5d54270d8a821e6db7c8c87486b09",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 222283,
+      "first_packet_ms": 787.5,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 845.6,
+      "parent_start_mib": 41.74,
+      "parent_peak_mib": 43.51,
+      "capture_child_peak_mib": 91.94,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_0_444_1.json": {
+      "round": 0,
+      "fast": true,
+      "sha256": "4423ab6ffd4fedc9ba2327419c57ee5551977150ae7ec01781ac1f159992d325",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 168982,
+      "first_packet_ms": 533.9,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 571.1,
+      "parent_start_mib": 41.95,
+      "parent_peak_mib": 43.72,
+      "capture_child_peak_mib": 90.64,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_0_scaled_0.json": {
+      "round": 0,
+      "fast": false,
+      "sha256": "2ee906f1f2fed5c76372191f3f0d3779b76c9bb74ffdbb804e65fb4976b08e51",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 67670,
+      "first_packet_ms": 1308.9,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 1400.3,
+      "parent_start_mib": 41.61,
+      "parent_peak_mib": 42.87,
+      "capture_child_peak_mib": 31.89,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_0_scaled_1.json": {
+      "round": 0,
+      "fast": true,
+      "sha256": "ba67ff90d39d4fd9a92d430b3b460deae04c7a97d4959b02ab70b8def66c81b1",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 92712,
+      "first_packet_ms": 879.2,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 973.3,
+      "parent_start_mib": 41.88,
+      "parent_peak_mib": 42.85,
+      "capture_child_peak_mib": 31.89,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_1_444_0.json": {
+      "round": 1,
+      "fast": false,
+      "sha256": "91d9da75762c844bebdaf6c1c7756a6a0b515c8ebe08936fd71d4bb6a1f9f25b",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 145139,
+      "first_packet_ms": 1052.7,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 1098.7,
+      "parent_start_mib": 41.97,
+      "parent_peak_mib": 43.36,
+      "capture_child_peak_mib": 91.61,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_1_444_1.json": {
+      "round": 1,
+      "fast": true,
+      "sha256": "7678b85adb4da2ae6d65ef72c71904f2b37b0b8ea6a543aeae9af61534aa7825",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 142810,
+      "first_packet_ms": 570.4,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 601.5,
+      "parent_start_mib": 41.84,
+      "parent_peak_mib": 43.47,
+      "capture_child_peak_mib": 90.62,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_1_scaled_0.json": {
+      "round": 1,
+      "fast": false,
+      "sha256": "84b14b1fa6e44d6c2ab6ae0be44f642afb9f1dff2dbc2cd0ae4cabee9cd22a42",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 71272,
+      "first_packet_ms": 1381.9,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 1476.6,
+      "parent_start_mib": 42.07,
+      "parent_peak_mib": 43.04,
+      "capture_child_peak_mib": 31.52,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_1_scaled_1.json": {
+      "round": 1,
+      "fast": true,
+      "sha256": "c9c2f16fca25884ac7c8daa8e40fcc3a806d5e8503621e0a0b6174553c4ede02",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 73960,
+      "first_packet_ms": 777.1,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 861.3,
+      "parent_start_mib": 41.51,
+      "parent_peak_mib": 43.29,
+      "capture_child_peak_mib": 31.76,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_2_444_0.json": {
+      "round": 2,
+      "fast": false,
+      "sha256": "3a489d9e8fe1c55cadb513be948ad85513eead0cfe7dde9303d8d9203bd56fe0",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 147767,
+      "first_packet_ms": 747.8,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 782.5,
+      "parent_start_mib": 41.89,
+      "parent_peak_mib": 43.71,
+      "capture_child_peak_mib": 91.75,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_2_444_1.json": {
+      "round": 2,
+      "fast": true,
+      "sha256": "1ad1906ed8b31c16add9c6f811af5a589742c71e1d458e07e099594e7caa24ea",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 147736,
+      "first_packet_ms": 633.1,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 668.2,
+      "parent_start_mib": 42.32,
+      "parent_peak_mib": 43.6,
+      "capture_child_peak_mib": 90.6,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_2_scaled_0.json": {
+      "round": 2,
+      "fast": false,
+      "sha256": "a47e0f720a4c1a6e8e7a7ccd234e8787297ea402b54056e8678b111b73c1717e",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 66973,
+      "first_packet_ms": 1177.8,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 1275.5,
+      "parent_start_mib": 41.74,
+      "parent_peak_mib": 43.1,
+      "capture_child_peak_mib": 31.58,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_2_scaled_1.json": {
+      "round": 2,
+      "fast": true,
+      "sha256": "dc78d1e60064d35dfd41769fa0a2e9f08bd493018a5485de93b3f1fdbb973297",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 65428,
+      "first_packet_ms": 859.8,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 950.3,
+      "parent_start_mib": 41.62,
+      "parent_peak_mib": 43.22,
+      "capture_child_peak_mib": 31.38,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_3_444_0.json": {
+      "round": 3,
+      "fast": false,
+      "sha256": "99f917c16d0faba6192043e3583fc2475dd726bc47bcc38fd6dea2e65cbd6fdc",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 147669,
+      "first_packet_ms": 811.9,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 841.0,
+      "parent_start_mib": 41.54,
+      "parent_peak_mib": 43.23,
+      "capture_child_peak_mib": 91.46,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_3_444_1.json": {
+      "round": 3,
+      "fast": true,
+      "sha256": "2b8b52e5bb676acde500fe291260fc32b4c28f310737e1150a2e20378a0687d6",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 147701,
+      "first_packet_ms": 504.6,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 533.6,
+      "parent_start_mib": 41.79,
+      "parent_peak_mib": 43.57,
+      "capture_child_peak_mib": 90.47,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_3_scaled_0.json": {
+      "round": 3,
+      "fast": false,
+      "sha256": "35b0386df80582d5b2b64334667499466cf3663865f498513790eead28ec513c",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 65711,
+      "first_packet_ms": 1225.4,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 1324.1,
+      "parent_start_mib": 41.96,
+      "parent_peak_mib": 42.89,
+      "capture_child_peak_mib": 32.39,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_3_scaled_1.json": {
+      "round": 3,
+      "fast": true,
+      "sha256": "9f7dabdbb5ec691aff4d9c007775217ec06752a27156804c49e563affb624c39",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 65544,
+      "first_packet_ms": 889.7,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 978.0,
+      "parent_start_mib": 41.8,
+      "parent_peak_mib": 43.38,
+      "capture_child_peak_mib": 32.63,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_4_444_0.json": {
+      "round": 4,
+      "fast": false,
+      "sha256": "9ce0405c59c2ae84cfdef0581054e6034cbc1039704938a03d8337c5b8a04c30",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 147507,
+      "first_packet_ms": 674.0,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 702.4,
+      "parent_start_mib": 41.86,
+      "parent_peak_mib": 43.47,
+      "capture_child_peak_mib": 91.57,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_4_444_1.json": {
+      "round": 4,
+      "fast": true,
+      "sha256": "65e54f603dbc1b573f4dcf89d0d712005432186912e997a4f7767c4836e66c00",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 147977,
+      "first_packet_ms": 648.5,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 686.5,
+      "parent_start_mib": 41.86,
+      "parent_peak_mib": 43.64,
+      "capture_child_peak_mib": 91.09,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_4_scaled_0.json": {
+      "round": 4,
+      "fast": false,
+      "sha256": "96889e0de4c3cced36a2ff8234441ed6a39c2e9509ae7ba3224bf8209e8b53a8",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 65876,
+      "first_packet_ms": 1245.0,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 1336.5,
+      "parent_start_mib": 41.67,
+      "parent_peak_mib": 43.11,
+      "capture_child_peak_mib": 32.1,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_4_scaled_1.json": {
+      "round": 4,
+      "fast": true,
+      "sha256": "bc59c63ffdd33d1be97bc24351bec84ec351b1b17599fa3f3a79714c59ef109a",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 65526,
+      "first_packet_ms": 1037.0,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 1112.6,
+      "parent_start_mib": 42.04,
+      "parent_peak_mib": 43.19,
+      "capture_child_peak_mib": 31.65,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_5_444_0.json": {
+      "round": 5,
+      "fast": false,
+      "sha256": "5b1e6c2d85347767177a4b09b7e49eed68e68146b247051d04e74e9764fca59c",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 147675,
+      "first_packet_ms": 594.4,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 621.6,
+      "parent_start_mib": 42.04,
+      "parent_peak_mib": 43.53,
+      "capture_child_peak_mib": 91.48,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_5_444_1.json": {
+      "round": 5,
+      "fast": true,
+      "sha256": "434191e46b15340a47316b1ec252d02cb3e228d13bf6a64b75f44089332b7acb",
+      "mode": "444",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 5,
+      "bytes": 147919,
+      "first_packet_ms": 502.2,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 530.5,
+      "parent_start_mib": 41.66,
+      "parent_peak_mib": 43.39,
+      "capture_child_peak_mib": 90.4,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_5_scaled_0.json": {
+      "round": 5,
+      "fast": false,
+      "sha256": "d71c483296e62792de9859994f82bfdf512c18a0278d026f6a6a9e60611d13a2",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 65875,
+      "first_packet_ms": 1341.9,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 1411.0,
+      "parent_start_mib": 41.56,
+      "parent_peak_mib": 42.98,
+      "capture_child_peak_mib": 31.56,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    },
+    "winColdAI_5_scaled_1.json": {
+      "round": 5,
+      "fast": true,
+      "sha256": "2ab869eb289a1ebcd426342f6149fe9b9e77bcc95e21d1bf536c7319ee064e59",
+      "mode": "scaled",
+      "isolated": true,
+      "host_policy": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 65576,
+      "first_packet_ms": 746.4,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 816.1,
+      "parent_start_mib": 41.61,
+      "parent_peak_mib": 43.0,
+      "capture_child_peak_mib": 31.66,
+      "codec": "H.264",
+      "browser": "159.0.8154.112"
+    }
+  },
+  "summary": {
+    "444": {
+      "0": {
+        "first_complete_ack_ms": {
+          "p50": 811.75,
+          "max": 1098.7
+        },
+        "first_packet_ms": {
+          "p50": 767.65,
+          "max": 1052.7
+        },
+        "parent_peak_mib": {
+          "p50": 43.49,
+          "max": 43.71
+        },
+        "capture_child_peak_mib": {
+          "p50": 91.59,
+          "max": 91.94
+        }
+      },
+      "1": {
+        "first_complete_ack_ms": {
+          "p50": 586.3,
+          "max": 686.5
+        },
+        "first_packet_ms": {
+          "p50": 552.15,
+          "max": 648.5
+        },
+        "parent_peak_mib": {
+          "p50": 43.585,
+          "max": 43.72
+        },
+        "capture_child_peak_mib": {
+          "p50": 90.61,
+          "max": 91.09
+        }
+      },
+      "pairs": 6,
+      "wins": 6,
+      "paired_savings_ms": {
+        "0": 274.5,
+        "1": 497.2,
+        "2": 114.3,
+        "3": 307.4,
+        "4": 15.9,
+        "5": 91.1
+      }
+    },
+    "scaled": {
+      "0": {
+        "first_complete_ack_ms": {
+          "p50": 1368.4,
+          "max": 1476.6
+        },
+        "first_packet_ms": {
+          "p50": 1276.95,
+          "max": 1381.9
+        },
+        "parent_peak_mib": {
+          "p50": 43.01,
+          "max": 43.11
+        },
+        "capture_child_peak_mib": {
+          "p50": 31.735,
+          "max": 32.39
+        }
+      },
+      "1": {
+        "first_complete_ack_ms": {
+          "p50": 961.8,
+          "max": 1112.6
+        },
+        "first_packet_ms": {
+          "p50": 869.5,
+          "max": 1037.0
+        },
+        "parent_peak_mib": {
+          "p50": 43.205,
+          "max": 43.38
+        },
+        "capture_child_peak_mib": {
+          "p50": 31.71,
+          "max": 32.63
+        }
+      },
+      "pairs": 6,
+      "wins": 6,
+      "paired_savings_ms": {
+        "0": 427.0,
+        "1": 615.3,
+        "2": 325.2,
+        "3": 346.1,
+        "4": 223.9,
+        "5": 594.9
+      }
+    }
+  }
+}

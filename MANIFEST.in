@@ -1,0 +1,46 @@
+# The source archive can be prepared on either OS. Keep available payloads
+# for both targets here. HostPackageData filters the final platform wheel.
+include chimera_tp/_chimera_core.dll
+include chimera_tp/_chimera_core.so
+include chimera_tp/platform/frontier/_axiom_numeric.dll
+include chimera_tp/platform/frontier/_axiom_numeric.so
+include chimera_tp/_bin/chimera-rtc.exe
+include chimera_tp/_bin/chimera-rtc
+include chimera_tp/_bin/chimera_nvenc.dll
+# Optional native video paths can be built on the destination Linux host.
+include scripts/build_pipewire.py
+include native/chimera_pipewire/capture.c
+include native/chimera_x264/encode.c
+include docs/REMOTE_VIDEO.md
+include docs/REMOTE_WEB_CHECK.md
+include docs/REMOTE_DISPLAY_COMPARISON.md
+include tests/test_pipewire_pixels.c
+include tests/test_x264_pixels.c
+include tests/test_display_loss.c
+include tests/test_display_win_tcp.py
+include tests/test_linux_keyboard.py
+include tests/test_linux_pipewire.py
+include tests/test_linux_video_worker.py
+include tests/test_linux_x264.py
+include tests/test_windows_video_worker.py
+include tests/test_remote_damage.py
+include tests/test_remote_panes.py
+include tests/test_remote_preview.py
+include tests/test_live_display.py
+include tests/test_remote_scroll.py
+include tests/test_remote_video*.py
+include tests/test_remote_touch_browser.py
+include tests/test_remote_axis_browser.py
+include tests/test_remote_android.py
+include tests/test_remote_mobile_keyboard.py
+include tests/test_remote_surface_browser.py
+include tests/test_display_pair.py
+include tests/test_display_quality.py
+include tests/test_display_touch.py
+include benchmarks/__init__.py
+include benchmarks/DisplayRdp.cs
+recursive-include benchmarks/android_touch *.java *.xml
+include benchmarks/*display*.py
+include benchmarks/*remote*.py
+include benchmarks/bench_windows_video.py
+include benchmarks/standby_video.py

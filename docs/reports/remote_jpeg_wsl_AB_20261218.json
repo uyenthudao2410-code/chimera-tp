@@ -1,0 +1,463 @@
+{
+  "schema": 1,
+  "width": 1366,
+  "height": 768,
+  "quality": 86,
+  "sampling": "4:4:4",
+  "frames": 16,
+  "rounds": 6,
+  "pillow": "12.2.0",
+  "pillow_jpeg": "6.2",
+  "python": "3.12.3",
+  "library_sha256": "0f6a515319cf6d1dcf9dc6b838d975526b0c6e1a33938828430210e483b7d2db",
+  "benchmark_sha256": "db80e9ceed0e05127eb4e559c495b1625348371232f3a9f84d6bcb8fcec649c6",
+  "scenes": {
+    "two-columns": {
+      "source_sha256": [
+        "16bfc647c5ea0346a92d72b9c7085103d3744983dc7a7b49d0f0d5934aaadcf6",
+        "75ada35492e32be324172e3e624996564c850c5c5ffcfbf34d6a7374a8cf33dc",
+        "e8067ab788c05eb439d3c09ab0157365616285f5f48f8c6f1f4765cf5cfcfb8a",
+        "4341c45ba8925f8e8d11f455cae643719e371dcfc24ab6efebc168112e29c7b6",
+        "a639f41d9566d41e058c981a0304fa141f2bd7e210405c1a1484583895d2e378",
+        "b3380b9712395604a6b252f99d75727b2a39c3e0116f8b17a4ab4f5cf6d9dcbb",
+        "577585154487fb1dcbd467a0d6877f8ff901a9bc534fd88035f27a19f9d6fe27",
+        "de6c9cb5776e3b0f8af05fa33f330c35bfb6c6bd6239b0795691755b5f5aca84",
+        "75b1dbee033464a8f97f8c0ba2e0645d4df05ee8354713dbb40163d8cb6da76e",
+        "ba5276d1ba68119de4fa2c009c503bf762d826286876fcdade381bc6651a2745",
+        "9f948a05cc062acd12f150737172b4b3254c2a406038a72d691152ecb86a8de0",
+        "a462feed37c429452a3b67ba86265537ee198120bad0d204dd98b3439a53d378",
+        "e4e2387f4c0850f4688fa947a6de9961410d89623d945f263b4f9849fd316620",
+        "c002d02e05a47f89266711ca1effda884b95094c0d8ffc2c0e5c4252adc63bf7",
+        "487db266eaa752c991c91482a1df571d752646a4e880fbece862de650317c806",
+        "414db291508f2f76b74769230665c6094836ce60d065958b3cbc9dd1b3626234"
+      ],
+      "jpeg_sha256": [
+        "8a85e2db5c60ea427c4bbbc47109be447b5d3545dd265db1576f0782adebeb21",
+        "3a304c519bd3ee7dac97589bcbb4182272dcfad91a4ed476daf9f81364a41e88",
+        "f36587dfe43f024212023858b170dd66026613403411d2cf2451e27aac52b1d5",
+        "4c1d3733ab1328b29d2a9584fdfc7e1da436c052b22283db54360e86618b5d54",
+        "5b7dd5c8c15fafeb1b1d523b890852be6cab09493420b17113c8de89045e92d5",
+        "dd6a47d5c3f97bbc246bebf357bcca5094571ae9ec2c5716308573abdcb7adbc",
+        "f85a50db88299e7551a2db4a34947e3f9a9582a06c91d29a1eb8a86353a3e721",
+        "807f0b90ba416a493fe16fdb0c74e10cddbda09521e8fcd4e7e695a1352472ca",
+        "460d8788910291c34ec10346bf162b90f2df255fe97a2e1ff71cdc28c9d20e66",
+        "bb9f53672daa8aec14c19734829150a95c2ad19b31e849cf546eabb75b6c31e9",
+        "5c7627e12ac01e71d3ce5891a2a3d254ce8f7556aeed98e62c078474790ef9a5",
+        "15e77e90e1aa827a28a9b4e39875934ee67f2d5fab3d82522c45a4f9e16437c7",
+        "e2a562b63f7cf5f1acb96f6d87b69a9917855d538028317f0af1ccf35c36e760",
+        "bfccddedc661e4831f41bc57c44b390a378d2dad2da46054f2756fe46bfc2940",
+        "d3c17ca6a355013a0bd2406865a3159fea050985316c1e587e6b472f714ecca1",
+        "6aaa71f25c83e021952c2da6f3ca4e9b3ca3c16c5bd88a30aeea8ec8ba9e9a38"
+      ],
+      "jpeg_bytes": [
+        495037,
+        494095,
+        498146,
+        498282,
+        495346,
+        492170,
+        494730,
+        498674,
+        498398,
+        497374,
+        494210,
+        496688,
+        495877,
+        494673,
+        494750,
+        494851
+      ],
+      "identical_pairs": 96,
+      "runs": [
+        {
+          "order": [
+            "pillow",
+            "native"
+          ],
+          "pillow": {
+            "thread_ns": 110222200,
+            "wall_ns": 110645451
+          },
+          "native": {
+            "thread_ns": 93113800,
+            "wall_ns": 93472718
+          }
+        },
+        {
+          "order": [
+            "native",
+            "pillow"
+          ],
+          "native": {
+            "thread_ns": 97568700,
+            "wall_ns": 97945278
+          },
+          "pillow": {
+            "thread_ns": 119681600,
+            "wall_ns": 120145234
+          }
+        },
+        {
+          "order": [
+            "pillow",
+            "native"
+          ],
+          "pillow": {
+            "thread_ns": 114603900,
+            "wall_ns": 115047057
+          },
+          "native": {
+            "thread_ns": 89841700,
+            "wall_ns": 90189919
+          }
+        },
+        {
+          "order": [
+            "native",
+            "pillow"
+          ],
+          "native": {
+            "thread_ns": 89987000,
+            "wall_ns": 90333765
+          },
+          "pillow": {
+            "thread_ns": 119467100,
+            "wall_ns": 119869430
+          }
+        },
+        {
+          "order": [
+            "pillow",
+            "native"
+          ],
+          "pillow": {
+            "thread_ns": 115551500,
+            "wall_ns": 115945717
+          },
+          "native": {
+            "thread_ns": 89123300,
+            "wall_ns": 89428304
+          }
+        },
+        {
+          "order": [
+            "native",
+            "pillow"
+          ],
+          "native": {
+            "thread_ns": 90759400,
+            "wall_ns": 91064927
+          },
+          "pillow": {
+            "thread_ns": 109669500,
+            "wall_ns": 110040045
+          }
+        }
+      ],
+      "summary": {
+        "pillow_ms_per_frame": 7.192356,
+        "native_ms_per_frame": 5.648325,
+        "cpu_saved_pct": 21.468,
+        "native_faster_pairs": 6
+      }
+    },
+    "pan": {
+      "source_sha256": [
+        "2215265910809a51fef7b6dc0c738fd53f92269c745a1547e6216ed753aa1bfe",
+        "4797a0814be6e1bb30e9784478e2b10654e3809a4be94aa7e7b70c10621ed464",
+        "f1e8999bff33d461b0667766942ed37dab2f66a98a6e3de1493b96f7f104fb09",
+        "e10d98ce5d9a90e10a5d832c03903218eecdbe5c0c4dd38eda566f254e8481a6",
+        "d458c1bd7b2added004e59d5011e9e92a203f03dc9a6d4296d2830b0c2beccda",
+        "845030a03f71142d5f76b20079ba0eb16f2e89ef7499b5ef8c74e5cf3f2aee9d",
+        "d17ae3aeb31654c4097cd70be3d27efb5d22fb3380887cfac96adc86da206454",
+        "21616c7445d214b79170bdcd44b7091795682c03c84bb5efc1179c15582ebf77",
+        "e3ae9a69cfc525e2b7216fc27f2e869bc598fdfaeb81b8fc27f8ca0d2bdfac33",
+        "8c8549987048f961ab90a708218eaee9367e137bf1266f1ec651500a666d8d94",
+        "1f20644375633b52fefca8cb34c0a6b489843b43d1cf7f942e5990418a6cc97c",
+        "4f21903395e92369a62cec64885f4009f27187d2ab0879b69f85bf7b020895a4",
+        "97e9e62a60224c1a82daa9df61a2dbf6c6970c9b643b0d18174b0692a38fe0f3",
+        "91f6fb13cedf7fa10d3d5b6c946906b5ceef3ab14a544c7c34ed877b371143ed",
+        "b74714e9971452e9740b413db4d1918c501c88523381cc4aaab42cfdc83ca7cc",
+        "dfe16c3d10a45eecca5d3eb0738d4d2c9ffabb09e02e401938d856809b2d0596"
+      ],
+      "jpeg_sha256": [
+        "a6484652af9c508a0cde78885de3ef8eb2656abbfafb3dabc1f83db199ecc5c9",
+        "44ae2a3e4dbe2f567b9ef85986704271b0104a66ff9d372021f0c4fe108d11f5",
+        "7972a2006f1089838505bba8c76e1bc1a3df18d090bf0a81a18d51025d48ed25",
+        "ec86d530a1a3dd5b91f85725101ccebdbb91c71c712d5de55ceda78e4e247f02",
+        "1011db2d0937078d23ed0f91ebe84b9846b2f656c71744d86fc66b629eb4560a",
+        "ad8a756116f92debad03de24a2767ac4568112267fd05905d6c38e7db3bdc2b5",
+        "c1903710de9626e8b662df8b1579feac961a0b97b2353be4e4fe3bd04f82fa41",
+        "0c03cfc2f3d828e2e95782bff68ca65cc958564efc6cf3fd859b1f4418dd17cd",
+        "de840239e52c08e61b121f166532faff4e46da83d8b198909c372cd40162a265",
+        "71b39e9f7f2d5035076d032af2a8f5c1e62ff25b2818d830023732559957266d",
+        "9c408547b753018fdc8f5b0e3486479e4f54a002e5a2ac3e25cd08ab60e9f0ea",
+        "94b10e1aceb0c11ec2ef717e02e5e1cf8433a4690c96f6cdd4e4790cd6e85030",
+        "2b2f5fd1b6a3da2ddeabb571ead5f04819518f4757b1ea9315a76c48085286ef",
+        "ca85eecd3371b547828f761728313a7b615133111588ebd91e2c0157425d406a",
+        "f47f79a4617dafa4057cdc3ed7cd3e78c9b3c85c6df95fd4758f38609e7ac8c0",
+        "96976ff5610484264bc58d9fa2264b7dad0650fd8b36839bd1583e16ca07889d"
+      ],
+      "jpeg_bytes": [
+        83294,
+        83505,
+        83281,
+        82788,
+        82630,
+        82674,
+        82548,
+        82554,
+        82564,
+        82769,
+        82665,
+        82621,
+        82584,
+        82667,
+        82468,
+        82580
+      ],
+      "identical_pairs": 96,
+      "runs": [
+        {
+          "order": [
+            "pillow",
+            "native"
+          ],
+          "pillow": {
+            "thread_ns": 79522600,
+            "wall_ns": 79792505
+          },
+          "native": {
+            "thread_ns": 62831100,
+            "wall_ns": 63043581
+          }
+        },
+        {
+          "order": [
+            "native",
+            "pillow"
+          ],
+          "native": {
+            "thread_ns": 69535900,
+            "wall_ns": 69774906
+          },
+          "pillow": {
+            "thread_ns": 79890900,
+            "wall_ns": 80147310
+          }
+        },
+        {
+          "order": [
+            "pillow",
+            "native"
+          ],
+          "pillow": {
+            "thread_ns": 76572100,
+            "wall_ns": 76799699
+          },
+          "native": {
+            "thread_ns": 61852300,
+            "wall_ns": 62051629
+          }
+        },
+        {
+          "order": [
+            "native",
+            "pillow"
+          ],
+          "native": {
+            "thread_ns": 69047400,
+            "wall_ns": 69253478
+          },
+          "pillow": {
+            "thread_ns": 90751900,
+            "wall_ns": 91018821
+          }
+        },
+        {
+          "order": [
+            "pillow",
+            "native"
+          ],
+          "pillow": {
+            "thread_ns": 76412900,
+            "wall_ns": 76637745
+          },
+          "native": {
+            "thread_ns": 57241300,
+            "wall_ns": 57412726
+          }
+        },
+        {
+          "order": [
+            "native",
+            "pillow"
+          ],
+          "native": {
+            "thread_ns": 60186000,
+            "wall_ns": 60365643
+          },
+          "pillow": {
+            "thread_ns": 78939000,
+            "wall_ns": 79171812
+          }
+        }
+      ],
+      "summary": {
+        "pillow_ms_per_frame": 4.951925,
+        "native_ms_per_frame": 3.896356,
+        "cpu_saved_pct": 21.316,
+        "native_faster_pairs": 6
+      }
+    },
+    "rotate": {
+      "source_sha256": [
+        "e3a9f994fed7a93d1f3f3fc3ad3a9b9b7469b460b3b7eb9206f9552f4aebd65a",
+        "75ecc8199e6c3786c7e4988e8459a38faa9ffc4817d450aed648cf1748f2b858",
+        "e37bf4f8cf6eb51ec2990319c53ad721efe43be48f72042ddf8fb15e4776d0ea",
+        "cf322339764ba964cd005620297da5202663a7dfa54006074c67492ef5cfd3a9",
+        "36bd958a7dd5214bd399a773b913bfe6cb70facc0f3a85309c97dc8af58b473f",
+        "b5504b43fd187a8937866b8aaae0cb0137f2ac8b278fba57a03fd7817b58ebef",
+        "14729f0a9868021b4c337d055ad98f60e61e5cfadc72fe5bf7f92dd7f2f45247",
+        "ada01f55c7e6a6a028fcf7978ed8dee376479b6602942cff5bb35d7a70b68434",
+        "36f6f30e00ab3e0ec33497bc83731c6fc1ae9005e585336bb0ec975fb220f757",
+        "6590c0ef74bdc2b9d86bfd0bef1e3430d0975ebd7f8605d8165692cd6c70cfa8",
+        "b312fd44c946015db0dce7c2d2c8d3a13f0a7f915b8285108c1f33187cbb30f9",
+        "3a194cfb45063024a6416cd4f6ad54ac4050641359795321f196761198324223",
+        "dd7b40b0728551cf6daa3a4e2c66f7bf5251b38e43b68bafba06e1d775350472",
+        "ae001a55bf82f8c4461112539992328b3cf9e272b173ba35987074930f3de1a8",
+        "95fd48465b4a7fff0e81cd943e0f8ed844eafb3b187cf3d1bb574493b2ea2b31",
+        "b77487ab102a358f25503cfe17a2476a7967fec4fef7924e311b7e9731939c8a"
+      ],
+      "jpeg_sha256": [
+        "6d62fa0919dbe6926cedef72f32b029f3ba1ae95ff2121d65fb1b07e7e84df99",
+        "461e0b7775947d0a07d2166a828bb40b5c2daac047276681529b7039ba24dc69",
+        "7365ac001cff724f4120552e68a718d8663976ed1ac1faba9db53531f1375118",
+        "1b0b40047085290e102e34b49504ed955e210104219e2f6d52f301da63e9e070",
+        "f2472eef15a2aee2832ad3b7f7b242ff8c2228f43997a8163a98942c2335ea00",
+        "3f6fbc134683af7534042041e0c8bd90f4fa44780a5238d856e11a9a1e4ea8aa",
+        "5c95a48380d7b9c79ad8b99ae4e67282d3a8de717a58625bad64d17594eab586",
+        "d8ca875e31dd9452d48efd4181ce872adec7d5a0f37a0f2371147a832cbcd945",
+        "6a710b52d8b897c248bbc9425f1d504ea946140d36f5c13e7780dc0ba4c5cc7b",
+        "fffab8b22b0b47f6d6b733dd4a213a0ec9140726bbe2883b6dc29440d41e99ab",
+        "e868fab78b5bcfa9d0c580e9763d91f1e7e886653dce564abae2b51eceb28423",
+        "f86fd5d46903ae8995fb3f8002fa82e1dd85442c667a0cebe8d5ed0e29360ee3",
+        "c3281b3c3e82d3c8e2554fd2a2fb3fd7ae02620b5d67bec4417529bb32bd8983",
+        "66922159aadac134e45b5ccd62b2f9f4ce5a5b27688f00ff83c4bcf4217f655a",
+        "e33f352478684ec6f9866d8ea212abb53340badb13486c5108ac96ee8849bb3f",
+        "72c39137fc8d3691694e9117922e1125be4fdc62e2a792651c363444ee76c427"
+      ],
+      "jpeg_bytes": [
+        73651,
+        71779,
+        70802,
+        69305,
+        66831,
+        64602,
+        63104,
+        63030,
+        62799,
+        62122,
+        61523,
+        61381,
+        60693,
+        60625,
+        60822,
+        61119
+      ],
+      "identical_pairs": 96,
+      "runs": [
+        {
+          "order": [
+            "pillow",
+            "native"
+          ],
+          "pillow": {
+            "thread_ns": 121333900,
+            "wall_ns": 121651441
+          },
+          "native": {
+            "thread_ns": 76515700,
+            "wall_ns": 76718516
+          }
+        },
+        {
+          "order": [
+            "native",
+            "pillow"
+          ],
+          "native": {
+            "thread_ns": 72838300,
+            "wall_ns": 73030584
+          },
+          "pillow": {
+            "thread_ns": 98657500,
+            "wall_ns": 98920477
+          }
+        },
+        {
+          "order": [
+            "pillow",
+            "native"
+          ],
+          "pillow": {
+            "thread_ns": 95961600,
+            "wall_ns": 96214291
+          },
+          "native": {
+            "thread_ns": 64959700,
+            "wall_ns": 65133024
+          }
+        },
+        {
+          "order": [
+            "native",
+            "pillow"
+          ],
+          "native": {
+            "thread_ns": 71839400,
+            "wall_ns": 72028101
+          },
+          "pillow": {
+            "thread_ns": 97907300,
+            "wall_ns": 98162298
+          }
+        },
+        {
+          "order": [
+            "pillow",
+            "native"
+          ],
+          "pillow": {
+            "thread_ns": 85336400,
+            "wall_ns": 85560784
+          },
+          "native": {
+            "thread_ns": 61550500,
+            "wall_ns": 61704322
+          }
+        },
+        {
+          "order": [
+            "native",
+            "pillow"
+          ],
+          "native": {
+            "thread_ns": 64231000,
+            "wall_ns": 64377944
+          },
+          "pillow": {
+            "thread_ns": 78306400,
+            "wall_ns": 78490409
+          }
+        }
+      ],
+      "summary": {
+        "pillow_ms_per_frame": 6.058403,
+        "native_ms_per_frame": 4.274972,
+        "cpu_saved_pct": 29.437,
+        "native_faster_pairs": 6
+      }
+    }
+  }
+}

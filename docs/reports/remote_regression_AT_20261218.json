@@ -1,0 +1,103 @@
+{
+  "build": {
+    "lib_sha256": "9dc6c4935ae393aab3f1c2b9c117c120fdbb876e4f7c45b505626579531e0414",
+    "linux_exit": 0,
+    "linux_wheel_sha256": "2aaca5348d1980979fc00b0353f4a397e2d6f90517e19e3b6255206da812d2e1",
+    "sdist_sha256": "5702a7d7552fcded00ab479db756ff80a88fdb46a7edd6d2c6e0c29625305b84",
+    "windows_exit": 0,
+    "windows_wheel_sha256": "65389b4352f4e3be96fd76f35042bd821a523f7c68d8fd19fdd3a146db09b6ef"
+  },
+  "epoch": "infra_r123_20261218_screen_74c970432627",
+  "python_count": 381,
+  "reruns": "The initial WSL worker subprocess missed the test dependency search path. It was rerun with the explicit test packages and FFmpeg. Release control tests were run from the workspace because the sdist excludes them. A preliminary combined workspace browser trial missed a mobile Code switch message once. Both isolated release checks passed for both video surfaces.",
+  "runs": [
+    {
+      "exit_code": 0,
+      "name": "nativeSuiteAT",
+      "stdout_sha256": "49bb3560de5a4685df74c24c6e3c8fb3e067cb443d3ae058abffdbd8999c8ca7",
+      "summary": "418 passed in 61.96s (0:01:01)"
+    },
+    {
+      "exit_code": 0,
+      "name": "pixelCfrozenAT",
+      "stdout_sha256": "ac6fe6e2fe1d7ba3d76fb6a2287b27077d75cfd9b907d21d1e719bc136d53364",
+      "summary": "1956000 pixels, 15 widths, 30 encoded frames, scalar + SSSE3 OK"
+    },
+    {
+      "exit_code": 0,
+      "name": "coreAT",
+      "stdout_sha256": "b462cf187a6bbbab49eed12e17c6777ffc74d2e1a0648bcfb677b503d8017af8",
+      "summary": "901 passed, 8 skipped in 47.00s"
+    },
+    {
+      "exit_code": 0,
+      "name": "releaseWorkspaceAT",
+      "stdout_sha256": "07b210bcec5f3c0df4d4c4058a284e78d370677905f1d282ca6fd3ae8fd7d88a",
+      "summary": "146 passed, 1 skipped in 15.90s"
+    },
+    {
+      "exit_code": 0,
+      "name": "symlinkAT",
+      "stdout_sha256": "b6f3896d4797f01d6da2e43d49dd9476e3db638640cfceffb6a76dbb24ecf694",
+      "summary": "1 passed, 14 deselected in 0.97s"
+    },
+    {
+      "browser_cases": 55,
+      "exit_code": 0,
+      "junit_sha256": "a5a947f47aa83b4bab7f1d705fdc28ebf3e7a8e93bfe89e660ec94a88e1e8337",
+      "name": "allBrowserATSafety",
+      "stdout_sha256": "6fb31e6023a7470243af7852731da9c2f690411da1293e08c271634fbcbde2ba",
+      "summary": "55 passed, 351 deselected in 135.33s (0:02:15)"
+    },
+    {
+      "browser_cases": 9,
+      "exit_code": 0,
+      "junit_sha256": "a1989fe4d0d3a7dc03f059e0f832b9ade3a52309c6f4936d8ef9fa858229258a",
+      "name": "allBrowserATCodeA",
+      "stdout_sha256": "1a98e7f2492ce744896600414657c95bbf094d7478d86a0ddd4eec4bb8877c00",
+      "summary": "9 passed, 104 deselected in 27.04s"
+    },
+    {
+      "browser_cases": 2,
+      "exit_code": 0,
+      "junit_sha256": "c216d8e24eb2db2838f44b394531e295b123d5b8f0b70c1d3a0c587f9b53baa4",
+      "name": "allBrowserATCodeB",
+      "stdout_sha256": "d5b0bd91188ee82e076b605d73b5aa9bd1af52b04fb4d3bec73d9c9789d719ac",
+      "summary": "2 passed, 111 deselected in 5.05s"
+    },
+    {
+      "exit_code": 0,
+      "name": "unit165AT",
+      "stdout_sha256": "11951ca9b488c58d9b69a1e5a92b2d645327822fe1f95a17c4964526774a6e9e",
+      "summary": "74 passed in 7.05s"
+    },
+    {
+      "exit_code": 1,
+      "name": "unit165AS",
+      "stdout_sha256": "880d71b9302f457e2d7cef7215f4a9bc28f9721b15cdec82aa41d7e9f347ee63",
+      "summary": "4 failed, 70 deselected in 5.59s"
+    }
+  ],
+  "schema": "chimera.display.regression.2",
+  "scope": "Selected regression checks. Overlap exists between suites. The AS run is an expected negative control, with all 4 new checks failing. All other final runs use AT. The release control suite uses the source workspace and the same release conductor. NativeSuite loads the svhome codec and the WSL PipeWire test build. A separate check compares both native files in the Linux wheel with the installed manifest.",
+  "source_files": {
+    "chimera_tp/platform/linux_remote_worker.py": "2f07d7f932b66a813d3397b7045ba0123a8701f8f11129703670f413d70ef1d7",
+    "chimera_tp/platform/linux_video_stream.py": "14399d8637370b3b029f7d76aaa4f96acc2750c3694816844a8460fc0da0c997",
+    "chimera_tp/platform/linux_x264.py": "77a79cb6d90bc47ef09fdc4e707ab446fe88c56cdf3bae55b6614c8e7a6d58d2",
+    "chimera_tp/platform/remote_mobile_ui.py": "4b78a8d7412bc87607bfd720788d6bf724667592afef1160777302a21530132b",
+    "chimera_tp/platform/remote_touch_ui.py": "1c897682cee94883125966426e86a93c996b42f4b946ced53dbb4c7b20d0bdec",
+    "native/chimera_x264/encode.c": "f7472a2ec69f5b8e048b360b56ed6a1e78cee3fe4ef461aaf7b53d132bd531f1",
+    "tests/test_linux_pipewire.py": "9f1c5ff777d8d61381f75fcab37c33a34dac732541fc906f66892f6190117e6b",
+    "tests/test_linux_video_stream.py": "ce70e81c76a2ce013c6061dd3fdd2d7eed84bf0c6f13e64a98a56e6f823771f0",
+    "tests/test_linux_x264.py": "bef359ebac68db38ec3214a9d8455251c3446b5aa46e0862ecf35ed91001beac",
+    "tests/test_remote_surface_browser.py": "9345208b4a7cde2035b0cce8eb3f7185f9bf56fb50769a27d56a77184c47ac6a",
+    "tests/test_remote_video.py": "286aca22220f2206e515d42c14cc14ce6ba6934859675dce6bb63a3df87ae382",
+    "tests/test_x264_pixels.c": "52659249a15b6f0672ae265fbdebb73c031cae5e376752160aa8b59b67d3dce4"
+  },
+  "static_checks": {
+    "display_lint": 0,
+    "display_whitespace": 0,
+    "runtime_syntax": 0
+  },
+  "tree_sha256": "74c970432627be36c14db45ff3ce2014c98bd4af14e516001f51051d526f02ac"
+}

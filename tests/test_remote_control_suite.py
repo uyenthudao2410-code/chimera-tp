@@ -613,19 +613,22 @@ def test_v39_hyperion_120fps_zero_delay_and_native_go_keyboard() -> None:
     assert "nativeHandleKeyJSON" in main_go and "nativeHandleKeyJSON" in win_go
     assert "nativeTypeUnicode" in win_go
 
-    # 3) UI exposes 120 FPS presets, 0ms jitterBufferTarget/playoutDelayHint, 250Hz mouse, and 0ms local cursor
+    # 3) Current 120 FPS presets and independent WebRTC/WS pointer rates.
     html = ui.render_remote_html(
         default_peer="DaoChienThang",
         peers=["DaoChienThang", "win-desktop", "svhome"],
     ).decode("utf-8")
     for token in (
-        "1920:120:12000",
-        "1280:120:6000",
-        "playoutDelayHint",
-        "jitterBufferTarget",
+        "1920:120:16000",
+        "1280:120:8000",
+        "playoutDelayHint = 0.016",
+        "jitterBufferTarget = 16",
         "localCursorEnabled",
         "btnPopLocalCursor",
-        "lastWsMoveTs >= 4",
+        # WebRTC retains 4 ms. Touch WS uses 8 ms and the legacy path 12 ms.
+        "const minIv = _rtcInReady() ? 4 : (touchLab ? 8 : 12);",
+        "now - lastWsMoveTs >= minIv",
+        "Math.ceil(minIv - (now - lastWsMoveTs))",
         "JB ",
     ):
         assert token in html, f"missing v39 token: {token}"
@@ -651,7 +654,7 @@ def test_v40_hub_relay_monitor_off_rdp_and_fleet_ui(tmp_path) -> None:
     mo = mesh.remote_power_control(action="monitor_off", dry_run=True)
     assert mo["ok"] is True and mo["action"] == "monitor_off"
 
-    # 3) UI exposes 3-node live fleet strip, 2-tap safe Lock, Monitor Off, 1-click .RDP, and 120 FPS Hero
+    # 3) Keep the stream presets separate from measured performance in the fleet UI.
     html = ui.render_remote_html(
         default_peer="DaoChienThang",
         peers=["DaoChienThang", "win-desktop", "svhome"],
@@ -665,9 +668,16 @@ def test_v40_hub_relay_monitor_off_rdp_and_fleet_ui(tmp_path) -> None:
         "disarmLock",
         "btnDlRdp",
         "/remote/rdp?peer=",
-        "120 FPS WEBRTC P2P",
+        "LIVE · CHẤT LƯỢNG TỰ ĐỘNG",
+        "1920:120:16000",
+        "Trong Chrome, mở trình đơn",
+        "Trong Safari, chọn Chia sẻ",
     ):
         assert token in html, f"missing v40 token: {token}"
+    assert "Trực tiếp 1–4ms" not in html
+    assert "120 FPS WEBRTC P2P" not in html
+    assert "(rttMs || 1)" not in html
+    assert "fpsV || (dDec ? Math.round(dDec / dtS) : 0)" in html
 
 
 def test_v41_zero_lag_rtp_playout_delay_and_micro_motion_crystal() -> None:
@@ -678,8 +688,13 @@ def test_v41_zero_lag_rtp_playout_delay_and_micro_motion_crystal() -> None:
     main_go = (repo / "native" / "chimera_rtc" / "main.go").read_text(encoding="utf-8")
     assert "TrackLocalStaticRTP" in main_go
     assert "codecs.H264Payloader" in main_go
-    assert "playoutZero := []byte{0x00, 0x00, 0x00}" in main_go
-    assert "pkt.Header.SetExtension(playoutExtID, playoutZero)" in main_go
+    # 10 ms minimum, 40 ms maximum in two 12-bit fields (10 ms units).
+    match = re.search(r"var adaptivePlayoutDelay = \[\]byte\{([^}]+)\}", main_go)
+    assert match is not None
+    packed = int.from_bytes(bytes(int(v.strip(), 0) for v in match[1].split(",")), "big")
+    assert (packed >> 12, packed & 0xFFF) == (1, 4)
+    assert "pkt.Header.SetExtension(playoutExtID, adaptivePlayoutDelay)" in main_go
+    assert "pkt.Header.SetExtension(playoutExtID, playoutVal)" in main_go
 
     if os.name == "nt":
         cmd, _, _ = rb._build_windows_rtc_video_cmd(
@@ -691,8 +706,107 @@ def test_v41_zero_lag_rtp_playout_delay_and_micro_motion_crystal() -> None:
         default_peer="DaoChienThang",
         peers=["DaoChienThang", "win-desktop", "svhome"],
     ).decode("utf-8")
-    for token in ("maxTileMad", "changedPx", "stillMotionTicks >= 9", "totalDecodeTime", " · Dec "):
+    for token in ("maxTileMad", "changedPx", "stillMotionTicks >= 3", "totalDecodeTime", " · Dec "):
         assert token in html, f"missing v41 token: {token}"
+
+
+def test_v43_glass444_cqp_zero_pop_and_lossless_tile() -> None:
+    from chimera_tp.platform import linux_remote_worker as lrw
+    from chimera_tp.platform import remote_mobile_ui as ui
+
+    # 1) Full-range BT.709 with a bounded VBV. Delivery is tested separately.
+    cmd444 = lrw._build_h264_ffmpeg_cmd("ffmpeg", 1366, 768, 1366, 768, 12000, 30, chroma444=True)
+    joined444 = " ".join(cmd444)
+    assert "out_color_matrix=bt709:out_range=pc,format=yuv444p" in joined444
+    assert "-profile:v high444" in joined444
+    assert "-crf 14" in joined444
+    assert "vbv-maxrate=9000:vbv-bufsize=2250" in joined444
+    assert "fullrange=on:colormatrix=bt709:colorprim=bt709:transfer=bt709" in joined444
+    assert "deblock=-1,-1" in joined444
+    assert "deblock=1:-1:-1" not in joined444
+
+    # 4:2:0 compatibility path uses explicit BT.709 matrix
+    cmd420 = lrw._build_h264_ffmpeg_cmd("ffmpeg", 1366, 768, 1366, 768, 4500, 60, chroma444=False)
+    joined420 = " ".join(cmd420)
+    assert "out_color_matrix=bt709:out_range=tv,format=yuv420p" in joined420
+    assert "colormatrix=bt709:colorprim=bt709:transfer=bt709" in joined420
+
+    # 2) 2D dirty-rect diff localizes small edits tightly (<8% of screen vs full-width band)
+    w, h = 640, 360
+    base = bytearray(w * h * 4)
+    edited = bytearray(base)
+    for y in range(100, 116):
+        row = y * w * 4
+        for x in range(200, 260):
+            off = row + x * 4
+            edited[off : off + 4] = b"\x20\xd0\x80\xff"
+    rects = lrw._diff_dirty_rects(bytes(edited), bytes(base), w, h, cols=8, rows=12)
+    assert len(rects) == 1
+    rx, ry, rw, rh = rects[0]
+    assert rx <= 200 and (rx + rw) >= 260 and ry <= 100 and (ry + rh) >= 116
+    assert (rw * rh) < int(w * h * 0.08)
+
+    # 3) UI exposes GLASS-444 single-surface zero-pop logic, ISO avcC 4:4:4 ext, and 1-tap Code 1:1 toggle
+    html = ui.render_remote_html(
+        default_peer="svhome",
+        peers=["svhome", "DaoChienThang", "win-desktop"],
+    ).decode("utf-8")
+    for token in (
+        "btnCodeLossless",
+        "chroma444ReadyPromise",
+        "h264Is444",
+        "_singleSurfaceCrispActive",
+        "tileLosslessActive",
+        "&lossless=1",
+        "prof === 244 ? 3 : 1",
+        "desynchronized: false, preserveDrawingBuffer: true",
+        "alpha: false, desynchronized: false",
+        "redrawLastGlFrame",
+        "snapshotGlTo2d",
+        "lastWsRxTs",
+        "if (liveWs !== ws) return;",
+    ):
+        assert token in html, f"missing v43 token: {token}"
+
+    # 4) Linux worker handles PLI (0x15) cleanly and remote_ws uses resilient non-fatal sendall + close guard
+    import inspect
+    import threading
+    from chimera_tp.platform import remote_ws as rws
+
+    worker_src = inspect.getsource(lrw.run_stream_mode)
+    assert "elif tag == 0x15:" in worker_src
+    assert "pli_ev.set()" in worker_src
+    assert "stream_h264" in worker_src
+    assert "+nobuffer" not in joined444 and "+nobuffer" not in joined420
+
+    assert hasattr(rws, "_sendall_resilient")
+    ws_src = inspect.getsource(rws.proxy_ws_to_peer)
+    assert "_sendall_resilient" in ws_src
+    assert "_prioritize_direct_ws_endpoints" in ws_src
+    assert rws._prioritize_direct_ws_endpoints(
+        ["http://127.0.0.1:9789", "http://100.116.112.22:9780"]
+    ) == ["http://100.116.112.22:9780", "http://127.0.0.1:9789"]
+    from chimera_tp.platform.remote_video import FrameWindow
+    window = FrameWindow()
+    window.sent(65535)
+    window.sent(0)
+    assert window.in_flight == 2
+    assert not window.acknowledge(1)
+    assert window.acknowledge(0)
+    assert window.in_flight == 0
+    # ws_send_frame refuses non-close frames once stop_event is set (zero post-close data race)
+    ev = threading.Event()
+    ev.set()
+    sent_buf: list[bytes] = []
+
+    class _DummySock:
+        def sendall(self, data: bytes) -> None:
+            sent_buf.append(bytes(data))
+
+    assert rws.ws_send_frame(_DummySock(), 0x2, b"abc", threading.Lock(), stop_event=ev) is False
+    assert sent_buf == []
+    assert rws.ws_send_frame(_DummySock(), 0x8, b"", threading.Lock(), stop_event=ev) is True
+    assert len(sent_buf) == 1
 
 
 
