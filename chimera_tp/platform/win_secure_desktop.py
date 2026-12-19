@@ -45,7 +45,7 @@ from typing import Any
 import zlib
 
 DEFAULT_HELPER_HOST = "127.0.0.1"
-DEFAULT_HELPER_PORT = 9789
+DEFAULT_HELPER_PORT = 9799
 _MAX_IPC_HEADER = 64 * 1024
 _MAX_IPC_PAYLOAD = 32 * 1024 * 1024
 
@@ -124,12 +124,24 @@ def load_helper_config(path: Path | None = None) -> dict[str, Any]:
     p = path or config_path()
     try:
         if p.is_file():
-            data = json.loads(p.read_text(encoding="utf-8", errors="ignore"))
+            # utf-8-sig handles both clean UTF-8 and legacy PowerShell 5.1 UTF-8 BOM files!
+            data = json.loads(p.read_text(encoding="utf-8-sig", errors="ignore"))
             if isinstance(data, dict):
                 return {
                     "host": DEFAULT_HELPER_HOST,
                     "port": int(data.get("port") or DEFAULT_HELPER_PORT),
                     "token": str(data.get("token") or "").strip(),
+                    "prelogin_port": int(data.get("prelogin_port") or 9798),
+                    "daemon_port": int(data.get("daemon_port") or 9780),
+                    "owner_user": str(data.get("owner_user") or "").strip(),
+                    "owner_home": str(data.get("owner_home") or "").strip(),
+                    "owner_chimera_dir": str(data.get("owner_chimera_dir") or "").strip(),
+                    "owner_ops_dir": str(data.get("owner_ops_dir") or "").strip(),
+                    "peer_http_base": str(data.get("peer_http_base") or "").strip(),
+                    "peer_udp_ip": str(data.get("peer_udp_ip") or "").strip(),
+                    "peer_fallback_port": int(data.get("peer_fallback_port") or 9710),
+                    "node_name": str(data.get("node_name") or "").strip(),
+                    "prelogin_bridge": bool(data.get("prelogin_bridge", True)),
                     "path": str(p),
                 }
     except Exception:
@@ -138,6 +150,9 @@ def load_helper_config(path: Path | None = None) -> dict[str, Any]:
         "host": DEFAULT_HELPER_HOST,
         "port": DEFAULT_HELPER_PORT,
         "token": "",
+        "prelogin_port": 9798,
+        "daemon_port": 9780,
+        "prelogin_bridge": True,
         "path": str(p),
     }
 
@@ -479,6 +494,21 @@ if os.name == "nt":
     _IDC_IBEAM = _user32.LoadCursorW(None, ctypes.c_void_p(32513))
     _IDC_HAND = _user32.LoadCursorW(None, ctypes.c_void_p(32649))
 
+    def _enable_dpi_awareness() -> None:
+        """Ensure 1:1 native physical coordinates on LockApp/LogonUI regardless of Windows display scaling."""
+        try:
+            _user32.SetProcessDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+            _user32.SetProcessDpiAwarenessContext.restype = _wt.BOOL
+            # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = (DPI_AWARENESS_CONTEXT)-4
+            if _user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4 & 0xFFFFFFFFFFFFFFFF)):
+                return
+        except Exception:
+            pass
+        try:
+            _user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
     def _desktop_name_from_handle(h_desk: Any) -> str:
         if not h_desk:
             return ""
@@ -591,6 +621,9 @@ if os.name == "nt":
         finally:
             _kernel32.CloseHandle(h)
         return False
+
+    def _enable_dpi_awareness() -> None:
+        return
 
     def attach_thread_to_input_desktop() -> tuple[bool, str, int]:
         """Switch the current windowless worker thread to whichever desktop is currently receiving input."""
@@ -1096,31 +1129,34 @@ if os.name == "nt":
                 raise OSError(f"SetTokenInformation(TokenSessionId={session_id}) failed: {ctypes.get_last_error()}")
 
             cmdline_str = subprocess.list2cmdline([python_exe, *extra_args])
-            cmd_buf = ctypes.create_unicode_buffer(cmdline_str)
-            si = _STARTUPINFOW()
-            si.cb = ctypes.sizeof(_STARTUPINFOW)
-            si.lpDesktop = "WinSta0\\Default"
-            si.dwFlags = 0x00000001  # STARTF_USESHOWWINDOW
-            si.wShowWindow = 0       # SW_HIDE
-            pi = _PROCESS_INFORMATION()
             cflags = 0x08000000 | 0x00000400  # CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT
-            ok = _advapi32.CreateProcessAsUserW(
-                h_dup,
-                python_exe,
-                cmd_buf,
-                None,
-                None,
-                False,
-                cflags,
-                None,
-                None,
-                ctypes.byref(si),
-                ctypes.byref(pi),
-            )
-            if not ok:
-                raise OSError(f"CreateProcessAsUserW failed: {ctypes.get_last_error()}")
-            _kernel32.CloseHandle(pi.hThread)
-            return pi.hProcess, int(pi.dwProcessId)
+            last_err = 0
+            for desk_target in ("WinSta0\\Default", "WinSta0\\Winlogon"):
+                cmd_buf = ctypes.create_unicode_buffer(cmdline_str)
+                si = _STARTUPINFOW()
+                si.cb = ctypes.sizeof(_STARTUPINFOW)
+                si.lpDesktop = desk_target
+                si.dwFlags = 0x00000001  # STARTF_USESHOWWINDOW
+                si.wShowWindow = 0       # SW_HIDE
+                pi = _PROCESS_INFORMATION()
+                ok = _advapi32.CreateProcessAsUserW(
+                    h_dup,
+                    python_exe,
+                    cmd_buf,
+                    None,
+                    None,
+                    False,
+                    cflags,
+                    None,
+                    None,
+                    ctypes.byref(si),
+                    ctypes.byref(pi),
+                )
+                if ok:
+                    _kernel32.CloseHandle(pi.hThread)
+                    return pi.hProcess, int(pi.dwProcessId)
+                last_err = ctypes.get_last_error()
+            raise OSError(f"CreateProcessAsUserW failed: {last_err}")
         finally:
             _kernel32.CloseHandle(h_dup)
 
@@ -1223,6 +1259,7 @@ class SecureDesktopServer:
         self._input_lane = _DesktopLane("chimera-secdesk-input")
         self._cap_lane = _DesktopLane("chimera-secdesk-cap")
         self._custom_handlers = handlers or {}
+        self._prelogin_ctrl: Any = None
         self.started_at = time.time()
 
     def _auth_ok(self, provided: str) -> bool:
@@ -1244,6 +1281,7 @@ class SecureDesktopServer:
 
         if cmd == "ping" or cmd == "status":
             desk, err = get_input_desktop_name()
+            pl_st = self._prelogin_ctrl.status() if self._prelogin_ctrl is not None else None
             return {
                 "ok": True,
                 "cmd": cmd,
@@ -1255,6 +1293,7 @@ class SecureDesktopServer:
                 "input_desktop_err": err,
                 "session_locked": is_session_locked(),
                 "sas_enabled": is_sas_policy_enabled(),
+                "prelogin_bridge": pl_st,
                 "uptime_s": round(time.time() - self.started_at, 1),
             }, b""
 
@@ -1632,9 +1671,7 @@ def _run_supervisor(args: argparse.Namespace) -> int:
     # If already running inside an interactive session (>0), serve directly without re-spawning!
     cur_sid = get_current_session_id()
     if cur_sid > 0:
-        srv = SecureDesktopServer(port=int(cfg["port"]), token=str(cfg["token"]))
-        srv.serve_forever()
-        return 0
+        return _run_session_worker(args)
 
     worker_handle: Any = None
     worker_sid = -1
@@ -1686,6 +1723,7 @@ def _run_supervisor(args: argparse.Namespace) -> int:
 
 
 def _run_session_worker(args: argparse.Namespace) -> int:
+    _enable_dpi_awareness()
     cfg_p = Path(args.config) if args.config else config_path()
     cfg = load_helper_config(cfg_p)
     tok = str(args.token or cfg.get("token") or "").strip()
@@ -1695,7 +1733,23 @@ def _run_session_worker(args: argparse.Namespace) -> int:
         return 2
     srv = SecureDesktopServer(host=DEFAULT_HELPER_HOST, port=port, token=tok)
 
+    prelogin_ctrl = None
+    want_prelogin = (not bool(getattr(args, "no_prelogin_bridge", False))) and bool(cfg.get("prelogin_bridge", True))
+    if want_prelogin:
+        try:
+            from .win_prelogin_bridge import PreLoginBridgeController, discover_owner_bridge_settings
+
+            b_cfg = discover_owner_bridge_settings(cfg)
+            if b_cfg.get("peer_secret") and b_cfg.get("peer_http_base") and b_cfg.get("peer_udp_ip"):
+                prelogin_ctrl = PreLoginBridgeController(sd_server=srv, settings=b_cfg)
+                srv._prelogin_ctrl = prelogin_ctrl
+                prelogin_ctrl.start()
+        except Exception:
+            prelogin_ctrl = None
+
     def _on_sig(_s: int, _f: Any) -> None:
+        if prelogin_ctrl is not None:
+            prelogin_ctrl.stop()
         srv.close()
 
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -1703,7 +1757,11 @@ def _run_session_worker(args: argparse.Namespace) -> int:
             signal.signal(sig, _on_sig)
         except Exception:
             pass
-    srv.serve_forever()
+    try:
+        srv.serve_forever()
+    finally:
+        if prelogin_ctrl is not None:
+            prelogin_ctrl.stop()
     return 0
 
 
@@ -1714,10 +1772,11 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--session-worker", action="store_true", help="Active interactive session SYSTEM IPC worker")
     mode.add_argument("--status", action="store_true", help="Probe live Secure Desktop helper status as JSON")
     ap.add_argument("--config", type=str, default="", help="Override secure_desktop.json path")
-    ap.add_argument("--port", type=int, default=0, help="Override loopback port (default 9789)")
+    ap.add_argument("--port", type=int, default=0, help="Override loopback port (default 9799)")
     ap.add_argument("--token", type=str, default="", help="Override auth token")
     ap.add_argument("--python", type=str, default="", help="Python executable path for spawned session worker")
     ap.add_argument("--launcher", type=str, default="", help="Optional launcher .py script for dynamic release resolution")
+    ap.add_argument("--no-prelogin-bridge", action="store_true", help="Disable boot-to-logon PHANTOM pre-login bridge")
     args = ap.parse_args(argv)
 
     if args.config:

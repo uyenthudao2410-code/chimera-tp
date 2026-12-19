@@ -9609,6 +9609,9 @@ body.video-lab-desktop.tab-live .tv-stage.kb-armed {{
             const stg = b.stage || d.stage || 'chimera_ready';
             if (stg === 'os_lockscreen_rdp_ready') {{
               fleetStatusMap[pn] = {{ state: 'lock', meta: 'Lock Screen · RDP sẵn sàng' }};
+            }} else if (b.prelogin_bridge || stg === 'chimera_prelogin_ready') {{
+              const rtt = d.hop_rtt_ms != null ? Math.round(d.hop_rtt_ms) + 'ms' : 'Bridge';
+              fleetStatusMap[pn] = {{ state: 'online', meta: 'Màn đăng nhập · Live sẵn sàng (' + rtt + ')' }};
             }} else {{
               const rtt = d.hop_rtt_ms != null ? Math.round(d.hop_rtt_ms) + 'ms' : 'Local';
               const via = d.via_hub ? (' · via ' + d.via_hub) : '';
@@ -9657,6 +9660,15 @@ body.video-lab-desktop.tab-live .tv-stage.kb-armed {{
           $('statusText').textContent = 'OS đã dậy (Lock Screen) · bấm Mở RDP để đăng nhập';
           fleetStatusMap[reqPeer] = {{ state: 'lock', meta: 'Lock Screen · RDP sẵn sàng' }};
           if (!silent) setToast(reqPeer + ' đang ở màn Lock Screen — bấm Mở RDP!', 'busy');
+        }} else if (b.prelogin_bridge || stage === 'chimera_prelogin_ready') {{
+          const rtt = d.hop_rtt_ms != null ? Math.round(d.hop_rtt_ms) + 'ms' : 'Bridge';
+          dot.className = 'dot online';
+          $('tState').textContent = 'LOGIN LIVE';
+          $('tState').style.color = '#22d3ee';
+          $('tSess').textContent = 'SYSTEM / Live';
+          $('statusText').textContent = 'Màn hình đăng nhập Windows · bấm Mở Live để nhập mật khẩu (' + rtt + ')';
+          fleetStatusMap[reqPeer] = {{ state: 'online', meta: 'Màn đăng nhập · Live sẵn sàng (' + rtt + ')' }};
+          if (!silent) setToast(reqPeer + ' sẵn sàng đăng nhập trực tiếp trên Chimera Live!', 'ok');
         }} else {{
           const sess = b.active_sessions || {{}};
           const rtt = d.hop_rtt_ms != null ? Math.round(d.hop_rtt_ms) + 'ms' : 'Local';
