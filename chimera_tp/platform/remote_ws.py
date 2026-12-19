@@ -245,7 +245,13 @@ def _handle_binary_input(
         # 7-byte BTN: [0x02, btn_idx, is_down, x:i16, y:i16]
         _, btn_i, is_down, x, y = struct.unpack_from(">BBBhh", payload, 0)
         btn = _BTN_NAMES[btn_i] if btn_i < 3 else "left"
-        rc.ui_action(op=("mouse_down" if is_down else "mouse_up"), x=x, y=y, button=btn)
+        rc.ui_action(
+            op=("mouse_down" if is_down else "mouse_up"),
+            x=x,
+            y=y,
+            button=btn,
+            use_current=(x == -32768 and y == -32768),
+        )
         if btn == "left" and not is_down:
             _schedule_text_focus_probe(sock, send_lock, stop_event)
         return
@@ -253,7 +259,14 @@ def _handle_binary_input(
         # 7-byte CLICK: [0x03, btn_idx, is_dbl, x:i16, y:i16]
         _, btn_i, is_dbl, x, y = struct.unpack_from(">BBBhh", payload, 0)
         btn = _BTN_NAMES[btn_i] if btn_i < 3 else "left"
-        rc.ui_action(op="click", x=x, y=y, button=btn, double=bool(is_dbl))
+        rc.ui_action(
+            op="click",
+            x=x,
+            y=y,
+            button=btn,
+            double=bool(is_dbl),
+            use_current=(x == -32768 and y == -32768),
+        )
         if btn == "left":
             _schedule_text_focus_probe(sock, send_lock, stop_event)
         return

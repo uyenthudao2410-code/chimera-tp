@@ -430,6 +430,7 @@ type rtcSession struct {
 	videoCmd       []string
 	audioCmd       []string
 	inputURL       string
+	inputCh        chan []byte
 	wireCodec      string
 	monitor        int
 	drawCursor     bool
@@ -1242,9 +1243,50 @@ func streamAnnexBToRTPTrack(ctx context.Context, r io.Reader, track *webrtc.Trac
 	}
 }
 
-func (s *rtcSession) forwardInputJSON(raw []byte) {
+func (s *rtcSession) startInputForwarder() {
+	if s.inputURL == "" || s.inputCh == nil {
+		return
+	}
+	go func() {
+		for {
+			select {
+			case <-s.ctx.Done():
+				return
+			case payload := <-s.inputCh:
+				if len(payload) == 0 {
+					continue
+				}
+				resp, err := httpClient.Post(s.inputURL, "application/json", bytes.NewReader(payload))
+				if err == nil && resp != nil {
+					_, _ = io.Copy(io.Discard, resp.Body)
+					_ = resp.Body.Close()
+				}
+			}
+		}
+	}()
+}
+
+func (s *rtcSession) forwardInputJSON(raw []byte, droppable bool) {
 	if s.inputURL == "" || len(raw) == 0 {
 		return
+	}
+	cp := append([]byte(nil), raw...)
+	if s.inputCh != nil {
+		if droppable {
+			select {
+			case s.inputCh <- cp:
+			default:
+			}
+			return
+		}
+		select {
+		case s.inputCh <- cp:
+			return
+		case <-s.ctx.Done():
+			return
+		case <-time.After(150 * time.Millisecond):
+			return
+		}
 	}
 	go func(payload []byte) {
 		resp, err := httpClient.Post(s.inputURL, "application/json", bytes.NewReader(payload))
@@ -1252,7 +1294,7 @@ func (s *rtcSession) forwardInputJSON(raw []byte) {
 			_, _ = io.Copy(io.Discard, resp.Body)
 			_ = resp.Body.Close()
 		}
-	}(append([]byte(nil), raw...))
+	}(cp)
 }
 
 func (s *rtcSession) scheduleCaretProbe() {
@@ -1279,7 +1321,7 @@ func (s *rtcSession) handleDataMessage(payload []byte) {
 			y := int(int16(binary.BigEndian.Uint16(payload[3:5])))
 			if !nativeMove(x, y) {
 				b, _ := json.Marshal(map[string]any{"op": "move", "x": x, "y": y})
-				s.forwardInputJSON(b)
+				s.forwardInputJSON(b, true)
 			}
 		}
 	case 0x02:
@@ -1298,8 +1340,8 @@ func (s *rtcSession) handleDataMessage(payload []byte) {
 				if int(btnIdx) < len(names) {
 					bn = names[btnIdx]
 				}
-				b, _ := json.Marshal(map[string]any{"op": op, "x": x, "y": y, "button": bn})
-				s.forwardInputJSON(b)
+				b, _ := json.Marshal(map[string]any{"op": op, "x": x, "y": y, "button": bn, "use_current": x == -32768 && y == -32768})
+				s.forwardInputJSON(b, false)
 			}
 			if !isDown && btnIdx == 0 {
 				s.scheduleCaretProbe()
@@ -1317,8 +1359,8 @@ func (s *rtcSession) handleDataMessage(payload []byte) {
 				if int(btnIdx) < len(names) {
 					bn = names[btnIdx]
 				}
-				b, _ := json.Marshal(map[string]any{"op": "click", "x": x, "y": y, "button": bn, "double": isDbl})
-				s.forwardInputJSON(b)
+				b, _ := json.Marshal(map[string]any{"op": "click", "x": x, "y": y, "button": bn, "double": isDbl, "use_current": x == -32768 && y == -32768})
+				s.forwardInputJSON(b, false)
 			}
 			if btnIdx == 0 {
 				s.scheduleCaretProbe()
@@ -1332,7 +1374,7 @@ func (s *rtcSession) handleDataMessage(payload []byte) {
 			y := int(int16(binary.BigEndian.Uint16(payload[7:9])))
 			if !nativeScroll(dx, dy, x, y) {
 				b, _ := json.Marshal(map[string]any{"op": "scroll", "delta": dy, "hdelta": dx, "x": x, "y": y, "use_current": x == -32768 && y == -32768})
-				s.forwardInputJSON(b)
+				s.forwardInputJSON(b, false)
 			}
 		}
 	case 0x12:
@@ -1345,7 +1387,7 @@ func (s *rtcSession) handleDataMessage(payload []byte) {
 	case 0x10:
 		if len(payload) > 1 {
 			if !nativeHandleKeyJSON(payload[1:]) {
-				s.forwardInputJSON(payload[1:])
+				s.forwardInputJSON(payload[1:], false)
 			}
 		}
 	case 0x11: // JSON dynamic control (audio toggle / 0.075ms live bitrate / 4.8ms ForceIDR)
@@ -1633,6 +1675,7 @@ func handleOffer(w http.ResponseWriter, r *http.Request) {
 		videoCmd:       append([]string(nil), req.VideoCmd...),
 		audioCmd:       append([]string(nil), req.AudioCmd...),
 		inputURL:       req.InputURL,
+		inputCh:        make(chan []byte, 64),
 		wireCodec:      wireCodec,
 		monitor:        mon,
 		drawCursor:     req.DrawCursor,
@@ -1648,6 +1691,7 @@ func handleOffer(w http.ResponseWriter, r *http.Request) {
 		lastSwap:       time.Now(),
 	}
 	sess.curBitrateKbps.Store(int64(brKbps))
+	sess.startInputForwarder()
 
 	bweOnce.Lock()
 	sessRef = sess

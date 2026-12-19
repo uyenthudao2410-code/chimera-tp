@@ -1577,14 +1577,24 @@ def ui_action(
         "press_enter": bool(press_enter),
         "backspaces": int(backspaces or 0),
     }
+    if act in ("click", "mouse_down", "mouse_up", "move", "drag", "scroll") and not use_current:
+        _pt_x: int | None = int(x)
+        _pt_y: int | None = int(y)
+    else:
+        _pt_x, _pt_y = None, None
     _sd_needed = False
     try:
         from . import win_secure_desktop as _wsd
 
-        _sd_needed = _wsd.should_use_secure_helper(act, keys=keys)
+        try:
+            _sd_needed = _wsd.should_use_secure_helper(act, keys=keys, x=_pt_x, y=_pt_y)
+        except TypeError:
+            _sd_needed = _wsd.should_use_secure_helper(act, keys=keys)
         if _sd_needed:
             _sd_res = _wsd.get_client().ui_action(_sd_params)
             if _sd_res is not None:
+                if act in ("click", "mouse_down", "mouse_up", "hotkey"):
+                    _wsd.invalidate_input_cache()
                 return _sd_res
             if act == "send_sas" or (act == "hotkey" and _wsd.is_ctrl_alt_del(keys)):
                 return {
@@ -1610,11 +1620,33 @@ def ui_action(
     if act == "wake_lockscreen":
         return {"ok": False, "op": "wake_lockscreen", "error": "system_helper_unavailable", "secure_desktop_blocked": True}
 
+    def _invalidate_sd_cache() -> None:
+        try:
+            from . import win_secure_desktop as _wsd_inv
+
+            _wsd_inv.invalidate_input_cache()
+        except Exception:
+            pass
+
+    def _set_cursor_pos_verified(ix: int, iy: int) -> bool:
+        """Move cursor and verify Windows UIPI did not silently ignore SetCursorPos."""
+        if not _user32.SetCursorPos(int(ix), int(iy)):
+            return False
+        vx = int(_user32.GetSystemMetrics(76))
+        vy = int(_user32.GetSystemMetrics(77))
+        vw = max(1, int(_user32.GetSystemMetrics(78)) or int(_user32.GetSystemMetrics(0)))
+        vh = max(1, int(_user32.GetSystemMetrics(79)) or int(_user32.GetSystemMetrics(1)))
+        exp_x = max(vx, min(vx + vw - 1, int(ix)))
+        exp_y = max(vy, min(vy + vh - 1, int(iy)))
+        ax, ay = _win_get_cursor_pos()
+        return abs(ax - exp_x) <= 4 and abs(ay - exp_y) <= 4
+
     def _uipi_retry_if_blocked(local_res: dict[str, Any]) -> dict[str, Any]:
         if local_res.get("ok"):
             if _sd_needed:
                 local_res["secure_desktop_warning"] = "session_locked_or_uipi_helper_offline"
             return local_res
+        _invalidate_sd_cache()
         try:
             from . import win_secure_desktop as _wsd2
 
@@ -1630,8 +1662,8 @@ def ui_action(
 
     if act == "move":
         ix, iy = int(x), int(y)
-        _user32.SetCursorPos(ix, iy)
-        return {"ok": True, "op": "move", "x": ix, "y": iy}
+        moved = _set_cursor_pos_verified(ix, iy)
+        return _uipi_retry_if_blocked({"ok": moved, "op": "move", "x": ix, "y": iy})
 
     if act == "move_rel":
         cx, cy = _win_get_cursor_pos()
@@ -1641,12 +1673,13 @@ def ui_action(
         vh = max(1, int(_user32.GetSystemMetrics(79)) or int(_user32.GetSystemMetrics(1)))
         nx = max(vx, min(vx + vw - 1, cx + int(dx)))
         ny = max(vy, min(vy + vh - 1, cy + int(dy)))
-        _user32.SetCursorPos(nx, ny)
-        return {"ok": True, "op": "move_rel", "x": nx, "y": ny}
+        moved = _set_cursor_pos_verified(nx, ny)
+        return _uipi_retry_if_blocked({"ok": moved, "op": "move_rel", "x": nx, "y": ny})
 
     if act == "click":
         if not use_current:
-            _user32.SetCursorPos(int(x), int(y))
+            if not _set_cursor_pos_verified(int(x), int(y)):
+                return _uipi_retry_if_blocked({"ok": False, "op": "click", "x": int(x), "y": int(y), "events": 0})
         else:
             x, y = _win_get_cursor_pos()
         down_flag, up_flag = _mouse_btn_flags(button, right)
@@ -1656,29 +1689,35 @@ def ui_action(
             seq.append(_INPUT(type=0, u=_INPUT_UNION(mi=_MOUSEINPUT(dwFlags=down_flag))))
             seq.append(_INPUT(type=0, u=_INPUT_UNION(mi=_MOUSEINPUT(dwFlags=up_flag))))
         sent = _send_inputs(seq)
+        _invalidate_sd_cache()
         return _uipi_retry_if_blocked({"ok": sent > 0, "op": "click", "x": int(x), "y": int(y), "events": sent})
 
     if act == "mouse_down":
         if not use_current:
-            _user32.SetCursorPos(int(x), int(y))
+            if not _set_cursor_pos_verified(int(x), int(y)):
+                return _uipi_retry_if_blocked({"ok": False, "op": "mouse_down", "x": int(x), "y": int(y)})
         else:
             x, y = _win_get_cursor_pos()
         down_flag, _ = _mouse_btn_flags(button, right)
         sent = _send_inputs([_INPUT(type=0, u=_INPUT_UNION(mi=_MOUSEINPUT(dwFlags=down_flag)))])
-        return {"ok": sent > 0, "op": "mouse_down", "x": int(x), "y": int(y)}
+        _invalidate_sd_cache()
+        return _uipi_retry_if_blocked({"ok": sent > 0, "op": "mouse_down", "x": int(x), "y": int(y)})
 
     if act == "mouse_up":
         if not use_current:
-            _user32.SetCursorPos(int(x), int(y))
+            if not _set_cursor_pos_verified(int(x), int(y)):
+                return _uipi_retry_if_blocked({"ok": False, "op": "mouse_up", "x": int(x), "y": int(y)})
         else:
             x, y = _win_get_cursor_pos()
         _, up_flag = _mouse_btn_flags(button, right)
         sent = _send_inputs([_INPUT(type=0, u=_INPUT_UNION(mi=_MOUSEINPUT(dwFlags=up_flag)))])
-        return {"ok": sent > 0, "op": "mouse_up", "x": int(x), "y": int(y)}
+        _invalidate_sd_cache()
+        return _uipi_retry_if_blocked({"ok": sent > 0, "op": "mouse_up", "x": int(x), "y": int(y)})
 
     if act == "drag":
         sx, sy, ex, ey = int(x), int(y), int(x2), int(y2)
-        _user32.SetCursorPos(sx, sy)
+        if not _set_cursor_pos_verified(sx, sy):
+            return _uipi_retry_if_blocked({"ok": False, "op": "drag", "from": [sx, sy], "to": [ex, ey]})
         _send_inputs([_INPUT(type=0, u=_INPUT_UNION(mi=_MOUSEINPUT(dwFlags=0x0002)))])
         steps = 8
         for i in range(1, steps + 1):
@@ -1687,11 +1726,13 @@ def ui_action(
             _user32.SetCursorPos(ix, iy)
             time.sleep(0.012)
         _send_inputs([_INPUT(type=0, u=_INPUT_UNION(mi=_MOUSEINPUT(dwFlags=0x0004)))])
+        _invalidate_sd_cache()
         return {"ok": True, "op": "drag", "from": [sx, sy], "to": [ex, ey]}
 
     if act == "scroll":
         if not use_current and (x != 0 or y != 0):
-            _user32.SetCursorPos(int(x), int(y))
+            if not _set_cursor_pos_verified(int(x), int(y)):
+                return _uipi_retry_if_blocked({"ok": False, "op": "scroll", "delta": int(delta or 0), "hdelta": int(hdelta or 0)})
         seq_s: list[_INPUT] = []
         v_amt = int(delta or 0)
         h_amt = int(hdelta or 0)
@@ -1702,7 +1743,7 @@ def ui_action(
         if h_amt != 0:
             seq_s.append(_INPUT(type=0, u=_INPUT_UNION(mi=_MOUSEINPUT(mouseData=(h_amt & 0xFFFFFFFF), dwFlags=0x1000))))
         sent = _send_inputs(seq_s)
-        return {"ok": sent > 0, "op": "scroll", "delta": v_amt, "hdelta": h_amt}
+        return _uipi_retry_if_blocked({"ok": sent > 0, "op": "scroll", "delta": v_amt, "hdelta": h_amt})
 
     if act == "wm_click":
         h = int(hwnd)
@@ -1754,6 +1795,7 @@ def ui_action(
         seq = [_INPUT(type=1, u=_INPUT_UNION(ki=_KEYBDINPUT(wVk=vk, dwFlags=0))) for vk in vks]
         seq += [_INPUT(type=1, u=_INPUT_UNION(ki=_KEYBDINPUT(wVk=vk, dwFlags=0x0002))) for vk in reversed(vks)]
         sent = _send_inputs(seq)
+        _invalidate_sd_cache()
         return _uipi_retry_if_blocked({"ok": sent > 0, "op": "hotkey", "keys": klist, "events": sent})
 
     return {"ok": False, "error": f"unknown_ui_op:{act}"}
@@ -1768,9 +1810,17 @@ def ui_action_batch(events: list[dict[str, Any]]) -> dict[str, Any]:
     try:
         from . import win_secure_desktop as _wsd
 
-        if _wsd.should_use_secure_helper("batch"):
+        need_sd = _wsd.should_use_secure_helper("batch")
+        if not need_sd:
+            for ev in events[:32]:
+                if isinstance(ev, dict) and not ev.get("use_current") and ("x" in ev and "y" in ev):
+                    if _wsd.is_point_elevated_or_lock(int(ev.get("x") or 0), int(ev.get("y") or 0)):
+                        need_sd = True
+                        break
+        if need_sd:
             res_sd = _wsd.get_client().ui_action_batch(events)
             if res_sd is not None:
+                _wsd.invalidate_input_cache()
                 return res_sd
     except Exception:
         pass

@@ -6,20 +6,43 @@ import (
 	"encoding/json"
 	"os/exec"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 )
 
 var (
-	user32               = syscall.NewLazyDLL("user32.dll")
-	procSetCursorPos     = user32.NewProc("SetCursorPos")
-	procGetCursorPos     = user32.NewProc("GetCursorPos")
-	procGetCursorInfo    = user32.NewProc("GetCursorInfo")
-	procLoadCursorW      = user32.NewProc("LoadCursorW")
-	procGetGUIThreadInfo = user32.NewProc("GetGUIThreadInfo")
-	procSendInput        = user32.NewProc("SendInput")
-	procGetSystemMetrics = user32.NewProc("GetSystemMetrics")
+	user32                      = syscall.NewLazyDLL("user32.dll")
+	procSetCursorPos            = user32.NewProc("SetCursorPos")
+	procGetCursorPos            = user32.NewProc("GetCursorPos")
+	procGetCursorInfo           = user32.NewProc("GetCursorInfo")
+	procLoadCursorW             = user32.NewProc("LoadCursorW")
+	procGetGUIThreadInfo        = user32.NewProc("GetGUIThreadInfo")
+	procSendInput               = user32.NewProc("SendInput")
+	procGetSystemMetrics        = user32.NewProc("GetSystemMetrics")
+	procGetForegroundWindow     = user32.NewProc("GetForegroundWindow")
+	procWindowFromPoint         = user32.NewProc("WindowFromPoint")
+	procGetAncestor             = user32.NewProc("GetAncestor")
+	procGetWindowThreadProcessId = user32.NewProc("GetWindowThreadProcessId")
+	procGetClassNameW           = user32.NewProc("GetClassNameW")
+	procOpenInputDesktop        = user32.NewProc("OpenInputDesktop")
+	procCloseDesktop            = user32.NewProc("CloseDesktop")
+	procGetUserObjectInfoW      = user32.NewProc("GetUserObjectInformationW")
+
+	kernel32                       = syscall.NewLazyDLL("kernel32.dll")
+	procGetCurrentProcess          = kernel32.NewProc("GetCurrentProcess")
+	procGetCurrentProcessId        = kernel32.NewProc("GetCurrentProcessId")
+	procOpenProcess                = kernel32.NewProc("OpenProcess")
+	procQueryFullProcessImageNameW = kernel32.NewProc("QueryFullProcessImageNameW")
+	procCloseHandle                = kernel32.NewProc("CloseHandle")
+
+	advapi32                    = syscall.NewLazyDLL("advapi32.dll")
+	procOpenProcessToken        = advapi32.NewProc("OpenProcessToken")
+	procGetTokenInformation     = advapi32.NewProc("GetTokenInformation")
+	procGetSidSubAuthorityCount = advapi32.NewProc("GetSidSubAuthorityCount")
+	procGetSidSubAuthority      = advapi32.NewProc("GetSidSubAuthority")
 )
 
 type winPoint struct{ X, Y int32 }
@@ -74,9 +97,193 @@ var (
 	idcResizeMap map[uintptr]bool
 	vkMap        map[string]uint16
 	vkExtended   map[uint16]bool
+	selfPrivRID  uint32 = 8192
+	selfPrivUIA  uint32 = 0
+	selfPID      uint32
+	uipiMu       sync.Mutex
+	uipiCacheTS  time.Time
+	uipiCacheVal bool
 )
 
+func queryTokenPrivilege(hTok uintptr) (rid uint32, uia uint32) {
+	var need uint32
+	procGetTokenInformation.Call(hTok, 25, 0, 0, uintptr(unsafe.Pointer(&need))) // TokenIntegrityLevel
+	if need > 0 && need < 4096 {
+		buf := make([]byte, need)
+		r, _, _ := procGetTokenInformation.Call(hTok, 25, uintptr(unsafe.Pointer(&buf[0])), uintptr(need), uintptr(unsafe.Pointer(&need)))
+		if r != 0 && len(buf) >= int(unsafe.Sizeof(uintptr(0))) {
+			sidPtr := *(*uintptr)(unsafe.Pointer(&buf[0]))
+			if sidPtr != 0 {
+				cntPtr, _, _ := procGetSidSubAuthorityCount.Call(sidPtr)
+				if cntPtr != 0 {
+					cnt := *(*uint8)(unsafe.Pointer(cntPtr))
+					if cnt > 0 {
+						ridPtr, _, _ := procGetSidSubAuthority.Call(sidPtr, uintptr(cnt-1))
+						if ridPtr != 0 {
+							rid = *(*uint32)(unsafe.Pointer(ridPtr))
+						}
+					}
+				}
+			}
+		}
+	}
+	var uiaVal uint32
+	var need2 uint32
+	r2, _, _ := procGetTokenInformation.Call(hTok, 26, uintptr(unsafe.Pointer(&uiaVal)), 4, uintptr(unsafe.Pointer(&need2))) // TokenUIAccess
+	if r2 != 0 {
+		uia = uiaVal
+	}
+	return rid, uia
+}
+
+func initSelfPrivilege() {
+	pid, _, _ := procGetCurrentProcessId.Call()
+	selfPID = uint32(pid)
+	hProc, _, _ := procGetCurrentProcess.Call()
+	var hTok uintptr
+	r, _, _ := procOpenProcessToken.Call(hProc, 0x0008, uintptr(unsafe.Pointer(&hTok)))
+	if r != 0 && hTok != 0 {
+		defer procCloseHandle.Call(hTok)
+		rid, uia := queryTokenPrivilege(hTok)
+		if rid > 0 {
+			selfPrivRID = rid
+			selfPrivUIA = uia
+		}
+	}
+}
+
+func invalidateUipiCache() {
+	uipiMu.Lock()
+	uipiCacheTS = time.Time{}
+	uipiCacheVal = false
+	uipiMu.Unlock()
+}
+
+func isInputDesktopSecure() bool {
+	hDesk, _, err := procOpenInputDesktop.Call(0, 0, 0x0001) // DESKTOP_READOBJECTS
+	if hDesk == 0 {
+		return err == syscall.ERROR_ACCESS_DENIED
+	}
+	defer procCloseDesktop.Call(hDesk)
+	var nameBuf [128]uint16
+	var needed uint32
+	r, _, _ := procGetUserObjectInfoW.Call(hDesk, 2, uintptr(unsafe.Pointer(&nameBuf[0])), uintptr(len(nameBuf)*2), uintptr(unsafe.Pointer(&needed)))
+	if r == 0 {
+		return false
+	}
+	name := strings.ToLower(syscall.UTF16ToString(nameBuf[:]))
+	return name != "" && name != "default"
+}
+
+func isHwndBlockedByUIPI(hwnd uintptr) bool {
+	if hwnd == 0 || selfPrivRID >= 16384 {
+		return false
+	}
+	var clsBuf [64]uint16
+	n, _, _ := procGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&clsBuf[0])), uintptr(len(clsBuf)))
+	if n > 0 {
+		clsLow := strings.ToLower(syscall.UTF16ToString(clsBuf[:n]))
+		if strings.Contains(clsLow, "lockscreen") || strings.Contains(clsLow, "credential") {
+			return true
+		}
+	}
+	var pid uint32
+	procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	if pid == 0 || pid == selfPID {
+		return false
+	}
+	hProc, _, err := procOpenProcess.Call(0x1000, 0, uintptr(pid)) // PROCESS_QUERY_LIMITED_INFORMATION
+	if hProc == 0 {
+		return err == syscall.ERROR_ACCESS_DENIED
+	}
+	defer procCloseHandle.Call(hProc)
+	var exeBuf [512]uint16
+	sz := uint32(len(exeBuf))
+	if r, _, _ := procQueryFullProcessImageNameW.Call(hProc, 0, uintptr(unsafe.Pointer(&exeBuf[0])), uintptr(unsafe.Pointer(&sz))); r != 0 && sz > 0 {
+		full := strings.ToLower(syscall.UTF16ToString(exeBuf[:sz]))
+		if idx := strings.LastIndexAny(full, `\/`); idx >= 0 {
+			full = full[idx+1:]
+		}
+		if full == "lockapp.exe" || full == "logonui.exe" || full == "consent.exe" || full == "credentialuibroker.exe" {
+			return true
+		}
+	}
+	var hTok uintptr
+	rTok, _, errTok := procOpenProcessToken.Call(hProc, 0x0008, uintptr(unsafe.Pointer(&hTok)))
+	if rTok == 0 || hTok == 0 {
+		return errTok == syscall.ERROR_ACCESS_DENIED
+	}
+	defer procCloseHandle.Call(hTok)
+	tRid, tUia := queryTokenPrivilege(hTok)
+	if tRid > selfPrivRID {
+		return true
+	}
+	if tRid == selfPrivRID && tUia > selfPrivUIA {
+		return true
+	}
+	return false
+}
+
+func isForegroundBlockedByUIPI() bool {
+	if selfPrivRID >= 16384 {
+		return false
+	}
+	now := time.Now()
+	uipiMu.Lock()
+	if !uipiCacheTS.IsZero() && now.Sub(uipiCacheTS) < 120*time.Millisecond {
+		v := uipiCacheVal
+		uipiMu.Unlock()
+		return v
+	}
+	uipiMu.Unlock()
+
+	blocked := false
+	if isInputDesktopSecure() {
+		blocked = true
+	} else {
+		fg, _, _ := procGetForegroundWindow.Call()
+		if fg == 0 {
+			blocked = isInputDesktopSecure()
+		} else {
+			blocked = isHwndBlockedByUIPI(fg)
+		}
+	}
+
+	uipiMu.Lock()
+	uipiCacheTS = now
+	uipiCacheVal = blocked
+	uipiMu.Unlock()
+	return blocked
+}
+
+func isPointBlockedByUIPI(x, y int) bool {
+	if selfPrivRID >= 16384 || (x == -32768 && y == -32768) {
+		return false
+	}
+	ptPacked := uintptr(uint64(uint32(int32(x))) | (uint64(uint32(int32(y))) << 32))
+	hwnd, _, _ := procWindowFromPoint.Call(ptPacked)
+	if hwnd == 0 {
+		return false
+	}
+	if isHwndBlockedByUIPI(hwnd) {
+		return true
+	}
+	root, _, _ := procGetAncestor.Call(hwnd, 2) // GA_ROOT
+	if root != 0 && root != hwnd && isHwndBlockedByUIPI(root) {
+		return true
+	}
+	return false
+}
+
+func uipiBlocksTarget(x, y int) bool {
+	if isForegroundBlockedByUIPI() {
+		return true
+	}
+	return isPointBlockedByUIPI(x, y)
+}
+
 func init() {
+	initSelfPrivilege()
 	idcIBeam, _, _ = procLoadCursorW.Call(0, 32513)
 	idcHand, _, _ = procLoadCursorW.Call(0, 32649)
 	idcResizeMap = map[uintptr]bool{}
@@ -156,7 +363,58 @@ func setHideWindow(cmd *exec.Cmd) {
 }
 
 func nativeMove(x, y int) bool {
-	procSetCursorPos.Call(uintptr(int32(x)), uintptr(int32(y)))
+	if uipiBlocksTarget(x, y) {
+		return false
+	}
+	r, _, _ := procSetCursorPos.Call(uintptr(int32(x)), uintptr(int32(y)))
+	if r == 0 {
+		invalidateUipiCache()
+		return false
+	}
+	vxR, _, _ := procGetSystemMetrics.Call(76)
+	vyR, _, _ := procGetSystemMetrics.Call(77)
+	vwR, _, _ := procGetSystemMetrics.Call(78)
+	vhR, _, _ := procGetSystemMetrics.Call(79)
+	vx, vy := int(int32(vxR)), int(int32(vyR))
+	vw, vh := int(int32(vwR)), int(int32(vhR))
+	if vw <= 0 {
+		w0, _, _ := procGetSystemMetrics.Call(0)
+		vw = int(int32(w0))
+	}
+	if vh <= 0 {
+		h0, _, _ := procGetSystemMetrics.Call(1)
+		vh = int(int32(h0))
+	}
+	expX, expY := x, y
+	if vw > 0 {
+		if expX < vx {
+			expX = vx
+		} else if expX > vx+vw-1 {
+			expX = vx + vw - 1
+		}
+	}
+	if vh > 0 {
+		if expY < vy {
+			expY = vy
+		} else if expY > vy+vh-1 {
+			expY = vy + vh - 1
+		}
+	}
+	var pt winPoint
+	if r2, _, _ := procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt))); r2 != 0 {
+		dx := int(pt.X) - expX
+		if dx < 0 {
+			dx = -dx
+		}
+		dy := int(pt.Y) - expY
+		if dy < 0 {
+			dy = -dy
+		}
+		if dx > 4 || dy > 4 {
+			invalidateUipiCache()
+			return false
+		}
+	}
 	return true
 }
 
@@ -265,6 +523,9 @@ type keyPayloadJSON struct {
 
 // Native 0.2ms Go Win32 keyboard fast-path (bypasses Python + localhost HTTP completely!)
 func nativeHandleKeyJSON(raw []byte) bool {
+	if isForegroundBlockedByUIPI() {
+		return false
+	}
 	var p keyPayloadJSON
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return false
@@ -311,6 +572,7 @@ func nativeHandleKeyJSON(raw []byte) bool {
 			items = append(items, makeVkInput(vks[i], true))
 		}
 		sendKeyInputs(items)
+		invalidateUipiCache()
 		return true
 	case "type_text", "text":
 		return nativeTypeUnicode(p.Backspaces, p.Text, p.PressEnter)
@@ -320,8 +582,13 @@ func nativeHandleKeyJSON(raw []byte) bool {
 }
 
 func nativeMouseBtn(btnIdx uint8, isDown bool, x, y int) bool {
+	if uipiBlocksTarget(x, y) {
+		return false
+	}
 	if x != -32768 || y != -32768 {
-		procSetCursorPos.Call(uintptr(int32(x)), uintptr(int32(y)))
+		if !nativeMove(x, y) {
+			return false
+		}
 	}
 	var flag uint32
 	switch btnIdx {
@@ -347,27 +614,50 @@ func nativeMouseBtn(btnIdx uint8, isDown bool, x, y int) bool {
 		return false
 	}
 	sendMouseFlags(flag, 0)
+	invalidateUipiCache()
 	return true
 }
 
 func nativeMouseClick(btnIdx uint8, isDbl bool, x, y int) bool {
+	if uipiBlocksTarget(x, y) {
+		return false
+	}
 	if x != -32768 || y != -32768 {
-		procSetCursorPos.Call(uintptr(int32(x)), uintptr(int32(y)))
+		if !nativeMove(x, y) {
+			return false
+		}
+	}
+	var downFlag, upFlag uint32
+	switch btnIdx {
+	case 0:
+		downFlag, upFlag = 0x0002, 0x0004
+	case 1:
+		downFlag, upFlag = 0x0020, 0x0040
+	case 2:
+		downFlag, upFlag = 0x0008, 0x0010
+	default:
+		return false
 	}
 	n := 1
 	if isDbl {
 		n = 2
 	}
 	for i := 0; i < n; i++ {
-		nativeMouseBtn(btnIdx, true, -32768, -32768)
-		nativeMouseBtn(btnIdx, false, -32768, -32768)
+		sendMouseFlags(downFlag, 0)
+		sendMouseFlags(upFlag, 0)
 	}
+	invalidateUipiCache()
 	return true
 }
 
 func nativeScroll(dx, dy, x, y int) bool {
+	if uipiBlocksTarget(x, y) {
+		return false
+	}
 	if x != -32768 || y != -32768 {
-		procSetCursorPos.Call(uintptr(int32(x)), uintptr(int32(y)))
+		if !nativeMove(x, y) {
+			return false
+		}
 	}
 	if dy != 0 {
 		sendMouseFlags(0x0800, uint32(int32(dy))) // MOUSEEVENTF_WHEEL

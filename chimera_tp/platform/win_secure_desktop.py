@@ -287,6 +287,10 @@ if os.name == "nt":
         _wt.HANDLE, _wt.DWORD, ctypes.c_void_p, _wt.DWORD, ctypes.POINTER(_wt.DWORD),
     ]
     _advapi32.GetTokenInformation.restype = _wt.BOOL
+    _advapi32.GetSidSubAuthorityCount.argtypes = [ctypes.c_void_p]
+    _advapi32.GetSidSubAuthorityCount.restype = ctypes.POINTER(ctypes.c_ubyte)
+    _advapi32.GetSidSubAuthority.argtypes = [ctypes.c_void_p, _wt.DWORD]
+    _advapi32.GetSidSubAuthority.restype = ctypes.POINTER(_wt.DWORD)
     _advapi32.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(_wt.LPWSTR)]
     _advapi32.ConvertSidToStringSidW.restype = _wt.BOOL
     _advapi32.DuplicateTokenEx.argtypes = [
@@ -322,6 +326,10 @@ if os.name == "nt":
     _user32.GetUserObjectInformationW.restype = _wt.BOOL
     _user32.GetForegroundWindow.argtypes = []
     _user32.GetForegroundWindow.restype = _wt.HWND
+    _user32.WindowFromPoint.argtypes = [_wt.POINT]
+    _user32.WindowFromPoint.restype = _wt.HWND
+    _user32.GetAncestor.argtypes = [_wt.HWND, _wt.UINT]
+    _user32.GetAncestor.restype = _wt.HWND
     _user32.GetWindowThreadProcessId.argtypes = [_wt.HWND, ctypes.POINTER(_wt.DWORD)]
     _user32.GetWindowThreadProcessId.restype = _wt.DWORD
     _user32.GetClassNameW.argtypes = [_wt.HWND, _wt.LPWSTR, ctypes.c_int]
@@ -594,11 +602,52 @@ if os.name == "nt":
         except Exception:
             return False
 
-    def is_foreground_elevated_or_lock() -> bool:
-        hwnd = int(_user32.GetForegroundWindow() or 0)
+    _SELF_PRIV_CACHE: tuple[int, int] | None = None
+
+    def _query_token_privilege(h_tok: Any) -> tuple[int, int]:
+        """Return (integrity_rid, ui_access) for an open process token handle."""
+        rid = -1
+        uia_val = 0
+        need = _wt.DWORD(0)
+        _advapi32.GetTokenInformation(h_tok, 25, None, 0, ctypes.byref(need))  # TokenIntegrityLevel
+        if need.value > 0:
+            buf = ctypes.create_string_buffer(need.value)
+            if _advapi32.GetTokenInformation(h_tok, 25, buf, need.value, ctypes.byref(need)):
+                sid_ptr = ctypes.c_void_p.from_buffer(buf).value
+                if sid_ptr:
+                    cnt_p = _advapi32.GetSidSubAuthorityCount(ctypes.c_void_p(sid_ptr))
+                    if cnt_p and cnt_p.contents.value > 0:
+                        rid_p = _advapi32.GetSidSubAuthority(
+                            ctypes.c_void_p(sid_ptr),
+                            int(cnt_p.contents.value) - 1,
+                        )
+                        if rid_p:
+                            rid = int(rid_p.contents.value)
+        uia = _wt.DWORD(0)
+        need2 = _wt.DWORD(0)
+        if _advapi32.GetTokenInformation(h_tok, 26, ctypes.byref(uia), ctypes.sizeof(uia), ctypes.byref(need2)):  # TokenUIAccess
+            uia_val = int(uia.value)
+        return rid, uia_val
+
+    def _get_current_process_privilege() -> tuple[int, int]:
+        nonlocal_cache = globals().get("_SELF_PRIV_CACHE")
+        if nonlocal_cache is not None:
+            return nonlocal_cache
+        h_tok = _wt.HANDLE()
+        if not _advapi32.OpenProcessToken(_kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(h_tok)):
+            return (8192, 0)
+        try:
+            priv = _query_token_privilege(h_tok)
+        finally:
+            _kernel32.CloseHandle(h_tok)
+        if priv[0] > 0:
+            globals()["_SELF_PRIV_CACHE"] = priv
+            return priv
+        return (8192, 0)
+
+    def _is_hwnd_elevated_or_lock(hwnd: int) -> bool:
         if not hwnd:
-            desk, err = get_input_desktop_name()
-            return err == 5 or desk.lower() == "winlogon"
+            return False
         cls_b = ctypes.create_unicode_buffer(64)
         _user32.GetClassNameW(hwnd, cls_b, 64)
         cls_low = cls_b.value.lower()
@@ -607,6 +656,8 @@ if os.name == "nt":
         pid = _wt.DWORD(0)
         _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         if not pid.value:
+            return False
+        if int(pid.value) == int(_kernel32.GetCurrentProcessId()):
             return False
         h = _kernel32.OpenProcess(0x1000, False, int(pid.value))  # PROCESS_QUERY_LIMITED_INFORMATION
         if not h:
@@ -618,12 +669,46 @@ if os.name == "nt":
                 exe = Path(nb.value).name.lower()
                 if exe in ("lockapp.exe", "logonui.exe", "consent.exe", "credentialuibroker.exe"):
                     return True
+            # Medium IL can OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) on same-user High IL / UIAccess
+            # apps (e.g. OpenAI Codex/Skydive, Admin Terminal, Task Manager), yet UIPI still silently drops
+            # SetCursorPos/SendInput! Inspect the target token's Integrity Level RID and TokenUIAccess.
+            h_tok = _wt.HANDLE()
+            if not _advapi32.OpenProcessToken(h, 0x0008, ctypes.byref(h_tok)):
+                return ctypes.get_last_error() == 5
+            try:
+                target_rid, target_uia = _query_token_privilege(h_tok)
+            finally:
+                _kernel32.CloseHandle(h_tok)
+            self_rid, self_uia = _get_current_process_privilege()
+            if target_rid > self_rid:
+                return True
+            if target_rid == self_rid and target_uia > self_uia:
+                return True
         finally:
             _kernel32.CloseHandle(h)
         return False
 
-    def _enable_dpi_awareness() -> None:
-        return
+    def is_foreground_elevated_or_lock() -> bool:
+        hwnd = int(_user32.GetForegroundWindow() or 0)
+        if not hwnd:
+            desk, err = get_input_desktop_name()
+            return err == 5 or desk.lower() == "winlogon"
+        return _is_hwnd_elevated_or_lock(hwnd)
+
+    def is_point_elevated_or_lock(x: int, y: int) -> bool:
+        """Check whether the window (or its top-level root) at desktop point (x, y) blocks UIPI."""
+        try:
+            hwnd = int(_user32.WindowFromPoint(_wt.POINT(int(x), int(y))) or 0)
+        except Exception:
+            return False
+        if not hwnd:
+            return False
+        if _is_hwnd_elevated_or_lock(hwnd):
+            return True
+        root = int(_user32.GetAncestor(hwnd, 2) or 0)  # GA_ROOT = 2
+        if root and root != hwnd and _is_hwnd_elevated_or_lock(root):
+            return True
+        return False
 
     def attach_thread_to_input_desktop() -> tuple[bool, str, int]:
         """Switch the current windowless worker thread to whichever desktop is currently receiving input."""
@@ -1182,6 +1267,9 @@ else:
     def is_foreground_elevated_or_lock() -> bool:
         return False
 
+    def is_point_elevated_or_lock(x: int, y: int) -> bool:
+        return False
+
     def attach_thread_to_input_desktop() -> tuple[bool, str, int]:
         return False, "", 0
 
@@ -1564,7 +1652,8 @@ class SecureDesktopClient:
 
 _GLOBAL_CLIENT: SecureDesktopClient | None = None
 _STATE_LOCK = threading.Lock()
-_STATE_CACHE: tuple[float, bool] = (0.0, False)
+_CAPTURE_STATE_CACHE: tuple[float, bool] = (0.0, False)
+_INPUT_STATE_CACHE: tuple[float, bool] = (0.0, False)
 
 
 def get_client() -> SecureDesktopClient:
@@ -1574,8 +1663,25 @@ def get_client() -> SecureDesktopClient:
     return _GLOBAL_CLIENT
 
 
-def should_use_secure_helper(op: str = "", *, keys: list[str] | None = None) -> bool:
-    """Fast (<0.15ms cached) check deciding whether Windows input/capture needs the SYSTEM helper."""
+def invalidate_input_cache() -> None:
+    """Clear the short-TTL UIPI/foreground cache after focus changes or blocked input."""
+    with _STATE_LOCK:
+        globals()["_INPUT_STATE_CACHE"] = (0.0, False)
+
+
+def should_use_secure_helper(
+    op: str = "",
+    *,
+    keys: list[str] | None = None,
+    x: int | None = None,
+    y: int | None = None,
+) -> bool:
+    """Fast (<0.15ms cached) check deciding whether Windows input/capture needs the SYSTEM helper.
+
+    Capture and input maintain separate caches so 60 FPS `capture` checks (which only need
+    the SYSTEM helper on Winlogon/Lock/UAC desktops) never poison input UIPI detection when
+    an elevated or UIAccess window is open on the unlocked Default desktop.
+    """
     if os.name != "nt":
         return False
     act = str(op or "").strip().lower()
@@ -1586,25 +1692,54 @@ def should_use_secure_helper(op: str = "", *, keys: list[str] | None = None) -> 
     if is_current_process_system():
         return False
     now = time.monotonic()
-    with _STATE_LOCK:
-        ts, cached = _STATE_CACHE
-        if (now - ts) < 0.25:
-            return cached
-    need = False
-    try:
-        if is_session_locked():
-            need = True
-        else:
-            desk, err = get_input_desktop_name()
-            if err == 5 or (desk and desk.lower() != "default"):
-                need = True
-            elif act != "capture" and is_foreground_elevated_or_lock():
-                need = True
-    except Exception:
+    if act == "capture":
+        with _STATE_LOCK:
+            ts, cached = _CAPTURE_STATE_CACHE
+            if (now - ts) < 0.25:
+                return cached
         need = False
+        try:
+            if is_session_locked():
+                need = True
+            else:
+                desk, err = get_input_desktop_name()
+                if err == 5 or (desk and desk.lower() != "default"):
+                    need = True
+        except Exception:
+            need = False
+        with _STATE_LOCK:
+            globals()["_CAPTURE_STATE_CACHE"] = (now, need)
+        return need
+
+    need_fg: bool | None = None
     with _STATE_LOCK:
-        globals()["_STATE_CACHE"] = (now, need)
-    return need
+        ts, cached = _INPUT_STATE_CACHE
+        if (now - ts) < 0.12:
+            need_fg = cached
+    if need_fg is None:
+        need_fg = False
+        try:
+            if is_session_locked():
+                need_fg = True
+            else:
+                desk, err = get_input_desktop_name()
+                if err == 5 or (desk and desk.lower() != "default"):
+                    need_fg = True
+                elif is_foreground_elevated_or_lock():
+                    need_fg = True
+        except Exception:
+            need_fg = False
+        with _STATE_LOCK:
+            globals()["_INPUT_STATE_CACHE"] = (now, need_fg)
+    if need_fg:
+        return True
+    if x is not None and y is not None and act in ("click", "mouse_down", "mouse_up", "move", "drag", "scroll"):
+        try:
+            if is_point_elevated_or_lock(int(x), int(y)):
+                return True
+        except Exception:
+            pass
+    return False
 
 
 def get_secure_desktop_status(*, force_probe: bool = False) -> dict[str, Any]:
@@ -1615,12 +1750,14 @@ def get_secure_desktop_status(*, force_probe: bool = False) -> dict[str, Any]:
             "os": "linux",
             "session_locked": False,
             "input_desktop": "wayland",
+            "foreground_elevated": False,
             "helper_live": False,
             "helper_system": False,
             "sas_enabled": False,
         }
     desk, err = get_input_desktop_name()
     locked = is_session_locked()
+    fg_elev = is_foreground_elevated_or_lock()
     sas_pol = is_sas_policy_enabled()
     cli = get_client()
     hst = cli.status(force_probe=force_probe)
@@ -1633,6 +1770,7 @@ def get_secure_desktop_status(*, force_probe: bool = False) -> dict[str, Any]:
         "session_locked": bool(locked or hst.get("session_locked")),
         "input_desktop": str(hst.get("input_desktop") or desk),
         "input_desktop_err": int(err),
+        "foreground_elevated": bool(fg_elev),
         "sas_enabled": bool(sas_pol or hst.get("sas_enabled")),
         "helper_configured": bool(hst.get("configured")),
         "helper_live": bool(hst.get("live")),

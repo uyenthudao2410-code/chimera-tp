@@ -274,3 +274,102 @@ def test_linux_mutter_vietnamese_ime_helpers() -> None:
     assert lrw._segment_needs_clipboard_paste("windows", composing_ime=True) is True
     assert lrw._segment_needs_clipboard_paste("windows", composing_ime=False) is False
     assert lrw._segment_needs_clipboard_paste("đăng nhập", composing_ime=False) is True
+
+
+def test_capture_cache_does_not_poison_uipi_input_helper(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(wsd.os, "name", "nt", raising=False)
+    monkeypatch.setattr(wsd, "is_current_process_system", lambda: False)
+    monkeypatch.setattr(wsd, "is_session_locked", lambda session_id=-1: False)
+    monkeypatch.setattr(wsd, "get_input_desktop_name", lambda: ("Default", 0))
+    elevated_fg = {"value": True}
+    monkeypatch.setattr(wsd, "is_foreground_elevated_or_lock", lambda: elevated_fg["value"])
+    monkeypatch.setattr(wsd, "is_point_elevated_or_lock", lambda x, y: (x, y) == (900, 400))
+
+    with wsd._STATE_LOCK:
+        wsd._CAPTURE_STATE_CACHE = (0.0, False)
+        wsd._INPUT_STATE_CACHE = (0.0, False)
+
+    # 60 FPS capture check must NOT poison the input UIPI cache!
+    assert wsd.should_use_secure_helper("capture") is False
+    assert wsd.should_use_secure_helper("click", x=300, y=300) is True
+    assert wsd.should_use_secure_helper("move", x=300, y=300) is True
+
+    # Switching away from an elevated foreground window + invalidating cache restores native path,
+    # while tapping directly on a background elevated/UIAccess window at (900, 400) still delegates!
+    elevated_fg["value"] = False
+    wsd.invalidate_input_cache()
+    assert wsd.should_use_secure_helper("click", x=100, y=100) is False
+    assert wsd.should_use_secure_helper("click", x=900, y=400) is True
+    assert wsd.should_use_secure_helper("mouse_down", x=900, y=400) is True
+    assert wsd.should_use_secure_helper("move", x=900, y=400) is True
+
+
+def test_enable_dpi_awareness_is_not_shadowed_by_noop() -> None:
+    import ast
+
+    src = Path(wsd.__file__).read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    defs = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "_enable_dpi_awareness"
+    ]
+    assert len(defs) == 1
+    body_src = ast.get_source_segment(src, defs[0]) or ""
+    assert "SetProcessDpiAwarenessContext" in body_src
+
+
+def test_remote_ws_binary_input_passes_use_current_for_sentinel(monkeypatch: pytest.MonkeyPatch) -> None:
+    import struct
+    import threading
+    from chimera_tp.platform import remote_control as rc
+    from chimera_tp.platform import remote_ws as rws
+
+    calls: list[dict[str, object]] = []
+    monkeypatch.setattr(rc, "ui_action", lambda **kw: calls.append(kw) or {"ok": True})
+    monkeypatch.setattr(rws, "_schedule_text_focus_probe", lambda *a, **k: None)
+
+    lock = threading.Lock()
+    rws._handle_binary_input(struct.pack(">BBBhh", 0x02, 0, 1, -32768, -32768), {}, {}, None, lock)  # type: ignore[arg-type]
+    rws._handle_binary_input(struct.pack(">BBBhh", 0x03, 0, 0, 640, 360), {}, {}, None, lock)  # type: ignore[arg-type]
+    rws._handle_binary_input(struct.pack(">BBBhh", 0x03, 2, 0, -32768, -32768), {}, {}, None, lock)  # type: ignore[arg-type]
+
+    assert calls[0]["op"] == "mouse_down" and calls[0]["use_current"] is True
+    assert calls[1]["op"] == "click" and calls[1]["use_current"] is False and calls[1]["x"] == 640 and calls[1]["y"] == 360
+    assert calls[2]["op"] == "click" and calls[2]["button"] == "right" and calls[2]["use_current"] is True
+
+
+def test_ui_action_retries_via_system_helper_when_setcursorpos_silently_blocked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from chimera_tp.platform import remote_control as rc
+
+    class _FakeUser32:
+        def SetCursorPos(self, _x: int, _y: int) -> int:
+            return 1  # Simulates Windows 11 returning TRUE while UIPI leaves cursor frozen
+
+        def GetSystemMetrics(self, idx: int) -> int:
+            return {0: 1920, 1: 1080, 76: 0, 77: 0, 78: 3840, 79: 1080}.get(idx, 0)
+
+    delegated: list[dict[str, object]] = []
+
+    class _FakeHelperClient:
+        def ui_action(self, params: dict[str, object]) -> dict[str, object]:
+            delegated.append(dict(params))
+            return {"ok": True, "op": params.get("op"), "via_system_helper": True}
+
+    monkeypatch.setattr(rc.os, "name", "nt", raising=False)
+    monkeypatch.setattr(rc, "_user32", _FakeUser32(), raising=False)
+    monkeypatch.setattr(rc, "_win_get_cursor_pos", lambda: (245, 954), raising=False)
+    monkeypatch.setattr(wsd, "should_use_secure_helper", lambda *a, **k: False)
+    monkeypatch.setattr(wsd, "get_client", lambda: _FakeHelperClient())
+
+    r_move = rc.ui_action(op="move", x=500, y=500)
+    r_click = rc.ui_action(op="click", x=650, y=420, button="left")
+    r_down = rc.ui_action(op="mouse_down", x=650, y=420, button="left")
+    r_up = rc.ui_action(op="mouse_up", x=650, y=420, button="left")
+
+    assert r_move.get("via_system_helper") is True
+    assert r_click.get("via_system_helper") is True
+    assert r_down.get("via_system_helper") is True
+    assert r_up.get("via_system_helper") is True
+    assert [d["op"] for d in delegated] == ["move", "click", "mouse_down", "mouse_up"]

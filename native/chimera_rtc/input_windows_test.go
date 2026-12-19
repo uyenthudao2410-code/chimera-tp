@@ -3,8 +3,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestBuildUnicodeKeyInputsWithBackspaces(t *testing.T) {
@@ -45,5 +51,57 @@ func TestBuildUnicodeKeyInputsWithBackspaces(t *testing.T) {
 	}
 	if p.Backspaces != 2 || p.Text != "ộn" {
 		t.Fatalf("unexpected parsed payload: %+v", p)
+	}
+}
+
+func TestUipiPrivilegeInitAndOrderedForwarder(t *testing.T) {
+	if selfPrivRID == 0 {
+		t.Fatalf("expected non-zero selfPrivRID after initSelfPrivilege")
+	}
+	if isHwndBlockedByUIPI(0) {
+		t.Fatalf("null HWND must never report UIPI blocked")
+	}
+
+	var mu sync.Mutex
+	var got []string
+	done := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		got = append(got, string(b))
+		n := len(got)
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+		if n == 3 {
+			close(done)
+		}
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &rtcSession{
+		ctx:      ctx,
+		cancel:   cancel,
+		inputURL: srv.URL,
+		inputCh:  make(chan []byte, 16),
+	}
+	s.startInputForwarder()
+	s.forwardInputJSON([]byte(`{"op":"mouse_down","x":10,"y":20}`), false)
+	s.forwardInputJSON([]byte(`{"op":"move","x":30,"y":40}`), true)
+	s.forwardInputJSON([]byte(`{"op":"mouse_up","x":30,"y":40}`), false)
+
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatalf("timed out waiting for ordered forwarded inputs, got=%v", got)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 3 ||
+		got[0] != `{"op":"mouse_down","x":10,"y":20}` ||
+		got[1] != `{"op":"move","x":30,"y":40}` ||
+		got[2] != `{"op":"mouse_up","x":30,"y":40}` {
+		t.Fatalf("out-of-order forwarded inputs: %v", got)
 	}
 }
