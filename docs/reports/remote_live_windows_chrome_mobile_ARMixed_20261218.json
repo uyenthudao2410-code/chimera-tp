@@ -1,0 +1,102 @@
+{
+  "schema": "chimera.live.display.v1",
+  "checked": "2026-12-18T10:29:07.391647+00:00",
+  "engine": "chrome",
+  "viewport": [
+    390,
+    844
+  ],
+  "seconds": 6,
+  "https": true,
+  "mobile": true,
+  "version": "159.0.8154.112",
+  "wire": {
+    "opened": 1,
+    "closed": [],
+    "blocked": 1,
+    "disabled": 0,
+    "frames": 1,
+    "hints": 0,
+    "ack": 1,
+    "query": {
+      "codec": "h264"
+    },
+    "last": 1,
+    "paintedAt": 5203.5,
+    "ping": 5
+  },
+  "only": false,
+  "stats": {
+    "drawn": null,
+    "received": null,
+    "errors": null,
+    "queue": null,
+    "dropped": null,
+    "width": null,
+    "height": null,
+    "lastAck": null,
+    "codec": null,
+    "mode": null,
+    "avcInitAttempted": null,
+    "avcInitUsed": null,
+    "decoderFallbacks": null
+  },
+  "http": 200,
+  "blocked_http": [
+    [
+      "POST",
+      "https",
+      "fetch"
+    ],
+    [
+      "POST",
+      "https",
+      "fetch"
+    ],
+    [
+      "POST",
+      "https",
+      "fetch"
+    ],
+    [
+      "POST",
+      "https",
+      "fetch"
+    ],
+    [
+      "POST",
+      "https",
+      "fetch"
+    ],
+    [
+      "POST",
+      "https",
+      "fetch"
+    ],
+    [
+      "POST",
+      "https",
+      "fetch"
+    ],
+    [
+      "POST",
+      "https",
+      "fetch"
+    ]
+  ],
+  "errors": [],
+  "credits": [
+    {
+      "packets": 1,
+      "acks": 1,
+      "covered": 1,
+      "cumulative_extra": 0,
+      "outstanding": 0,
+      "max_outstanding": 1,
+      "last_seq": 1,
+      "last_ack": 1,
+      "errors": []
+    }
+  ],
+  "ok": false
+}

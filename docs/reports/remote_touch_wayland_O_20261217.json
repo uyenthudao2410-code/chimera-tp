@@ -1,0 +1,4152 @@
+{
+  "schema": "chimera.mobile-wayland.v1",
+  "peer": "svhome",
+  "limits": {
+    "memory_mib": 640,
+    "memory_high_mib": 512,
+    "swap_bytes": 0,
+    "tasks": 122,
+    "cpu_quota_pct": 100
+  },
+  "bundle_sha256": "231a8bc61f12286a99711284f3ec4c04740ae1c038c02fa4a4ec1bf2d54b53b4",
+  "sources": {
+    "benchmarks/run_display_matrix.py": "37d961a0756eb6b9f40a8d638259b088b5873fb5321719478c61477e4c7657d8",
+    "benchmarks/bench_display_pair.py": "63021698418c24d9ad0b4929ad83191f72520cc8607ab7e975f14984e90d90c5",
+    "benchmarks/display_analysis.py": "bab4ca0081f01d1eaacb5567a9fe07f435d60ca13459cceff35141f74f6473ed",
+    "benchmarks/display_clients.py": "4315e82b2a44934432fbc4e7c95aaf6dc381cce54c2d83be003d103dc212cd98",
+    "benchmarks/DisplayRdp.cs": "09b33a5810e829e2d88ec334491274484b4c5fc77cbd43b87c41286c6f747f67",
+    "benchmarks/display_transport.py": "e503d17fd614aa9bb435596ec098b7d10182a83b8cd097fbd4266d93614bbc26",
+    "benchmarks/display_session.py": "30acf8fb6be85e5d42f1e7b120d6fe0ce952176dcfbbff45e7cf76b3489a9b61",
+    "benchmarks/display_pattern.py": "e815acc85bc34fa63e2bb099f9d02b91fdc25e4b70dcda29394e9d13ad549f37",
+    "benchmarks/display_scene.py": "6d8796047e2d5b58609910e6118c3d95656fd693b3e5679ec851aeb5c64b54e8",
+    "benchmarks/display_trace.py": "11ddc7b3138c6d3063a5468683958ee307933f3b6cdd0d93162550d7ad23b1e4",
+    "benchmarks/display_quality.py": "c72607d0c0b79ed37b18207e836711ffdcdb50a37a3b6421fa18722289b8e2b8",
+    "native/chimera_pipewire/capture.c": "d220d37de066bc030e93cf5eab97e54659c9f749ba2b328535084960903dd5e2",
+    "native/chimera_x264/encode.c": "9fccb9dcd78259a73f6d64636c2df724322394841ffcba8055226e1b170d6025",
+    "scripts/build_pipewire.py": "679d9281b6bf66c0c2d351e7fe1b48307f45c5dc543eb69d83ad248caf077752",
+    "chimera_tp/platform/remote_mobile_ui.py": "8a68ab12cb95d8a27c013321287b9efff4b465b8180bdcb6ccbda26ee7cffb29",
+    "chimera_tp/platform/remote_touch_ui.py": "c0d76d9aa1104bce35af0ddce9bb33b7149f01eb5ec2d3a4efbe71f40df58a7e",
+    "chimera_tp/platform/remote_video_ui.py": "76be5793821884f2a77e96de378cb438a9086c984c44a4cd682812a4a9966bc6",
+    "chimera_tp/platform/remote_ws.py": "2b1c9bf4349cd5651a233be03522afbf4968ce131b7bb1ae89c659a3d69848fd",
+    "chimera_tp/platform/linux_remote_worker.py": "cc0555d837ee10dc363fdeebd3541084ce9c2f7b3dd068f66326f9603c68ceff",
+    "chimera_tp/platform/linux_video_stream.py": "dc668d61fd0e45008b89ade35b7b09ee50b0f312e1a887ad4ff756933716a189",
+    "chimera_tp/platform/linux_keyboard.py": "7b7d28ee83b2207054d3f6fb6cceeff8cc4af8e40df40624d4d87456c0c65a62",
+    "chimera_tp/platform/linux_pipewire.py": "1657cdac608c2851c65da65d9328795ef0c03809ff58e1cdd60c83caee75692d",
+    "chimera_tp/platform/linux_x264.py": "f425b14e361c24510c760ff367343e37bc4d05ee3ada3a074ebb2a977da30abb",
+    "chimera_tp/platform/remote_tiles.py": "f693f4f09da89d66bb7f621df5a4b9100a48e76bcefa9482da8aa16ed213762a",
+    "chimera_tp/platform/remote_scroll.py": "b0695f098bcc122cfae136405c1c0c19575524c961f74adfa4771086a0df3cbc",
+    "chimera_tp/platform/remote_damage.py": "fcc08b510fcbe3b68a12d3430b9cc927fe55898018446af40d467cc3095c853b",
+    "chimera_tp/platform/remote_pan.py": "cb9ed243a1286909a434ee770f7c5b5a8bae21d82b83547d9303cda267150b00",
+    "chimera_tp/platform/remote_panes.py": "49d5b47af615208c60cbfda063aceb97ad6fdc4eafabbb942d961198f5731c3f",
+    "chimera_tp/platform/remote_video.py": "5f8b4e139c1154532f6c015d2202343a2ee5677d21bf27100bc8812f00d3366b",
+    "chimera_tp/platform/h264_stream.py": "c8187625e76eeb20977266b355452ec9c61ffcb2917bb92dc9a74fcc0c39b282",
+    "benchmarks/bench_display_touch.py": "ae590deafb4ae8777541e7abc951416e85142dab9783cd118bfa0ca33afebcf3"
+  },
+  "plan": [
+    {
+      "turn": 1,
+      "orientation": "portrait",
+      "arm": "avc"
+    },
+    {
+      "turn": 1,
+      "orientation": "portrait",
+      "arm": "tiles420"
+    },
+    {
+      "turn": 1,
+      "orientation": "landscape",
+      "arm": "tiles420"
+    },
+    {
+      "turn": 1,
+      "orientation": "landscape",
+      "arm": "avc"
+    },
+    {
+      "turn": 2,
+      "orientation": "portrait",
+      "arm": "tiles420"
+    },
+    {
+      "turn": 2,
+      "orientation": "portrait",
+      "arm": "avc"
+    },
+    {
+      "turn": 2,
+      "orientation": "landscape",
+      "arm": "avc"
+    },
+    {
+      "turn": 2,
+      "orientation": "landscape",
+      "arm": "tiles420"
+    }
+  ],
+  "scope": "Chrome CDP to private GTK guest to browser marker, SSH TCP, 1366x768, 4 ms polling",
+  "timing": "touchend or touchmove at document capture to next verified image, one input at a time",
+  "chrome": "159.0.8154.59",
+  "summary": {
+    "avc": {
+      "trials": 4,
+      "stages_ms": {
+        "tap": {
+          "dispatch": {
+            "n": 32,
+            "p50": 4.3,
+            "p95": 10.7,
+            "p99": 11.3,
+            "max": 11.3
+          },
+          "handler": {
+            "n": 32,
+            "p50": 0.2,
+            "p95": 0.7,
+            "p99": 0.9,
+            "max": 0.9
+          },
+          "wire_to_first_image": {
+            "n": 32,
+            "p50": 83.6,
+            "p95": 104.4,
+            "p99": 113.4,
+            "max": 113.4
+          },
+          "browser": {
+            "n": 32,
+            "p50": 5.55,
+            "p95": 14.5,
+            "p99": 28.1,
+            "max": 28.1
+          },
+          "stamp_to_marker": {
+            "n": 32,
+            "p50": 95.15,
+            "p95": 115.7,
+            "p99": 123.6,
+            "max": 123.6
+          }
+        },
+        "scroll": {
+          "dispatch": {
+            "n": 48,
+            "p50": 12.2,
+            "p95": 18.5,
+            "p99": 20.1,
+            "max": 20.1
+          },
+          "handler": {
+            "n": 48,
+            "p50": 0.1,
+            "p95": 0.7,
+            "p99": 0.7,
+            "max": 0.7
+          },
+          "wire_to_first_image": {
+            "n": 48,
+            "p50": 68.6,
+            "p95": 95.0,
+            "p99": 105.8,
+            "max": 105.8
+          },
+          "browser": {
+            "n": 48,
+            "p50": 9.85,
+            "p95": 11.9,
+            "p99": 13.2,
+            "max": 13.2
+          },
+          "stamp_to_marker": {
+            "n": 48,
+            "p50": 92.85,
+            "p95": 117.1,
+            "p99": 129.6,
+            "max": 129.6
+          }
+        }
+      },
+      "copies": 0,
+      "open_ms": {
+        "n": 4,
+        "p50": 787.75,
+        "p95": 892.7,
+        "p99": 892.7,
+        "max": 892.7
+      },
+      "tap_ms": {
+        "n": 32,
+        "p50": 90.95,
+        "p95": 110.6,
+        "p99": 119.3,
+        "max": 119.3
+      },
+      "scroll_ms": {
+        "n": 48,
+        "p50": 79.2,
+        "p95": 102.1,
+        "p99": 116.9,
+        "max": 116.9
+      },
+      "exact_initial": 0,
+      "exact_final": 0,
+      "total_down_bytes": 1270445,
+      "tap_down_bytes": 372226,
+      "scroll_down_bytes": 383293,
+      "cpu_s": {
+        "n": 4,
+        "p50": 2.27,
+        "p95": 2.48,
+        "p99": 2.48,
+        "max": 2.48
+      },
+      "peak_mib": {
+        "n": 4,
+        "p50": 386.48,
+        "p95": 388.34,
+        "p99": 388.34,
+        "max": 388.34
+      }
+    },
+    "tiles420": {
+      "trials": 4,
+      "stages_ms": {
+        "tap": {
+          "dispatch": {
+            "n": 32,
+            "p50": 4.35,
+            "p95": 11.3,
+            "p99": 12.2,
+            "max": 12.2
+          },
+          "handler": {
+            "n": 32,
+            "p50": 0.2,
+            "p95": 0.7,
+            "p99": 1.1,
+            "max": 1.1
+          },
+          "wire_to_first_image": {
+            "n": 32,
+            "p50": 51.65,
+            "p95": 68.8,
+            "p99": 76.9,
+            "max": 76.9
+          },
+          "browser": {
+            "n": 32,
+            "p50": 6.55,
+            "p95": 9.9,
+            "p99": 12.7,
+            "max": 12.7
+          },
+          "stamp_to_marker": {
+            "n": 32,
+            "p50": 63.3,
+            "p95": 80.2,
+            "p99": 90.3,
+            "max": 90.3
+          }
+        },
+        "scroll": {
+          "dispatch": {
+            "n": 48,
+            "p50": 11.35,
+            "p95": 18.7,
+            "p99": 20.2,
+            "max": 20.2
+          },
+          "handler": {
+            "n": 48,
+            "p50": 0.1,
+            "p95": 0.7,
+            "p99": 1.1,
+            "max": 1.1
+          },
+          "wire_to_first_image": {
+            "n": 48,
+            "p50": 53.95,
+            "p95": 142.2,
+            "p99": 179.2,
+            "max": 179.2
+          },
+          "browser": {
+            "n": 48,
+            "p50": 9.0,
+            "p95": 12.7,
+            "p99": 17.2,
+            "max": 17.2
+          },
+          "stamp_to_marker": {
+            "n": 48,
+            "p50": 72.75,
+            "p95": 165.6,
+            "p99": 210.4,
+            "max": 210.4
+          }
+        }
+      },
+      "copies": 48,
+      "open_ms": {
+        "n": 4,
+        "p50": 574.05,
+        "p95": 750.5,
+        "p99": 750.5,
+        "max": 750.5
+      },
+      "tap_ms": {
+        "n": 32,
+        "p50": 58.65,
+        "p95": 75.5,
+        "p99": 86.6,
+        "max": 86.6
+      },
+      "scroll_ms": {
+        "n": 48,
+        "p50": 63.35,
+        "p95": 153.1,
+        "p99": 191.8,
+        "max": 191.8
+      },
+      "exact_initial": 4,
+      "exact_final": 4,
+      "total_down_bytes": 993102,
+      "tap_down_bytes": 18108,
+      "scroll_down_bytes": 643404,
+      "cpu_s": {
+        "n": 4,
+        "p50": 1.11,
+        "p95": 1.13,
+        "p99": 1.13,
+        "max": 1.13
+      },
+      "peak_mib": {
+        "n": 4,
+        "p50": 328.74,
+        "p95": 329.82,
+        "p99": 329.82,
+        "max": 329.82
+      }
+    }
+  },
+  "cases": [
+    "001-portrait-avc-1",
+    "002-portrait-tiles420-1",
+    "003-landscape-tiles420-1",
+    "004-landscape-avc-1",
+    "005-portrait-tiles420-1",
+    "006-portrait-avc-1",
+    "007-landscape-avc-1",
+    "008-landscape-tiles420-1"
+  ],
+  "failed": 0,
+  "raw_sha256": {
+    "001-portrait-avc-1.json": "dc526a7521a80a622cfda8a1ea9463ab453bac7915f3082279a5a2231d9586bb",
+    "002-portrait-tiles420-1.json": "9a2d03b9f3f34d284dbcbb612623b8cb74adb46cbee3d77eadaf3e7ef30f632e",
+    "003-landscape-tiles420-1.json": "c1c965464c58e6e1365ceb786b4660e23a17827d96d0adb2c325af5b723a9cf6",
+    "004-landscape-avc-1.json": "03e13a8bb1e7dbb0f0a3d1029933424c2b1abdf216fb9065832aef3d094b92de",
+    "005-portrait-tiles420-1.json": "046ad54a25d788939dd6ef57576196d2a927fb49763000fcc70bbc845e133432",
+    "006-portrait-avc-1.json": "ab8ad1f7b16eaa100e7a43283c8d8f67d79578f5944914babef4e854a1edaa16",
+    "007-landscape-avc-1.json": "8ccac1dc291a400364d7af3622f291c4ea03e30d5e5167ed7a2b6f0d5338e2fa",
+    "008-landscape-tiles420-1.json": "bc24db99f9ee40cd2f21b529aa370f8bfb1976ce6e8631268cb88a9c2dd5263b"
+  },
+  "failed_trials": [],
+  "records": [
+    {
+      "case": "001-portrait-avc-1",
+      "at": "2026-12-17T18:00:27.888118+00:00",
+      "arm": "avc",
+      "orientation": "portrait",
+      "turn": 1,
+      "summary": {
+        "open_ms": 884.1,
+        "tap_ms": {
+          "n": 8,
+          "p50": 82.8,
+          "p95": 92.4,
+          "p99": 92.4,
+          "max": 92.4
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 75.55,
+          "p95": 100.6,
+          "p99": 100.6,
+          "max": 100.6
+        },
+        "samples_ms": {
+          "tap": [
+            68.0,
+            73.5,
+            90.7,
+            92.4,
+            86.2,
+            90.1,
+            49.1,
+            79.4
+          ],
+          "scroll": [
+            92.3,
+            71.2,
+            68.4,
+            61.2,
+            100.6,
+            72.8,
+            86.1,
+            83.8,
+            73.2,
+            76.1,
+            75.0,
+            79.5
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            3.7,
+            3.7,
+            4.5,
+            4.9,
+            3.7,
+            4.5,
+            4.3,
+            5.2
+          ],
+          "handler": [
+            0.7,
+            0.2,
+            0.1,
+            0.1,
+            0.2,
+            0.2,
+            0.1,
+            0.1
+          ],
+          "wire_to_first_image": [
+            60.4,
+            67.3,
+            80.1,
+            84.0,
+            80.8,
+            84.8,
+            43.9,
+            73.8
+          ],
+          "browser": [
+            6.9,
+            6.0,
+            10.5,
+            8.3,
+            5.2,
+            5.1,
+            5.1,
+            5.5
+          ],
+          "stamp_to_marker": [
+            71.7,
+            77.2,
+            95.2,
+            97.3,
+            89.9,
+            94.6,
+            53.4,
+            84.6
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            13.1,
+            16.5,
+            16.3,
+            4.9,
+            5.1,
+            16.0,
+            7.2,
+            9.3,
+            5.5,
+            6.0,
+            2.0,
+            13.1
+          ],
+          "handler": [
+            0.7,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.2,
+            0.0,
+            0.1
+          ],
+          "wire_to_first_image": [
+            85.6,
+            65.0,
+            60.2,
+            53.2,
+            95.0,
+            67.8,
+            80.8,
+            78.5,
+            67.3,
+            65.9,
+            66.3,
+            68.8
+          ],
+          "browser": [
+            6.0,
+            6.1,
+            8.1,
+            7.9,
+            5.5,
+            4.9,
+            5.2,
+            5.2,
+            5.8,
+            10.0,
+            8.7,
+            10.6
+          ],
+          "stamp_to_marker": [
+            105.4,
+            87.7,
+            84.7,
+            66.1,
+            105.7,
+            88.8,
+            93.3,
+            93.1,
+            78.7,
+            82.1,
+            77.0,
+            92.6
+          ]
+        }
+      },
+      "rx": 318081,
+      "tx": 1207,
+      "tap_down_bytes": 93026,
+      "scroll_down_bytes": 96634,
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "1302bb4ecfd4e07fe8a4858584a459ab8e7a5134fd7bfc833bb2f27960775d3e",
+        "mean_absolute_error": 6.73258,
+        "psnr_db": 24.89,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "6a078f20064da106f85524b8ca7e20cc261b0e740bda5a8f2852839f47c19b49",
+        "mean_absolute_error": 5.20444,
+        "psnr_db": 26.34,
+        "exact_rgb": false
+      },
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 46.400000020861626,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "H.264",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 0,
+          "cachedTiles": 0,
+          "tileCacheHits": 0,
+          "repaintPending": false,
+          "rttMs": 8,
+          "decodeP95Ms": 5.1,
+          "drawP95Ms": 5.4,
+          "samples": 21,
+          "fps": 8,
+          "kbps": 447,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 2141264,
+          "throttled_usec": 256365,
+          "peak_bytes": 407207936,
+          "peak_tasks": 107,
+          "time_ns": 5343122804,
+          "boot_cpu_usec": 7026158,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3513408163,
+            "cpu_permille": [
+              19.26,
+              7.941,
+              7.61
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4246515997512976
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              799,
+              384,
+              4246517264200573
+            ],
+            [
+              "release-1",
+              2,
+              567,
+              384,
+              4246517415731050
+            ],
+            [
+              "release-1",
+              3,
+              799,
+              384,
+              4246517587336223
+            ],
+            [
+              "release-1",
+              4,
+              567,
+              384,
+              4246517766380978
+            ],
+            [
+              "release-1",
+              5,
+              799,
+              384,
+              4246517945140835
+            ],
+            [
+              "release-1",
+              6,
+              567,
+              384,
+              4246518126439846
+            ],
+            [
+              "release-1",
+              7,
+              799,
+              384,
+              4246518302046057
+            ],
+            [
+              "release-1",
+              8,
+              567,
+              384,
+              4246518435998499
+            ],
+            [
+              "scroll-down",
+              9,
+              683,
+              558,
+              4246518597658871
+            ],
+            [
+              "scroll-down",
+              10,
+              683,
+              558,
+              4246518718521776
+            ],
+            [
+              "scroll-down",
+              11,
+              683,
+              558,
+              4246518825939300
+            ],
+            [
+              "scroll-down",
+              12,
+              683,
+              558,
+              4246518904344483
+            ],
+            [
+              "scroll-down",
+              13,
+              683,
+              558,
+              4246518982417877
+            ],
+            [
+              "scroll-down",
+              14,
+              683,
+              558,
+              4246519109292065
+            ],
+            [
+              "scroll-down",
+              15,
+              683,
+              558,
+              4246519200707261
+            ],
+            [
+              "scroll-down",
+              16,
+              683,
+              558,
+              4246519302813905
+            ],
+            [
+              "scroll-down",
+              17,
+              683,
+              558,
+              4246519401829146
+            ],
+            [
+              "scroll-down",
+              18,
+              683,
+              558,
+              4246519497614364
+            ],
+            [
+              "scroll-down",
+              19,
+              683,
+              558,
+              4246519581679691
+            ],
+            [
+              "scroll-down",
+              20,
+              683,
+              558,
+              4246519675585600
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7631.2,
+            "1": 1077.1
+          }
+        }
+      }
+    },
+    {
+      "case": "002-portrait-tiles420-1",
+      "at": "2026-12-17T18:00:53.708733+00:00",
+      "arm": "tiles420",
+      "orientation": "portrait",
+      "turn": 1,
+      "summary": {
+        "open_ms": 548,
+        "tap_ms": {
+          "n": 8,
+          "p50": 60.8,
+          "p95": 75.5,
+          "p99": 75.5,
+          "max": 75.5
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 61.9,
+          "p95": 130.9,
+          "p99": 130.9,
+          "max": 130.9
+        },
+        "samples_ms": {
+          "tap": [
+            62.1,
+            42.4,
+            62.0,
+            75.5,
+            55.4,
+            37.7,
+            61.8,
+            59.8
+          ],
+          "scroll": [
+            130.9,
+            69.1,
+            59.9,
+            67.9,
+            69.6,
+            65.8,
+            53.3,
+            51.9,
+            63.9,
+            49.8,
+            52.9,
+            54.2
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            4.6,
+            4.2,
+            4.2,
+            4.7,
+            4.8,
+            4.5,
+            11.1,
+            3.9
+          ],
+          "handler": [
+            1.1,
+            0.1,
+            0.1,
+            0.1,
+            0.2,
+            0.2,
+            0.2,
+            0.2
+          ],
+          "wire_to_first_image": [
+            51.1,
+            34.7,
+            55.7,
+            68.8,
+            48.9,
+            31.6,
+            54.2,
+            51.9
+          ],
+          "browser": [
+            9.9,
+            7.6,
+            6.2,
+            6.6,
+            6.3,
+            5.9,
+            7.4,
+            7.7
+          ],
+          "stamp_to_marker": [
+            66.7,
+            46.6,
+            66.2,
+            80.2,
+            60.2,
+            42.2,
+            72.9,
+            63.7
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            12.5,
+            15.6,
+            10.8,
+            4.8,
+            7.8,
+            11.1,
+            12.5,
+            8.7,
+            13.8,
+            3.8,
+            5.7,
+            7.1
+          ],
+          "handler": [
+            0.7,
+            0.1,
+            0.0,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.2,
+            0.1,
+            0.1,
+            0.0,
+            0.0
+          ],
+          "wire_to_first_image": [
+            120.4,
+            62.5,
+            50.2,
+            59.6,
+            58.7,
+            56.1,
+            42.9,
+            42.4,
+            51.1,
+            42.6,
+            43.8,
+            45.1
+          ],
+          "browser": [
+            9.8,
+            6.5,
+            9.7,
+            8.2,
+            10.8,
+            9.6,
+            10.3,
+            9.3,
+            12.7,
+            7.1,
+            9.1,
+            9.1
+          ],
+          "stamp_to_marker": [
+            143.4,
+            84.7,
+            70.7,
+            72.7,
+            77.4,
+            76.9,
+            65.8,
+            60.6,
+            77.7,
+            53.6,
+            58.6,
+            61.3
+          ]
+        }
+      },
+      "rx": 248275,
+      "tx": 1203,
+      "tap_down_bytes": 4527,
+      "scroll_down_bytes": 160851,
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 246,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "PNG 1:1",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 12,
+          "cachedTiles": 5,
+          "tileCacheHits": 11,
+          "repaintPending": false,
+          "rttMs": 10,
+          "decodeP95Ms": 3,
+          "drawP95Ms": 4.2,
+          "samples": 21,
+          "fps": 4,
+          "kbps": 291,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 1111449,
+          "throttled_usec": 93828,
+          "peak_bytes": 345845760,
+          "peak_tasks": 86,
+          "time_ns": 4497496987,
+          "boot_cpu_usec": 6949324,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3515441528,
+            "cpu_permille": [
+              7.145,
+              7.691,
+              7.684
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4246541949838882
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              799,
+              384,
+              4246542816274133
+            ],
+            [
+              "release-1",
+              2,
+              567,
+              384,
+              4246542968972052
+            ],
+            [
+              "release-1",
+              3,
+              799,
+              384,
+              4246543100265783
+            ],
+            [
+              "release-1",
+              4,
+              567,
+              384,
+              4246543259951356
+            ],
+            [
+              "release-1",
+              5,
+              799,
+              384,
+              4246543406714016
+            ],
+            [
+              "release-1",
+              6,
+              567,
+              384,
+              4246543529936957
+            ],
+            [
+              "release-1",
+              7,
+              799,
+              384,
+              4246543661655369
+            ],
+            [
+              "release-1",
+              8,
+              567,
+              384,
+              4246543808150853
+            ],
+            [
+              "scroll-down",
+              9,
+              683,
+              558,
+              4246543962651441
+            ],
+            [
+              "scroll-down",
+              10,
+              683,
+              558,
+              4246544134167831
+            ],
+            [
+              "scroll-down",
+              11,
+              683,
+              558,
+              4246544196967377
+            ],
+            [
+              "scroll-down",
+              12,
+              683,
+              558,
+              4246544273946714
+            ],
+            [
+              "scroll-down",
+              13,
+              683,
+              558,
+              4246544355969069
+            ],
+            [
+              "scroll-down",
+              14,
+              683,
+              558,
+              4246544441255985
+            ],
+            [
+              "scroll-down",
+              15,
+              683,
+              558,
+              4246544538762927
+            ],
+            [
+              "scroll-down",
+              16,
+              683,
+              558,
+              4246544619768398
+            ],
+            [
+              "scroll-down",
+              17,
+              683,
+              558,
+              4246544700178030
+            ],
+            [
+              "scroll-down",
+              18,
+              683,
+              558,
+              4246544778812558
+            ],
+            [
+              "scroll-down",
+              19,
+              683,
+              558,
+              4246544842327120
+            ],
+            [
+              "scroll-down",
+              20,
+              683,
+              558,
+              4246544907187828
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7073.9,
+            "1": 945.1
+          }
+        }
+      }
+    },
+    {
+      "case": "003-landscape-tiles420-1",
+      "at": "2026-12-17T18:01:18.621371+00:00",
+      "arm": "tiles420",
+      "orientation": "landscape",
+      "turn": 1,
+      "summary": {
+        "open_ms": 600.1,
+        "tap_ms": {
+          "n": 8,
+          "p50": 57.65,
+          "p95": 61.6,
+          "p99": 61.6,
+          "max": 61.6
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 63.8,
+          "p95": 191.8,
+          "p99": 191.8,
+          "max": 191.8
+        },
+        "samples_ms": {
+          "tap": [
+            51.3,
+            60.3,
+            55.7,
+            61.6,
+            57.0,
+            42.8,
+            58.3,
+            58.6
+          ],
+          "scroll": [
+            191.8,
+            63.6,
+            57.7,
+            68.1,
+            64.0,
+            58.9,
+            66.6,
+            68.1,
+            63.1,
+            64.7,
+            63.0,
+            61.9
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            10.4,
+            4.5,
+            4.5,
+            3.5,
+            10.6,
+            12.2,
+            11.3,
+            10.5
+          ],
+          "handler": [
+            0.7,
+            0.2,
+            0.2,
+            0.1,
+            0.3,
+            0.3,
+            0.1,
+            0.2
+          ],
+          "wire_to_first_image": [
+            37.9,
+            51.7,
+            50.4,
+            51.9,
+            50.4,
+            37.4,
+            51.5,
+            53.1
+          ],
+          "browser": [
+            12.7,
+            8.4,
+            5.1,
+            9.6,
+            6.3,
+            5.1,
+            6.7,
+            5.3
+          ],
+          "stamp_to_marker": [
+            61.7,
+            64.8,
+            60.2,
+            65.1,
+            67.6,
+            55.0,
+            69.6,
+            69.1
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            18.6,
+            12.8,
+            16.6,
+            20.2,
+            12.6,
+            11.6,
+            18.0,
+            6.9,
+            6.1,
+            10.4,
+            2.9,
+            17.5
+          ],
+          "handler": [
+            1.1,
+            0.1,
+            0.2,
+            0.1,
+            0.0,
+            0.1,
+            0.0,
+            0.1,
+            0.2,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wire_to_first_image": [
+            173.5,
+            54.4,
+            48.8,
+            57.1,
+            57.5,
+            50.3,
+            58.6,
+            58.0,
+            54.2,
+            57.7,
+            54.7,
+            52.1
+          ],
+          "browser": [
+            17.2,
+            9.1,
+            8.7,
+            10.9,
+            6.5,
+            8.5,
+            8.0,
+            10.0,
+            8.7,
+            7.0,
+            8.3,
+            9.8
+          ],
+          "stamp_to_marker": [
+            210.4,
+            76.4,
+            74.3,
+            88.3,
+            76.6,
+            70.5,
+            84.6,
+            75.0,
+            69.2,
+            75.1,
+            65.9,
+            79.4
+          ]
+        }
+      },
+      "rx": 248277,
+      "tx": 1203,
+      "tap_down_bytes": 4527,
+      "scroll_down_bytes": 160851,
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 299.29999995976686,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "PNG 1:1",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 12,
+          "cachedTiles": 5,
+          "tileCacheHits": 11,
+          "repaintPending": false,
+          "rttMs": 7,
+          "decodeP95Ms": 2.2,
+          "drawP95Ms": 2.3,
+          "samples": 21,
+          "fps": 7,
+          "kbps": 501,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 1100187,
+          "throttled_usec": 138252,
+          "peak_bytes": 345567232,
+          "peak_tasks": 85,
+          "time_ns": 4889175026,
+          "boot_cpu_usec": 6858697,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3513600886,
+            "cpu_permille": [
+              3.585,
+              7.68,
+              7.848
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4246566666156344
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              759,
+              384,
+              4246567595032612
+            ],
+            [
+              "release-1",
+              2,
+              610,
+              384,
+              4246567733088779
+            ],
+            [
+              "release-1",
+              3,
+              759,
+              384,
+              4246567885158635
+            ],
+            [
+              "release-1",
+              4,
+              610,
+              384,
+              4246568037576302
+            ],
+            [
+              "release-1",
+              5,
+              759,
+              384,
+              4246568205311619
+            ],
+            [
+              "release-1",
+              6,
+              610,
+              384,
+              4246568396482694
+            ],
+            [
+              "release-1",
+              7,
+              759,
+              384,
+              4246568550502563
+            ],
+            [
+              "release-1",
+              8,
+              610,
+              384,
+              4246568739638162
+            ],
+            [
+              "scroll-down",
+              9,
+              684,
+              496,
+              4246568890221852
+            ],
+            [
+              "scroll-down",
+              10,
+              684,
+              496,
+              4246569095476305
+            ],
+            [
+              "scroll-down",
+              11,
+              684,
+              496,
+              4246569189462162
+            ],
+            [
+              "scroll-down",
+              12,
+              684,
+              496,
+              4246569278567901
+            ],
+            [
+              "scroll-down",
+              13,
+              684,
+              496,
+              4246569365689459
+            ],
+            [
+              "scroll-down",
+              14,
+              684,
+              496,
+              4246569448060718
+            ],
+            [
+              "scroll-down",
+              15,
+              684,
+              496,
+              4246569540371974
+            ],
+            [
+              "scroll-down",
+              16,
+              684,
+              496,
+              4246569618589904
+            ],
+            [
+              "scroll-down",
+              17,
+              684,
+              496,
+              4246569699514179
+            ],
+            [
+              "scroll-down",
+              18,
+              684,
+              496,
+              4246569780844210
+            ],
+            [
+              "scroll-down",
+              19,
+              684,
+              496,
+              4246569859198083
+            ],
+            [
+              "scroll-down",
+              20,
+              684,
+              496,
+              4246569952505959
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7313.4,
+            "1": 1062.6
+          }
+        }
+      }
+    },
+    {
+      "case": "004-landscape-avc-1",
+      "at": "2026-12-17T18:01:43.666007+00:00",
+      "arm": "avc",
+      "orientation": "landscape",
+      "turn": 1,
+      "summary": {
+        "open_ms": 691.4,
+        "tap_ms": {
+          "n": 8,
+          "p50": 94.6,
+          "p95": 119.3,
+          "p99": 119.3,
+          "max": 119.3
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 76.05,
+          "p95": 102.1,
+          "p99": 102.1,
+          "max": 102.1
+        },
+        "samples_ms": {
+          "tap": [
+            102.2,
+            93.3,
+            98.8,
+            90.3,
+            75.8,
+            119.3,
+            95.9,
+            91.6
+          ],
+          "scroll": [
+            85.5,
+            68.0,
+            74.9,
+            88.7,
+            75.7,
+            61.3,
+            102.1,
+            76.4,
+            88.0,
+            88.0,
+            58.0,
+            52.3
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            4.4,
+            4.3,
+            4.6,
+            4.5,
+            3.9,
+            4.3,
+            4.5,
+            4.3
+          ],
+          "handler": [
+            0.7,
+            0.1,
+            0.1,
+            0.2,
+            0.3,
+            0.2,
+            0.2,
+            0.2
+          ],
+          "wire_to_first_image": [
+            96.9,
+            88.1,
+            93.7,
+            84.2,
+            69.9,
+            113.4,
+            90.7,
+            87.0
+          ],
+          "browser": [
+            4.6,
+            5.1,
+            5.0,
+            5.9,
+            5.6,
+            5.7,
+            5.0,
+            4.4
+          ],
+          "stamp_to_marker": [
+            106.6,
+            97.6,
+            103.4,
+            94.8,
+            79.7,
+            123.6,
+            100.4,
+            95.9
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            12.7,
+            12.2,
+            17.1,
+            13.3,
+            18.5,
+            14.3,
+            19.1,
+            7.3,
+            13.5,
+            4.0,
+            14.3,
+            11.1
+          ],
+          "handler": [
+            0.7,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.1
+          ],
+          "wire_to_first_image": [
+            79.2,
+            60.7,
+            64.4,
+            78.3,
+            65.3,
+            54,
+            91.7,
+            66.0,
+            77.4,
+            78.1,
+            51.4,
+            41.8
+          ],
+          "browser": [
+            5.6,
+            7.2,
+            10.4,
+            10.3,
+            10.3,
+            7.3,
+            10.3,
+            10.3,
+            10.5,
+            9.8,
+            6.5,
+            10.4
+          ],
+          "stamp_to_marker": [
+            98.2,
+            80.2,
+            92.0,
+            102.0,
+            94.2,
+            75.6,
+            121.2,
+            83.7,
+            101.5,
+            92.0,
+            72.3,
+            63.4
+          ]
+        }
+      },
+      "rx": 318015,
+      "tx": 1207,
+      "tap_down_bytes": 92754,
+      "scroll_down_bytes": 96081,
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "f54ae838f6255a77349dbce3d4c4892cc59143f912b026133ab29c34cee582e9",
+        "mean_absolute_error": 6.92211,
+        "psnr_db": 24.74,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "944a3075aa7d84be6de7c47f0b058374f4730f38e86fd06d03a363b31855e730",
+        "mean_absolute_error": 5.19543,
+        "psnr_db": 26.33,
+        "exact_rgb": false
+      },
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 65.60000000149012,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "H.264",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 0,
+          "cachedTiles": 0,
+          "tileCacheHits": 0,
+          "repaintPending": false,
+          "rttMs": 7,
+          "decodeP95Ms": 0.9,
+          "drawP95Ms": 1.1,
+          "samples": 21,
+          "fps": 8,
+          "kbps": 450,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 2484020,
+          "throttled_usec": 285058,
+          "peak_bytes": 406339584,
+          "peak_tasks": 109,
+          "time_ns": 5355682309,
+          "boot_cpu_usec": 6894683,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3512356260,
+            "cpu_permille": [
+              55.052,
+              3.617,
+              6.628
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4246591730713435
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              759,
+              384,
+              4246592794567188
+            ],
+            [
+              "release-1",
+              2,
+              610,
+              384,
+              4246592980350841
+            ],
+            [
+              "release-1",
+              3,
+              759,
+              384,
+              4246593171232765
+            ],
+            [
+              "release-1",
+              4,
+              610,
+              384,
+              4246593350375966
+            ],
+            [
+              "release-1",
+              5,
+              759,
+              384,
+              4246593534920259
+            ],
+            [
+              "release-1",
+              6,
+              610,
+              384,
+              4246593727854238
+            ],
+            [
+              "release-1",
+              7,
+              759,
+              384,
+              4246593959792224
+            ],
+            [
+              "release-1",
+              8,
+              610,
+              384,
+              4246594151575963
+            ],
+            [
+              "scroll-down",
+              9,
+              684,
+              496,
+              4246594352100071
+            ],
+            [
+              "scroll-down",
+              10,
+              684,
+              496,
+              4246594460343097
+            ],
+            [
+              "scroll-down",
+              11,
+              684,
+              496,
+              4246594558125395
+            ],
+            [
+              "scroll-down",
+              12,
+              684,
+              496,
+              4246594653063481
+            ],
+            [
+              "scroll-down",
+              13,
+              684,
+              496,
+              4246594773639349
+            ],
+            [
+              "scroll-down",
+              14,
+              684,
+              496,
+              4246594869956195
+            ],
+            [
+              "scroll-down",
+              15,
+              684,
+              496,
+              4246594956962703
+            ],
+            [
+              "scroll-down",
+              16,
+              684,
+              496,
+              4246595077664336
+            ],
+            [
+              "scroll-down",
+              17,
+              684,
+              496,
+              4246595173957224
+            ],
+            [
+              "scroll-down",
+              18,
+              684,
+              496,
+              4246595270499979
+            ],
+            [
+              "scroll-down",
+              19,
+              684,
+              496,
+              4246595379120408
+            ],
+            [
+              "scroll-down",
+              20,
+              684,
+              496,
+              4246595455124132
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7635.8,
+            "1": 1103.4
+          }
+        }
+      }
+    },
+    {
+      "case": "005-portrait-tiles420-1",
+      "at": "2026-12-17T18:02:09.237988+00:00",
+      "arm": "tiles420",
+      "orientation": "portrait",
+      "turn": 2,
+      "summary": {
+        "open_ms": 750.5,
+        "tap_ms": {
+          "n": 8,
+          "p50": 56.3,
+          "p95": 72.4,
+          "p99": 72.4,
+          "max": 72.4
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 64.45,
+          "p95": 153.1,
+          "p99": 153.1,
+          "max": 153.1
+        },
+        "samples_ms": {
+          "tap": [
+            72.4,
+            57.0,
+            54.6,
+            43.2,
+            54.6,
+            55.6,
+            58.4,
+            58.7
+          ],
+          "scroll": [
+            153.1,
+            49.1,
+            69.0,
+            62.7,
+            68.0,
+            62.2,
+            64.9,
+            64.0,
+            71.5,
+            59.1,
+            59.7,
+            67.9
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            3.0,
+            2.2,
+            3.8,
+            9.2,
+            3.7,
+            3.6,
+            4,
+            3.8
+          ],
+          "handler": [
+            0.7,
+            0.2,
+            0.2,
+            0.1,
+            0.2,
+            0.3,
+            0.1,
+            0.2
+          ],
+          "wire_to_first_image": [
+            63,
+            51.3,
+            50.8,
+            36.6,
+            48.2,
+            48.6,
+            52.0,
+            52.3
+          ],
+          "browser": [
+            8.7,
+            5.5,
+            3.6,
+            6.5,
+            6.2,
+            6.7,
+            6.3,
+            6.2
+          ],
+          "stamp_to_marker": [
+            75.4,
+            59.2,
+            58.4,
+            52.4,
+            58.3,
+            59.2,
+            62.4,
+            62.5
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            12.5,
+            12.1,
+            15.0,
+            7.7,
+            2.3,
+            12.1,
+            19.1,
+            4.3,
+            7.9,
+            11.5,
+            7.1,
+            4.9
+          ],
+          "handler": [
+            0.8,
+            0.0,
+            0.1,
+            0.0,
+            0.1,
+            0.1,
+            0.0,
+            0.0,
+            0.1,
+            0.1,
+            0.0,
+            0.1
+          ],
+          "wire_to_first_image": [
+            142.2,
+            38.5,
+            61.6,
+            53.7,
+            58.9,
+            52.7,
+            54.2,
+            56.6,
+            61.6,
+            51.6,
+            50.2,
+            58.4
+          ],
+          "browser": [
+            10.1,
+            10.6,
+            7.3,
+            9,
+            9.0,
+            9.4,
+            10.7,
+            7.4,
+            9.8,
+            7.4,
+            9.5,
+            9.4
+          ],
+          "stamp_to_marker": [
+            165.6,
+            61.2,
+            84.0,
+            70.4,
+            70.3,
+            74.3,
+            84.0,
+            68.3,
+            79.4,
+            70.6,
+            66.8,
+            72.8
+          ]
+        }
+      },
+      "rx": 248275,
+      "tx": 1203,
+      "tap_down_bytes": 4527,
+      "scroll_down_bytes": 160851,
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 434.80000000447035,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "PNG 1:1",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 12,
+          "cachedTiles": 5,
+          "tileCacheHits": 11,
+          "repaintPending": false,
+          "rttMs": 7,
+          "decodeP95Ms": 1.9,
+          "drawP95Ms": 1.9,
+          "samples": 21,
+          "fps": 4,
+          "kbps": 319,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 1028154,
+          "throttled_usec": 56494,
+          "peak_bytes": 341938176,
+          "peak_tasks": 83,
+          "time_ns": 4879860471,
+          "boot_cpu_usec": 7057467,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3765806813,
+            "cpu_permille": [
+              7.469,
+              7.855,
+              7.747
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4246617663551408
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              799,
+              384,
+              4246618734484465
+            ],
+            [
+              "release-1",
+              2,
+              567,
+              384,
+              4246618897340710
+            ],
+            [
+              "release-1",
+              3,
+              799,
+              384,
+              4246619046328124
+            ],
+            [
+              "release-1",
+              4,
+              567,
+              384,
+              4246619203860799
+            ],
+            [
+              "release-1",
+              5,
+              799,
+              384,
+              4246619344489446
+            ],
+            [
+              "release-1",
+              6,
+              567,
+              384,
+              4246619490856171
+            ],
+            [
+              "release-1",
+              7,
+              799,
+              384,
+              4246619636678960
+            ],
+            [
+              "release-1",
+              8,
+              567,
+              384,
+              4246619784373306
+            ],
+            [
+              "scroll-down",
+              9,
+              683,
+              558,
+              4246619964278743
+            ],
+            [
+              "scroll-down",
+              10,
+              683,
+              558,
+              4246620100137578
+            ],
+            [
+              "scroll-down",
+              11,
+              683,
+              558,
+              4246620178537114
+            ],
+            [
+              "scroll-down",
+              12,
+              683,
+              558,
+              4246620261215936
+            ],
+            [
+              "scroll-down",
+              13,
+              683,
+              558,
+              4246620335590722
+            ],
+            [
+              "scroll-down",
+              14,
+              683,
+              558,
+              4246620422264537
+            ],
+            [
+              "scroll-down",
+              15,
+              683,
+              558,
+              4246620511634081
+            ],
+            [
+              "scroll-down",
+              16,
+              683,
+              558,
+              4246620589684693
+            ],
+            [
+              "scroll-down",
+              17,
+              683,
+              558,
+              4246620669100318
+            ],
+            [
+              "scroll-down",
+              18,
+              683,
+              558,
+              4246620759115560
+            ],
+            [
+              "scroll-down",
+              19,
+              683,
+              558,
+              4246620830842620
+            ],
+            [
+              "scroll-down",
+              20,
+              683,
+              558,
+              4246620903460301
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7679.4,
+            "1": 942.7
+          }
+        }
+      }
+    },
+    {
+      "case": "006-portrait-avc-1",
+      "at": "2026-12-17T18:02:34.679542+00:00",
+      "arm": "avc",
+      "orientation": "portrait",
+      "turn": 2,
+      "summary": {
+        "open_ms": 892.7,
+        "tap_ms": {
+          "n": 8,
+          "p50": 91.9,
+          "p95": 99.6,
+          "p99": 99.6,
+          "max": 99.6
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 88.7,
+          "p95": 116.9,
+          "p99": 116.9,
+          "max": 116.9
+        },
+        "samples_ms": {
+          "tap": [
+            80.9,
+            93.5,
+            99.6,
+            91.2,
+            97.3,
+            92.6,
+            66.6,
+            73.1
+          ],
+          "scroll": [
+            77.7,
+            75.9,
+            109.1,
+            87.0,
+            77.6,
+            98.6,
+            90.4,
+            116.9,
+            80.5,
+            95.1,
+            79.0,
+            94.2
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            3.1,
+            3.3,
+            2.5,
+            3.9,
+            10.7,
+            8.9,
+            11.3,
+            4.5
+          ],
+          "handler": [
+            0.9,
+            0.3,
+            0.2,
+            0.2,
+            0.3,
+            0.2,
+            0.1,
+            0.2
+          ],
+          "wire_to_first_image": [
+            65.5,
+            86.3,
+            71.3,
+            80.5,
+            90.1,
+            87.6,
+            61.8,
+            67.6
+          ],
+          "browser": [
+            14.5,
+            6.9,
+            28.1,
+            10.5,
+            6.9,
+            4.8,
+            4.7,
+            5.3
+          ],
+          "stamp_to_marker": [
+            84.0,
+            96.8,
+            102.1,
+            95.1,
+            108.0,
+            101.5,
+            77.9,
+            77.6
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            12.2,
+            10.1,
+            8.0,
+            9.1,
+            17.2,
+            14.4,
+            7.9,
+            12.7,
+            13.0,
+            20.1,
+            2.6,
+            10.4
+          ],
+          "handler": [
+            0.6,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.0,
+            0.0,
+            0.1,
+            0.0,
+            0.1,
+            0.1
+          ],
+          "wire_to_first_image": [
+            68.9,
+            62.6,
+            98.9,
+            77.0,
+            67.6,
+            87.6,
+            78.5,
+            105.8,
+            68.4,
+            83.5,
+            67.8,
+            82.3
+          ],
+          "browser": [
+            8.2,
+            13.2,
+            10.1,
+            9.9,
+            9.9,
+            10.9,
+            11.9,
+            11.1,
+            12.0,
+            11.6,
+            11.1,
+            11.8
+          ],
+          "stamp_to_marker": [
+            89.9,
+            86.0,
+            117.1,
+            96.1,
+            94.8,
+            113.0,
+            98.3,
+            129.6,
+            93.5,
+            115.2,
+            81.6,
+            104.6
+          ]
+        }
+      },
+      "rx": 318034,
+      "tx": 1207,
+      "tap_down_bytes": 93776,
+      "scroll_down_bytes": 95488,
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "9f6d1a3475219acf45275d7c043aeed823d5db765f5e2993ba16e7ce31cc144b",
+        "mean_absolute_error": 7.14109,
+        "psnr_db": 24.56,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "c4993e1ee4e38b1b9c56317212c686ccd88d9c29e281e5ea6b7696cc4e689f21",
+        "mean_absolute_error": 5.19262,
+        "psnr_db": 26.33,
+        "exact_rgb": false
+      },
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 75.50000000745058,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "H.264",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 0,
+          "cachedTiles": 0,
+          "tileCacheHits": 0,
+          "repaintPending": false,
+          "rttMs": 7,
+          "decodeP95Ms": 21.5,
+          "drawP95Ms": 21.8,
+          "samples": 20,
+          "fps": 8,
+          "kbps": 486,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 2106643,
+          "throttled_usec": 192077,
+          "peak_bytes": 403963904,
+          "peak_tasks": 105,
+          "time_ns": 5722017472,
+          "boot_cpu_usec": 6833212,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3511632973,
+            "cpu_permille": [
+              139.931,
+              3.238,
+              3.881
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4246642704864710
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              799,
+              384,
+              4246643979652665
+            ],
+            [
+              "release-1",
+              2,
+              567,
+              384,
+              4246644165324569
+            ],
+            [
+              "release-1",
+              3,
+              799,
+              384,
+              4246644353074391
+            ],
+            [
+              "release-1",
+              4,
+              567,
+              384,
+              4246644572436949
+            ],
+            [
+              "release-1",
+              5,
+              799,
+              384,
+              4246644777859051
+            ],
+            [
+              "release-1",
+              6,
+              567,
+              384,
+              4246644977927858
+            ],
+            [
+              "release-1",
+              7,
+              799,
+              384,
+              4246645164575809
+            ],
+            [
+              "release-1",
+              8,
+              567,
+              384,
+              4246645328864159
+            ],
+            [
+              "scroll-down",
+              9,
+              683,
+              558,
+              4246645487238185
+            ],
+            [
+              "scroll-down",
+              10,
+              683,
+              558,
+              4246645588776687
+            ],
+            [
+              "scroll-down",
+              11,
+              683,
+              558,
+              4246645685501527
+            ],
+            [
+              "scroll-down",
+              12,
+              683,
+              558,
+              4246645814543022
+            ],
+            [
+              "scroll-down",
+              13,
+              683,
+              558,
+              4246645935078575
+            ],
+            [
+              "scroll-down",
+              14,
+              683,
+              558,
+              4246646042722544
+            ],
+            [
+              "scroll-down",
+              15,
+              683,
+              558,
+              4246646166357626
+            ],
+            [
+              "scroll-down",
+              16,
+              683,
+              558,
+              4246646284585593
+            ],
+            [
+              "scroll-down",
+              17,
+              683,
+              558,
+              4246646419767132
+            ],
+            [
+              "scroll-down",
+              18,
+              683,
+              558,
+              4246646535528695
+            ],
+            [
+              "scroll-down",
+              19,
+              683,
+              558,
+              4246646649486428
+            ],
+            [
+              "scroll-down",
+              20,
+              683,
+              558,
+              4246646756432773
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7850.9,
+            "1": 1270.7
+          }
+        }
+      }
+    },
+    {
+      "case": "007-landscape-avc-1",
+      "at": "2026-12-17T18:03:00.873182+00:00",
+      "arm": "avc",
+      "orientation": "landscape",
+      "turn": 2,
+      "summary": {
+        "open_ms": 672.7,
+        "tap_ms": {
+          "n": 8,
+          "p50": 91.55,
+          "p95": 110.6,
+          "p99": 110.6,
+          "max": 110.6
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 78.15,
+          "p95": 98,
+          "p99": 98,
+          "max": 98
+        },
+        "samples_ms": {
+          "tap": [
+            104.1,
+            89.1,
+            104.6,
+            65.3,
+            94.0,
+            110.6,
+            79.5,
+            79.2
+          ],
+          "scroll": [
+            98,
+            84.0,
+            72.0,
+            71.7,
+            70.5,
+            79.4,
+            90.0,
+            76.9,
+            72.8,
+            79.8,
+            95.1,
+            63.3
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            4.9,
+            4.3,
+            5.0,
+            4.0,
+            3.8,
+            5.1,
+            3.6,
+            4
+          ],
+          "handler": [
+            0.7,
+            0.1,
+            0.2,
+            0.2,
+            0.2,
+            0.1,
+            0.1,
+            0.1
+          ],
+          "wire_to_first_image": [
+            97.6,
+            83.2,
+            99.1,
+            60.6,
+            89.3,
+            104.4,
+            73.6,
+            73.8
+          ],
+          "browser": [
+            5.8,
+            5.8,
+            5.3,
+            4.5,
+            4.5,
+            6.1,
+            5.8,
+            5.3
+          ],
+          "stamp_to_marker": [
+            109.0,
+            93.4,
+            109.6,
+            69.3,
+            97.8,
+            115.7,
+            83.1,
+            83.2
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            11.5,
+            16.6,
+            5.0,
+            14.5,
+            15.3,
+            16.8,
+            6.1,
+            17.7,
+            11.8,
+            1.7,
+            5.3,
+            10.3
+          ],
+          "handler": [
+            0.7,
+            0.1,
+            0.1,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.1,
+            0.2,
+            0.1,
+            0.1,
+            0.0
+          ],
+          "wire_to_first_image": [
+            92.0,
+            74.0,
+            63.0,
+            61.5,
+            63.9,
+            70.1,
+            80.3,
+            66.0,
+            61.7,
+            70.1,
+            85.2,
+            54.7
+          ],
+          "browser": [
+            5.3,
+            9.9,
+            8.9,
+            10.2,
+            6.6,
+            9.3,
+            9.7,
+            10.8,
+            10.9,
+            9.6,
+            9.8,
+            8.6
+          ],
+          "stamp_to_marker": [
+            109.5,
+            100.6,
+            77.0,
+            86.2,
+            85.8,
+            96.2,
+            96.1,
+            94.6,
+            84.6,
+            81.5,
+            100.4,
+            73.6
+          ]
+        }
+      },
+      "rx": 316315,
+      "tx": 1207,
+      "tap_down_bytes": 92670,
+      "scroll_down_bytes": 95090,
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "a27bc7091d794f699909937bd9dbf91a9b320ae96e0ce8ba9352cea40d2b1307",
+        "mean_absolute_error": 6.74563,
+        "psnr_db": 24.88,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "033334e86b3daba20169837d5254948d52b5da594cee27098fc0ea0c1d5cbfa6",
+        "mean_absolute_error": 5.18567,
+        "psnr_db": 26.34,
+        "exact_rgb": false
+      },
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 69.30000000447035,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "H.264",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 0,
+          "cachedTiles": 0,
+          "tileCacheHits": 0,
+          "repaintPending": false,
+          "rttMs": 7,
+          "decodeP95Ms": 1.3,
+          "drawP95Ms": 1.4,
+          "samples": 21,
+          "fps": 7,
+          "kbps": 408,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 2395522,
+          "throttled_usec": 340798,
+          "peak_bytes": 404168704,
+          "peak_tasks": 104,
+          "time_ns": 5289147546,
+          "boot_cpu_usec": 6735972,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3514511371,
+            "cpu_permille": [
+              3.641,
+              7.159,
+              17.875
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4246668859866431
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              759,
+              384,
+              4246669899282517
+            ],
+            [
+              "release-1",
+              2,
+              610,
+              384,
+              4246670121729380
+            ],
+            [
+              "release-1",
+              3,
+              759,
+              384,
+              4246670308942893
+            ],
+            [
+              "release-1",
+              4,
+              610,
+              384,
+              4246670502270360
+            ],
+            [
+              "release-1",
+              5,
+              759,
+              384,
+              4246670677399131
+            ],
+            [
+              "release-1",
+              6,
+              610,
+              384,
+              4246670860453603
+            ],
+            [
+              "release-1",
+              7,
+              759,
+              384,
+              4246671054406135
+            ],
+            [
+              "release-1",
+              8,
+              610,
+              384,
+              4246671221236247
+            ],
+            [
+              "scroll-down",
+              9,
+              684,
+              496,
+              4246671379548066
+            ],
+            [
+              "scroll-down",
+              10,
+              684,
+              496,
+              4246671502630478
+            ],
+            [
+              "scroll-down",
+              11,
+              684,
+              496,
+              4246671596788502
+            ],
+            [
+              "scroll-down",
+              12,
+              684,
+              496,
+              4246671687066242
+            ],
+            [
+              "scroll-down",
+              13,
+              684,
+              496,
+              4246671778572127
+            ],
+            [
+              "scroll-down",
+              14,
+              684,
+              496,
+              4246671876216444
+            ],
+            [
+              "scroll-down",
+              15,
+              684,
+              496,
+              4246671973279923
+            ],
+            [
+              "scroll-down",
+              16,
+              684,
+              496,
+              4246672091836675
+            ],
+            [
+              "scroll-down",
+              17,
+              684,
+              496,
+              4246672197617144
+            ],
+            [
+              "scroll-down",
+              18,
+              684,
+              496,
+              4246672278089248
+            ],
+            [
+              "scroll-down",
+              19,
+              684,
+              496,
+              4246672369191743
+            ],
+            [
+              "scroll-down",
+              20,
+              684,
+              496,
+              4246672495580873
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7585.0,
+            "1": 1114.6
+          }
+        }
+      }
+    },
+    {
+      "case": "008-landscape-tiles420-1",
+      "at": "2026-12-17T18:03:26.480378+00:00",
+      "arm": "tiles420",
+      "orientation": "landscape",
+      "turn": 2,
+      "summary": {
+        "open_ms": 510.7,
+        "tap_ms": {
+          "n": 8,
+          "p50": 59.45,
+          "p95": 86.6,
+          "p99": 86.6,
+          "max": 86.6
+        },
+        "scroll_ms": {
+          "n": 12,
+          "p50": 54.45,
+          "p95": 188.5,
+          "p99": 188.5,
+          "max": 188.5
+        },
+        "samples_ms": {
+          "tap": [
+            86.6,
+            61.4,
+            59.3,
+            61.3,
+            58.9,
+            58.8,
+            59.6,
+            54.4
+          ],
+          "scroll": [
+            188.5,
+            46.9,
+            55.9,
+            64.3,
+            48.6,
+            48.9,
+            51.8,
+            51.7,
+            56.1,
+            66.5,
+            53.0,
+            64.7
+          ]
+        }
+      },
+      "stage_samples_ms": {
+        "tap": {
+          "dispatch": [
+            3.7,
+            3.0,
+            3.8,
+            3.2,
+            4.0,
+            4.7,
+            5.1,
+            4.9
+          ],
+          "handler": [
+            0.7,
+            0.1,
+            0.2,
+            0.2,
+            0.2,
+            0.1,
+            0.2,
+            0.1
+          ],
+          "wire_to_first_image": [
+            76.9,
+            54.5,
+            53.0,
+            52.0,
+            51.8,
+            52.3,
+            51.6,
+            49.8
+          ],
+          "browser": [
+            9.0,
+            6.8,
+            6.1,
+            9.1,
+            6.9,
+            6.4,
+            7.8,
+            4.5
+          ],
+          "stamp_to_marker": [
+            90.3,
+            64.4,
+            63.1,
+            64.5,
+            62.9,
+            63.5,
+            64.7,
+            59.3
+          ]
+        },
+        "scroll": {
+          "dispatch": [
+            11.2,
+            13.2,
+            11.1,
+            13.0,
+            11.0,
+            16.4,
+            7.6,
+            15.0,
+            7.6,
+            9.6,
+            18.7,
+            15.4
+          ],
+          "handler": [
+            0.7,
+            0.0,
+            0.1,
+            0.1,
+            0.0,
+            0.0,
+            0.1,
+            0.1,
+            0.1,
+            0.1,
+            0.0,
+            0.0
+          ],
+          "wire_to_first_image": [
+            179.2,
+            39.8,
+            46.8,
+            58.0,
+            41.8,
+            41.8,
+            43.0,
+            44.5,
+            42.8,
+            58.4,
+            45.5,
+            53.4
+          ],
+          "browser": [
+            8.6,
+            7.1,
+            9,
+            6.2,
+            6.8,
+            7.1,
+            8.7,
+            7.1,
+            13.2,
+            8.0,
+            7.5,
+            11.3
+          ],
+          "stamp_to_marker": [
+            199.7,
+            60.1,
+            67,
+            77.3,
+            59.6,
+            65.3,
+            59.4,
+            66.7,
+            63.7,
+            76.1,
+            71.7,
+            80.1
+          ]
+        }
+      },
+      "rx": 248275,
+      "tx": 1203,
+      "tap_down_bytes": 4527,
+      "scroll_down_bytes": 160851,
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "received_sha256": "4dade04b79f637c91850d5ce3cb25e760979ac5729bad17ec4b128c40cda0c35",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "observer": {
+        "reads": 21,
+        "invalid": 0,
+        "capture_ms": 207.49999998509884,
+        "captures": 21,
+        "poll_ms": 4,
+        "key_packets": [],
+        "viewer": {
+          "codec": "PNG 1:1",
+          "mode": "h264",
+          "modeChanges": 0,
+          "switchPending": false,
+          "width": 1366,
+          "height": 768,
+          "received": 21,
+          "drawn": 21,
+          "dropped": 0,
+          "errors": 0,
+          "lastAck": 21,
+          "queue": 0,
+          "copies": 12,
+          "cachedTiles": 5,
+          "tileCacheHits": 11,
+          "repaintPending": false,
+          "rttMs": 10,
+          "decodeP95Ms": 2.9,
+          "drawP95Ms": 3.9,
+          "samples": 18,
+          "fps": 10,
+          "kbps": 1043,
+          "level": 0
+        }
+      },
+      "guest": {
+        "resources": {
+          "limits": {
+            "memory_mib": 640.0,
+            "memory_high_mib": 512.0,
+            "swap_bytes": 0,
+            "tasks": 122,
+            "cpu_quota_pct": 100.0
+          },
+          "cpu_usec": 1129394,
+          "throttled_usec": 172692,
+          "peak_bytes": 343855104,
+          "peak_tasks": 82,
+          "time_ns": 4586209617,
+          "boot_cpu_usec": 6927169,
+          "guest_start": "quiet",
+          "quiet": {
+            "elapsed_ns": 3512584643,
+            "cpu_permille": [
+              2.28,
+              2.171,
+              7.574
+            ]
+          }
+        },
+        "inputs": {
+          "keys": [],
+          "focus": [
+            4246694492663912
+          ],
+          "pointer": [
+            [
+              "release-1",
+              1,
+              759,
+              384,
+              4246695304936211
+            ],
+            [
+              "release-1",
+              2,
+              610,
+              384,
+              4246695475744381
+            ],
+            [
+              "release-1",
+              3,
+              759,
+              384,
+              4246695625400977
+            ],
+            [
+              "release-1",
+              4,
+              610,
+              384,
+              4246695777931903
+            ],
+            [
+              "release-1",
+              5,
+              759,
+              384,
+              4246695930683079
+            ],
+            [
+              "release-1",
+              6,
+              610,
+              384,
+              4246696086944851
+            ],
+            [
+              "release-1",
+              7,
+              759,
+              384,
+              4246696240124265
+            ],
+            [
+              "release-1",
+              8,
+              610,
+              384,
+              4246696391135151
+            ],
+            [
+              "scroll-down",
+              9,
+              684,
+              496,
+              4246696535212242
+            ],
+            [
+              "scroll-down",
+              10,
+              684,
+              496,
+              4246696743287177
+            ],
+            [
+              "scroll-down",
+              11,
+              684,
+              496,
+              4246696814364269
+            ],
+            [
+              "scroll-down",
+              12,
+              684,
+              496,
+              4246696890372188
+            ],
+            [
+              "scroll-down",
+              13,
+              684,
+              496,
+              4246696971670690
+            ],
+            [
+              "scroll-down",
+              14,
+              684,
+              496,
+              4246697050366388
+            ],
+            [
+              "scroll-down",
+              15,
+              684,
+              496,
+              4246697118250062
+            ],
+            [
+              "scroll-down",
+              16,
+              684,
+              496,
+              4246697191775664
+            ],
+            [
+              "scroll-down",
+              17,
+              684,
+              496,
+              4246697256625161
+            ],
+            [
+              "scroll-down",
+              18,
+              684,
+              496,
+              4246697328544355
+            ],
+            [
+              "scroll-down",
+              19,
+              684,
+              496,
+              4246697422568181
+            ],
+            [
+              "scroll-down",
+              20,
+              684,
+              496,
+              4246697497445455
+            ]
+          ]
+        },
+        "paints": {
+          "counts": {
+            "0": 9,
+            "1": 12,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "intervals_ms": {
+            "0": 7110.3,
+            "1": 960.9
+          }
+        }
+      }
+    }
+  ],
+  "portrait": {
+    "avc": {
+      "trials": 2,
+      "stages_ms": {
+        "tap": {
+          "dispatch": {
+            "n": 16,
+            "p50": 4.4,
+            "p95": 11.3,
+            "p99": 11.3,
+            "max": 11.3
+          },
+          "handler": {
+            "n": 16,
+            "p50": 0.2,
+            "p95": 0.9,
+            "p99": 0.9,
+            "max": 0.9
+          },
+          "wire_to_first_image": {
+            "n": 16,
+            "p50": 76.95,
+            "p95": 90.1,
+            "p99": 90.1,
+            "max": 90.1
+          },
+          "browser": {
+            "n": 16,
+            "p50": 6.45,
+            "p95": 28.1,
+            "p99": 28.1,
+            "max": 28.1
+          },
+          "stamp_to_marker": {
+            "n": 16,
+            "p50": 92.25,
+            "p95": 108.0,
+            "p99": 108.0,
+            "max": 108.0
+          }
+        },
+        "scroll": {
+          "dispatch": {
+            "n": 24,
+            "p50": 10.25,
+            "p95": 17.2,
+            "p99": 20.1,
+            "max": 20.1
+          },
+          "handler": {
+            "n": 24,
+            "p50": 0.1,
+            "p95": 0.6,
+            "p99": 0.7,
+            "max": 0.7
+          },
+          "wire_to_first_image": {
+            "n": 24,
+            "p50": 68.85,
+            "p95": 98.9,
+            "p99": 105.8,
+            "max": 105.8
+          },
+          "browser": {
+            "n": 24,
+            "p50": 9.9,
+            "p95": 12.0,
+            "p99": 13.2,
+            "max": 13.2
+          },
+          "stamp_to_marker": {
+            "n": 24,
+            "p50": 93.2,
+            "p95": 117.1,
+            "p99": 129.6,
+            "max": 129.6
+          }
+        }
+      },
+      "copies": 0,
+      "open_ms": {
+        "n": 2,
+        "p50": 888.4,
+        "p95": 892.7,
+        "p99": 892.7,
+        "max": 892.7
+      },
+      "tap_ms": {
+        "n": 16,
+        "p50": 88.15,
+        "p95": 99.6,
+        "p99": 99.6,
+        "max": 99.6
+      },
+      "scroll_ms": {
+        "n": 24,
+        "p50": 80.0,
+        "p95": 109.1,
+        "p99": 116.9,
+        "max": 116.9
+      },
+      "exact_initial": 0,
+      "exact_final": 0,
+      "total_down_bytes": 636115,
+      "tap_down_bytes": 186802,
+      "scroll_down_bytes": 192122,
+      "cpu_s": {
+        "n": 2,
+        "p50": 2.12,
+        "p95": 2.14,
+        "p99": 2.14,
+        "max": 2.14
+      },
+      "peak_mib": {
+        "n": 2,
+        "p50": 386.8,
+        "p95": 388.34,
+        "p99": 388.34,
+        "max": 388.34
+      }
+    },
+    "tiles420": {
+      "trials": 2,
+      "stages_ms": {
+        "tap": {
+          "dispatch": {
+            "n": 16,
+            "p50": 4.1,
+            "p95": 11.1,
+            "p99": 11.1,
+            "max": 11.1
+          },
+          "handler": {
+            "n": 16,
+            "p50": 0.2,
+            "p95": 1.1,
+            "p99": 1.1,
+            "max": 1.1
+          },
+          "wire_to_first_image": {
+            "n": 16,
+            "p50": 51.2,
+            "p95": 68.8,
+            "p99": 68.8,
+            "max": 68.8
+          },
+          "browser": {
+            "n": 16,
+            "p50": 6.4,
+            "p95": 9.9,
+            "p99": 9.9,
+            "max": 9.9
+          },
+          "stamp_to_marker": {
+            "n": 16,
+            "p50": 61.3,
+            "p95": 80.2,
+            "p99": 80.2,
+            "max": 80.2
+          }
+        },
+        "scroll": {
+          "dispatch": {
+            "n": 24,
+            "p50": 9.75,
+            "p95": 15.6,
+            "p99": 19.1,
+            "max": 19.1
+          },
+          "handler": {
+            "n": 24,
+            "p50": 0.1,
+            "p95": 0.7,
+            "p99": 0.8,
+            "max": 0.8
+          },
+          "wire_to_first_image": {
+            "n": 24,
+            "p50": 53.95,
+            "p95": 120.4,
+            "p99": 142.2,
+            "max": 142.2
+          },
+          "browser": {
+            "n": 24,
+            "p50": 9.4,
+            "p95": 10.8,
+            "p99": 12.7,
+            "max": 12.7
+          },
+          "stamp_to_marker": {
+            "n": 24,
+            "p50": 71.7,
+            "p95": 143.4,
+            "p99": 165.6,
+            "max": 165.6
+          }
+        }
+      },
+      "copies": 24,
+      "open_ms": {
+        "n": 2,
+        "p50": 649.25,
+        "p95": 750.5,
+        "p99": 750.5,
+        "max": 750.5
+      },
+      "tap_ms": {
+        "n": 16,
+        "p50": 57.7,
+        "p95": 75.5,
+        "p99": 75.5,
+        "max": 75.5
+      },
+      "scroll_ms": {
+        "n": 24,
+        "p50": 63.95,
+        "p95": 130.9,
+        "p99": 153.1,
+        "max": 153.1
+      },
+      "exact_initial": 2,
+      "exact_final": 2,
+      "total_down_bytes": 496550,
+      "tap_down_bytes": 9054,
+      "scroll_down_bytes": 321702,
+      "cpu_s": {
+        "n": 2,
+        "p50": 1.07,
+        "p95": 1.11,
+        "p99": 1.11,
+        "max": 1.11
+      },
+      "peak_mib": {
+        "n": 2,
+        "p50": 327.96,
+        "p95": 329.82,
+        "p99": 329.82,
+        "max": 329.82
+      }
+    }
+  },
+  "landscape": {
+    "avc": {
+      "trials": 2,
+      "stages_ms": {
+        "tap": {
+          "dispatch": {
+            "n": 16,
+            "p50": 4.3,
+            "p95": 5.1,
+            "p99": 5.1,
+            "max": 5.1
+          },
+          "handler": {
+            "n": 16,
+            "p50": 0.2,
+            "p95": 0.7,
+            "p99": 0.7,
+            "max": 0.7
+          },
+          "wire_to_first_image": {
+            "n": 16,
+            "p50": 88.7,
+            "p95": 113.4,
+            "p99": 113.4,
+            "max": 113.4
+          },
+          "browser": {
+            "n": 16,
+            "p50": 5.3,
+            "p95": 6.1,
+            "p99": 6.1,
+            "max": 6.1
+          },
+          "stamp_to_marker": {
+            "n": 16,
+            "p50": 97.7,
+            "p95": 123.6,
+            "p99": 123.6,
+            "max": 123.6
+          }
+        },
+        "scroll": {
+          "dispatch": {
+            "n": 24,
+            "p50": 13.0,
+            "p95": 18.5,
+            "p99": 19.1,
+            "max": 19.1
+          },
+          "handler": {
+            "n": 24,
+            "p50": 0.1,
+            "p95": 0.7,
+            "p99": 0.7,
+            "max": 0.7
+          },
+          "wire_to_first_image": {
+            "n": 24,
+            "p50": 66.0,
+            "p95": 91.7,
+            "p99": 92.0,
+            "max": 92.0
+          },
+          "browser": {
+            "n": 24,
+            "p50": 9.8,
+            "p95": 10.8,
+            "p99": 10.9,
+            "max": 10.9
+          },
+          "stamp_to_marker": {
+            "n": 24,
+            "p50": 92.0,
+            "p95": 109.5,
+            "p99": 121.2,
+            "max": 121.2
+          }
+        }
+      },
+      "copies": 0,
+      "open_ms": {
+        "n": 2,
+        "p50": 682.05,
+        "p95": 691.4,
+        "p99": 691.4,
+        "max": 691.4
+      },
+      "tap_ms": {
+        "n": 16,
+        "p50": 93.65,
+        "p95": 119.3,
+        "p99": 119.3,
+        "max": 119.3
+      },
+      "scroll_ms": {
+        "n": 24,
+        "p50": 76.65,
+        "p95": 98,
+        "p99": 102.1,
+        "max": 102.1
+      },
+      "exact_initial": 0,
+      "exact_final": 0,
+      "total_down_bytes": 634330,
+      "tap_down_bytes": 185424,
+      "scroll_down_bytes": 191171,
+      "cpu_s": {
+        "n": 2,
+        "p50": 2.44,
+        "p95": 2.48,
+        "p99": 2.48,
+        "max": 2.48
+      },
+      "peak_mib": {
+        "n": 2,
+        "p50": 386.48,
+        "p95": 387.52,
+        "p99": 387.52,
+        "max": 387.52
+      }
+    },
+    "tiles420": {
+      "trials": 2,
+      "stages_ms": {
+        "tap": {
+          "dispatch": {
+            "n": 16,
+            "p50": 4.6,
+            "p95": 12.2,
+            "p99": 12.2,
+            "max": 12.2
+          },
+          "handler": {
+            "n": 16,
+            "p50": 0.2,
+            "p95": 0.7,
+            "p99": 0.7,
+            "max": 0.7
+          },
+          "wire_to_first_image": {
+            "n": 16,
+            "p50": 51.75,
+            "p95": 76.9,
+            "p99": 76.9,
+            "max": 76.9
+          },
+          "browser": {
+            "n": 16,
+            "p50": 6.75,
+            "p95": 12.7,
+            "p99": 12.7,
+            "max": 12.7
+          },
+          "stamp_to_marker": {
+            "n": 16,
+            "p50": 64.45,
+            "p95": 90.3,
+            "p99": 90.3,
+            "max": 90.3
+          }
+        },
+        "scroll": {
+          "dispatch": {
+            "n": 24,
+            "p50": 12.7,
+            "p95": 18.7,
+            "p99": 20.2,
+            "max": 20.2
+          },
+          "handler": {
+            "n": 24,
+            "p50": 0.1,
+            "p95": 0.7,
+            "p99": 1.1,
+            "max": 1.1
+          },
+          "wire_to_first_image": {
+            "n": 24,
+            "p50": 53.8,
+            "p95": 173.5,
+            "p99": 179.2,
+            "max": 179.2
+          },
+          "browser": {
+            "n": 24,
+            "p50": 8.55,
+            "p95": 13.2,
+            "p99": 17.2,
+            "max": 17.2
+          },
+          "stamp_to_marker": {
+            "n": 24,
+            "p50": 74.65,
+            "p95": 199.7,
+            "p99": 210.4,
+            "max": 210.4
+          }
+        }
+      },
+      "copies": 24,
+      "open_ms": {
+        "n": 2,
+        "p50": 555.4,
+        "p95": 600.1,
+        "p99": 600.1,
+        "max": 600.1
+      },
+      "tap_ms": {
+        "n": 16,
+        "p50": 58.85,
+        "p95": 86.6,
+        "p99": 86.6,
+        "max": 86.6
+      },
+      "scroll_ms": {
+        "n": 24,
+        "p50": 63.05,
+        "p95": 188.5,
+        "p99": 191.8,
+        "max": 191.8
+      },
+      "exact_initial": 2,
+      "exact_final": 2,
+      "total_down_bytes": 496552,
+      "tap_down_bytes": 9054,
+      "scroll_down_bytes": 321702,
+      "cpu_s": {
+        "n": 2,
+        "p50": 1.11,
+        "p95": 1.13,
+        "p99": 1.13,
+        "max": 1.13
+      },
+      "peak_mib": {
+        "n": 2,
+        "p50": 328.74,
+        "p95": 329.56,
+        "p99": 329.56,
+        "max": 329.56
+      }
+    }
+  }
+}

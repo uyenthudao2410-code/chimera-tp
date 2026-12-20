@@ -1,0 +1,42 @@
+{
+  "checks": [
+    {
+      "binaries": 8,
+      "epoch": "infra_r123_20261218_screen_b2d9279b606f",
+      "health": true,
+      "manifest_sha256": "7d0eccf83e93907cfbc226041db2808594d609aaf49a6088a656ec42fa1706fc",
+      "os": "windows",
+      "pid": 18160,
+      "previous": "infra_r123_20261218_screen_31d4f42fa5cc",
+      "previous_pid": 17560,
+      "receipt_sha256": "8323505a060df862b578f3ca41f1ed73a63b91dd1a59efad930839725c52cddc",
+      "receipt_state": "current",
+      "rollback_sha256": "506ba6f59dbe970558a2f9c2c6fc46d0fc7836524e329517eda8275afa8bb197",
+      "rss_mib": 47.89,
+      "same_session": true,
+      "timestamp": 1797597775.141,
+      "tools": 6,
+      "tree_sha256": "b2d9279b606f40f3620cb427e0cdd65cedef2d857f6d03a516030536435ea690"
+    },
+    {
+      "binaries": 10,
+      "epoch": "infra_r123_20261218_screen_b2d9279b606f",
+      "health": true,
+      "manifest_sha256": "ad04f6be5173ed33f51aff23da9903e869392787ea290ab26c1846b9387141a9",
+      "os": "linux",
+      "pid": 3292211,
+      "previous": "infra_r123_20261218_screen_31d4f42fa5cc",
+      "previous_pid": 3174858,
+      "receipt_sha256": "050d6bd72a26357f8ad6fc01f69c174fd851a81a8a302c16d0afb421997fb6a2",
+      "receipt_state": "current",
+      "rollback_sha256": "925ee1ef0bc444381432635ed5f94cf9a9d89b4303d4243fb596e6e2b28022d7",
+      "rss_mib": 47.18,
+      "same_session": null,
+      "timestamp": 1797597740.65,
+      "tools": 6,
+      "tree_sha256": "b2d9279b606f40f3620cb427e0cdd65cedef2d857f6d03a516030536435ea690"
+    }
+  ],
+  "schema": "chimera.display.activation.v1",
+  "scope": "After restart. Watcher receipts and staged identities independently rechecked, including the previous AU release."
+}

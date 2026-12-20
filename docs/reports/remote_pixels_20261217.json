@@ -1,0 +1,138 @@
+{
+  "schema": "chimera.pixel-replay.v1",
+  "size": [
+    1366,
+    768
+  ],
+  "scope": "CPU for motion search and tile encoding only. No socket, browser or capture.",
+  "byte_scope": "Tile descriptors and payloads, excluding the common packet header.",
+  "steps": [
+    1,
+    2,
+    3,
+    5
+  ],
+  "frames_per_step": 15,
+  "scenes": {
+    "scroll": {
+      "source_sha256": "512fd80ed5e588b03f4128563bee04db868231017a75324b5b5592bb3fcc7125",
+      "packets_different": 0,
+      "pairs": 60,
+      "native_faster_count": 60,
+      "implementations": {
+        "python": {
+          "matched_and_replayed": 60,
+          "tile_bytes": 1127900,
+          "cpu_ms": {
+            "n": 60,
+            "p50": 2.14,
+            "p95": 3.92,
+            "p99": 4.32,
+            "max": 4.32
+          }
+        },
+        "native": {
+          "matched_and_replayed": 60,
+          "tile_bytes": 1127900,
+          "cpu_ms": {
+            "n": 60,
+            "p50": 1.09,
+            "p95": 3.16,
+            "p99": 3.71,
+            "max": 3.71
+          }
+        }
+      }
+    },
+    "split": {
+      "source_sha256": "847f653e6cf9c80f137551363ae027f4df3a855b25469bdf87ded50b8b1f71d8",
+      "packets_different": 0,
+      "pairs": 60,
+      "native_faster_count": 60,
+      "implementations": {
+        "python": {
+          "matched_and_replayed": 60,
+          "tile_bytes": 935167,
+          "cpu_ms": {
+            "n": 60,
+            "p50": 2.94,
+            "p95": 3.47,
+            "p99": 3.96,
+            "max": 3.96
+          }
+        },
+        "native": {
+          "matched_and_replayed": 60,
+          "tile_bytes": 935167,
+          "cpu_ms": {
+            "n": 60,
+            "p50": 1.52,
+            "p95": 2.05,
+            "p99": 2.28,
+            "max": 2.28
+          }
+        }
+      }
+    },
+    "pan": {
+      "source_sha256": "dc38eda0dca342a303af29bcf9f971b5170034f8b8bb2f1b7e37274789cbfa9f",
+      "packets_different": 0,
+      "pairs": 60,
+      "native_faster_count": 59,
+      "implementations": {
+        "python": {
+          "matched_and_replayed": 60,
+          "tile_bytes": 456040,
+          "cpu_ms": {
+            "n": 60,
+            "p50": 1.56,
+            "p95": 2.21,
+            "p99": 2.69,
+            "max": 2.69
+          }
+        },
+        "native": {
+          "matched_and_replayed": 60,
+          "tile_bytes": 456040,
+          "cpu_ms": {
+            "n": 60,
+            "p50": 1.04,
+            "p95": 1.42,
+            "p99": 1.91,
+            "max": 1.91
+          }
+        }
+      }
+    },
+    "rotate": {
+      "source_sha256": "501c4e958fd663ceccedb491f962f110eb138822b441321d6df5195f017ba1a1",
+      "packets_different": 0,
+      "pairs": 60,
+      "native_faster_count": 60,
+      "implementations": {
+        "python": {
+          "matched_and_replayed": 0,
+          "tile_bytes": 0,
+          "cpu_ms": {
+            "n": 60,
+            "p50": 1.65,
+            "p95": 2.05,
+            "p99": 2.73,
+            "max": 2.73
+          }
+        },
+        "native": {
+          "matched_and_replayed": 0,
+          "tile_bytes": 0,
+          "cpu_ms": {
+            "n": 60,
+            "p50": 0.73,
+            "p95": 1.13,
+            "p99": 1.26,
+            "max": 1.26
+          }
+        }
+      }
+    }
+  }
+}

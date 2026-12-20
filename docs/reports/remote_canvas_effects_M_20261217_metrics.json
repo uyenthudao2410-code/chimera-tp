@@ -1,0 +1,1127 @@
+{
+  "schema": "chimera.canvas-backing.v2",
+  "chrome": "159.0.8154.59",
+  "axis": "effects",
+  "conditions": {
+    "rounds": 6,
+    "order": "alternating",
+    "source_seconds": 2,
+    "size": [
+      1366,
+      768
+    ],
+    "limits": [
+      "Prepared loopback packets, one at a time. Includes scheduling. No physical scanout.",
+      "Chrome CPU covers only child processes alive at both boundaries.",
+      "rAF is the next animation callback, not evidence that pixels reached the monitor.",
+      "Intervals begin at the initial ACK and include the first callback after the last ACK.",
+      "The readback hint requests a canvas policy. Browser graphics implementation is not inferred."
+    ]
+  },
+  "cases": {
+    "avc": {
+      "rate_cap": 30,
+      "packets_sha256": "2b7f2edb32f8d09356a46601925417e24bac3eb33fe245648cfe0b0cff5af9b9",
+      "source_sha256": "81b3461159fb0ebab8e695d3cb3a37a889bba6c11663336be2d161b3858f5ada",
+      "summary": {
+        "decorated": {
+          "frames": 360,
+          "navigation_to_next_raf_median_ms": 591.0,
+          "opening_median_ms": 109.64,
+          "fps_median": 23.27,
+          "long_tasks": 10,
+          "max_raf_gap_median_ms": 636.3,
+          "ack_to_next_raf_p95_median_ms": 153.1,
+          "chrome_cpu_median_s": 3.398435,
+          "median_of_runs_ms": {
+            "p50": 3.48,
+            "p95": 8.395,
+            "p99": 542.095,
+            "max": 542.095
+          }
+        },
+        "live": {
+          "frames": 360,
+          "navigation_to_next_raf_median_ms": 474.1,
+          "opening_median_ms": 88.25,
+          "fps_median": 28.415,
+          "long_tasks": 5,
+          "max_raf_gap_median_ms": 212.75,
+          "ack_to_next_raf_p95_median_ms": 37.95,
+          "chrome_cpu_median_s": 1.65625,
+          "median_of_runs_ms": {
+            "p50": 3.5,
+            "p95": 5.949999999999999,
+            "p99": 108.975,
+            "max": 108.975
+          }
+        }
+      },
+      "runs": {
+        "decorated": [
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.46,
+              "p95": 6.16,
+              "p99": 542.21,
+              "max": 542.21
+            },
+            "opening_ms": 106.6,
+            "steady_ms": {
+              "n": 30,
+              "p50": 2.87,
+              "p95": 4.62,
+              "p99": 4.74,
+              "max": 4.74
+            },
+            "seconds": 2.5709990999966976,
+            "fps": 23.34,
+            "chrome_cpu_s": 3.34375,
+            "navigation_to_ack_ms": 516.9,
+            "navigation_to_next_raf_ms": 1154.3,
+            "post_first_tasks_ms": [
+              564
+            ],
+            "raf_gaps_ms": {
+              "n": 214,
+              "p50": 8.3,
+              "p95": 9.3,
+              "p99": 14.2,
+              "max": 637.4
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 4.0,
+              "p95": 565.2,
+              "p99": 637.4,
+              "max": 637.4
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.66,
+              "p95": 33.99,
+              "p99": 486.03,
+              "max": 486.03
+            },
+            "opening_ms": 82.81,
+            "steady_ms": {
+              "n": 30,
+              "p50": 3.44,
+              "p95": 4.74,
+              "p99": 4.75,
+              "max": 4.75
+            },
+            "seconds": 2.524657100002514,
+            "fps": 23.77,
+            "chrome_cpu_s": 3.5625,
+            "navigation_to_ack_ms": 403.3,
+            "navigation_to_next_raf_ms": 443.7,
+            "post_first_tasks_ms": [
+              90,
+              509,
+              58
+            ],
+            "raf_gaps_ms": {
+              "n": 189,
+              "p50": 8.4,
+              "p95": 9.4,
+              "p99": 189.9,
+              "max": 554
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 5.05,
+              "p95": 158.1,
+              "p99": 549.3,
+              "max": 549.3
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.59,
+              "p95": 25.02,
+              "p99": 559.46,
+              "max": 559.46
+            },
+            "opening_ms": 72.33,
+            "steady_ms": {
+              "n": 30,
+              "p50": 3.15,
+              "p95": 4.46,
+              "p99": 4.47,
+              "max": 4.47
+            },
+            "seconds": 2.584288400001242,
+            "fps": 23.22,
+            "chrome_cpu_s": 3.76562,
+            "navigation_to_ack_ms": 388.6,
+            "navigation_to_next_raf_ms": 426.5,
+            "post_first_tasks_ms": [
+              85,
+              581,
+              50
+            ],
+            "raf_gaps_ms": {
+              "n": 194,
+              "p50": 8.3,
+              "p95": 9.5,
+              "p99": 153.5,
+              "max": 629.5
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 4.75,
+              "p95": 148.1,
+              "p99": 623.2,
+              "max": 623.2
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.38,
+              "p95": 7.19,
+              "p99": 541.98,
+              "max": 541.98
+            },
+            "opening_ms": 112.68,
+            "steady_ms": {
+              "n": 30,
+              "p50": 3.13,
+              "p95": 4.39,
+              "p99": 4.64,
+              "max": 4.64
+            },
+            "seconds": 2.5764645999952336,
+            "fps": 23.29,
+            "chrome_cpu_s": 3.23438,
+            "navigation_to_ack_ms": 511,
+            "navigation_to_next_raf_ms": 528.7,
+            "post_first_tasks_ms": [
+              563
+            ],
+            "raf_gaps_ms": {
+              "n": 210,
+              "p50": 8.3,
+              "p95": 8.7,
+              "p99": 17.7,
+              "max": 653.4
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 4.5,
+              "p95": 70.5,
+              "p99": 630.1,
+              "max": 630.1
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.5,
+              "p95": 9.6,
+              "p99": 544.32,
+              "max": 544.32
+            },
+            "opening_ms": 145.44,
+            "steady_ms": {
+              "n": 30,
+              "p50": 3.15,
+              "p95": 3.79,
+              "p99": 3.84,
+              "max": 3.84
+            },
+            "seconds": 2.610370700000203,
+            "fps": 22.99,
+            "chrome_cpu_s": 3.45312,
+            "navigation_to_ack_ms": 631.9,
+            "navigation_to_next_raf_ms": 653.3,
+            "post_first_tasks_ms": [
+              566
+            ],
+            "raf_gaps_ms": {
+              "n": 210,
+              "p50": 8.3,
+              "p95": 9.1,
+              "p99": 25.1,
+              "max": 652
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 3.7,
+              "p95": 42.6,
+              "p99": 629.9,
+              "max": 629.9
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.43,
+              "p95": 6.9,
+              "p99": 537.59,
+              "max": 537.59
+            },
+            "opening_ms": 119.38,
+            "steady_ms": {
+              "n": 30,
+              "p50": 2.85,
+              "p95": 4.64,
+              "p99": 4.87,
+              "max": 4.87
+            },
+            "seconds": 2.5810662000003504,
+            "fps": 23.25,
+            "chrome_cpu_s": 3.09375,
+            "navigation_to_ack_ms": 551.7,
+            "navigation_to_next_raf_ms": 1186.9,
+            "post_first_tasks_ms": [
+              561
+            ],
+            "raf_gaps_ms": {
+              "n": 215,
+              "p50": 8.3,
+              "p95": 8.6,
+              "p99": 15.7,
+              "max": 635.2
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 4.4,
+              "p95": 561.8,
+              "p99": 635.2,
+              "max": 635.2
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          }
+        ],
+        "live": [
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.44,
+              "p95": 6.59,
+              "p99": 108.19,
+              "max": 108.19
+            },
+            "opening_ms": 89.34,
+            "steady_ms": {
+              "n": 30,
+              "p50": 3.17,
+              "p95": 5.18,
+              "p99": 5.27,
+              "max": 5.27
+            },
+            "seconds": 2.1197114999959012,
+            "fps": 28.31,
+            "chrome_cpu_s": 1.875,
+            "navigation_to_ack_ms": 444.8,
+            "navigation_to_next_raf_ms": 501.9,
+            "post_first_tasks_ms": [
+              132
+            ],
+            "raf_gaps_ms": {
+              "n": 212,
+              "p50": 8.3,
+              "p95": 9,
+              "p99": 23.9,
+              "max": 216.5
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 4.35,
+              "p95": 57.1,
+              "p99": 198.6,
+              "max": 198.6
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.4,
+              "p95": 5.76,
+              "p99": 99.1,
+              "max": 99.1
+            },
+            "opening_ms": 87.61,
+            "steady_ms": {
+              "n": 30,
+              "p50": 3.12,
+              "p95": 4.78,
+              "p99": 5.15,
+              "max": 5.15
+            },
+            "seconds": 2.1092680000001565,
+            "fps": 28.45,
+            "chrome_cpu_s": 1.79688,
+            "navigation_to_ack_ms": 437.3,
+            "navigation_to_next_raf_ms": 481.2,
+            "post_first_tasks_ms": [
+              122
+            ],
+            "raf_gaps_ms": {
+              "n": 212,
+              "p50": 8.3,
+              "p95": 9,
+              "p99": 22.9,
+              "max": 219.4
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 4.2,
+              "p95": 43.9,
+              "p99": 190.9,
+              "max": 190.9
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.62,
+              "p95": 6.05,
+              "p99": 109.76,
+              "max": 109.76
+            },
+            "opening_ms": 35.03,
+            "steady_ms": {
+              "n": 30,
+              "p50": 3.18,
+              "p95": 4.36,
+              "p99": 4.44,
+              "max": 4.44
+            },
+            "seconds": 2.064289900001313,
+            "fps": 29.07,
+            "chrome_cpu_s": 1.5,
+            "navigation_to_ack_ms": 437.9,
+            "navigation_to_next_raf_ms": 466.3,
+            "post_first_tasks_ms": [
+              130
+            ],
+            "raf_gaps_ms": {
+              "n": 218,
+              "p50": 8.4,
+              "p95": 8.7,
+              "p99": 9.6,
+              "max": 209
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 4.9,
+              "p95": 28.4,
+              "p99": 197.5,
+              "max": 197.5
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.54,
+              "p95": 5.85,
+              "p99": 89.93,
+              "max": 89.93
+            },
+            "opening_ms": 32.91,
+            "steady_ms": {
+              "n": 30,
+              "p50": 3.22,
+              "p95": 4.19,
+              "p99": 4.29,
+              "max": 4.29
+            },
+            "seconds": 2.0464786000011372,
+            "fps": 29.32,
+            "chrome_cpu_s": 1.6875,
+            "navigation_to_ack_ms": 435,
+            "navigation_to_next_raf_ms": 467,
+            "post_first_tasks_ms": [
+              114
+            ],
+            "raf_gaps_ms": {
+              "n": 217,
+              "p50": 8.3,
+              "p95": 8.8,
+              "p99": 31.4,
+              "max": 188.6
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 4.55,
+              "p95": 32,
+              "p99": 179.8,
+              "max": 179.8
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.59,
+              "p95": 6.85,
+              "p99": 129.78,
+              "max": 129.78
+            },
+            "opening_ms": 88.89,
+            "steady_ms": {
+              "n": 30,
+              "p50": 3.06,
+              "p95": 4.4,
+              "p99": 4.65,
+              "max": 4.65
+            },
+            "seconds": 2.1387331999940216,
+            "fps": 28.05,
+            "chrome_cpu_s": 1.625,
+            "navigation_to_ack_ms": 399.7,
+            "navigation_to_next_raf_ms": 457.7,
+            "post_first_tasks_ms": [
+              152
+            ],
+            "raf_gaps_ms": {
+              "n": 212,
+              "p50": 8.3,
+              "p95": 8.7,
+              "p99": 23.2,
+              "max": 234.6
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 4.35,
+              "p95": 58,
+              "p99": 218.6,
+              "max": 218.6
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 60,
+              "p50": 3.46,
+              "p95": 5.64,
+              "p99": 157.95,
+              "max": 157.95
+            },
+            "opening_ms": 157.95,
+            "steady_ms": {
+              "n": 30,
+              "p50": 3.15,
+              "p95": 4.3,
+              "p99": 5.08,
+              "max": 5.08
+            },
+            "seconds": 2.1139386000068043,
+            "fps": 28.38,
+            "chrome_cpu_s": 1.25,
+            "navigation_to_ack_ms": 580.9,
+            "navigation_to_next_raf_ms": 609.7,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 227,
+              "p50": 8.3,
+              "p95": 8.9,
+              "p99": 10,
+              "max": 60.8
+            },
+            "ack_to_next_raf_ms": {
+              "n": 60,
+              "p50": 2.85,
+              "p95": 7.2,
+              "p99": 30,
+              "max": 30
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "cf50174d06d4fb7e3f21741b31fee03d82a3bf4b43e30f1d06de6fa85e654f3f",
+            "psnr_db": 40.33
+          }
+        ]
+      }
+    },
+    "png_metrics": {
+      "rate_cap": 60,
+      "packets_sha256": "e18b7eed8406c1a276ab3ffbbf90125fdc147daa8d59aac6c000a9c589b7e92e",
+      "source_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+      "summary": {
+        "decorated": {
+          "frames": 720,
+          "navigation_to_next_raf_median_ms": 484.95000000000005,
+          "opening_median_ms": 21.65,
+          "fps_median": 59.155,
+          "long_tasks": 0,
+          "max_raf_gap_median_ms": 568.8,
+          "ack_to_next_raf_p95_median_ms": 456.15,
+          "chrome_cpu_median_s": 3.0,
+          "median_of_runs_ms": {
+            "p50": 1.4449999999999998,
+            "p95": 2.53,
+            "p99": 3.6550000000000002,
+            "max": 21.65
+          }
+        },
+        "live": {
+          "frames": 720,
+          "navigation_to_next_raf_median_ms": 443.0,
+          "opening_median_ms": 24.08,
+          "fps_median": 58.980000000000004,
+          "long_tasks": 0,
+          "max_raf_gap_median_ms": 124.4,
+          "ack_to_next_raf_p95_median_ms": 43.25,
+          "chrome_cpu_median_s": 1.5625,
+          "median_of_runs_ms": {
+            "p50": 1.43,
+            "p95": 1.9849999999999999,
+            "p99": 3.845,
+            "max": 24.08
+          }
+        }
+      },
+      "runs": {
+        "decorated": [
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.46,
+              "p95": 2.51,
+              "p99": 4.15,
+              "max": 24.82
+            },
+            "opening_ms": 24.82,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.42,
+              "p95": 2.61,
+              "p99": 2.86,
+              "max": 2.86
+            },
+            "seconds": 2.0291061000025366,
+            "fps": 59.14,
+            "chrome_cpu_s": 3.32812,
+            "navigation_to_ack_ms": 336.6,
+            "navigation_to_next_raf_ms": 430.5,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 129,
+              "p50": 8.3,
+              "p95": 23.7,
+              "p99": 116.7,
+              "max": 598.7
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 7.55,
+              "p95": 484.8,
+              "p99": 569.8,
+              "max": 586.7
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.41,
+              "p95": 2.55,
+              "p99": 3.32,
+              "max": 24.8
+            },
+            "opening_ms": 24.8,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.41,
+              "p95": 2.25,
+              "p99": 3.32,
+              "max": 3.32
+            },
+            "seconds": 2.0293849000008777,
+            "fps": 59.13,
+            "chrome_cpu_s": 2.84375,
+            "navigation_to_ack_ms": 458.2,
+            "navigation_to_next_raf_ms": 537.6,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 152,
+              "p50": 8.3,
+              "p95": 10.2,
+              "p99": 94.1,
+              "max": 556.7
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 6.7,
+              "p95": 447.5,
+              "p99": 530.9,
+              "max": 549.3
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.63,
+              "p95": 2.98,
+              "p99": 5.77,
+              "max": 22.05
+            },
+            "opening_ms": 22.05,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.74,
+              "p95": 2.36,
+              "p99": 2.68,
+              "max": 2.68
+            },
+            "seconds": 2.0338357999935397,
+            "fps": 59.0,
+            "chrome_cpu_s": 2.9375,
+            "navigation_to_ack_ms": 356.6,
+            "navigation_to_next_raf_ms": 480.6,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 131,
+              "p50": 8.3,
+              "p95": 10.6,
+              "p99": 124.6,
+              "max": 561.2
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 7.3,
+              "p95": 450.9,
+              "p99": 535.9,
+              "max": 552.9
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.46,
+              "p95": 2.28,
+              "p99": 3.59,
+              "max": 17.18
+            },
+            "opening_ms": 17.18,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.52,
+              "p95": 2.28,
+              "p99": 3.59,
+              "max": 3.59
+            },
+            "seconds": 2.025739500000782,
+            "fps": 59.24,
+            "chrome_cpu_s": 3.07812,
+            "navigation_to_ack_ms": 322.6,
+            "navigation_to_next_raf_ms": 415.8,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 139,
+              "p50": 8.3,
+              "p95": 11.6,
+              "p99": 104.3,
+              "max": 576.4
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 6.95,
+              "p95": 461.4,
+              "p99": 546.3,
+              "max": 562.8
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.43,
+              "p95": 2.57,
+              "p99": 3.34,
+              "max": 21.25
+            },
+            "opening_ms": 21.25,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.49,
+              "p95": 2.17,
+              "p99": 2.87,
+              "max": 2.87
+            },
+            "seconds": 2.026677200003178,
+            "fps": 59.21,
+            "chrome_cpu_s": 2.98438,
+            "navigation_to_ack_ms": 448.1,
+            "navigation_to_next_raf_ms": 489.3,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 142,
+              "p50": 8.3,
+              "p95": 10.2,
+              "p99": 95.4,
+              "max": 675.8
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 7.05,
+              "p95": 562.6,
+              "p99": 647.1,
+              "max": 665.2
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.43,
+              "p95": 2.02,
+              "p99": 3.72,
+              "max": 19.97
+            },
+            "opening_ms": 19.97,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.45,
+              "p95": 2.02,
+              "p99": 2.96,
+              "max": 2.96
+            },
+            "seconds": 2.028164299998025,
+            "fps": 59.17,
+            "chrome_cpu_s": 3.01562,
+            "navigation_to_ack_ms": 421.3,
+            "navigation_to_next_raf_ms": 499.6,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 153,
+              "p50": 8.4,
+              "p95": 10.7,
+              "p99": 98.5,
+              "max": 558.6
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 6.1,
+              "p95": 448.5,
+              "p99": 533.2,
+              "max": 549.7
+            },
+            "html_sha256": "709ad7e52dc7f6b49a1c3032595be77020ab132042c66e482ce3cb34f5914bd1",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          }
+        ],
+        "live": [
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.45,
+              "p95": 2.22,
+              "p99": 5.6,
+              "max": 24.47
+            },
+            "opening_ms": 24.47,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.48,
+              "p95": 1.86,
+              "p99": 2.38,
+              "max": 2.38
+            },
+            "seconds": 2.0341296999977203,
+            "fps": 58.99,
+            "chrome_cpu_s": 1.92188,
+            "navigation_to_ack_ms": 350.2,
+            "navigation_to_next_raf_ms": 450.3,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 211,
+              "p50": 8.3,
+              "p95": 10.1,
+              "p99": 29.8,
+              "max": 125.3
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 5.05,
+              "p95": 71.2,
+              "p99": 105,
+              "max": 121.2
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.43,
+              "p95": 1.92,
+              "p99": 2.13,
+              "max": 23.69
+            },
+            "opening_ms": 23.69,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.43,
+              "p95": 1.88,
+              "p99": 2.12,
+              "max": 2.12
+            },
+            "seconds": 2.0325633000029484,
+            "fps": 59.04,
+            "chrome_cpu_s": 1.39062,
+            "navigation_to_ack_ms": 460.4,
+            "navigation_to_next_raf_ms": 466.5,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 222,
+              "p50": 8.3,
+              "p95": 10.2,
+              "p99": 24.9,
+              "max": 123.5
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 4.85,
+              "p95": 26.6,
+              "p99": 94.3,
+              "max": 111.3
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.41,
+              "p95": 1.95,
+              "p99": 2.09,
+              "max": 39.09
+            },
+            "opening_ms": 39.09,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.4,
+              "p95": 1.8,
+              "p99": 2.0,
+              "max": 2.0
+            },
+            "seconds": 2.0536811999991187,
+            "fps": 58.43,
+            "chrome_cpu_s": 1.65625,
+            "navigation_to_ack_ms": 446.1,
+            "navigation_to_next_raf_ms": 528.6,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 229,
+              "p50": 8.3,
+              "p95": 9.6,
+              "p99": 30.5,
+              "max": 82.5
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 5.15,
+              "p95": 20.4,
+              "p99": 80.3,
+              "max": 82.5
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.43,
+              "p95": 2.01,
+              "p99": 2.99,
+              "max": 22.15
+            },
+            "opening_ms": 22.15,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.43,
+              "p95": 2.0,
+              "p99": 2.08,
+              "max": 2.08
+            },
+            "seconds": 2.034829800002626,
+            "fps": 58.97,
+            "chrome_cpu_s": 1.46875,
+            "navigation_to_ack_ms": 317.5,
+            "navigation_to_next_raf_ms": 420.6,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 212,
+              "p50": 8.3,
+              "p95": 9.9,
+              "p99": 34.3,
+              "max": 133
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 5.35,
+              "p95": 81.6,
+              "p99": 115.4,
+              "max": 131
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.43,
+              "p95": 2.01,
+              "p99": 4.7,
+              "max": 33.97
+            },
+            "opening_ms": 33.97,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.44,
+              "p95": 1.94,
+              "p99": 3.22,
+              "max": 3.22
+            },
+            "seconds": 2.043160599998373,
+            "fps": 58.73,
+            "chrome_cpu_s": 1.9375,
+            "navigation_to_ack_ms": 336,
+            "navigation_to_next_raf_ms": 414.6,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 213,
+              "p50": 8.3,
+              "p95": 10.1,
+              "p99": 33.3,
+              "max": 134.5
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 4.55,
+              "p95": 59.9,
+              "p99": 109.5,
+              "max": 126.3
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          },
+          {
+            "chrome": "159.0.8154.59",
+            "ack_ms": {
+              "n": 120,
+              "p50": 1.43,
+              "p95": 1.96,
+              "p99": 6.47,
+              "max": 19.54
+            },
+            "opening_ms": 19.54,
+            "steady_ms": {
+              "n": 60,
+              "p50": 1.43,
+              "p95": 1.92,
+              "p99": 2.61,
+              "max": 2.61
+            },
+            "seconds": 2.0305254999984754,
+            "fps": 59.1,
+            "chrome_cpu_s": 1.26562,
+            "navigation_to_ack_ms": 432.3,
+            "navigation_to_next_raf_ms": 435.7,
+            "post_first_tasks_ms": [],
+            "raf_gaps_ms": {
+              "n": 225,
+              "p50": 8.3,
+              "p95": 9.8,
+              "p99": 16.9,
+              "max": 119.4
+            },
+            "ack_to_next_raf_ms": {
+              "n": 120,
+              "p50": 4.6,
+              "p95": 21.6,
+              "p99": 104.2,
+              "max": 116.2
+            },
+            "html_sha256": "d8821e12ce55b8ec166c20869633f6c6fe863d00ac35fcbe778d5818aa560851",
+            "final_rgb_sha256": "0a7d2d7fe15ea7fd837f498a31c5872124fbdbb3f5b43a44802a310704ca390e",
+            "psnr_db": null
+          }
+        ]
+      }
+    }
+  },
+  "delivery_copy": {
+    "parent_sha256": "030d6aad03a2f0e48c2242c5ab7072965ebf264aa5ec8871be425c733fb791af",
+    "note": "Named the encoding statistics group png_metrics to distinguish it from a raw picture."
+  }
+}

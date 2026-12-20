@@ -1,0 +1,1438 @@
+{
+  "schema": "chimera.tcp.synthetic-tail.v1",
+  "kernel": "5.15.167.4-microsoft-standard-WSL2",
+  "scope": "Isolated Linux loopback only. One synthetic key, 9 ms application delay, 580 byte reply. A temporary reject filter on the receiving test socket simulates a missing segment. The kernel TCP_INFO counters confirm the direction of retransmission. No browser, physical link or RDP.",
+  "source_sha256": "d4e5a1b1fed022605a5c53681cf065757fed1d3dd5db7a7b3e4e7a43f6614380",
+  "raw_sha256": "53ece705fc0c0ad504c778d97322f141461c3978baca95c39376690bf5652292",
+  "schedule_ms": [
+    20,
+    27,
+    34
+  ],
+  "groups": {
+    "none": {
+      "0": {
+        "total_probes": 0,
+        "latency_ms": {
+          "n": 12,
+          "p50": 9.96,
+          "p95": 10.1,
+          "p99": 10.1,
+          "max": 10.1
+        }
+      },
+      "1": {
+        "total_probes": 0,
+        "latency_ms": {
+          "n": 12,
+          "p50": 9.78,
+          "p95": 10.05,
+          "p99": 10.05,
+          "max": 10.05
+        }
+      },
+      "2": {
+        "total_probes": 0,
+        "latency_ms": {
+          "n": 12,
+          "p50": 9.97,
+          "p95": 10.19,
+          "p99": 10.19,
+          "max": 10.19
+        }
+      },
+      "3": {
+        "total_probes": 0,
+        "latency_ms": {
+          "n": 12,
+          "p50": 9.89,
+          "p95": 10.12,
+          "p99": 10.12,
+          "max": 10.12
+        }
+      }
+    },
+    "key": {
+      "0": {
+        "total_probes": 0,
+        "latency_ms": {
+          "n": 12,
+          "p50": 224.35,
+          "p95": 236.69,
+          "p99": 236.69,
+          "max": 236.69
+        }
+      },
+      "1": {
+        "total_probes": 12,
+        "latency_ms": {
+          "n": 12,
+          "p50": 30.37,
+          "p95": 31.2,
+          "p99": 31.2,
+          "max": 31.2
+        }
+      },
+      "2": {
+        "total_probes": 24,
+        "latency_ms": {
+          "n": 12,
+          "p50": 30.2,
+          "p95": 31.11,
+          "p99": 31.11,
+          "max": 31.11
+        }
+      },
+      "3": {
+        "total_probes": 24,
+        "latency_ms": {
+          "n": 12,
+          "p50": 30.2,
+          "p95": 30.95,
+          "p99": 30.95,
+          "max": 30.95
+        }
+      }
+    },
+    "patch": {
+      "0": {
+        "total_probes": 0,
+        "latency_ms": {
+          "n": 12,
+          "p50": 225.8,
+          "p95": 227.47,
+          "p99": 227.47,
+          "max": 227.47
+        }
+      },
+      "1": {
+        "total_probes": 12,
+        "latency_ms": {
+          "n": 12,
+          "p50": 20.79,
+          "p95": 21.2,
+          "p99": 21.2,
+          "max": 21.2
+        }
+      },
+      "2": {
+        "total_probes": 12,
+        "latency_ms": {
+          "n": 12,
+          "p50": 20.74,
+          "p95": 21.18,
+          "p99": 21.18,
+          "max": 21.18
+        }
+      },
+      "3": {
+        "total_probes": 12,
+        "latency_ms": {
+          "n": 12,
+          "p50": 20.73,
+          "p95": 21.16,
+          "p99": 21.16,
+          "max": 21.16
+        }
+      }
+    }
+  },
+  "observations": [
+    {
+      "round": 0,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10099
+    },
+    {
+      "round": 0,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10048
+    },
+    {
+      "round": 0,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9995
+    },
+    {
+      "round": 0,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9959
+    },
+    {
+      "round": 0,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 228845
+    },
+    {
+      "round": 0,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30286
+    },
+    {
+      "round": 0,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30153
+    },
+    {
+      "round": 0,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 29924
+    },
+    {
+      "round": 0,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 226344
+    },
+    {
+      "round": 0,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20939
+    },
+    {
+      "round": 0,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20177
+    },
+    {
+      "round": 0,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20900
+    },
+    {
+      "round": 1,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30925
+    },
+    {
+      "round": 1,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30781
+    },
+    {
+      "round": 1,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 31203
+    },
+    {
+      "round": 1,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 221686
+    },
+    {
+      "round": 1,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20642
+    },
+    {
+      "round": 1,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 21182
+    },
+    {
+      "round": 1,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20175
+    },
+    {
+      "round": 1,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 226004
+    },
+    {
+      "round": 1,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10116
+    },
+    {
+      "round": 1,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10133
+    },
+    {
+      "round": 1,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10041
+    },
+    {
+      "round": 1,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10044
+    },
+    {
+      "round": 2,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 223531
+    },
+    {
+      "round": 2,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20353
+    },
+    {
+      "round": 2,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 21102
+    },
+    {
+      "round": 2,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20986
+    },
+    {
+      "round": 2,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9966
+    },
+    {
+      "round": 2,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9248
+    },
+    {
+      "round": 2,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10052
+    },
+    {
+      "round": 2,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9207
+    },
+    {
+      "round": 2,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 223006
+    },
+    {
+      "round": 2,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30690
+    },
+    {
+      "round": 2,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30032
+    },
+    {
+      "round": 2,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30601
+    },
+    {
+      "round": 3,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9818
+    },
+    {
+      "round": 3,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10194
+    },
+    {
+      "round": 3,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10015
+    },
+    {
+      "round": 3,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9090
+    },
+    {
+      "round": 3,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30951
+    },
+    {
+      "round": 3,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30816
+    },
+    {
+      "round": 3,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30452
+    },
+    {
+      "round": 3,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 221614
+    },
+    {
+      "round": 3,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20026
+    },
+    {
+      "round": 3,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20770
+    },
+    {
+      "round": 3,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 21198
+    },
+    {
+      "round": 3,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 225918
+    },
+    {
+      "round": 4,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 236695
+    },
+    {
+      "round": 4,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30245
+    },
+    {
+      "round": 4,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30030
+    },
+    {
+      "round": 4,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 29258
+    },
+    {
+      "round": 4,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 227469
+    },
+    {
+      "round": 4,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 21038
+    },
+    {
+      "round": 4,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20476
+    },
+    {
+      "round": 4,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 21047
+    },
+    {
+      "round": 4,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9271
+    },
+    {
+      "round": 4,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9834
+    },
+    {
+      "round": 4,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9244
+    },
+    {
+      "round": 4,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9255
+    },
+    {
+      "round": 5,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20342
+    },
+    {
+      "round": 5,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20355
+    },
+    {
+      "round": 5,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20751
+    },
+    {
+      "round": 5,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 222784
+    },
+    {
+      "round": 5,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10110
+    },
+    {
+      "round": 5,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10139
+    },
+    {
+      "round": 5,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9306
+    },
+    {
+      "round": 5,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9948
+    },
+    {
+      "round": 5,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30537
+    },
+    {
+      "round": 5,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 29428
+    },
+    {
+      "round": 5,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30757
+    },
+    {
+      "round": 5,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 223590
+    },
+    {
+      "round": 6,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9644
+    },
+    {
+      "round": 6,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9658
+    },
+    {
+      "round": 6,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9949
+    },
+    {
+      "round": 6,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9670
+    },
+    {
+      "round": 6,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 225588
+    },
+    {
+      "round": 6,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 31161
+    },
+    {
+      "round": 6,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30918
+    },
+    {
+      "round": 6,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30338
+    },
+    {
+      "round": 6,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 224822
+    },
+    {
+      "round": 6,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20926
+    },
+    {
+      "round": 6,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20975
+    },
+    {
+      "round": 6,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20377
+    },
+    {
+      "round": 7,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 29961
+    },
+    {
+      "round": 7,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 29498
+    },
+    {
+      "round": 7,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 29690
+    },
+    {
+      "round": 7,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 225508
+    },
+    {
+      "round": 7,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20811
+    },
+    {
+      "round": 7,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20984
+    },
+    {
+      "round": 7,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20107
+    },
+    {
+      "round": 7,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 226097
+    },
+    {
+      "round": 7,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9997
+    },
+    {
+      "round": 7,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9204
+    },
+    {
+      "round": 7,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9277
+    },
+    {
+      "round": 7,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10023
+    },
+    {
+      "round": 8,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 225578
+    },
+    {
+      "round": 8,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 21065
+    },
+    {
+      "round": 8,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20712
+    },
+    {
+      "round": 8,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 21156
+    },
+    {
+      "round": 8,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9932
+    },
+    {
+      "round": 8,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9156
+    },
+    {
+      "round": 8,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9414
+    },
+    {
+      "round": 8,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9953
+    },
+    {
+      "round": 8,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 222895
+    },
+    {
+      "round": 8,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30143
+    },
+    {
+      "round": 8,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30235
+    },
+    {
+      "round": 8,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30090
+    },
+    {
+      "round": 9,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9229
+    },
+    {
+      "round": 9,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9992
+    },
+    {
+      "round": 9,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9918
+    },
+    {
+      "round": 9,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10006
+    },
+    {
+      "round": 9,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 29560
+    },
+    {
+      "round": 9,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30168
+    },
+    {
+      "round": 9,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30047
+    },
+    {
+      "round": 9,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 224749
+    },
+    {
+      "round": 9,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20522
+    },
+    {
+      "round": 9,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20592
+    },
+    {
+      "round": 9,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20779
+    },
+    {
+      "round": 9,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 225673
+    },
+    {
+      "round": 10,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 226949
+    },
+    {
+      "round": 10,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 29464
+    },
+    {
+      "round": 10,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30886
+    },
+    {
+      "round": 10,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30178
+    },
+    {
+      "round": 10,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 226643
+    },
+    {
+      "round": 10,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20797
+    },
+    {
+      "round": 10,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20177
+    },
+    {
+      "round": 10,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 21048
+    },
+    {
+      "round": 10,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9632
+    },
+    {
+      "round": 10,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9730
+    },
+    {
+      "round": 10,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9281
+    },
+    {
+      "round": 10,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10040
+    },
+    {
+      "round": 11,
+      "loss": 2,
+      "max_probes": 3,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20347
+    },
+    {
+      "round": 11,
+      "loss": 2,
+      "max_probes": 2,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20901
+    },
+    {
+      "round": 11,
+      "loss": 2,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 20654
+    },
+    {
+      "round": 11,
+      "loss": 2,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 1,
+      "elapsed_us": 222212
+    },
+    {
+      "round": 11,
+      "loss": 0,
+      "max_probes": 3,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9366
+    },
+    {
+      "round": 11,
+      "loss": 0,
+      "max_probes": 2,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9064
+    },
+    {
+      "round": 11,
+      "loss": 0,
+      "max_probes": 1,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 9906
+    },
+    {
+      "round": 11,
+      "loss": 0,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 0,
+      "rx_retrans": 0,
+      "elapsed_us": 10051
+    },
+    {
+      "round": 11,
+      "loss": 1,
+      "max_probes": 3,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30216
+    },
+    {
+      "round": 11,
+      "loss": 1,
+      "max_probes": 2,
+      "probes": 2,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 31113
+    },
+    {
+      "round": 11,
+      "loss": 1,
+      "max_probes": 1,
+      "probes": 1,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 30808
+    },
+    {
+      "round": 11,
+      "loss": 1,
+      "max_probes": 0,
+      "probes": 0,
+      "tx_retrans": 1,
+      "rx_retrans": 0,
+      "elapsed_us": 223956
+    }
+  ]
+}

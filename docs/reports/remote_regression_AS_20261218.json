@@ -1,0 +1,154 @@
+{
+  "browser_attempts": [
+    {
+      "duration_s": 226.325,
+      "run": "allBrowserASStartup",
+      "sha256": "a77781aa719da2890564798d03a2c049cd1ab795c1e63eed0146b464facabb7b",
+      "tests": 49,
+      "unsuccessful": []
+    }
+  ],
+  "browser_selection": "test_touch_video_stalled_decoder_replays or test_buffered_decoder_needs_negotiation or test_touch_video_buffering_switches or test_buffered_tail_preserves or test_decoder_that_never or test_mobile_does_not_patch or test_repeated_pixel_surface_only or test_touch_zoom_uses_elapsed or test_native_patch_fallback or test_live_display",
+  "case_names": [
+    "tests/test_live_display.py::test_installed_probe_default_profile_and_input_blocking[False-False]",
+    "tests/test_live_display.py::test_installed_probe_default_profile_and_input_blocking[False-True]",
+    "tests/test_live_display.py::test_installed_probe_default_profile_and_input_blocking[True-True]",
+    "tests/test_live_display.py::test_installed_probe_rejects_mutations_and_downloads",
+    "tests/test_live_display.py::test_only_explicit_display_origins[file:///remote-fixture]",
+    "tests/test_live_display.py::test_only_explicit_display_origins[http://127.0.0.1:7890/foo-fixture]",
+    "tests/test_live_display.py::test_only_explicit_display_origins[http://[::1]:12345-peer/path]",
+    "tests/test_live_display.py::test_only_explicit_display_origins[http://example.invalid-fixture]",
+    "tests/test_live_display.py::test_only_explicit_display_origins[http://localhost-a&view=control]",
+    "tests/test_live_display.py::test_only_explicit_display_origins[https://example.invalid?foo=bar-fixture]",
+    "tests/test_live_display.py::test_only_explicit_display_origins[https://user@example.invalid-fixture]",
+    "tests/test_live_display.py::test_view_lock_cancels_pending_paste_and_respects_saved_choice[chromium]",
+    "tests/test_live_display.py::test_view_lock_cancels_pending_paste_and_respects_saved_choice[webkit]",
+    "tests/test_remote_axis_browser.py::test_touch_zoom_uses_elapsed_time_after_missing_frames[chromium-False]",
+    "tests/test_remote_axis_browser.py::test_touch_zoom_uses_elapsed_time_after_missing_frames[chromium-True]",
+    "tests/test_remote_axis_browser.py::test_touch_zoom_uses_elapsed_time_after_missing_frames[webkit-False]",
+    "tests/test_remote_axis_browser.py::test_touch_zoom_uses_elapsed_time_after_missing_frames[webkit-True]",
+    "tests/test_remote_surface_browser.py::test_buffered_decoder_needs_negotiation_even_if_capability_arrives_late[chromium]",
+    "tests/test_remote_surface_browser.py::test_buffered_decoder_needs_negotiation_even_if_capability_arrives_late[webkit]",
+    "tests/test_remote_surface_browser.py::test_buffered_tail_preserves_credit_order_or_retires_on_pause[chromium-False]",
+    "tests/test_remote_surface_browser.py::test_buffered_tail_preserves_credit_order_or_retires_on_pause[chromium-True]",
+    "tests/test_remote_surface_browser.py::test_buffered_tail_preserves_credit_order_or_retires_on_pause[webkit-False]",
+    "tests/test_remote_surface_browser.py::test_buffered_tail_preserves_credit_order_or_retires_on_pause[webkit-True]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[chromium-blob_only]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[chromium-filter]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[chromium-no_stream]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[webkit-blob_only]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[webkit-filter]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[webkit-no_stream]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[chromium-error]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[chromium-first]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[chromium-healthy]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[chromium-late]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[chromium-pair]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[chromium-reject]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[webkit-error]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[webkit-first]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[webkit-healthy]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[webkit-late]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[webkit-pair]",
+    "tests/test_remote_surface_browser.py::test_touch_video_buffering_switches_in_place_without_losing_input[webkit-reject]",
+    "tests/test_remote_surface_browser.py::test_touch_video_stalled_decoder_replays_in_software_without_switch[chromium]",
+    "tests/test_remote_surface_browser.py::test_touch_video_stalled_decoder_replays_in_software_without_switch[webkit]",
+    "tests/test_remote_video_browser.py::test_decoder_that_never_produces_output_downgrades_without_escaping_session",
+    "tests/test_remote_video_browser.py::test_mobile_does_not_patch_partial_pixels_over_a_420_surface",
+    "tests/test_remote_video_browser.py::test_repeated_pixel_surface_only_on_opted_in_viewers[False-False-False]",
+    "tests/test_remote_video_browser.py::test_repeated_pixel_surface_only_on_opted_in_viewers[False-True-False]",
+    "tests/test_remote_video_browser.py::test_repeated_pixel_surface_only_on_opted_in_viewers[True-False-True]",
+    "tests/test_remote_video_browser.py::test_repeated_pixel_surface_only_on_opted_in_viewers[True-True-True]"
+  ],
+  "engine_tests": [
+    {
+      "deselected": 0,
+      "exit_code": 0,
+      "id": "coreAS",
+      "log_sha256": "5483ff89b3fea261f02fc7ed73754c742e51fe6c83dd1f3b365d65f90db47979",
+      "passed": 873,
+      "skip_reasons": [
+        "optional system libdeflate not available",
+        "optional libjpeg-turbo BGRX preview unavailable",
+        "native PipeWire RGB converter not installed",
+        "build native PipeWire motion helpers to exercise byte verification"
+      ],
+      "skipped": 4
+    },
+    {
+      "deselected": 0,
+      "exit_code": 0,
+      "id": "releaseAS",
+      "log_sha256": "950cb6fc6a2846822e2addcf40ebef7cac60382ce185bd2cf9e7b8012b2885cd",
+      "passed": 146,
+      "skip_reasons": [
+        "Linux release symlink"
+      ],
+      "skipped": 1
+    },
+    {
+      "deselected": 16,
+      "exit_code": 0,
+      "id": "compatFullAS",
+      "log_sha256": "a13c72d929cef5403483acc821035595262e5465334328e36412dd8cd9a073ec",
+      "passed": 29,
+      "skip_reasons": [],
+      "skipped": 0
+    },
+    {
+      "deselected": 0,
+      "exit_code": 0,
+      "id": "nativeWSLAS",
+      "log_sha256": "33673ba8cc52c3aeeea02a00c983fe5bb25d988b4ef353ed650c56942da669b3",
+      "passed": 307,
+      "skip_reasons": [],
+      "skipped": 0
+    },
+    {
+      "deselected": 14,
+      "exit_code": 0,
+      "id": "releaseLinkAS",
+      "log_sha256": "a1671b97f10e0fbf8acf161a00df8bacf9cb2bc879d653caf31ba6087593bb7b",
+      "passed": 1,
+      "skip_reasons": [],
+      "skipped": 0
+    },
+    {
+      "exit_code": 0,
+      "id": "rtcAS",
+      "log_sha256": "0af8b8e69dcf6fcb262287854890c49082b3c8bc5cb48d28081c5f0a6dadb3ae",
+      "runner": "go test -count=1 ./..."
+    },
+    {
+      "deselected": 112,
+      "exit_code": 0,
+      "id": "transportAS",
+      "log_sha256": "cb1169b68f3027ba41df6b1a6e3bbafbf45b1bf4cbdbb80223c11c0ced381348",
+      "passed": 2,
+      "skip_reasons": [],
+      "skipped": 0
+    }
+  ],
+  "epoch": "infra_r123_20261218_screen_90582db8f5dd",
+  "python_count": 381,
+  "required_groups": {
+    "test_buffered_decoder_needs_negotiation": {
+      "passed": 2
+    },
+    "test_touch_video_stalled_decoder_replays_in_software": {
+      "passed": 2
+    },
+    "test_touch_zoom_uses_elapsed": {
+      "passed": 4
+    }
+  },
+  "schema": "chimera.remote.regression.v1",
+  "scope": "Targeted decoder, transfer, zoom, preview and control checks. The separate 79-case AR evidence is historical. No full sweep claimed on this release. Engine test groups overlap. Compatibility, release and Go checks ran in the project workspace.",
+  "selected_passed": 49,
+  "static_checks": {
+    "display_lint": 0,
+    "display_whitespace": 0,
+    "runtime_syntax": 0
+  },
+  "tree_sha256": "90582db8f5dd6b498ad5be613d8b80c26d9d6cd6c0bbed1e721a2a6a318c73eb"
+}

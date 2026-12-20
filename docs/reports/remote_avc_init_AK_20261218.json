@@ -1,0 +1,657 @@
+{
+  "schema": "chimera.display.avc_init.v1",
+  "simulated_transit_ms": 60,
+  "header_bytes": 43,
+  "scope": "Cold Chrome sessions, PNG then High 4:4:4 AVC on loopback, no physical scanout.",
+  "packets_sha256": "38d7f84ab0950e20b815daeea6a52d2b7a4453ca1c5a4bbc5f5e02ddf217bf1a",
+  "script_sha256": "1af162bfd4d6f0be847673ae0c422c74add749c5377b27b73519224ae1ae9d5f",
+  "width": 1366,
+  "height": 768,
+  "png_bytes": 397971,
+  "idr_bytes": 166541,
+  "rounds": 12,
+  "summary": {
+    "ordinary": {
+      "first_ack_ms": {
+        "n": 12,
+        "p50": 17.18,
+        "p95": 120.39,
+        "p99": 120.39,
+        "max": 120.39
+      },
+      "first_submit_ms": {
+        "n": 12,
+        "p50": 2.55,
+        "p95": 4.6,
+        "p99": 4.6,
+        "max": 4.6
+      },
+      "first_decode_ms": {
+        "n": 12,
+        "p50": 9.95,
+        "p95": 110.1,
+        "p99": 110.1,
+        "max": 110.1
+      },
+      "first_draw_ms": {
+        "n": 12,
+        "p50": 4.0,
+        "p95": 5.4,
+        "p99": 5.4,
+        "max": 5.4
+      },
+      "total_ms": {
+        "n": 12,
+        "p50": 77.58,
+        "p95": 180.67,
+        "p99": 180.67,
+        "max": 180.67
+      },
+      "steady_p50_ms": {
+        "n": 12,
+        "p50": 4.12,
+        "p95": 4.98,
+        "p99": 4.98,
+        "max": 4.98
+      }
+    },
+    "early": {
+      "first_ack_ms": {
+        "n": 12,
+        "p50": 14.56,
+        "p95": 195.97,
+        "p99": 195.97,
+        "max": 195.97
+      },
+      "first_submit_ms": {
+        "n": 12,
+        "p50": 2.3,
+        "p95": 4.9,
+        "p99": 4.9,
+        "max": 4.9
+      },
+      "first_decode_ms": {
+        "n": 12,
+        "p50": 7.05,
+        "p95": 173.6,
+        "p99": 173.6,
+        "max": 173.6
+      },
+      "first_draw_ms": {
+        "n": 12,
+        "p50": 4.15,
+        "p95": 5.5,
+        "p99": 5.5,
+        "max": 5.5
+      },
+      "total_ms": {
+        "n": 12,
+        "p50": 74.75,
+        "p95": 256.31,
+        "p99": 256.31,
+        "max": 256.31
+      },
+      "steady_p50_ms": {
+        "n": 12,
+        "p50": 4.01,
+        "p95": 5.38,
+        "p99": 5.38,
+        "max": 5.38
+      }
+    }
+  },
+  "trials": [
+    {
+      "turn": 1,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 15.474,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.97,
+        "p95": 4.54,
+        "p99": 4.54,
+        "max": 4.54
+      },
+      "total_ms": 75.631,
+      "config_lead_ms": -1.8,
+      "first_submit_ms": 2.4,
+      "first_decode_ms": 8.4,
+      "first_draw_ms": 3.5,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 1,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 15.075,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.88,
+        "p95": 5.96,
+        "p99": 5.96,
+        "max": 5.96
+      },
+      "total_ms": 75.223,
+      "config_lead_ms": 60.3,
+      "first_submit_ms": 2.3,
+      "first_decode_ms": 7.3,
+      "first_draw_ms": 4.4,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 2,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 12.498,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.01,
+        "p95": 42.74,
+        "p99": 42.74,
+        "max": 42.74
+      },
+      "total_ms": 72.892,
+      "config_lead_ms": 60.5,
+      "first_submit_ms": 2.2,
+      "first_decode_ms": 5.6,
+      "first_draw_ms": 3.8,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 2,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 47.779,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.32,
+        "p95": 5.77,
+        "p99": 5.77,
+        "max": 5.77
+      },
+      "total_ms": 107.974,
+      "config_lead_ms": -3.2,
+      "first_submit_ms": 4.6,
+      "first_decode_ms": 23.2,
+      "first_draw_ms": 5.4,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 3,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 49.167,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.98,
+        "p95": 5.71,
+        "p99": 5.71,
+        "max": 5.71
+      },
+      "total_ms": 109.368,
+      "config_lead_ms": -2.7,
+      "first_submit_ms": 3.5,
+      "first_decode_ms": 40.2,
+      "first_draw_ms": 4.4,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 3,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 19.956,
+      "steady_ms": {
+        "n": 7,
+        "p50": 5.38,
+        "p95": 103.33,
+        "p99": 103.33,
+        "max": 103.33
+      },
+      "total_ms": 80.3,
+      "config_lead_ms": 60.6,
+      "first_submit_ms": 4.2,
+      "first_decode_ms": 9.0,
+      "first_draw_ms": 5.3,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 4,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 21.16,
+      "steady_ms": {
+        "n": 7,
+        "p50": 5.37,
+        "p95": 101.46,
+        "p99": 101.46,
+        "max": 101.46
+      },
+      "total_ms": 81.802,
+      "config_lead_ms": 61.2,
+      "first_submit_ms": 4.1,
+      "first_decode_ms": 9.9,
+      "first_draw_ms": 5.5,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 4,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 120.391,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.81,
+        "p95": 7.02,
+        "p99": 7.02,
+        "max": 7.02
+      },
+      "total_ms": 180.674,
+      "config_lead_ms": -3.0,
+      "first_submit_ms": 4.1,
+      "first_decode_ms": 110.1,
+      "first_draw_ms": 4.8,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 5,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 116.584,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.85,
+        "p95": 6.42,
+        "p99": 6.42,
+        "max": 6.42
+      },
+      "total_ms": 176.748,
+      "config_lead_ms": -3.0,
+      "first_submit_ms": 4.0,
+      "first_decode_ms": 106.3,
+      "first_draw_ms": 4.1,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 5,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 16.349,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.22,
+        "p95": 66.72,
+        "p99": 66.72,
+        "max": 66.72
+      },
+      "total_ms": 76.507,
+      "config_lead_ms": 60.4,
+      "first_submit_ms": 3.0,
+      "first_decode_ms": 7.6,
+      "first_draw_ms": 4.5,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 6,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 12.619,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.28,
+        "p95": 4.18,
+        "p99": 4.18,
+        "max": 4.18
+      },
+      "total_ms": 73.181,
+      "config_lead_ms": 60.7,
+      "first_submit_ms": 2.3,
+      "first_decode_ms": 6.0,
+      "first_draw_ms": 3.4,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 6,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 17.891,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.96,
+        "p95": 4.83,
+        "p99": 4.83,
+        "max": 4.83
+      },
+      "total_ms": 78.331,
+      "config_lead_ms": -1.7,
+      "first_submit_ms": 2.5,
+      "first_decode_ms": 10.6,
+      "first_draw_ms": 4.0,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 7,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 14.413,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.28,
+        "p95": 4.92,
+        "p99": 4.92,
+        "max": 4.92
+      },
+      "total_ms": 74.477,
+      "config_lead_ms": -1.6,
+      "first_submit_ms": 2.2,
+      "first_decode_ms": 7.3,
+      "first_draw_ms": 3.9,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 7,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 47.534,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.1,
+        "p95": 5.54,
+        "p99": 5.54,
+        "max": 5.54
+      },
+      "total_ms": 107.708,
+      "config_lead_ms": 60.5,
+      "first_submit_ms": 2.6,
+      "first_decode_ms": 39.8,
+      "first_draw_ms": 3.9,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 8,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 14.045,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.25,
+        "p95": 3.96,
+        "p99": 3.96,
+        "max": 3.96
+      },
+      "total_ms": 74.285,
+      "config_lead_ms": 60.2,
+      "first_submit_ms": 1.8,
+      "first_decode_ms": 6.8,
+      "first_draw_ms": 4.5,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 8,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 16.473,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.75,
+        "p95": 4.31,
+        "p99": 4.31,
+        "max": 4.31
+      },
+      "total_ms": 76.835,
+      "config_lead_ms": -2.1,
+      "first_submit_ms": 2.8,
+      "first_decode_ms": 8.9,
+      "first_draw_ms": 4.0,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 9,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 14.228,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.04,
+        "p95": 3.38,
+        "p99": 3.38,
+        "max": 3.38
+      },
+      "total_ms": 74.584,
+      "config_lead_ms": -1.7,
+      "first_submit_ms": 2.5,
+      "first_decode_ms": 7.3,
+      "first_draw_ms": 3.5,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 9,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 10.791,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.29,
+        "p95": 4.07,
+        "p99": 4.07,
+        "max": 4.07
+      },
+      "total_ms": 71.035,
+      "config_lead_ms": 60.2,
+      "first_submit_ms": 1.7,
+      "first_decode_ms": 5.0,
+      "first_draw_ms": 3.3,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 10,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 11.484,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.37,
+        "p95": 3.75,
+        "p99": 3.75,
+        "max": 3.75
+      },
+      "total_ms": 71.61,
+      "config_lead_ms": 60.2,
+      "first_submit_ms": 1.7,
+      "first_decode_ms": 5.1,
+      "first_draw_ms": 3.9,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 10,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 16.36,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.68,
+        "p95": 5.84,
+        "p99": 5.84,
+        "max": 5.84
+      },
+      "total_ms": 76.539,
+      "config_lead_ms": -1.7,
+      "first_submit_ms": 2.4,
+      "first_decode_ms": 9.3,
+      "first_draw_ms": 3.7,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 11,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 27.298,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.46,
+        "p95": 4.8,
+        "p99": 4.8,
+        "max": 4.8
+      },
+      "total_ms": 87.798,
+      "config_lead_ms": -1.8,
+      "first_submit_ms": 2.6,
+      "first_decode_ms": 19.6,
+      "first_draw_ms": 4.2,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 11,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 195.975,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.01,
+        "p95": 5.14,
+        "p99": 5.14,
+        "max": 5.14
+      },
+      "total_ms": 256.314,
+      "config_lead_ms": 58.9,
+      "first_submit_ms": 4.9,
+      "first_decode_ms": 173.6,
+      "first_draw_ms": 4.6,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 12,
+      "policy": "early",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 11.461,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.4,
+        "p95": 4.0,
+        "p99": 4.0,
+        "max": 4.0
+      },
+      "total_ms": 71.777,
+      "config_lead_ms": 60.3,
+      "first_submit_ms": 1.9,
+      "first_decode_ms": 5.1,
+      "first_draw_ms": 3.5,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    },
+    {
+      "turn": 12,
+      "policy": "ordinary",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 14.694,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.51,
+        "p95": 4.76,
+        "p99": 4.76,
+        "max": 4.76
+      },
+      "total_ms": 75.061,
+      "config_lead_ms": -1.6,
+      "first_submit_ms": 2.1,
+      "first_decode_ms": 7.9,
+      "first_draw_ms": 3.8,
+      "pixels": "af61f6c86cfc845d17b2fbc9a2a384021016b2037db8d7d0375570013c3717d4",
+      "psnr_db": 27.85,
+      "frames": 8
+    }
+  ]
+}

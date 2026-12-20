@@ -1,0 +1,164 @@
+{
+  "schema": "chimera.display.repairs.v1",
+  "size": [
+    1366,
+    768
+  ],
+  "scope": "CPU for all scroll_tiles calls, bytes for matched pairs only. No socket, fallback encoding, browser or capture.",
+  "files": {
+    "bench_display_repairs.py": "4ab367bf925aaee6756d16563218878f8452f2e239f0e974c46cbeb3765b0f44",
+    "remote_scroll.py": "173ab1931b11d929f827e4da44d905f1cbd94ce8457d58b0fdc0d28904b4d9e8",
+    "_chimera_pipewire.so": "e97f983c98654b7bf0b73638d6b0490ff5d71afd09bc00a5abf121bbd7177848"
+  },
+  "cases": [
+    {
+      "step": 1,
+      "frames": 120,
+      "packed": 115,
+      "both_deferred_at_wrap": [],
+      "source_sha256": "8e538d3729d7a27933c761f1f9520e6df3a2693c8eaff240659debcd60188218",
+      "atlas_faster": 84,
+      "implementations": {
+        "separate": {
+          "exact": 120,
+          "bytes": 426514,
+          "images": 809,
+          "total_cpu_ms": 167.329,
+          "cpu_us": {
+            "n": 120,
+            "p50": 1324.75,
+            "p95": 1913.3,
+            "p99": 2214.7,
+            "max": 2410.8
+          }
+        },
+        "atlas": {
+          "exact": 120,
+          "bytes": 376223,
+          "images": 125,
+          "total_cpu_ms": 156.72,
+          "cpu_us": {
+            "n": 120,
+            "p50": 1218.85,
+            "p95": 1768.6,
+            "p99": 2049.3,
+            "max": 2320.2
+          }
+        }
+      }
+    },
+    {
+      "step": 2,
+      "frames": 120,
+      "packed": 120,
+      "both_deferred_at_wrap": [],
+      "source_sha256": "fedaddb247bae234e707a929647cec2ca7095ce605df0a7e42e5c00fc492ce9c",
+      "atlas_faster": 95,
+      "implementations": {
+        "separate": {
+          "exact": 120,
+          "bytes": 701521,
+          "images": 840,
+          "total_cpu_ms": 199.265,
+          "cpu_us": {
+            "n": 120,
+            "p50": 1569.1,
+            "p95": 2223.0,
+            "p99": 2409.0,
+            "max": 2486.8
+          }
+        },
+        "atlas": {
+          "exact": 120,
+          "bytes": 645156,
+          "images": 120,
+          "total_cpu_ms": 182.968,
+          "cpu_us": {
+            "n": 120,
+            "p50": 1419.3,
+            "p95": 1945.7,
+            "p99": 2291.7,
+            "max": 4891.3
+          }
+        }
+      }
+    },
+    {
+      "step": 3,
+      "frames": 120,
+      "packed": 119,
+      "both_deferred_at_wrap": [
+        91
+      ],
+      "source_sha256": "9ef45a980303c86fce264e77b90ebdf00a115df7f250a86d7a5ab0f7c82e063d",
+      "atlas_faster": 85,
+      "implementations": {
+        "separate": {
+          "exact": 119,
+          "bytes": 836446,
+          "images": 833,
+          "total_cpu_ms": 216.919,
+          "cpu_us": {
+            "n": 120,
+            "p50": 1703.4,
+            "p95": 2444.0,
+            "p99": 2892.8,
+            "max": 2984.4
+          }
+        },
+        "atlas": {
+          "exact": 119,
+          "bytes": 765788,
+          "images": 119,
+          "total_cpu_ms": 194.565,
+          "cpu_us": {
+            "n": 120,
+            "p50": 1531.35,
+            "p95": 2162.1,
+            "p99": 2610.7,
+            "max": 2831.4
+          }
+        }
+      }
+    },
+    {
+      "step": 5,
+      "frames": 120,
+      "packed": 117,
+      "both_deferred_at_wrap": [
+        55,
+        111
+      ],
+      "source_sha256": "426e70319d3b4c817b40f26a79352b08842f41d905fb1212aa1db2ed0a04c851",
+      "atlas_faster": 110,
+      "implementations": {
+        "separate": {
+          "exact": 118,
+          "bytes": 756695,
+          "images": 944,
+          "total_cpu_ms": 237.122,
+          "cpu_us": {
+            "n": 120,
+            "p50": 1901.45,
+            "p95": 2561.6,
+            "p99": 3067.1,
+            "max": 3109.3
+          }
+        },
+        "atlas": {
+          "exact": 118,
+          "bytes": 677406,
+          "images": 125,
+          "total_cpu_ms": 196.513,
+          "cpu_us": {
+            "n": 120,
+            "p50": 1526.05,
+            "p95": 2200.8,
+            "p99": 2853.6,
+            "max": 3413.0
+          }
+        }
+      }
+    }
+  ]
+}

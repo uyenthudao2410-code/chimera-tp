@@ -1,0 +1,164 @@
+{
+  "size": [
+    844,
+    390
+  ],
+  "layouts": [
+    {
+      "width": 844,
+      "height": 390,
+      "scroll": 844,
+      "inside": true,
+      "right": 836,
+      "bottom": 386
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "inside": true,
+      "right": 382,
+      "bottom": 838
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "scroll": 844,
+      "inside": true,
+      "right": 836,
+      "bottom": 386
+    }
+  ],
+  "fullscreen": {
+    "x": 0,
+    "y": 0,
+    "width": 843.984375,
+    "height": 390
+  },
+  "steps": [
+    {
+      "step": "open",
+      "requested": "tile",
+      "actual": "PNG 1:1",
+      "width": 1366,
+      "height": 768,
+      "canvas": "tvCanvas",
+      "first_draw_observed_ms": 2075.1,
+      "drawn": 1,
+      "attempts": 1,
+      "received": 1,
+      "same_session": false,
+      "requested_width": 1920,
+      "last_ack": 1,
+      "pending": 0,
+      "dropped": 0,
+      "rtt_ms": null,
+      "errors": 0,
+      "host_level": null,
+      "bitrate_requested_kbps": 5500
+    },
+    {
+      "step": "reconnect",
+      "requested": "tile",
+      "actual": "PNG 1:1",
+      "width": 1366,
+      "height": 768,
+      "canvas": "tvCanvas",
+      "first_draw_observed_ms": 2603.5,
+      "drawn": 1,
+      "attempts": 1,
+      "received": 1,
+      "same_session": false,
+      "requested_width": 1920,
+      "last_ack": 1,
+      "pending": 0,
+      "dropped": 0,
+      "rtt_ms": 1252,
+      "errors": 0,
+      "host_level": null,
+      "bitrate_requested_kbps": 5500
+    },
+    {
+      "step": "resume",
+      "requested": "tile",
+      "actual": "PNG 1:1",
+      "width": 1366,
+      "height": 768,
+      "canvas": "tvCanvas",
+      "first_draw_observed_ms": 1784.8,
+      "drawn": 1,
+      "attempts": 1,
+      "received": 1,
+      "same_session": false,
+      "requested_width": 1920,
+      "last_ack": 1,
+      "pending": 0,
+      "dropped": 0,
+      "rtt_ms": 1277,
+      "errors": 0,
+      "host_level": null,
+      "bitrate_requested_kbps": 5500
+    }
+  ],
+  "connections": 3,
+  "credit_audit": [
+    {
+      "packets": 2,
+      "acks": 2,
+      "covered": 2,
+      "cumulative_extra": 0,
+      "outstanding": 0,
+      "max_outstanding": 1,
+      "last_seq": 2,
+      "last_ack": 2,
+      "errors": []
+    },
+    {
+      "packets": 1,
+      "acks": 1,
+      "covered": 1,
+      "cumulative_extra": 0,
+      "outstanding": 0,
+      "max_outstanding": 1,
+      "last_seq": 1,
+      "last_ack": 1,
+      "errors": []
+    },
+    {
+      "packets": 1,
+      "acks": 1,
+      "covered": 1,
+      "cumulative_extra": 0,
+      "outstanding": 0,
+      "max_outstanding": 1,
+      "last_seq": 1,
+      "last_ack": 1,
+      "errors": []
+    }
+  ],
+  "allowed_outbound": [
+    18,
+    20
+  ],
+  "browser_errors": [],
+  "clipboard_disable_only": 2,
+  "local_images": 3,
+  "engine": "webkit",
+  "version": "18.0",
+  "video_decoder": false,
+  "schema": "chimera.preview.webkit.v1",
+  "standby": "infra_r123_20261217_screen_1811f8c23897",
+  "peer": "svhome",
+  "transport": {
+    "sessions": 3,
+    "mode_status": 3,
+    "video": 4,
+    "video_written": 4,
+    "video_unsent": 0,
+    "blocked": 0,
+    "ack": 4,
+    "mode_updates": 0,
+    "profile_updates": 0,
+    "closed_transport": 0
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "schema": "chimera.tap-interval.v1",
+  "tree_sha256": "2cad10ac7a81291dd3ac5aa740568151c1ab7aed1db7bf196e1c6a48cc03d3ab",
+  "rows": [
+    {
+      "engine": "chromium",
+      "programmed_hold_ms": 60,
+      "down_ms": 206.6,
+      "second_finger_ms": 217.6,
+      "up_ms": 288.6,
+      "scale": 2.4,
+      "click_count": 0,
+      "eligible": true
+    },
+    {
+      "engine": "chromium",
+      "programmed_hold_ms": 150,
+      "down_ms": 207.5,
+      "second_finger_ms": 219.4,
+      "up_ms": 387.7,
+      "scale": 1.9173,
+      "click_count": 0,
+      "eligible": true
+    },
+    {
+      "engine": "webkit",
+      "programmed_hold_ms": 60,
+      "down_ms": 201.0,
+      "second_finger_ms": 217,
+      "up_ms": 295,
+      "scale": 2.4,
+      "click_count": 0,
+      "eligible": true
+    },
+    {
+      "engine": "webkit",
+      "programmed_hold_ms": 150,
+      "down_ms": 202,
+      "second_finger_ms": 217.0,
+      "up_ms": 390.0,
+      "scale": 2.4,
+      "click_count": 0,
+      "eligible": true
+    }
+  ],
+  "scope": "Two short paired contacts with a 195 ms pause. All times from first pair final lift. Recorded DOM events in a loopback browser fixture, no remote input."
+}

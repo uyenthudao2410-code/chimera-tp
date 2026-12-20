@@ -1,0 +1,1176 @@
+{
+  "schema": "chimera.display-repaint.v1",
+  "rounds": 6,
+  "conditions": {
+    "kbps": 12000,
+    "size": [
+      1366,
+      768
+    ],
+    "order": "alternating",
+    "limits": "Single stopped frames. Common strip encoder. No socket. CPU sums use per-image medians."
+  },
+  "verified_rgb": 384,
+  "source_sha256": {
+    "baseline": "0a43b36ab749d3b61bfdc08be3384fa6663d36e1fbfbe67003db7487b4ad08cb",
+    "candidate": "ba8aa853b56156afabf4798ceab14b3abb5049b7c2da7b9117e9ccc7a5bd7dec"
+  },
+  "capture_sha256": "e97f983c98654b7bf0b73638d6b0490ff5d71afd09bc00a5abf121bbd7177848",
+  "png_framing": {
+    "payload_bytes": 983666,
+    "baseline": {
+      "peak_traced_bytes": 1967591,
+      "sha256": "43e94fc3e854615b2ed81d7579ce9c7f7a4ab532b3f7b7e24f9fbc59cb6e7b7a"
+    },
+    "candidate": {
+      "peak_traced_bytes": 983938,
+      "sha256": "43e94fc3e854615b2ed81d7579ce9c7f7a4ab532b3f7b7e24f9fbc59cb6e7b7a"
+    }
+  },
+  "groups": {
+    "desktop": {
+      "cases": 1,
+      "sums": {
+        "baseline": {
+          "cpu_ms": 14.6867,
+          "bytes": 308476,
+          "packets": 27
+        },
+        "candidate": {
+          "cpu_ms": 16.0817,
+          "bytes": 308476,
+          "packets": 27
+        }
+      },
+      "lower_candidate_cases": {
+        "cpu_ms": 0,
+        "bytes": 0,
+        "packets": 0
+      },
+      "higher_candidate_cases": {
+        "cpu_ms": 1,
+        "bytes": 0,
+        "packets": 0
+      }
+    },
+    "scroll": {
+      "cases": 2,
+      "sums": {
+        "baseline": {
+          "cpu_ms": 30.09975,
+          "bytes": 644838,
+          "packets": 54
+        },
+        "candidate": {
+          "cpu_ms": 32.14915,
+          "bytes": 644838,
+          "packets": 54
+        }
+      },
+      "lower_candidate_cases": {
+        "cpu_ms": 0,
+        "bytes": 0,
+        "packets": 0
+      },
+      "higher_candidate_cases": {
+        "cpu_ms": 2,
+        "bytes": 0,
+        "packets": 0
+      }
+    },
+    "split": {
+      "cases": 2,
+      "sums": {
+        "baseline": {
+          "cpu_ms": 30.31315,
+          "bytes": 653557,
+          "packets": 54
+        },
+        "candidate": {
+          "cpu_ms": 31.6053,
+          "bytes": 653557,
+          "packets": 54
+        }
+      },
+      "lower_candidate_cases": {
+        "cpu_ms": 0,
+        "bytes": 0,
+        "packets": 0
+      },
+      "higher_candidate_cases": {
+        "cpu_ms": 2,
+        "bytes": 0,
+        "packets": 0
+      }
+    },
+    "pan": {
+      "cases": 2,
+      "sums": {
+        "baseline": {
+          "cpu_ms": 11.83275,
+          "bytes": 199879,
+          "packets": 2
+        },
+        "candidate": {
+          "cpu_ms": 11.86555,
+          "bytes": 199879,
+          "packets": 2
+        }
+      },
+      "lower_candidate_cases": {
+        "cpu_ms": 1,
+        "bytes": 0,
+        "packets": 0
+      },
+      "higher_candidate_cases": {
+        "cpu_ms": 1,
+        "bytes": 0,
+        "packets": 0
+      }
+    },
+    "rotation": {
+      "cases": 25,
+      "sums": {
+        "baseline": {
+          "cpu_ms": 284.2546,
+          "bytes": 6026478,
+          "packets": 285
+        },
+        "candidate": {
+          "cpu_ms": 211.8614,
+          "bytes": 4925695,
+          "packets": 25
+        }
+      },
+      "lower_candidate_cases": {
+        "cpu_ms": 22,
+        "bytes": 17,
+        "packets": 10
+      },
+      "higher_candidate_cases": {
+        "cpu_ms": 3,
+        "bytes": 1,
+        "packets": 0
+      }
+    }
+  },
+  "total": {
+    "cases": 32,
+    "sums": {
+      "baseline": {
+        "cpu_ms": 371.18695,
+        "bytes": 7833228,
+        "packets": 422
+      },
+      "candidate": {
+        "cpu_ms": 303.5631,
+        "bytes": 6732445,
+        "packets": 162
+      }
+    },
+    "lower_candidate_cases": {
+      "cpu_ms": 23,
+      "bytes": 17,
+      "packets": 10
+    },
+    "higher_candidate_cases": {
+      "cpu_ms": 9,
+      "bytes": 1,
+      "packets": 0
+    }
+  },
+  "cases": [
+    {
+      "scene": "desktop",
+      "tick": 0,
+      "source_sha256": "0f18647290caaa8a0cb327f5396ba1bd0b6bf76d34f50cc37bc6335bd3a7cd8f",
+      "baseline": {
+        "bytes": 308476,
+        "packets": 27,
+        "cpu_ms": 14.6867,
+        "times_ms": [
+          14.5176,
+          14.8679,
+          15.7151,
+          14.8558,
+          14.1969,
+          14.3609
+        ]
+      },
+      "candidate": {
+        "bytes": 308476,
+        "packets": 27,
+        "cpu_ms": 16.081699999999998,
+        "times_ms": [
+          15.2931,
+          16.177,
+          15.8642,
+          17.7715,
+          15.9864,
+          16.247
+        ]
+      }
+    },
+    {
+      "scene": "scroll",
+      "tick": 90,
+      "source_sha256": "a6832e4ee3d5d0a8ba103576870cdcc1176c80f169ac6d82e1fccd8f0942cd2a",
+      "baseline": {
+        "bytes": 323002,
+        "packets": 27,
+        "cpu_ms": 14.718900000000001,
+        "times_ms": [
+          14.7882,
+          14.5919,
+          14.768,
+          15.1934,
+          14.5616,
+          14.6698
+        ]
+      },
+      "candidate": {
+        "bytes": 323002,
+        "packets": 27,
+        "cpu_ms": 16.058999999999997,
+        "times_ms": [
+          15.8762,
+          16.0973,
+          15.8585,
+          20.9251,
+          16.0777,
+          16.0403
+        ]
+      }
+    },
+    {
+      "scene": "scroll",
+      "tick": 180,
+      "source_sha256": "ce1303f2049a376110daf301ee9d2174f9688827c36b316808898994b82e5b33",
+      "baseline": {
+        "bytes": 321836,
+        "packets": 27,
+        "cpu_ms": 15.380849999999999,
+        "times_ms": [
+          15.6916,
+          15.4523,
+          14.6383,
+          15.3094,
+          15.4739,
+          14.7833
+        ]
+      },
+      "candidate": {
+        "bytes": 321836,
+        "packets": 27,
+        "cpu_ms": 16.09015,
+        "times_ms": [
+          16.1698,
+          15.7861,
+          16.3593,
+          16.0105,
+          16.2951,
+          15.1878
+        ]
+      }
+    },
+    {
+      "scene": "split",
+      "tick": 90,
+      "source_sha256": "5726b710d61899c3b64ca5b5c2f1d4fa0f937c1b9d5d903d59d229e2c01ee32b",
+      "baseline": {
+        "bytes": 327181,
+        "packets": 27,
+        "cpu_ms": 15.32885,
+        "times_ms": [
+          15.5494,
+          14.3187,
+          15.9929,
+          14.9328,
+          15.1083,
+          15.9538
+        ]
+      },
+      "candidate": {
+        "bytes": 327181,
+        "packets": 27,
+        "cpu_ms": 16.06275,
+        "times_ms": [
+          16.0899,
+          15.5728,
+          16.8571,
+          16.0241,
+          16.0356,
+          16.3824
+        ]
+      }
+    },
+    {
+      "scene": "split",
+      "tick": 180,
+      "source_sha256": "b882af6517a62be5df33909ebc049fe7630f221e8ce8257e225dc7fdfdc8bcd2",
+      "baseline": {
+        "bytes": 326376,
+        "packets": 27,
+        "cpu_ms": 14.984300000000001,
+        "times_ms": [
+          14.9708,
+          15.5642,
+          16.4752,
+          14.9978,
+          14.8195,
+          14.9422
+        ]
+      },
+      "candidate": {
+        "bytes": 326376,
+        "packets": 27,
+        "cpu_ms": 15.54255,
+        "times_ms": [
+          16.3067,
+          16.0783,
+          15.0756,
+          15.494,
+          14.5639,
+          15.5911
+        ]
+      }
+    },
+    {
+      "scene": "pan",
+      "tick": 90,
+      "source_sha256": "2e02d8c4a3b37ff3d7f940381ba8effc5118f087054662ce9480ca1883572ce5",
+      "baseline": {
+        "bytes": 98733,
+        "packets": 1,
+        "cpu_ms": 6.086399999999999,
+        "times_ms": [
+          5.8563,
+          7.6945,
+          5.8824,
+          5.7513,
+          6.2904,
+          6.5371
+        ]
+      },
+      "candidate": {
+        "bytes": 98733,
+        "packets": 1,
+        "cpu_ms": 6.08075,
+        "times_ms": [
+          6.3691,
+          6.6175,
+          6.2105,
+          5.4398,
+          4.9646,
+          5.951
+        ]
+      }
+    },
+    {
+      "scene": "pan",
+      "tick": 180,
+      "source_sha256": "a95122c2595a40531246c4d9f896d9fa48fd4af73da0ed8ccc4a68baff5a1fb0",
+      "baseline": {
+        "bytes": 101146,
+        "packets": 1,
+        "cpu_ms": 5.74635,
+        "times_ms": [
+          5.5429,
+          5.4374,
+          5.5103,
+          5.9498,
+          6.1367,
+          6.0612
+        ]
+      },
+      "candidate": {
+        "bytes": 101146,
+        "packets": 1,
+        "cpu_ms": 5.784800000000001,
+        "times_ms": [
+          5.7209,
+          5.9012,
+          6.444,
+          5.1938,
+          5.6061,
+          5.8487
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 0,
+      "source_sha256": "d5929bfd17ad7c7098219e97fb087c31f1a6dd35aea0eb049a9c58661cf75de8",
+      "baseline": {
+        "bytes": 132681,
+        "packets": 1,
+        "cpu_ms": 6.428599999999999,
+        "times_ms": [
+          5.8435,
+          5.9079,
+          7.0472,
+          6.4822,
+          8.1598,
+          6.375
+        ]
+      },
+      "candidate": {
+        "bytes": 132681,
+        "packets": 1,
+        "cpu_ms": 6.7494499999999995,
+        "times_ms": [
+          6.0477,
+          6.4694,
+          6.7185,
+          6.9609,
+          10.4189,
+          6.7804
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 10,
+      "source_sha256": "2e62439520b36cbbfe737caaa77fc1ff78cf9f67aaca6a190047137a8cdb3b10",
+      "baseline": {
+        "bytes": 166308,
+        "packets": 1,
+        "cpu_ms": 6.37575,
+        "times_ms": [
+          6.3235,
+          6.0731,
+          6.299,
+          6.9884,
+          6.6006,
+          6.428
+        ]
+      },
+      "candidate": {
+        "bytes": 166308,
+        "packets": 1,
+        "cpu_ms": 6.10985,
+        "times_ms": [
+          5.8832,
+          6.2959,
+          6.3988,
+          5.8272,
+          6.7619,
+          5.9238
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 20,
+      "source_sha256": "cc365f67fadde01a5070e0031d6229a9d5587401897b22da0e19d801cc73065d",
+      "baseline": {
+        "bytes": 202294,
+        "packets": 1,
+        "cpu_ms": 7.50345,
+        "times_ms": [
+          7.388,
+          8.1716,
+          7.6189,
+          8.4572,
+          6.7727,
+          6.3021
+        ]
+      },
+      "candidate": {
+        "bytes": 202294,
+        "packets": 1,
+        "cpu_ms": 6.7816,
+        "times_ms": [
+          6.8125,
+          6.7507,
+          7.2273,
+          7.0347,
+          6.5872,
+          6.541
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 30,
+      "source_sha256": "9913df65a645d22408b03bccf938fdba70cd7162d080f7d342c95d5189aeeb25",
+      "baseline": {
+        "bytes": 221572,
+        "packets": 1,
+        "cpu_ms": 6.73995,
+        "times_ms": [
+          6.7298,
+          6.2897,
+          6.8064,
+          6.7079,
+          6.963,
+          6.7501
+        ]
+      },
+      "candidate": {
+        "bytes": 221572,
+        "packets": 1,
+        "cpu_ms": 6.5427,
+        "times_ms": [
+          5.96,
+          6.745,
+          6.4429,
+          6.5275,
+          6.5579,
+          6.8322
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 40,
+      "source_sha256": "4423b161361c7aa842ea0e8d02a52d53f823c97c92540b2a662682d140760243",
+      "baseline": {
+        "bytes": 282380,
+        "packets": 27,
+        "cpu_ms": 14.3858,
+        "times_ms": [
+          14.2996,
+          14.1424,
+          14.5259,
+          13.9257,
+          14.7935,
+          14.472
+        ]
+      },
+      "candidate": {
+        "bytes": 198412,
+        "packets": 1,
+        "cpu_ms": 8.71855,
+        "times_ms": [
+          8.7045,
+          8.9637,
+          8.3936,
+          8.7423,
+          8.4969,
+          8.7326
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 50,
+      "source_sha256": "a32cb4f6fc2139c77988716f1f81201069bd41e995960b764f228359be594488",
+      "baseline": {
+        "bytes": 301108,
+        "packets": 27,
+        "cpu_ms": 16.0669,
+        "times_ms": [
+          15.7412,
+          16.3926,
+          18.608,
+          15.5644,
+          15.6763,
+          18.1278
+        ]
+      },
+      "candidate": {
+        "bytes": 192982,
+        "packets": 1,
+        "cpu_ms": 9.372150000000001,
+        "times_ms": [
+          9.2221,
+          9.019,
+          9.3305,
+          9.5487,
+          9.4138,
+          9.6921
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 60,
+      "source_sha256": "e5eeea27ba713d871eb27a841925149d6260f9feb4c3f43d183a64fdcbae9386",
+      "baseline": {
+        "bytes": 289625,
+        "packets": 27,
+        "cpu_ms": 16.5304,
+        "times_ms": [
+          15.0709,
+          16.1549,
+          19.3333,
+          16.9059,
+          20.5237,
+          15.3828
+        ]
+      },
+      "candidate": {
+        "bytes": 165325,
+        "packets": 1,
+        "cpu_ms": 8.193950000000001,
+        "times_ms": [
+          8.4361,
+          8.067,
+          7.9929,
+          8.2398,
+          8.6556,
+          8.1481
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 70,
+      "source_sha256": "b62ffaec64161fe70b11963cd9f5d894550971ae809f2454eff6c3f17e3bf02c",
+      "baseline": {
+        "bytes": 321869,
+        "packets": 27,
+        "cpu_ms": 16.631,
+        "times_ms": [
+          15.5737,
+          16.756,
+          16.9806,
+          16.7843,
+          15.5093,
+          16.506
+        ]
+      },
+      "candidate": {
+        "bytes": 171830,
+        "packets": 1,
+        "cpu_ms": 8.77265,
+        "times_ms": [
+          8.8722,
+          8.8145,
+          8.7308,
+          8.2657,
+          8.9694,
+          8.5349
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 80,
+      "source_sha256": "e6ac5633a08122d83ef66594e4c446f1dd37dcc222f958df34a1b6aec277d892",
+      "baseline": {
+        "bytes": 241915,
+        "packets": 1,
+        "cpu_ms": 9.312850000000001,
+        "times_ms": [
+          9.2017,
+          10.2049,
+          9.424,
+          9.5869,
+          9.1189,
+          9.1185
+        ]
+      },
+      "candidate": {
+        "bytes": 217417,
+        "packets": 1,
+        "cpu_ms": 10.21715,
+        "times_ms": [
+          10.5508,
+          10.8983,
+          9.3385,
+          10.2813,
+          10.153,
+          9.7505
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 90,
+      "source_sha256": "7affafbfdb0d0c174637e78eeda8920f6a13002093b9bf4fa111377c5fc8aeea",
+      "baseline": {
+        "bytes": 220680,
+        "packets": 1,
+        "cpu_ms": 10.7011,
+        "times_ms": [
+          9.8362,
+          11.1028,
+          10.6786,
+          10.7236,
+          11.0077,
+          9.5016
+        ]
+      },
+      "candidate": {
+        "bytes": 194165,
+        "packets": 1,
+        "cpu_ms": 10.1841,
+        "times_ms": [
+          9.8269,
+          9.7363,
+          11.3141,
+          10.5413,
+          9.4711,
+          10.6043
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 100,
+      "source_sha256": "3dff379478c4f91a1b42a7b88d6b2b7c7341f18a30bb7d4478f75d2756f71d36",
+      "baseline": {
+        "bytes": 181960,
+        "packets": 1,
+        "cpu_ms": 10.28595,
+        "times_ms": [
+          9.5739,
+          10.3308,
+          10.2411,
+          10.7307,
+          11.1473,
+          9.7787
+        ]
+      },
+      "candidate": {
+        "bytes": 169212,
+        "packets": 1,
+        "cpu_ms": 9.373550000000002,
+        "times_ms": [
+          8.7042,
+          9.0295,
+          11.325,
+          9.711,
+          9.1788,
+          9.5683
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 110,
+      "source_sha256": "fa61f804ac0207d283e2e3dfab3e8c78d31e602985b2c5004a381ad0192cfc80",
+      "baseline": {
+        "bytes": 127233,
+        "packets": 1,
+        "cpu_ms": 9.52395,
+        "times_ms": [
+          9.5757,
+          9.4722,
+          9.7614,
+          9.8121,
+          9.3662,
+          9.3229
+        ]
+      },
+      "candidate": {
+        "bytes": 125036,
+        "packets": 1,
+        "cpu_ms": 8.04275,
+        "times_ms": [
+          7.4246,
+          7.3208,
+          8.7866,
+          10.7008,
+          8.6609,
+          7.2592
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 120,
+      "source_sha256": "63236e91317949bf255b5a56eadd2b03299ef33b9418f3439f39c0fabc388f45",
+      "baseline": {
+        "bytes": 166077,
+        "packets": 1,
+        "cpu_ms": 9.4021,
+        "times_ms": [
+          9.161,
+          9.5092,
+          9.0811,
+          9.7284,
+          9.295,
+          10.281
+        ]
+      },
+      "candidate": {
+        "bytes": 162007,
+        "packets": 1,
+        "cpu_ms": 8.06945,
+        "times_ms": [
+          8.0597,
+          7.9981,
+          8.036,
+          8.0792,
+          8.2122,
+          8.519
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 130,
+      "source_sha256": "ad9880f8a8d9488865fac85768acdf953e4a101b79fd7cf7fe2cce220f20ca42",
+      "baseline": {
+        "bytes": 204171,
+        "packets": 1,
+        "cpu_ms": 9.4022,
+        "times_ms": [
+          9.412,
+          9.098,
+          9.7211,
+          9.3815,
+          9.5036,
+          9.3924
+        ]
+      },
+      "candidate": {
+        "bytes": 197688,
+        "packets": 1,
+        "cpu_ms": 8.9896,
+        "times_ms": [
+          8.7035,
+          8.779,
+          9.2177,
+          9.2388,
+          9.2002,
+          8.6326
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 140,
+      "source_sha256": "59fc122674deb94285cde77134ab86588d2dc8a05ca700f1b8af156348f4398a",
+      "baseline": {
+        "bytes": 234496,
+        "packets": 1,
+        "cpu_ms": 10.191199999999998,
+        "times_ms": [
+          10.7047,
+          11.5949,
+          9.3899,
+          9.9492,
+          10.4332,
+          9.7261
+        ]
+      },
+      "candidate": {
+        "bytes": 235923,
+        "packets": 1,
+        "cpu_ms": 9.91015,
+        "times_ms": [
+          11.6788,
+          10.0425,
+          9.7778,
+          10.2091,
+          9.196,
+          9.3686
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 150,
+      "source_sha256": "7db8206193b36182ad49ae196bd5bab401ac2b475dc20209b74df5cd0dd8466a",
+      "baseline": {
+        "bytes": 307085,
+        "packets": 27,
+        "cpu_ms": 19.430149999999998,
+        "times_ms": [
+          21.492,
+          20.1218,
+          19.7546,
+          19.1057,
+          19.0429,
+          17.9584
+        ]
+      },
+      "candidate": {
+        "bytes": 253170,
+        "packets": 1,
+        "cpu_ms": 10.02295,
+        "times_ms": [
+          10.0832,
+          13.6113,
+          9.9627,
+          10.6303,
+          9.9353,
+          9.6449
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 160,
+      "source_sha256": "a695f83e25d63ab75331d564a56d9c3a32e7198a42093c4c8050ac040b41e386",
+      "baseline": {
+        "bytes": 342294,
+        "packets": 27,
+        "cpu_ms": 15.0936,
+        "times_ms": [
+          17.5448,
+          15.0679,
+          15.1193,
+          15.9097,
+          15.0638,
+          15.0042
+        ]
+      },
+      "candidate": {
+        "bytes": 231247,
+        "packets": 1,
+        "cpu_ms": 9.000150000000001,
+        "times_ms": [
+          8.7116,
+          8.954,
+          9.0463,
+          8.7012,
+          9.4666,
+          12.7293
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 170,
+      "source_sha256": "558317dd05e3015b6594c9f7340d76f5f1c10e4457d23e70307f4e757314b557",
+      "baseline": {
+        "bytes": 287719,
+        "packets": 27,
+        "cpu_ms": 14.853,
+        "times_ms": [
+          15.4107,
+          16.3104,
+          14.5549,
+          15.0474,
+          14.2759,
+          14.6586
+        ]
+      },
+      "candidate": {
+        "bytes": 190437,
+        "packets": 1,
+        "cpu_ms": 8.903,
+        "times_ms": [
+          8.5396,
+          9.0066,
+          9.1254,
+          8.4477,
+          8.9717,
+          8.8343
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 180,
+      "source_sha256": "ae565aa8713bd47ef5bf1da70494469ab979d29ccdb0e0ca327d83375946bfe4",
+      "baseline": {
+        "bytes": 350673,
+        "packets": 27,
+        "cpu_ms": 15.98,
+        "times_ms": [
+          15.8804,
+          16.089,
+          16.0796,
+          16.5143,
+          15.6632,
+          15.6891
+        ]
+      },
+      "candidate": {
+        "bytes": 259567,
+        "packets": 1,
+        "cpu_ms": 9.8149,
+        "times_ms": [
+          9.5877,
+          9.4901,
+          10.9796,
+          10.6522,
+          9.3105,
+          10.0421
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 190,
+      "source_sha256": "8086df374f323caffbe9c1bd10c0f3180d536d0883c0e7c4ffeff160a5e59b68",
+      "baseline": {
+        "bytes": 311143,
+        "packets": 27,
+        "cpu_ms": 15.691299999999998,
+        "times_ms": [
+          15.3281,
+          15.4567,
+          16.3603,
+          16.4679,
+          15.899,
+          15.4836
+        ]
+      },
+      "candidate": {
+        "bytes": 216911,
+        "packets": 1,
+        "cpu_ms": 9.38015,
+        "times_ms": [
+          8.8917,
+          9.2271,
+          10.106,
+          10.7708,
+          9.5332,
+          8.8784
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 200,
+      "source_sha256": "8fc2801a9cd1402bc805650e7a38ead74f921deabbebef147f5e4e9b55586aba",
+      "baseline": {
+        "bytes": 301200,
+        "packets": 27,
+        "cpu_ms": 15.98425,
+        "times_ms": [
+          17.0264,
+          16.4656,
+          15.8818,
+          16.0867,
+          15.0909,
+          15.6576
+        ]
+      },
+      "candidate": {
+        "bytes": 237351,
+        "packets": 1,
+        "cpu_ms": 9.48325,
+        "times_ms": [
+          9.9718,
+          10.9499,
+          9.5266,
+          9.4399,
+          9.2112,
+          9.3964
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 210,
+      "source_sha256": "3c1209584fc6c3ed3b4cb532bacab2f72320eb5b0c44705d1bbd0be61f3fe872",
+      "baseline": {
+        "bytes": 257041,
+        "packets": 1,
+        "cpu_ms": 7.30755,
+        "times_ms": [
+          7.3629,
+          6.9356,
+          7.8938,
+          7.2522,
+          7.2314,
+          8.0071
+        ]
+      },
+      "candidate": {
+        "bytes": 209206,
+        "packets": 1,
+        "cpu_ms": 9.369499999999999,
+        "times_ms": [
+          8.4589,
+          8.6792,
+          9.5618,
+          9.1772,
+          10.242,
+          10.3444
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 220,
+      "source_sha256": "6d9d0d565dba8513436f9f27fca5b59a8b32411f77adbbbe562e52376fb9c38b",
+      "baseline": {
+        "bytes": 177100,
+        "packets": 1,
+        "cpu_ms": 6.8769,
+        "times_ms": [
+          6.6064,
+          8.611,
+          6.8479,
+          7.3074,
+          6.9059,
+          6.5959
+        ]
+      },
+      "candidate": {
+        "bytes": 177100,
+        "packets": 1,
+        "cpu_ms": 6.5952,
+        "times_ms": [
+          6.5528,
+          6.9226,
+          7.3063,
+          6.054,
+          6.6376,
+          6.0559
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 230,
+      "source_sha256": "cc24862de1cd8474b1c153c3d2a8ca40e4bf5017495a13e0b53a576dd087bfcf",
+      "baseline": {
+        "bytes": 178899,
+        "packets": 1,
+        "cpu_ms": 6.52815,
+        "times_ms": [
+          6.2439,
+          6.5085,
+          6.211,
+          6.6189,
+          6.7423,
+          6.5478
+        ]
+      },
+      "candidate": {
+        "bytes": 178899,
+        "packets": 1,
+        "cpu_ms": 6.4772,
+        "times_ms": [
+          6.9689,
+          6.3878,
+          6.5666,
+          6.0055,
+          6.7938,
+          5.8433
+        ]
+      }
+    },
+    {
+      "scene": "rotation",
+      "tick": 240,
+      "source_sha256": "2a16cbc282f15ea9cfe281f8b6e2554bf46eb87a708949c0a9def02dbf4b308d",
+      "baseline": {
+        "bytes": 218955,
+        "packets": 1,
+        "cpu_ms": 7.0285,
+        "times_ms": [
+          6.9104,
+          6.8275,
+          7.1466,
+          7.223,
+          6.8383,
+          8.0061
+        ]
+      },
+      "candidate": {
+        "bytes": 218955,
+        "packets": 1,
+        "cpu_ms": 6.78745,
+        "times_ms": [
+          6.6825,
+          6.1802,
+          7.0824,
+          7.7248,
+          6.2697,
+          6.8924
+        ]
+      }
+    }
+  ]
+}

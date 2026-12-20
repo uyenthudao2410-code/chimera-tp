@@ -1,0 +1,148 @@
+{
+  "schema": "chimera.display-code.v1",
+  "conditions": {
+    "rounds": 10,
+    "edits": 40,
+    "dimensions": [
+      1366,
+      768
+    ],
+    "order": "alternating",
+    "clock": "process_time_ns",
+    "input": "owned BGRX test pixels",
+    "limits": "CPU and additional peak after mode switch. Common helpers. No socket or monitor."
+  },
+  "worker_sha256": {
+    "baseline": "1a028879e3ec801581f36ae595b436c77d6189e89c39bb702bd5fe3770c59350",
+    "candidate": "ccc0db92a35aa28a11305f415ec3ebf6b95e0293b00de98a3633b1938c1715f7"
+  },
+  "capture_sha256": "e97f983c98654b7bf0b73638d6b0490ff5d71afd09bc00a5abf121bbd7177848",
+  "verified_rgb": 840,
+  "common_output": {
+    "edit_bytes": 4560,
+    "sha256": "2d53b27c8803cd9446397aca4c0578f66cff2ca99b7f0ccc6fa10bf9bae3761a"
+  },
+  "median": {
+    "baseline": {
+      "cpu_ms": 50.30195,
+      "peak_increment_kib": 244.0,
+      "owned_pixel_bytes": 167854080.0
+    },
+    "candidate": {
+      "cpu_ms": 32.0922,
+      "peak_increment_kib": 0.0,
+      "owned_pixel_bytes": 6556800.0
+    }
+  },
+  "lower_candidate_pairs": {
+    "cpu_ms": 10,
+    "peak_increment_kib": 10,
+    "owned_pixel_bytes": 10
+  },
+  "runs": {
+    "baseline": [
+      {
+        "cpu_ms": 51.1212,
+        "peak_increment_kib": 244,
+        "owned_pixel_bytes": 167854080
+      },
+      {
+        "cpu_ms": 49.2079,
+        "peak_increment_kib": 240,
+        "owned_pixel_bytes": 167854080
+      },
+      {
+        "cpu_ms": 57.1195,
+        "peak_increment_kib": 240,
+        "owned_pixel_bytes": 167854080
+      },
+      {
+        "cpu_ms": 55.341,
+        "peak_increment_kib": 240,
+        "owned_pixel_bytes": 167854080
+      },
+      {
+        "cpu_ms": 49.0382,
+        "peak_increment_kib": 240,
+        "owned_pixel_bytes": 167854080
+      },
+      {
+        "cpu_ms": 47.7391,
+        "peak_increment_kib": 244,
+        "owned_pixel_bytes": 167854080
+      },
+      {
+        "cpu_ms": 50.3338,
+        "peak_increment_kib": 244,
+        "owned_pixel_bytes": 167854080
+      },
+      {
+        "cpu_ms": 50.2701,
+        "peak_increment_kib": 244,
+        "owned_pixel_bytes": 167854080
+      },
+      {
+        "cpu_ms": 49.452,
+        "peak_increment_kib": 244,
+        "owned_pixel_bytes": 167854080
+      },
+      {
+        "cpu_ms": 55.3234,
+        "peak_increment_kib": 244,
+        "owned_pixel_bytes": 167854080
+      }
+    ],
+    "candidate": [
+      {
+        "cpu_ms": 32.8707,
+        "peak_increment_kib": 0,
+        "owned_pixel_bytes": 6556800
+      },
+      {
+        "cpu_ms": 31.4111,
+        "peak_increment_kib": 0,
+        "owned_pixel_bytes": 6556800
+      },
+      {
+        "cpu_ms": 36.0972,
+        "peak_increment_kib": 0,
+        "owned_pixel_bytes": 6556800
+      },
+      {
+        "cpu_ms": 31.9723,
+        "peak_increment_kib": 0,
+        "owned_pixel_bytes": 6556800
+      },
+      {
+        "cpu_ms": 30.2488,
+        "peak_increment_kib": 0,
+        "owned_pixel_bytes": 6556800
+      },
+      {
+        "cpu_ms": 30.9058,
+        "peak_increment_kib": 0,
+        "owned_pixel_bytes": 6556800
+      },
+      {
+        "cpu_ms": 32.2121,
+        "peak_increment_kib": 0,
+        "owned_pixel_bytes": 6556800
+      },
+      {
+        "cpu_ms": 30.3397,
+        "peak_increment_kib": 0,
+        "owned_pixel_bytes": 6556800
+      },
+      {
+        "cpu_ms": 36.1018,
+        "peak_increment_kib": 0,
+        "owned_pixel_bytes": 6556800
+      },
+      {
+        "cpu_ms": 37.3459,
+        "peak_increment_kib": 0,
+        "owned_pixel_bytes": 6556800
+      }
+    ]
+  }
+}

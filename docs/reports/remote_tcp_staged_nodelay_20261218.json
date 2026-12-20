@@ -1,0 +1,1978 @@
+{
+  "schema": "chimera.tcp.windows-wsl.v1",
+  "windows": "10.0.29683",
+  "wsl": "5.15.167.4-microsoft-standard-WSL2",
+  "script_sha256": "d7ba608bd828832b93a46ab01d6d88d4a3dcf9d4a7d6c952dddc0de900e0ebfd",
+  "first_probe_ms": 20,
+  "probe_interval_ms": 16,
+  "staged": true,
+  "rounds": 16,
+  "invalid": 0,
+  "tcp_nodelay": true,
+  "probe_size": 15,
+  "groups": {
+    "clean0": {
+      "ms": {
+        "n": 16,
+        "p50": 9.65,
+        "p95": 9.75,
+        "p99": 9.75,
+        "max": 9.75
+      },
+      "fast": 0,
+      "timeouts": 0,
+      "probes": 0
+    },
+    "clean1": {
+      "ms": {
+        "n": 16,
+        "p50": 9.62,
+        "p95": 9.84,
+        "p99": 9.84,
+        "max": 9.84
+      },
+      "fast": 0,
+      "timeouts": 0,
+      "probes": 0
+    },
+    "clean2": {
+      "ms": {
+        "n": 16,
+        "p50": 9.63,
+        "p95": 9.76,
+        "p99": 9.76,
+        "max": 9.76
+      },
+      "fast": 0,
+      "timeouts": 0,
+      "probes": 0
+    },
+    "lost0": {
+      "ms": {
+        "n": 16,
+        "p50": 209.92,
+        "p95": 215.34,
+        "p99": 215.34,
+        "max": 215.34
+      },
+      "fast": 0,
+      "timeouts": 0,
+      "probes": 0
+    },
+    "lost1": {
+      "ms": {
+        "n": 16,
+        "p50": 30.04,
+        "p95": 30.64,
+        "p99": 30.64,
+        "max": 30.64
+      },
+      "fast": 16,
+      "timeouts": 0,
+      "probes": 16
+    },
+    "lost2": {
+      "ms": {
+        "n": 16,
+        "p50": 29.96,
+        "p95": 30.4,
+        "p99": 30.4,
+        "max": 30.4
+      },
+      "fast": 16,
+      "timeouts": 0,
+      "probes": 16
+    }
+  },
+  "attempts": [
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 210.566,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 1
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 30.238,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.515
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 1
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 29.966,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.273
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 1
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.631,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 1
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.653,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 1
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.742,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 1
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.747,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 2
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.599,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 2
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.637,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 2
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 29.373,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.66
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 2
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 29.972,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.032
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 2
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 209.46,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 2
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 209.248,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 3
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 28.918,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.138
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 3
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 29.756,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.979
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 3
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.583,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 3
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.649,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 3
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.588,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 3
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.549,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 4
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.456,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 4
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.626,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 4
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 29.448,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.56
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 4
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 30.304,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.431
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 4
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 210.539,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 4
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 210.658,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 5
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 30.106,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.378
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 5
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 29.022,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.279
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 5
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.69,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 5
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.548,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 5
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.741,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 5
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.754,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 6
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.636,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 6
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.719,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 6
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 29.109,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.374
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 6
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 29.839,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.628
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 6
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 215.336,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 6
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 210.782,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 7
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 30.122,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.977
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 7
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 30.099,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.316
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 7
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.61,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 7
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.841,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 7
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.545,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 7
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.581,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 8
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.562,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 8
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.643,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 8
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 30.286,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.494
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 8
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 29.971,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.985
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 8
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 210.399,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 8
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 209.568,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 9
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 29.303,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.48
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 9
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 29.957,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.24
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 9
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.569,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 9
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.619,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 9
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.717,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 9
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.605,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 10
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.73,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 10
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.571,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 10
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 29.577,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.918
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 10
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 29.855,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.042
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 10
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 209.407,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 10
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 209.721,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 11
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 30.246,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.591
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 11
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 30.032,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.17
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 11
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.76,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 11
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.524,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 11
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.727,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 11
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.711,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 12
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.67,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 12
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.595,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 12
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 30.05,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.11
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 12
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 29.96,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.143
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 12
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 210.119,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 12
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 209.525,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 13
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 30.248,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.361
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 13
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 29.689,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.885
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 13
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.662,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 13
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.533,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 13
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.684,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 13
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.608,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 14
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.624,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 14
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.63,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 14
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 29.986,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.295
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 14
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 30.503,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.661
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 14
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 211.53,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 14
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 209.633,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 15
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 30.638,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.843
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 15
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 30.402,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.756
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 15
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.605,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 15
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.58,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 15
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.586,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 15
+    },
+    {
+      "loss": false,
+      "limit": 0,
+      "probes": 0,
+      "ms": 9.537,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 16
+    },
+    {
+      "loss": false,
+      "limit": 1,
+      "probes": 0,
+      "ms": 9.691,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 16
+    },
+    {
+      "loss": false,
+      "limit": 2,
+      "probes": 0,
+      "ms": 9.58,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 0,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 16
+    },
+    {
+      "loss": true,
+      "limit": 2,
+      "probes": 1,
+      "ms": 30.019,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        20.324
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 16
+    },
+    {
+      "loss": true,
+      "limit": 1,
+      "probes": 1,
+      "ms": 29.37,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [
+        19.615
+      ],
+      "sent": 70,
+      "received": 591,
+      "delta": {
+        "retransmitted_bytes": 70,
+        "fast_retrans": 1,
+        "duplicate_acks": 1,
+        "timeouts": 0
+      },
+      "turn": 16
+    },
+    {
+      "loss": true,
+      "limit": 0,
+      "probes": 0,
+      "ms": 209.435,
+      "probe_size": 15,
+      "mss": 1240,
+      "staged": true,
+      "probe_ms": [],
+      "sent": 55,
+      "received": 580,
+      "delta": {
+        "retransmitted_bytes": 55,
+        "fast_retrans": 0,
+        "duplicate_acks": 0,
+        "timeouts": 0
+      },
+      "turn": 16
+    }
+  ],
+  "scope": "Windows to WSL2 NAT. 55-byte command, 9 ms synthetic paint, 580-byte response. Local test socket only. No real input, browser, SSH, RDP, or screen capture."
+}

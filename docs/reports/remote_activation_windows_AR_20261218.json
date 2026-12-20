@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "binaries": 8,
+      "epoch": "infra_r123_20261218_screen_b00eed6f9d0f",
+      "health": true,
+      "manifest_sha256": "cbae38cf4c48e79a8cd7d7a1bc361315367cc48781e25a77775beaf26dbb4500",
+      "os": "windows",
+      "pid": 41608,
+      "previous": "infra_verified_r123_20261217_v64g_glass",
+      "previous_pid": 10336,
+      "receipt_sha256": "d553b7592c1f498861fa2f2c3c7a4080c2c49a765e3eea3961c9e90856a1f59b",
+      "receipt_state": "current",
+      "rollback_sha256": "8a703d33fb30fec7c4bd2e2e24caa5a448681ff1685cea9c79144bd6c2fd61c8",
+      "rss_mib": 49.79,
+      "same_session": true,
+      "timestamp": 1797589601.074,
+      "tools": 6,
+      "tree_sha256": "b00eed6f9d0fe1c37b298b0c83b2db262c1ef3512bdb025bf174f9be060bd106"
+    }
+  ],
+  "schema": "chimera.live.activation.1",
+  "scope": "Observed services and receipt files after activation. Memory values here are point readings, not streaming peaks."
+}

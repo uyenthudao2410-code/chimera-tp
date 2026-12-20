@@ -1,0 +1,959 @@
+{
+  "schema": "chimera.android.gnome.v3",
+  "paired": false,
+  "instrumented": true,
+  "scope": "Emulated Android WebView, ADB reverse, SSH TCP, isolated GTK 1366x768, 4 ms marker polling. Android dispatch to decoded marker. No scanout or physical phone.",
+  "bundle_sha256": "fc601767bd73c50c02e85f71183c3e88c4ebf4a1ac21374d254bbcb8553ceea6",
+  "peer": "svhome",
+  "sources": {
+    "benchmarks/run_display_matrix.py": "42933c7b26c3765cb6ee35d4d08c9667da658f4aa95750b0b142aab740f3f6bb",
+    "benchmarks/bench_display_pair.py": "63021698418c24d9ad0b4929ad83191f72520cc8607ab7e975f14984e90d90c5",
+    "benchmarks/display_analysis.py": "bab4ca0081f01d1eaacb5567a9fe07f435d60ca13459cceff35141f74f6473ed",
+    "benchmarks/display_clients.py": "3ad7eb6ff9ab0f83b4aa70c6661bddae7561250fb4492e41178df97b1ad36103",
+    "benchmarks/DisplayRdp.cs": "4cd46bde8b0d9f27f5a612aa2b23fff45da6501b03a4ccb635166a31e86659a3",
+    "benchmarks/display_transport.py": "fe7a6b29108f0b657d30aa7bfe01065fe014d7a2c56cb6ea9a69b8ad0a3c7430",
+    "benchmarks/display_session.py": "355616395500fc17c6b8658263b37c55de02a9ca54f5c82e63c0d50c9a8fe5bf",
+    "benchmarks/display_pattern.py": "e815acc85bc34fa63e2bb099f9d02b91fdc25e4b70dcda29394e9d13ad549f37",
+    "benchmarks/display_scene.py": "6d8796047e2d5b58609910e6118c3d95656fd693b3e5679ec851aeb5c64b54e8",
+    "benchmarks/display_trace.py": "58c0677277b6a750b2aac0ad7f40e62f1f55fe971eeb1c24fea2ec64fbb3e9e9",
+    "benchmarks/display_quality.py": "c72607d0c0b79ed37b18207e836711ffdcdb50a37a3b6421fa18722289b8e2b8",
+    "benchmarks/display_travel.py": "6b4011b487e7de6dd689bfa79bcabd07bbf03ac419ee15fb9bb688a9c1018e43",
+    "native/chimera_pipewire/capture.c": "02e313a55ad14d61ddc9f48f5154d0e64ad7a66dbb1c411bda4e8332b72b35b1",
+    "native/chimera_x264/encode.c": "3998fff918ac321169953ffbc74341777aa595d875cc20604eb3844e1261a378",
+    "scripts/build_pipewire.py": "679d9281b6bf66c0c2d351e7fe1b48307f45c5dc543eb69d83ad248caf077752",
+    "chimera_tp/platform/remote_mobile_ui.py": "d9ad2c794d7b452eac1f538368fd09e1cacb0943c244f7b7ab06c68e34a5baf6",
+    "chimera_tp/platform/remote_touch_ui.py": "19b2404b645131eb054c5616a889c27604986bf070a9bc3ea3adf11ebbec350d",
+    "chimera_tp/platform/remote_video_ui.py": "1ce67f12b53c2ec7cdec137f7ac4211cec96d4d69aaa4d68129df5b1371dae4e",
+    "chimera_tp/platform/remote_ws.py": "b9cd2f9702edab4dc9cf61c5f4fd6bf071df77e97a814f7e407c63bb5a8e4304",
+    "chimera_tp/platform/linux_remote_worker.py": "0cfc472f361b15afe0319d0a1a3fd936b6bd2e24ed46844428c1caabbe725198",
+    "chimera_tp/platform/linux_video_stream.py": "0c2b87e16d68a29583f8a81ecd594957c1c913539689ef8c9a119a02814964cc",
+    "chimera_tp/platform/linux_keyboard.py": "7b7d28ee83b2207054d3f6fb6cceeff8cc4af8e40df40624d4d87456c0c65a62",
+    "chimera_tp/platform/linux_pipewire.py": "1657cdac608c2851c65da65d9328795ef0c03809ff58e1cdd60c83caee75692d",
+    "chimera_tp/platform/linux_x264.py": "78ace6491c25f585ea0b55d7e54401d4d5768690b4b601fc456f084ad6e75bb5",
+    "chimera_tp/platform/remote_tiles.py": "f693f4f09da89d66bb7f621df5a4b9100a48e76bcefa9482da8aa16ed213762a",
+    "chimera_tp/platform/remote_scroll.py": "7076e32383153b25ef52cc5acabd61c065320c16bc780170843dbcfc36d3bb66",
+    "chimera_tp/platform/remote_damage.py": "a265b4442f48012042c3b4b4f2cfa65080e69a8400c363be973325e16dd8cd24",
+    "chimera_tp/platform/remote_pan.py": "cb9ed243a1286909a434ee770f7c5b5a8bae21d82b83547d9303cda267150b00",
+    "chimera_tp/platform/remote_panes.py": "49d5b47af615208c60cbfda063aceb97ad6fdc4eafabbb942d961198f5731c3f",
+    "chimera_tp/platform/remote_video.py": "33fcca53fe06c62f6e6c3f0af9963bd8f1585b1215ad9717deccba4602a988c8",
+    "chimera_tp/platform/h264_stream.py": "c8187625e76eeb20977266b355452ec9c61ffcb2917bb92dc9a74fcc0c39b282",
+    "benchmarks/bench_display_touch.py": "1cf18f9958cb393fc6b77c3cf130a6395f1e8f6245814b6841ed623b72edefee",
+    "benchmarks/display_pointer.py": "70dc1d40443dd58961ec4185ad09f95f24c20624203f74640a40ff50fb504e7d",
+    "benchmarks/display_swipe.py": "ed93588fe795596fdd8aadfebffb1846256cb20d04d1c7d032039367e9654578",
+    "benchmarks/bench_display_android.py": "d7c2ada9e5362486a27ba0b5a203396aaf376d65c5c601229f609e4e04541320",
+    "benchmarks/display_android.py": "8d59f5c538d1a3660d6094f7a55da772d91655e041f5600271cc2f8d36ecd80e",
+    "benchmarks/display_android_score.py": "f6e383210be596e150a10a5afe7b9056facfe5da7de7e044a647945e54af3bfd",
+    "benchmarks/remote_android_input.py": "befaf3c440d2cbc27bc7d6cb76b0edef7144b87a15f78fb3931d1b05190eddfa",
+    "benchmarks/build_remote_android.py": "d28e931828c8869d684f3fad4839b3f4d7f421c306fc7a13a57ddae9b3eb2c97",
+    "benchmarks/display_android_trace.py": "94e19c1bc25560f61a99d867dddc5271e50220c832a03c5f8d4c68ec8117ca8d",
+    "benchmarks/android_touch/ChimeraTouchLab.java": "3caaa52587390731b97d9ba33fb3bb259b815b727ceae4472087f61e8065dedb",
+    "benchmarks/android_touch/GestureProbe.java": "0588f68635a0ca25213a92f7c4e1b5e434db09dbc4898e8cb995dad8d589dfc5",
+    "benchmarks/android_touch/AndroidManifest.xml": "830776edbf053166c20a3d1cb25d2f9860c63f09ce4bc8c2a921d70d4756cefa",
+    "benchmarks/android_touch/res/xml/loopback.xml": "355040bde7e74f93c4ab0adbf8208ac331ae84f6448beb494a977217672f8a13"
+  },
+  "rounds": 1,
+  "taps": 8,
+  "system": {
+    "android": "15",
+    "wm_size": "Physical size: 1080x2400",
+    "wm_density": "Physical density: 440"
+  },
+  "valid": 2,
+  "failed": 0,
+  "stages": {
+    "atlas": {
+      "tap": {
+        "observations": 16,
+        "commands": 16,
+        "ms": {
+          "coalescing": {
+            "n": 16,
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "max": 0.0
+          },
+          "last_to_receive": {
+            "n": 16,
+            "p50": 55.15,
+            "p95": 66.8,
+            "p99": 66.8,
+            "max": 66.8
+          },
+          "receive_to_ack": {
+            "n": 16,
+            "p50": 0.8,
+            "p95": 11.2,
+            "p99": 11.2,
+            "max": 11.2
+          },
+          "ack_to_read": {
+            "n": 16,
+            "p50": 19.75,
+            "p95": 72.7,
+            "p99": 72.7,
+            "max": 72.7
+          },
+          "first_to_read": {
+            "n": 16,
+            "p50": 72.65,
+            "p95": 135.3,
+            "p99": 135.3,
+            "max": 135.3
+          },
+          "last_to_read": {
+            "n": 16,
+            "p50": 72.65,
+            "p95": 135.3,
+            "p99": 135.3,
+            "max": 135.3
+          },
+          "worker_queue": {
+            "n": 16,
+            "p50": 0.24,
+            "p95": 0.31,
+            "p99": 0.31,
+            "max": 0.31
+          },
+          "dispatch_to_gtk": {
+            "n": 16,
+            "p50": 3.87,
+            "p95": 7.07,
+            "p99": 7.07,
+            "max": 7.07
+          },
+          "gtk_to_capture": {
+            "n": 16,
+            "p50": 38.44,
+            "p95": 41.98,
+            "p99": 41.98,
+            "max": 41.98
+          },
+          "capture_to_write": {
+            "n": 16,
+            "p50": 1.44,
+            "p95": 2.14,
+            "p99": 2.14,
+            "max": 2.14
+          },
+          "worker_total": {
+            "n": 16,
+            "p50": 44.31,
+            "p95": 49.25,
+            "p99": 49.25,
+            "max": 49.25
+          },
+          "outside_worker": {
+            "n": 16,
+            "p50": 11.15,
+            "p95": 17.55,
+            "p99": 17.55,
+            "max": 17.55
+          }
+        }
+      },
+      "drag": {
+        "observations": 25,
+        "commands": 49,
+        "ms": {
+          "coalescing": {
+            "n": 25,
+            "p50": 14.9,
+            "p95": 57.1,
+            "p99": 82.7,
+            "max": 82.7
+          },
+          "last_to_receive": {
+            "n": 25,
+            "p50": 42.7,
+            "p95": 143.6,
+            "p99": 165.2,
+            "max": 165.2
+          },
+          "receive_to_ack": {
+            "n": 25,
+            "p50": 4.5,
+            "p95": 10.8,
+            "p99": 16.7,
+            "max": 16.7
+          },
+          "ack_to_read": {
+            "n": 25,
+            "p50": 6.7,
+            "p95": 13.8,
+            "p99": 18.1,
+            "max": 18.1
+          },
+          "first_to_read": {
+            "n": 25,
+            "p50": 68.7,
+            "p95": 193.2,
+            "p99": 199.7,
+            "max": 199.7
+          },
+          "last_to_read": {
+            "n": 25,
+            "p50": 53.9,
+            "p95": 167.5,
+            "p99": 174.1,
+            "max": 174.1
+          },
+          "worker_queue": {
+            "n": 25,
+            "p50": 0.14,
+            "p95": 10.27,
+            "p99": 16.91,
+            "max": 16.91
+          },
+          "dispatch_to_gtk": {
+            "n": 25,
+            "p50": 1.27,
+            "p95": 5.7,
+            "p99": 9.53,
+            "max": 9.53
+          },
+          "gtk_to_capture": {
+            "n": 25,
+            "p50": 25.48,
+            "p95": 100.27,
+            "p99": 101.07,
+            "max": 101.07
+          },
+          "capture_to_write": {
+            "n": 25,
+            "p50": 2.79,
+            "p95": 6.83,
+            "p99": 10.0,
+            "max": 10.0
+          },
+          "worker_total": {
+            "n": 25,
+            "p50": 31.3,
+            "p95": 115.98,
+            "p99": 119.7,
+            "max": 119.7
+          },
+          "outside_worker": {
+            "n": 25,
+            "p50": 13.34,
+            "p95": 45.38,
+            "p99": 49.22,
+            "max": 49.22
+          }
+        }
+      },
+      "coast": {
+        "observations": 57,
+        "commands": 90,
+        "ms": {
+          "coalescing": {
+            "n": 57,
+            "p50": 10.0,
+            "p95": 32,
+            "p99": 45.0,
+            "max": 45.0
+          },
+          "last_to_receive": {
+            "n": 57,
+            "p50": 43.6,
+            "p95": 75.7,
+            "p99": 82.1,
+            "max": 82.1
+          },
+          "receive_to_ack": {
+            "n": 57,
+            "p50": 3.7,
+            "p95": 7.0,
+            "p99": 8.3,
+            "max": 8.3
+          },
+          "ack_to_read": {
+            "n": 57,
+            "p50": 5.8,
+            "p95": 10.2,
+            "p99": 13.0,
+            "max": 13.0
+          },
+          "first_to_read": {
+            "n": 57,
+            "p50": 66.7,
+            "p95": 90.9,
+            "p99": 102.8,
+            "max": 102.8
+          },
+          "last_to_read": {
+            "n": 57,
+            "p50": 55.0,
+            "p95": 81.8,
+            "p99": 89.2,
+            "max": 89.2
+          },
+          "worker_queue": {
+            "n": 57,
+            "p50": 0.15,
+            "p95": 0.5,
+            "p99": 1.04,
+            "max": 1.04
+          },
+          "dispatch_to_gtk": {
+            "n": 57,
+            "p50": 1.43,
+            "p95": 3.04,
+            "p99": 6.6,
+            "max": 6.6
+          },
+          "gtk_to_capture": {
+            "n": 57,
+            "p50": 28.08,
+            "p95": 54.99,
+            "p99": 66.22,
+            "max": 66.22
+          },
+          "capture_to_write": {
+            "n": 57,
+            "p50": 3.55,
+            "p95": 6.47,
+            "p99": 6.85,
+            "max": 6.85
+          },
+          "worker_total": {
+            "n": 57,
+            "p50": 32.98,
+            "p95": 63.19,
+            "p99": 72.02,
+            "max": 72.02
+          },
+          "outside_worker": {
+            "n": 57,
+            "p50": 10.75,
+            "p95": 14.59,
+            "p99": 25.95,
+            "max": 25.95
+          }
+        }
+      }
+    }
+  },
+  "raw_sha256": {
+    "001-landscape-atlas-01.json": "fd89514a56fde1127ecb7ce59f2c7e03c711a9106a1bbcd83213e05b9d420881",
+    "001-portrait-atlas-01.json": "1530c21d414a853d3fb3cd5b021f1d1ff1dd08c9f029910baaa01012f5fc4693"
+  },
+  "summary": {
+    "receive_to_ack_ms": {
+      "n": 84,
+      "p50": 3.9,
+      "p95": 9.1,
+      "p99": 16.9,
+      "max": 16.9
+    },
+    "packed_frames": 77,
+    "packed_rects": 541,
+    "swipe_bytes": 409333,
+    "open_ms": {
+      "n": 2,
+      "p50": 705.65,
+      "p95": 815.5,
+      "p99": 815.5,
+      "max": 815.5
+    },
+    "tap": {
+      "release_ms": {
+        "n": 16,
+        "p50": 75.0,
+        "p95": 138.2,
+        "p99": 138.2,
+        "max": 138.2
+      },
+      "command_ms": {
+        "n": 16,
+        "p50": 72.65,
+        "p95": 135.3,
+        "p99": 135.3,
+        "max": 135.3
+      },
+      "to_packet_ms": {
+        "n": 16,
+        "p50": 55.15,
+        "p95": 66.8,
+        "p99": 66.8,
+        "max": 66.8
+      },
+      "decode_and_poll_ms": {
+        "n": 16,
+        "p50": 22.35,
+        "p95": 83.9,
+        "p99": 83.9,
+        "max": 83.9
+      }
+    },
+    "swipe": {
+      "commands": 139,
+      "gtk": 139,
+      "markers": 82
+    },
+    "first_response_ms": {
+      "n": 2,
+      "p50": 193.85,
+      "p95": 216.7,
+      "p99": 216.7,
+      "max": 216.7
+    },
+    "command_ms": {
+      "n": 139,
+      "p50": 64.1,
+      "p95": 167.5,
+      "p99": 193.2,
+      "max": 199.7
+    },
+    "frame_gap_ms": {
+      "n": 80,
+      "p50": 26.9,
+      "p95": 42.4,
+      "p99": 54.4,
+      "max": 54.4
+    },
+    "marker_fps": {
+      "n": 2,
+      "p50": 37.97,
+      "p95": 40.05,
+      "p99": 40.05,
+      "max": 40.05
+    }
+  },
+  "trials": [
+    {
+      "at": "2026-12-18T04:21:57.530062+00:00",
+      "turn": 1,
+      "orientation": "portrait",
+      "repairs": "atlas",
+      "view": {
+        "width": 393,
+        "height": 873,
+        "viewport": [
+          393.0909118652344,
+          873.0908813476562,
+          1
+        ],
+        "dpr": 2.75,
+        "agent": "Mozilla/5.0 (Linux; Android 15; SM-A536E Build/V417IR; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/110.0.5481.154 Mobile Safari/537.36",
+        "unobstructed": true,
+        "stage": [
+          6,
+          159.8806915283203,
+          381.0909118652344,
+          641.2102661132812
+        ],
+        "direct": true,
+        "scroll": "true"
+      },
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "dd35dfe33cd94154a964050ca9e921f121ac2d9eb711a0afc071552a31b9d4d0",
+        "received_sha256": "dd35dfe33cd94154a964050ca9e921f121ac2d9eb711a0afc071552a31b9d4d0",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "rx": 287834,
+      "tx": 2464,
+      "tap_bytes": 4538,
+      "swipe_bytes": 200394,
+      "result": {
+        "receive_to_ack_ms": [
+          10.8,
+          16.7,
+          5.8,
+          3.9,
+          5.2,
+          3.2,
+          3.8,
+          6.2,
+          5.7,
+          4.5,
+          3.2,
+          3.3,
+          4.5,
+          4.6,
+          3.4,
+          3.1,
+          3.2,
+          3.1,
+          4.0,
+          4.0,
+          3.3,
+          3.8,
+          3.9,
+          3.7,
+          5.2,
+          1.1,
+          3.5,
+          4.5,
+          3.4,
+          3.0,
+          4.2,
+          3.2,
+          3.7,
+          4.1,
+          3.3,
+          4.3,
+          3.6,
+          3.6,
+          1.0,
+          3.5
+        ],
+        "packed_frames": 36,
+        "packed_rects": 253,
+        "open_ms": 815.5,
+        "taps": [
+          {
+            "release_ms": 138.2,
+            "command_ms": 135.3,
+            "to_packet_ms": 51.4,
+            "decode_and_poll_ms": 83.9
+          },
+          {
+            "release_ms": 68.4,
+            "command_ms": 68.0,
+            "to_packet_ms": 50.0,
+            "decode_and_poll_ms": 18.0
+          },
+          {
+            "release_ms": 80.2,
+            "command_ms": 79.6,
+            "to_packet_ms": 56.2,
+            "decode_and_poll_ms": 23.4
+          },
+          {
+            "release_ms": 92.4,
+            "command_ms": 91.9,
+            "to_packet_ms": 56.5,
+            "decode_and_poll_ms": 35.4
+          },
+          {
+            "release_ms": 59.9,
+            "command_ms": 59.6,
+            "to_packet_ms": 55.0,
+            "decode_and_poll_ms": 4.6
+          },
+          {
+            "release_ms": 70.0,
+            "command_ms": 69.3,
+            "to_packet_ms": 55.3,
+            "decode_and_poll_ms": 14.0
+          },
+          {
+            "release_ms": 56.0,
+            "command_ms": 54.6,
+            "to_packet_ms": 37.5,
+            "decode_and_poll_ms": 17.1
+          },
+          {
+            "release_ms": 87.3,
+            "command_ms": 87.1,
+            "to_packet_ms": 54.9,
+            "decode_and_poll_ms": 32.2
+          }
+        ],
+        "commands": 70,
+        "gtk": 70,
+        "markers": 39,
+        "fps": 35.89,
+        "contact_css": 96.0,
+        "inertia_css": 53.17,
+        "swipe_ms": 451.5,
+        "first_response_ms": 216.7,
+        "gaps_ms": [
+          40,
+          36.1,
+          11.3,
+          44.8,
+          26.8,
+          39.1,
+          11.8,
+          20.1,
+          15,
+          25.3,
+          40.7,
+          11.5,
+          32.0,
+          15.1,
+          29.0,
+          32.0,
+          24.7,
+          15.7,
+          38.5,
+          14.8,
+          17.0,
+          30.2,
+          50.7,
+          8.4,
+          26.4,
+          34.7,
+          42.4,
+          12.8,
+          26.3,
+          54.4,
+          45.3,
+          12.7,
+          38.5,
+          21.2,
+          27.0,
+          14.2,
+          35.8,
+          36.6
+        ],
+        "command_to_marker_ms": [
+          199.7,
+          183.9,
+          167.5,
+          190.5,
+          174.1,
+          193.2,
+          176.7,
+          160.1,
+          154.4,
+          137.7,
+          119.8,
+          90.8,
+          82.5,
+          71.7,
+          82.7,
+          57.5,
+          73.6,
+          98.6,
+          82.1,
+          65.5,
+          52.5,
+          63.1,
+          49.4,
+          62.7,
+          48.0,
+          73.1,
+          61.8,
+          55.2,
+          72.7,
+          46.6,
+          50.0,
+          66.8,
+          47.1,
+          63.1,
+          48.6,
+          56.6,
+          55.9,
+          78.1,
+          56.6,
+          55.7,
+          59.4,
+          64.4,
+          54.4,
+          90.6,
+          73.4,
+          60.9,
+          75.4,
+          58,
+          71.5,
+          59.7,
+          85.7,
+          81.8,
+          90.9,
+          75.1,
+          57.9,
+          95.6,
+          78.9,
+          102.8,
+          91.1,
+          74.4,
+          57.8,
+          53.8,
+          75.7,
+          75.6,
+          89.3,
+          73.3,
+          57.3,
+          54.8,
+          74.0,
+          89.2
+        ]
+      }
+    },
+    {
+      "at": "2026-12-18T04:22:19.149456+00:00",
+      "turn": 1,
+      "orientation": "landscape",
+      "repairs": "atlas",
+      "view": {
+        "width": 873,
+        "height": 393,
+        "viewport": [
+          873.0908813476562,
+          393.0909118652344,
+          1
+        ],
+        "dpr": 2.75,
+        "agent": "Mozilla/5.0 (Linux; Android 15; SM-A536E Build/V417IR; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/110.0.5481.154 Mobile Safari/537.36",
+        "unobstructed": true,
+        "stage": [
+          149.77273559570312,
+          60.272727966308594,
+          717.3181762695312,
+          327.8182067871094
+        ],
+        "direct": true,
+        "scroll": "true"
+      },
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "90494a1c9be6c9ada89c5a073b4fcb0d224187a7238fc3bd3d354e456d5d4484",
+        "received_sha256": "90494a1c9be6c9ada89c5a073b4fcb0d224187a7238fc3bd3d354e456d5d4484",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "rx": 296379,
+      "tx": 2484,
+      "tap_bytes": 4538,
+      "swipe_bytes": 208939,
+      "result": {
+        "receive_to_ack_ms": [
+          16.9,
+          10.8,
+          9.1,
+          5.8,
+          4.3,
+          5.5,
+          3.8,
+          3.9,
+          3.7,
+          3.7,
+          3.7,
+          4.3,
+          8.9,
+          5.3,
+          4.8,
+          5,
+          3.9,
+          5.2,
+          7.6,
+          5.0,
+          4.2,
+          3.9,
+          3.6,
+          7.0,
+          3.9,
+          6.5,
+          3.7,
+          5.3,
+          8.3,
+          2.6,
+          3.4,
+          3.4,
+          4.0,
+          3.4,
+          3.7,
+          3.5,
+          3.5,
+          3.6,
+          3.7,
+          3.7,
+          4.6,
+          3.9,
+          4.0,
+          1.1
+        ],
+        "packed_frames": 41,
+        "packed_rects": 288,
+        "open_ms": 595.8,
+        "taps": [
+          {
+            "release_ms": 74.9,
+            "command_ms": 73.6,
+            "to_packet_ms": 47.9,
+            "decode_and_poll_ms": 25.7
+          },
+          {
+            "release_ms": 75.1,
+            "command_ms": 71.7,
+            "to_packet_ms": 21.0,
+            "decode_and_poll_ms": 50.7
+          },
+          {
+            "release_ms": 70.5,
+            "command_ms": 70.3,
+            "to_packet_ms": 56.8,
+            "decode_and_poll_ms": 13.5
+          },
+          {
+            "release_ms": 101.0,
+            "command_ms": 100.7,
+            "to_packet_ms": 66.8,
+            "decode_and_poll_ms": 33.9
+          },
+          {
+            "release_ms": 62.2,
+            "command_ms": 62.0,
+            "to_packet_ms": 56.5,
+            "decode_and_poll_ms": 5.5
+          },
+          {
+            "release_ms": 69.1,
+            "command_ms": 68.7,
+            "to_packet_ms": 51.9,
+            "decode_and_poll_ms": 16.8
+          },
+          {
+            "release_ms": 82.6,
+            "command_ms": 82.2,
+            "to_packet_ms": 60.5,
+            "decode_and_poll_ms": 21.7
+          },
+          {
+            "release_ms": 79.9,
+            "command_ms": 79.6,
+            "to_packet_ms": 56.6,
+            "decode_and_poll_ms": 23
+          }
+        ],
+        "commands": 69,
+        "gtk": 69,
+        "markers": 43,
+        "fps": 40.05,
+        "contact_css": 96.0,
+        "inertia_css": 53.18,
+        "swipe_ms": 451.5,
+        "first_response_ms": 171.0,
+        "gaps_ms": [
+          18.1,
+          15.2,
+          8.5,
+          41.3,
+          13.0,
+          36.0,
+          12.0,
+          35.0,
+          21.2,
+          33.9,
+          17.5,
+          33.9,
+          13.1,
+          34.4,
+          11.6,
+          41.0,
+          17.8,
+          31.6,
+          29.6,
+          13.3,
+          32.1,
+          23.7,
+          36.5,
+          13.4,
+          14.6,
+          36.5,
+          17.8,
+          14.9,
+          27.0,
+          38.0,
+          16.2,
+          33.3,
+          16.3,
+          12.7,
+          36.0,
+          29.3,
+          38.4,
+          19.8,
+          34.6,
+          32.1,
+          30.6,
+          16.9
+        ],
+        "command_to_marker_ms": [
+          153.3,
+          135.7,
+          119.5,
+          122.2,
+          120.6,
+          101.2,
+          87.4,
+          63.5,
+          49.5,
+          68.3,
+          53.4,
+          48.7,
+          68.7,
+          50.2,
+          46.6,
+          67.4,
+          48.4,
+          53.9,
+          71.6,
+          53.7,
+          54.8,
+          73.6,
+          53.4,
+          49.1,
+          66.8,
+          49.6,
+          48.9,
+          74.1,
+          55.0,
+          56.5,
+          73.3,
+          52.5,
+          64.1,
+          53.3,
+          47.0,
+          65.1,
+          47.4,
+          54.8,
+          75.4,
+          58.5,
+          51.8,
+          53.4,
+          67.9,
+          53.1,
+          57.0,
+          56.0,
+          61.6,
+          43.5,
+          66.7,
+          54.6,
+          54.0,
+          70.9,
+          53.2,
+          53.4,
+          49.7,
+          69.0,
+          52.5,
+          64.5,
+          48.4,
+          69.8,
+          53.1,
+          56.8,
+          74.1,
+          56.5,
+          69.9,
+          56.9,
+          66.8,
+          54.1,
+          51.1
+        ]
+      }
+    }
+  ],
+  "epoch": "infra_r123_20261218_screen_e9c3e8282ff5",
+  "tree_sha256": "e9c3e8282ff5b4e64e927240186f461c465f95ef3af89db8362a362422cda827",
+  "complete_sha256": "6b0346a7d374643fe5b9159869f0e755d5a0c4476841b7c34951b1e950bce484",
+  "attempts_failed": [],
+  "stage_method": "Durations per distinct rendered marker, including all coalesced commands in the count. Last command selects tap, held drag or glide. Worker timings only when instrumented. The residual covers both routes, ADB, SSH and scheduling. Each clock is used for its local durations only. Endpoints checked against synthetic GTK RGB. No RDP score."
+}

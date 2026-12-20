@@ -1,0 +1,524 @@
+{
+  "schema": 1,
+  "scope": "Cairo desktop replay with forced adaptation and immediate ACKs",
+  "stream_sha256": "d04efcce356d848785ab90cf9660016191c89e2ec2ca88c47857ff02ea9052ba",
+  "benchmark_sha256": "6cb9bd374e248655136033f35a322c21bdab0566f2d0e5fa5186925ee50abc3b",
+  "ffmpeg_sha256": "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99",
+  "levels": [
+    0,
+    0,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    1,
+    1,
+    0,
+    0
+  ],
+  "positions": [
+    8,
+    9,
+    11,
+    12,
+    14,
+    15,
+    16,
+    17,
+    16,
+    14,
+    13,
+    12
+  ],
+  "scenes": {
+    "scroll": {
+      "source_sha256": "c436be4b3aa857cf629854a5097da9211da9362b666af272a665660b0718ba1d",
+      "restart": {
+        "packets": [
+          [
+            0,
+            "png",
+            80024
+          ],
+          [
+            0,
+            "edit",
+            4545
+          ],
+          [
+            1,
+            "key",
+            84327
+          ],
+          [
+            1,
+            "delta",
+            12626
+          ],
+          [
+            1,
+            "delta",
+            30281
+          ],
+          [
+            2,
+            "key",
+            50504
+          ],
+          [
+            2,
+            "delta",
+            8954
+          ],
+          [
+            2,
+            "delta",
+            9728
+          ],
+          [
+            1,
+            "key",
+            83412
+          ],
+          [
+            1,
+            "delta",
+            13559
+          ],
+          [
+            0,
+            "key",
+            130428
+          ],
+          [
+            0,
+            "delta",
+            5058
+          ]
+        ],
+        "wire_without_pts_sha256": "d13c7b1bebafa59ddd95c617746599177cb96e4b96c3c509e4d9e82411fb8772",
+        "ffmpeg_opens": [
+          [
+            3,
+            3575,
+            30
+          ],
+          [
+            6,
+            2090,
+            24
+          ],
+          [
+            9,
+            3575,
+            30
+          ],
+          [
+            11,
+            5500,
+            60
+          ]
+        ],
+        "bytes": 513446,
+        "exact_frames": 2,
+        "keyframes": 4
+      },
+      "keep": {
+        "packets": [
+          [
+            0,
+            "png",
+            80024
+          ],
+          [
+            0,
+            "edit",
+            4545
+          ],
+          [
+            1,
+            "edit",
+            5073
+          ],
+          [
+            1,
+            "edit",
+            1962
+          ],
+          [
+            1,
+            "edit",
+            4963
+          ],
+          [
+            2,
+            "edit",
+            3919
+          ],
+          [
+            2,
+            "edit",
+            2927
+          ],
+          [
+            2,
+            "edit",
+            3032
+          ],
+          [
+            1,
+            "edit",
+            3142
+          ],
+          [
+            1,
+            "edit",
+            4935
+          ],
+          [
+            0,
+            "edit",
+            3460
+          ],
+          [
+            0,
+            "edit",
+            3121
+          ]
+        ],
+        "wire_without_pts_sha256": "9157489647f85215b632e80687577fc0174a85632409c2e267f954d1c45114e0",
+        "ffmpeg_opens": [],
+        "bytes": 121103,
+        "exact_frames": 12,
+        "keyframes": 0
+      }
+    },
+    "columns": {
+      "source_sha256": "5cd90f2b07023af9513ec8b6d46418b107398f34b6ac5cc60d1cb457d19cc1da",
+      "keep": {
+        "packets": [
+          [
+            0,
+            "png",
+            81261
+          ],
+          [
+            0,
+            "edit",
+            9207
+          ],
+          [
+            1,
+            "edit",
+            12860
+          ],
+          [
+            1,
+            "edit",
+            3666
+          ],
+          [
+            1,
+            "edit",
+            14434
+          ],
+          [
+            2,
+            "edit",
+            3733
+          ],
+          [
+            2,
+            "edit",
+            10058
+          ],
+          [
+            2,
+            "edit",
+            4458
+          ],
+          [
+            1,
+            "edit",
+            9549
+          ],
+          [
+            1,
+            "edit",
+            11518
+          ],
+          [
+            0,
+            "edit",
+            5308
+          ],
+          [
+            0,
+            "edit",
+            6288
+          ]
+        ],
+        "wire_without_pts_sha256": "72ddc4d5481117f97ddfae174009776fc3d0469188aac42073f865e89180e949",
+        "ffmpeg_opens": [],
+        "bytes": 172340,
+        "exact_frames": 12,
+        "keyframes": 0
+      },
+      "restart": {
+        "packets": [
+          [
+            0,
+            "png",
+            81261
+          ],
+          [
+            0,
+            "edit",
+            9207
+          ],
+          [
+            1,
+            "key",
+            84062
+          ],
+          [
+            1,
+            "delta",
+            11092
+          ],
+          [
+            1,
+            "delta",
+            32854
+          ],
+          [
+            2,
+            "key",
+            49498
+          ],
+          [
+            2,
+            "delta",
+            9047
+          ],
+          [
+            2,
+            "delta",
+            17730
+          ],
+          [
+            1,
+            "key",
+            83388
+          ],
+          [
+            1,
+            "delta",
+            14277
+          ],
+          [
+            0,
+            "key",
+            130869
+          ],
+          [
+            0,
+            "delta",
+            10463
+          ]
+        ],
+        "wire_without_pts_sha256": "b4edf3371e4f024e143ba804b0435cfe39cd4a76af2c5d336f52b24e8fff8216",
+        "ffmpeg_opens": [
+          [
+            3,
+            3575,
+            30
+          ],
+          [
+            6,
+            2090,
+            24
+          ],
+          [
+            9,
+            3575,
+            30
+          ],
+          [
+            11,
+            5500,
+            60
+          ]
+        ],
+        "bytes": 533748,
+        "exact_frames": 2,
+        "keyframes": 4
+      }
+    },
+    "pan": {
+      "source_sha256": "9ee012b0315a8f27c3103959b39706d1d210cb4482a8d4beeafd8b2a5b1f50d3",
+      "restart": {
+        "packets": [
+          [
+            0,
+            "png",
+            100327
+          ],
+          [
+            0,
+            "edit",
+            5798
+          ],
+          [
+            1,
+            "key",
+            30586
+          ],
+          [
+            1,
+            "delta",
+            3798
+          ],
+          [
+            1,
+            "delta",
+            5290
+          ],
+          [
+            2,
+            "key",
+            23611
+          ],
+          [
+            2,
+            "delta",
+            3777
+          ],
+          [
+            2,
+            "delta",
+            5415
+          ],
+          [
+            1,
+            "key",
+            31530
+          ],
+          [
+            1,
+            "delta",
+            4312
+          ],
+          [
+            0,
+            "key",
+            38789
+          ],
+          [
+            0,
+            "delta",
+            2582
+          ]
+        ],
+        "wire_without_pts_sha256": "8ef4971708d2019a1c08c66afa7ca45dafbf4a19f2a8be0a6fdff860b6b9e067",
+        "ffmpeg_opens": [
+          [
+            3,
+            3575,
+            30
+          ],
+          [
+            6,
+            2090,
+            24
+          ],
+          [
+            9,
+            3575,
+            30
+          ],
+          [
+            11,
+            5500,
+            60
+          ]
+        ],
+        "bytes": 255815,
+        "exact_frames": 2,
+        "keyframes": 4
+      },
+      "keep": {
+        "packets": [
+          [
+            0,
+            "png",
+            100327
+          ],
+          [
+            0,
+            "edit",
+            5798
+          ],
+          [
+            1,
+            "edit",
+            7133
+          ],
+          [
+            1,
+            "edit",
+            5658
+          ],
+          [
+            1,
+            "edit",
+            7698
+          ],
+          [
+            2,
+            "edit",
+            5846
+          ],
+          [
+            2,
+            "edit",
+            5534
+          ],
+          [
+            2,
+            "edit",
+            5624
+          ],
+          [
+            1,
+            "edit",
+            5524
+          ],
+          [
+            1,
+            "edit",
+            6894
+          ],
+          [
+            0,
+            "edit",
+            6191
+          ],
+          [
+            0,
+            "edit",
+            5936
+          ]
+        ],
+        "wire_without_pts_sha256": "86b6c784e8b3ec36886c908819d4041b1a05c9f1d76c89ceae1ccff7aa186e35",
+        "ffmpeg_opens": [],
+        "bytes": 168163,
+        "exact_frames": 12,
+        "keyframes": 0
+      }
+    }
+  },
+  "library_sha256": "0f6a515319cf6d1dcf9dc6b838d975526b0c6e1a33938828430210e483b7d2db"
+}

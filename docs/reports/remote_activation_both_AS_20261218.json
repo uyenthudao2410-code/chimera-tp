@@ -1,0 +1,42 @@
+{
+  "checks": [
+    {
+      "binaries": 8,
+      "epoch": "infra_r123_20261218_screen_90582db8f5dd",
+      "health": true,
+      "manifest_sha256": "a6c5cf1ef1b524d73324e7665235a25a534ada2ef707109d3fed75697e96293d",
+      "os": "windows",
+      "pid": 24572,
+      "previous": "infra_r123_20261218_screen_b00eed6f9d0f",
+      "previous_pid": 41608,
+      "receipt_sha256": "32f4501c68fd07a53d1ef6e8027630fe2d252a99e7c4967b27382351ca8da075",
+      "receipt_state": "current",
+      "rollback_sha256": "cbae38cf4c48e79a8cd7d7a1bc361315367cc48781e25a77775beaf26dbb4500",
+      "rss_mib": 49.39,
+      "same_session": true,
+      "timestamp": 1797590493.86,
+      "tools": 6,
+      "tree_sha256": "90582db8f5dd6b498ad5be613d8b80c26d9d6cd6c0bbed1e721a2a6a318c73eb"
+    },
+    {
+      "binaries": 10,
+      "epoch": "infra_r123_20261218_screen_90582db8f5dd",
+      "health": true,
+      "manifest_sha256": "b08b42c2a24b0e39884303925627aa9ba3149cbdeae87ac2e09b32c2924a76ec",
+      "os": "linux",
+      "pid": 3138002,
+      "previous": "infra_verified_r123_20261217_v64g_glass",
+      "previous_pid": 2562722,
+      "receipt_sha256": "2a688e752f3f8d98f039eef70f7032fb77ae721e1d12e368a85a277d6b8a6ef6",
+      "receipt_state": "current",
+      "rollback_sha256": "e063a9337e831bcbd85732aba6cf4f0469815169a26133809d2d50b6d025d9b3",
+      "rss_mib": 46.57,
+      "same_session": null,
+      "timestamp": 1797590455.18,
+      "tools": 6,
+      "tree_sha256": "90582db8f5dd6b498ad5be613d8b80c26d9d6cd6c0bbed1e721a2a6a318c73eb"
+    }
+  ],
+  "schema": "chimera.live.activation.1",
+  "scope": "Observed services and receipt files after activation. Memory values here are point readings, not streaming peaks."
+}

@@ -1,0 +1,1240 @@
+{
+  "schema": "chimera.android.gnome.v3",
+  "paired": false,
+  "instrumented": false,
+  "scope": "Emulated Android WebView, ADB reverse, SSH TCP, isolated GTK 1366x768, 4 ms marker polling. Android dispatch to decoded marker. No scanout or physical phone.",
+  "bundle_sha256": "e2bdfe068c4c22d2b8b92a1cba439c0106de101da368024d19ca7d6503f4df14",
+  "peer": "svhome",
+  "sources": {
+    "benchmarks/run_display_matrix.py": "4d7793a0a6bb8b6d4b8e82a79023405b38e85aebe5175d31cec88dfb18867fce",
+    "benchmarks/bench_display_pair.py": "9044539c0cd81918d2741533085bffeb7eedaecc8106764bf0967c85edb97b78",
+    "benchmarks/display_analysis.py": "bab4ca0081f01d1eaacb5567a9fe07f435d60ca13459cceff35141f74f6473ed",
+    "benchmarks/display_clients.py": "9fe48d01fae739d009bc8d577b02e914e3f6f0814c4b01b51356dd76f22cca7f",
+    "benchmarks/DisplayRdp.cs": "4cd46bde8b0d9f27f5a612aa2b23fff45da6501b03a4ccb635166a31e86659a3",
+    "benchmarks/display_transport.py": "b3320635c17e6b3c3d8401bcffe05ca3ca79d77cf534f3669d780a668b3fe610",
+    "benchmarks/display_session.py": "798d6e1da00d321baeab4fa6221102379d023adf9bc42efce95221bf21b228ee",
+    "benchmarks/display_pattern.py": "e815acc85bc34fa63e2bb099f9d02b91fdc25e4b70dcda29394e9d13ad549f37",
+    "benchmarks/display_scene.py": "6d8796047e2d5b58609910e6118c3d95656fd693b3e5679ec851aeb5c64b54e8",
+    "benchmarks/display_trace.py": "d2598fd612a0052754b4617e0c7a21581c8184b8744437f5c7893edec53339e2",
+    "benchmarks/display_quality.py": "c72607d0c0b79ed37b18207e836711ffdcdb50a37a3b6421fa18722289b8e2b8",
+    "benchmarks/display_travel.py": "6b4011b487e7de6dd689bfa79bcabd07bbf03ac419ee15fb9bb688a9c1018e43",
+    "native/chimera_pipewire/capture.c": "ae31435361e0cc2c7be7877544672d5a906159b48afbd022a014372ef09c6836",
+    "native/chimera_x264/encode.c": "3998fff918ac321169953ffbc74341777aa595d875cc20604eb3844e1261a378",
+    "scripts/build_pipewire.py": "679d9281b6bf66c0c2d351e7fe1b48307f45c5dc543eb69d83ad248caf077752",
+    "chimera_tp/platform/remote_mobile_ui.py": "0b10844b734f38ff765d9393dffee3e6370b569d6e301d46252ac97976a08051",
+    "chimera_tp/platform/remote_touch_ui.py": "c931fefb23d169d521f7103e31f6af760e435b1d91a7de79c36eb63bfdd1171a",
+    "chimera_tp/platform/remote_video_ui.py": "069c38d2eb7a00914bfa479f45f1263973359875c66eb8e24a01b471d402f671",
+    "chimera_tp/platform/remote_ws.py": "21e588512094e2d661c40962e225494005856717812fcc6be82cd6a840807d1e",
+    "chimera_tp/platform/linux_remote_worker.py": "821f198b7cd34ec55492d04bc8e4ce544c7ce734d44fb3363dae5d8e43c099e4",
+    "chimera_tp/platform/linux_video_stream.py": "d2304f998e0f6728b3fa9925bdbde763434c66053c14f7575360faa92d589512",
+    "chimera_tp/platform/linux_keyboard.py": "7b7d28ee83b2207054d3f6fb6cceeff8cc4af8e40df40624d4d87456c0c65a62",
+    "chimera_tp/platform/linux_pipewire.py": "e73b342dca36f3fc685af5d724934115ef978368e72daa2ec6253a8b326a5d65",
+    "chimera_tp/platform/linux_x264.py": "78ace6491c25f585ea0b55d7e54401d4d5768690b4b601fc456f084ad6e75bb5",
+    "chimera_tp/platform/remote_tiles.py": "f693f4f09da89d66bb7f621df5a4b9100a48e76bcefa9482da8aa16ed213762a",
+    "chimera_tp/platform/remote_scroll.py": "7076e32383153b25ef52cc5acabd61c065320c16bc780170843dbcfc36d3bb66",
+    "chimera_tp/platform/remote_damage.py": "0d2cbcbb598529a06a0947fdaa1ca2a387044f41c9de571314fce66761f9edd6",
+    "chimera_tp/platform/remote_pan.py": "cb9ed243a1286909a434ee770f7c5b5a8bae21d82b83547d9303cda267150b00",
+    "chimera_tp/platform/remote_panes.py": "49d5b47af615208c60cbfda063aceb97ad6fdc4eafabbb942d961198f5731c3f",
+    "chimera_tp/platform/remote_video.py": "93d9043326e51442132fd5e6d75efbfd8a2d820c6b1f327e85cccba4ca7299bc",
+    "chimera_tp/platform/h264_stream.py": "4e593f83c1b6eb636159c9ced27637dd0849f2a972b79658f5b0f57311c1acc5",
+    "benchmarks/bench_display_touch.py": "1cf18f9958cb393fc6b77c3cf130a6395f1e8f6245814b6841ed623b72edefee",
+    "benchmarks/display_pointer.py": "70dc1d40443dd58961ec4185ad09f95f24c20624203f74640a40ff50fb504e7d",
+    "benchmarks/display_swipe.py": "ed93588fe795596fdd8aadfebffb1846256cb20d04d1c7d032039367e9654578",
+    "benchmarks/bench_display_android.py": "70a05245ae5f5681551cef855729f5f3236201c07099488f57cedd58ca4d45a6",
+    "benchmarks/display_android.py": "d8cd1e8ae5a4712c97b801fc106703f868f736f5fbfb011c042c5344a543ecf7",
+    "benchmarks/display_android_score.py": "4fccdce54bc16e0f595fcced381a83ebcadae77c0c0b9733ea63bc0c2c84d45c",
+    "benchmarks/remote_android_input.py": "befaf3c440d2cbc27bc7d6cb76b0edef7144b87a15f78fb3931d1b05190eddfa",
+    "benchmarks/build_remote_android.py": "d28e931828c8869d684f3fad4839b3f4d7f421c306fc7a13a57ddae9b3eb2c97",
+    "benchmarks/display_android_trace.py": "fa8675584708ff61c60369d3b8d19a6396f0205309b937c8fab4e768a028ab8c",
+    "benchmarks/android_touch/ChimeraTouchLab.java": "3caaa52587390731b97d9ba33fb3bb259b815b727ceae4472087f61e8065dedb",
+    "benchmarks/android_touch/GestureProbe.java": "0588f68635a0ca25213a92f7c4e1b5e434db09dbc4898e8cb995dad8d589dfc5",
+    "benchmarks/android_touch/AndroidManifest.xml": "830776edbf053166c20a3d1cb25d2f9860c63f09ce4bc8c2a921d70d4756cefa",
+    "benchmarks/android_touch/res/xml/loopback.xml": "355040bde7e74f93c4ab0adbf8208ac331ae84f6448beb494a977217672f8a13"
+  },
+  "rounds": 2,
+  "taps": 8,
+  "system": {
+    "android": "15",
+    "wm_size": "Physical size: 1080x2400",
+    "wm_density": "Physical density: 440"
+  },
+  "standby": [
+    "infra_r123_20261218_screen_943437112671",
+    "08587ee41993522275a419f6f49e4ac8621d851a3bc4bd52475420aa656b0e32"
+  ],
+  "tree_sha256": "943437112671ae83aab88ef58c4b8289f17e40e76244b70ee061b73d82a8ba26",
+  "valid": 4,
+  "failed": 1,
+  "stages": {
+    "atlas": {
+      "tap": {
+        "observations": 32,
+        "commands": 32,
+        "ms": {
+          "coalescing": {
+            "n": 32,
+            "p50": 0.0,
+            "p95": 0,
+            "p99": 0.0,
+            "max": 0.0
+          },
+          "last_to_receive": {
+            "n": 32,
+            "p50": 75.45,
+            "p95": 100.4,
+            "p99": 111.7,
+            "max": 111.7
+          },
+          "receive_to_ack": {
+            "n": 32,
+            "p50": 1.5,
+            "p95": 20.3,
+            "p99": 32.2,
+            "max": 32.2
+          },
+          "first_to_ack": {
+            "n": 32,
+            "p50": 79.3,
+            "p95": 111.6,
+            "p99": 113.0,
+            "max": 113.0
+          },
+          "last_to_ack": {
+            "n": 32,
+            "p50": 79.3,
+            "p95": 111.6,
+            "p99": 113.0,
+            "max": 113.0
+          },
+          "ack_to_read": {
+            "n": 32,
+            "p50": 41.15,
+            "p95": 126.5,
+            "p99": 128.5,
+            "max": 128.5
+          },
+          "first_to_read": {
+            "n": 32,
+            "p50": 120.6,
+            "p95": 207.0,
+            "p99": 231.5,
+            "max": 231.5
+          },
+          "last_to_read": {
+            "n": 32,
+            "p50": 120.6,
+            "p95": 207.0,
+            "p99": 231.5,
+            "max": 231.5
+          },
+          "ack_to_poll": {
+            "n": 32,
+            "p50": 40.4,
+            "p95": 123.9,
+            "p99": 125.0,
+            "max": 125.0
+          },
+          "readback": {
+            "n": 32,
+            "p50": 0.75,
+            "p95": 3.5,
+            "p99": 4.1,
+            "max": 4.1
+          },
+          "release_to_ack": {
+            "n": 32,
+            "p50": 80.25,
+            "p95": 115.0,
+            "p99": 117.9,
+            "max": 117.9
+          }
+        }
+      },
+      "drag": {
+        "observations": 20,
+        "commands": 48,
+        "ms": {
+          "coalescing": {
+            "n": 20,
+            "p50": 29.1,
+            "p95": 70.5,
+            "p99": 233.7,
+            "max": 233.7
+          },
+          "last_to_receive": {
+            "n": 20,
+            "p50": 99.7,
+            "p95": 209.9,
+            "p99": 271.6,
+            "max": 271.6
+          },
+          "receive_to_ack": {
+            "n": 20,
+            "p50": 12.5,
+            "p95": 140.7,
+            "p99": 195.9,
+            "max": 195.9
+          },
+          "first_to_ack": {
+            "n": 20,
+            "p50": 168.2,
+            "p95": 437.1,
+            "p99": 522.3,
+            "max": 522.3
+          },
+          "last_to_ack": {
+            "n": 20,
+            "p50": 131.4,
+            "p95": 288.6,
+            "p99": 389.5,
+            "max": 389.5
+          },
+          "ack_to_read": {
+            "n": 20,
+            "p50": 21.65,
+            "p95": 42.0,
+            "p99": 60.4,
+            "max": 60.4
+          },
+          "first_to_read": {
+            "n": 20,
+            "p50": 184.6,
+            "p95": 466.6,
+            "p99": 535.7,
+            "max": 535.7
+          },
+          "last_to_read": {
+            "n": 20,
+            "p50": 143.0,
+            "p95": 302.0,
+            "p99": 419.0,
+            "max": 419.0
+          },
+          "ack_to_poll": {
+            "n": 20,
+            "p50": 20.65,
+            "p95": 41.6,
+            "p99": 60.3,
+            "max": 60.3
+          },
+          "readback": {
+            "n": 20,
+            "p50": 0.4,
+            "p95": 1.0,
+            "p99": 2.4,
+            "max": 2.4
+          }
+        }
+      },
+      "coast": {
+        "observations": 77,
+        "commands": 124,
+        "ms": {
+          "coalescing": {
+            "n": 77,
+            "p50": 8.7,
+            "p95": 38.8,
+            "p99": 50.1,
+            "max": 50.1
+          },
+          "last_to_receive": {
+            "n": 77,
+            "p50": 52.1,
+            "p95": 99.8,
+            "p99": 184.5,
+            "max": 184.5
+          },
+          "receive_to_ack": {
+            "n": 77,
+            "p50": 5.6,
+            "p95": 10.5,
+            "p99": 17.6,
+            "max": 17.6
+          },
+          "first_to_ack": {
+            "n": 77,
+            "p50": 68.1,
+            "p95": 122.9,
+            "p99": 191.3,
+            "max": 191.3
+          },
+          "last_to_ack": {
+            "n": 77,
+            "p50": 57.1,
+            "p95": 105.8,
+            "p99": 191.3,
+            "max": 191.3
+          },
+          "ack_to_read": {
+            "n": 77,
+            "p50": 9.7,
+            "p95": 29.1,
+            "p99": 39.3,
+            "max": 39.3
+          },
+          "first_to_read": {
+            "n": 77,
+            "p50": 75.6,
+            "p95": 131.6,
+            "p99": 207.7,
+            "max": 207.7
+          },
+          "last_to_read": {
+            "n": 77,
+            "p50": 69.2,
+            "p95": 115.8,
+            "p99": 207.7,
+            "max": 207.7
+          },
+          "ack_to_poll": {
+            "n": 77,
+            "p50": 8.3,
+            "p95": 28.4,
+            "p99": 39.0,
+            "max": 39.0
+          },
+          "readback": {
+            "n": 77,
+            "p50": 0.3,
+            "p95": 1.5,
+            "p99": 19.2,
+            "max": 19.2
+          }
+        }
+      }
+    }
+  },
+  "raw_sha256": {
+    "001-landscape-atlas-01.json": "16ea34f047fe15a9be8d8022cfd91d02916e5ee504adb714262d6239c5c2d628",
+    "001-portrait-atlas-01.json": "9373219e06e94e4eac58a9852e9f1bc0f667ad85f80df2804813e14c8f6340c4",
+    "002-landscape-atlas-01.json": "398d84d3855518107d4acb0dfb081bf5e9005d75f8b286432d40a22e44cf5bc8",
+    "002-portrait-atlas-01.json": "071400b0a8fb03100289e91c462482f7c6557b51e3d313d30ff9717a2b93fdb4",
+    "002-portrait-atlas-02.json": "8103ecccb4b7834803c9898e2e22d13a265203894c1b81b59cd1b4ba7f1df2c4"
+  },
+  "summary": {
+    "receive_to_ack_ms": {
+      "n": 113,
+      "p50": 6.6,
+      "p95": 32,
+      "p99": 148.2,
+      "max": 195.9
+    },
+    "packed_frames": 108,
+    "packed_rects": 754,
+    "swipe_bytes": 550377,
+    "open_ms": {
+      "n": 4,
+      "p50": 761.8,
+      "p95": 1234.7,
+      "p99": 1234.7,
+      "max": 1234.7
+    },
+    "tap": {
+      "release_ms": {
+        "n": 32,
+        "p50": 122.85,
+        "p95": 218.0,
+        "p99": 241.4,
+        "max": 241.4
+      },
+      "command_ms": {
+        "n": 32,
+        "p50": 120.6,
+        "p95": 207.0,
+        "p99": 231.5,
+        "max": 231.5
+      },
+      "to_packet_ms": {
+        "n": 32,
+        "p50": 75.4,
+        "p95": 100.3,
+        "p99": 111.6,
+        "max": 111.6
+      },
+      "decode_and_poll_ms": {
+        "n": 32,
+        "p50": 44.6,
+        "p95": 131.2,
+        "p99": 132.3,
+        "max": 132.3
+      }
+    },
+    "swipe": {
+      "commands": 172,
+      "gtk": 172,
+      "markers": 97
+    },
+    "first_response_ms": {
+      "n": 4,
+      "p50": 250.95,
+      "p95": 469.4,
+      "p99": 469.4,
+      "max": 469.4
+    },
+    "command_ms": {
+      "n": 172,
+      "p50": 87.6,
+      "p95": 326.4,
+      "p99": 516.7,
+      "max": 535.7
+    },
+    "frame_gap_ms": {
+      "n": 93,
+      "p50": 31.3,
+      "p95": 78.1,
+      "p99": 132.7,
+      "max": 132.7
+    },
+    "marker_fps": {
+      "n": 4,
+      "p50": 26.88,
+      "p95": 30.49,
+      "p99": 30.49,
+      "max": 30.49
+    }
+  },
+  "trials": [
+    {
+      "at": "2026-12-18T08:52:50.520564+00:00",
+      "turn": 1,
+      "orientation": "portrait",
+      "repairs": "atlas",
+      "view": {
+        "width": 393,
+        "height": 873,
+        "viewport": [
+          393.0909118652344,
+          873.0908813476562,
+          1
+        ],
+        "dpr": 2.75,
+        "agent": "Mozilla/5.0 (Linux; Android 15; SM-A536E Build/V417IR; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/110.0.5481.154 Mobile Safari/537.36",
+        "unobstructed": true,
+        "stage": [
+          6,
+          159.8806915283203,
+          381.0909118652344,
+          641.2102661132812
+        ],
+        "direct": true,
+        "scroll": "true"
+      },
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "337c405a0bd31f668caac8ea7027d2db9e9ce45c8eb662ed73b09bc08330f5a7",
+        "received_sha256": "337c405a0bd31f668caac8ea7027d2db9e9ce45c8eb662ed73b09bc08330f5a7",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "rx": 134992,
+      "tx": 1379,
+      "tap_bytes": 4648,
+      "swipe_bytes": 47431,
+      "result": {
+        "receive_to_ack_ms": [
+          148.2,
+          195.9,
+          11.4,
+          17.0,
+          6.7,
+          6.8
+        ],
+        "packed_frames": 5,
+        "packed_rects": 35,
+        "open_ms": 617.8,
+        "taps": [
+          {
+            "release_ms": 137.0,
+            "command_ms": 132.7,
+            "to_packet_ms": 52.5,
+            "decode_and_poll_ms": 80.2
+          },
+          {
+            "release_ms": 116.4,
+            "command_ms": 113.8,
+            "to_packet_ms": 57.8,
+            "decode_and_poll_ms": 56.0
+          },
+          {
+            "release_ms": 148.2,
+            "command_ms": 146.8,
+            "to_packet_ms": 68.9,
+            "decode_and_poll_ms": 77.9
+          },
+          {
+            "release_ms": 78.5,
+            "command_ms": 77.7,
+            "to_packet_ms": 56.7,
+            "decode_and_poll_ms": 21.0
+          },
+          {
+            "release_ms": 127.4,
+            "command_ms": 126.9,
+            "to_packet_ms": 111.6,
+            "decode_and_poll_ms": 15.3
+          },
+          {
+            "release_ms": 195.2,
+            "command_ms": 194.7,
+            "to_packet_ms": 67.1,
+            "decode_and_poll_ms": 127.6
+          },
+          {
+            "release_ms": 102.6,
+            "command_ms": 102.0,
+            "to_packet_ms": 96.7,
+            "decode_and_poll_ms": 5.3
+          },
+          {
+            "release_ms": 129.7,
+            "command_ms": 128.6,
+            "to_packet_ms": 91.3,
+            "decode_and_poll_ms": 37.3
+          }
+        ],
+        "commands": 11,
+        "gtk": 11,
+        "markers": 4,
+        "fps": 14.38,
+        "contact_css": 96.0,
+        "inertia_css": 0.01,
+        "swipe_ms": 480.0,
+        "first_response_ms": 469.4,
+        "gaps_ms": [
+          132.7,
+          51.2,
+          24.7
+        ],
+        "command_to_marker_ms": [
+          466.6,
+          452.9,
+          436.6,
+          419.0,
+          535.7,
+          516.7,
+          337.3,
+          326.4,
+          302.0,
+          207.1,
+          207.7
+        ]
+      }
+    },
+    {
+      "at": "2026-12-18T08:54:30.228019+00:00",
+      "turn": 1,
+      "orientation": "landscape",
+      "repairs": "atlas",
+      "view": {
+        "width": 873,
+        "height": 393,
+        "viewport": [
+          873.0908813476562,
+          393.0909118652344,
+          1
+        ],
+        "dpr": 2.75,
+        "agent": "Mozilla/5.0 (Linux; Android 15; SM-A536E Build/V417IR; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/110.0.5481.154 Mobile Safari/537.36",
+        "unobstructed": true,
+        "stage": [
+          149.77273559570312,
+          60.272727966308594,
+          717.3181762695312,
+          327.8182067871094
+        ],
+        "direct": true,
+        "scroll": "true"
+      },
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "49485f176bebd083789c4e387a4b9931e12362c2b4b565595c7c92382eb37c14",
+        "received_sha256": "49485f176bebd083789c4e387a4b9931e12362c2b4b565595c7c92382eb37c14",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "rx": 253474,
+      "tx": 2291,
+      "tap_bytes": 4626,
+      "swipe_bytes": 165935,
+      "result": {
+        "receive_to_ack_ms": [
+          25.7,
+          14.1,
+          19.2,
+          15.5,
+          6.7,
+          10.2,
+          10.0,
+          16,
+          8.4,
+          8.3,
+          4.7,
+          7.7,
+          10.5,
+          6.6,
+          3.9,
+          4.8,
+          7.4,
+          4.8,
+          4.8,
+          8.3,
+          6.7,
+          5.6,
+          5.6,
+          5.3,
+          4.9,
+          7.5,
+          5.4,
+          5.9,
+          7.2,
+          4.8,
+          6.6,
+          4.6,
+          4.8,
+          4.6,
+          4.5,
+          5.0
+        ],
+        "packed_frames": 35,
+        "packed_rects": 244,
+        "open_ms": 905.8,
+        "taps": [
+          {
+            "release_ms": 93.7,
+            "command_ms": 90.1,
+            "to_packet_ms": 45.2,
+            "decode_and_poll_ms": 44.9
+          },
+          {
+            "release_ms": 92.2,
+            "command_ms": 91.9,
+            "to_packet_ms": 58.1,
+            "decode_and_poll_ms": 33.8
+          },
+          {
+            "release_ms": 134.3,
+            "command_ms": 133.8,
+            "to_packet_ms": 86.3,
+            "decode_and_poll_ms": 47.5
+          },
+          {
+            "release_ms": 102.7,
+            "command_ms": 102.5,
+            "to_packet_ms": 88.3,
+            "decode_and_poll_ms": 14.2
+          },
+          {
+            "release_ms": 122.0,
+            "command_ms": 121.5,
+            "to_packet_ms": 77.2,
+            "decode_and_poll_ms": 44.3
+          },
+          {
+            "release_ms": 148.4,
+            "command_ms": 141.3,
+            "to_packet_ms": 82.7,
+            "decode_and_poll_ms": 58.6
+          },
+          {
+            "release_ms": 135.5,
+            "command_ms": 134.4,
+            "to_packet_ms": 46.7,
+            "decode_and_poll_ms": 87.7
+          },
+          {
+            "release_ms": 79.5,
+            "command_ms": 78.9,
+            "to_packet_ms": 41.3,
+            "decode_and_poll_ms": 37.6
+          }
+        ],
+        "commands": 53,
+        "gtk": 53,
+        "markers": 32,
+        "fps": 26.9,
+        "contact_css": 96.0,
+        "inertia_css": 53.18,
+        "swipe_ms": 466.7,
+        "first_response_ms": 140.2,
+        "gaps_ms": [
+          67.7,
+          61.2,
+          87.6,
+          77.7,
+          31.3,
+          32.0,
+          25.2,
+          14.8,
+          42.6,
+          32.6,
+          36.4,
+          19.1,
+          39.9,
+          39.1,
+          45.9,
+          19.2,
+          21.0,
+          67.6,
+          22.0,
+          16.1,
+          70.5,
+          16.1,
+          13.8,
+          41.4,
+          45.1,
+          14.7,
+          38.6,
+          12.0,
+          36.5,
+          31.3,
+          33.4
+        ],
+        "command_to_marker_ms": [
+          137.4,
+          125.2,
+          176.0,
+          159.4,
+          203.8,
+          187.1,
+          133.3,
+          187.0,
+          153.6,
+          123.0,
+          167.6,
+          134.0,
+          114.1,
+          71.5,
+          65.2,
+          71.7,
+          88.8,
+          80.0,
+          70.7,
+          73.6,
+          54.9,
+          53.8,
+          73.2,
+          43.3,
+          79.3,
+          67.0,
+          77.2,
+          75.1,
+          112.6,
+          92.8,
+          96.3,
+          87.5,
+          89.7,
+          111.7,
+          91.5,
+          91.6,
+          96.6,
+          85.4,
+          75.4,
+          59.3,
+          90.5,
+          82.0,
+          71.7,
+          75.6,
+          89.9,
+          76.2,
+          42.0,
+          43.6,
+          61.5,
+          70.2,
+          61.7,
+          77.0,
+          61.8
+        ]
+      }
+    },
+    {
+      "at": "2026-12-18T08:59:38.221222+00:00",
+      "turn": 2,
+      "orientation": "landscape",
+      "repairs": "atlas",
+      "view": {
+        "width": 873,
+        "height": 393,
+        "viewport": [
+          873.0908813476562,
+          393.0909118652344,
+          1
+        ],
+        "dpr": 2.75,
+        "agent": "Mozilla/5.0 (Linux; Android 15; SM-A536E Build/V417IR; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/110.0.5481.154 Mobile Safari/537.36",
+        "unobstructed": true,
+        "stage": [
+          149.77273559570312,
+          60.272727966308594,
+          717.3181762695312,
+          327.8182067871094
+        ],
+        "direct": true,
+        "scroll": "true"
+      },
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "5419b09e02c81ae958a284f171a178d6498368c7c34eb7da14e83a622d8f95f8",
+        "received_sha256": "5419b09e02c81ae958a284f171a178d6498368c7c34eb7da14e83a622d8f95f8",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "rx": 242793,
+      "tx": 2176,
+      "tap_bytes": 4604,
+      "swipe_bytes": 155265,
+      "result": {
+        "receive_to_ack_ms": [
+          65.1,
+          140.7,
+          14.3,
+          18.5,
+          6.2,
+          4.7,
+          5.3,
+          6.6,
+          14.6,
+          5.0,
+          8.5,
+          7.0,
+          8.8,
+          7.0,
+          10.8,
+          2.1,
+          5.3,
+          4.9,
+          5.1,
+          4.7,
+          6.8,
+          5.6,
+          8.9,
+          5.9,
+          4.8,
+          19.7,
+          4.7,
+          4.0,
+          6.9,
+          5.1,
+          10.5,
+          6.7
+        ],
+        "packed_frames": 30,
+        "packed_rects": 210,
+        "open_ms": 594.5,
+        "taps": [
+          {
+            "release_ms": 218.0,
+            "command_ms": 207.0,
+            "to_packet_ms": 74.7,
+            "decode_and_poll_ms": 132.3
+          },
+          {
+            "release_ms": 141.2,
+            "command_ms": 140.4,
+            "to_packet_ms": 76,
+            "decode_and_poll_ms": 64.4
+          },
+          {
+            "release_ms": 143.4,
+            "command_ms": 143.0,
+            "to_packet_ms": 91.1,
+            "decode_and_poll_ms": 51.9
+          },
+          {
+            "release_ms": 121.5,
+            "command_ms": 119.7,
+            "to_packet_ms": 83.6,
+            "decode_and_poll_ms": 36.1
+          },
+          {
+            "release_ms": 102.8,
+            "command_ms": 101.3,
+            "to_packet_ms": 60.1,
+            "decode_and_poll_ms": 41.2
+          },
+          {
+            "release_ms": 140.0,
+            "command_ms": 139.2,
+            "to_packet_ms": 68.7,
+            "decode_and_poll_ms": 70.5
+          },
+          {
+            "release_ms": 241.4,
+            "command_ms": 231.5,
+            "to_packet_ms": 100.3,
+            "decode_and_poll_ms": 131.2
+          },
+          {
+            "release_ms": 132.8,
+            "command_ms": 123.3,
+            "to_packet_ms": 67.7,
+            "decode_and_poll_ms": 55.6
+          }
+        ],
+        "commands": 49,
+        "gtk": 49,
+        "markers": 28,
+        "fps": 26.87,
+        "contact_css": 96.0,
+        "inertia_css": 53.18,
+        "swipe_ms": 458.6,
+        "first_response_ms": 274.3,
+        "gaps_ms": [
+          120.4,
+          34.6,
+          41.7,
+          20.1,
+          54.2,
+          24.3,
+          48.6,
+          22.2,
+          38.9,
+          24.5,
+          20.1,
+          31.8,
+          55.6,
+          12.7,
+          66.8,
+          14.8,
+          26.6,
+          41.6,
+          20.7,
+          14.5,
+          28.8,
+          47.8,
+          33.2,
+          27.3,
+          93.0,
+          24.3,
+          15.7
+        ],
+        "command_to_marker_ms": [
+          269.9,
+          242.3,
+          327.3,
+          291.4,
+          273.8,
+          261.6,
+          174.8,
+          196.2,
+          132.7,
+          99.4,
+          121.5,
+          97.5,
+          102.6,
+          85.3,
+          72.6,
+          52.3,
+          66.2,
+          96.8,
+          81.0,
+          73.9,
+          49.7,
+          49.8,
+          51.6,
+          79.3,
+          59.6,
+          55.9,
+          83.4,
+          59.7,
+          58.2,
+          68.3,
+          47.0,
+          67.9,
+          68.3,
+          74.4,
+          90.4,
+          69.0,
+          95.2,
+          80.6,
+          51.7,
+          71.0,
+          72.3,
+          153.0,
+          123.6,
+          139.2,
+          130.5,
+          131.6,
+          114.9,
+          95.9,
+          81.5
+        ]
+      }
+    },
+    {
+      "at": "2026-12-18T09:01:17.985542+00:00",
+      "turn": 2,
+      "orientation": "portrait",
+      "repairs": "atlas",
+      "view": {
+        "width": 393,
+        "height": 873,
+        "viewport": [
+          393.0909118652344,
+          873.0908813476562,
+          1
+        ],
+        "dpr": 2.75,
+        "agent": "Mozilla/5.0 (Linux; Android 15; SM-A536E Build/V417IR; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/110.0.5481.154 Mobile Safari/537.36",
+        "unobstructed": true,
+        "stage": [
+          6,
+          159.8806915283203,
+          381.0909118652344,
+          641.2102661132812
+        ],
+        "direct": true,
+        "scroll": "true"
+      },
+      "initial_quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "8fe1c29876a4b74e48cb6e17893350ba71d6441560a5d408f78b7e4292c5ced2",
+        "received_sha256": "8fe1c29876a4b74e48cb6e17893350ba71d6441560a5d408f78b7e4292c5ced2",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "rx": 269307,
+      "tx": 2444,
+      "tap_bytes": 4648,
+      "swipe_bytes": 181746,
+      "result": {
+        "receive_to_ack_ms": [
+          32,
+          80.1,
+          15.1,
+          6.3,
+          8.4,
+          18.1,
+          16.6,
+          10.1,
+          14.9,
+          8.8,
+          6.4,
+          6.0,
+          5.1,
+          5.3,
+          8.4,
+          8.4,
+          7.6,
+          7.7,
+          5.6,
+          4.3,
+          5.4,
+          8.1,
+          4.9,
+          4.9,
+          4.2,
+          4.3,
+          6.3,
+          10.6,
+          5.4,
+          5.7,
+          4.7,
+          17.6,
+          6,
+          4.5,
+          5.9,
+          7.8,
+          4.9,
+          4.1,
+          6.3
+        ],
+        "packed_frames": 38,
+        "packed_rects": 265,
+        "open_ms": 1234.7,
+        "taps": [
+          {
+            "release_ms": 123.7,
+            "command_ms": 114.0,
+            "to_packet_ms": 51.4,
+            "decode_and_poll_ms": 62.6
+          },
+          {
+            "release_ms": 109.1,
+            "command_ms": 108.6,
+            "to_packet_ms": 90.0,
+            "decode_and_poll_ms": 18.6
+          },
+          {
+            "release_ms": 86.1,
+            "command_ms": 85.7,
+            "to_packet_ms": 74.8,
+            "decode_and_poll_ms": 10.9
+          },
+          {
+            "release_ms": 60.1,
+            "command_ms": 59.8,
+            "to_packet_ms": 55.0,
+            "decode_and_poll_ms": 4.8
+          },
+          {
+            "release_ms": 115.0,
+            "command_ms": 113.9,
+            "to_packet_ms": 80.8,
+            "decode_and_poll_ms": 33.1
+          },
+          {
+            "release_ms": 212.8,
+            "command_ms": 200.7,
+            "to_packet_ms": 99.0,
+            "decode_and_poll_ms": 101.7
+          },
+          {
+            "release_ms": 112.5,
+            "command_ms": 111.4,
+            "to_packet_ms": 77.9,
+            "decode_and_poll_ms": 33.5
+          },
+          {
+            "release_ms": 102.2,
+            "command_ms": 101.6,
+            "to_packet_ms": 82.6,
+            "decode_and_poll_ms": 19.0
+          }
+        ],
+        "commands": 59,
+        "gtk": 59,
+        "markers": 33,
+        "fps": 30.49,
+        "contact_css": 96.0,
+        "inertia_css": 53.17,
+        "swipe_ms": 454.2,
+        "first_response_ms": 227.6,
+        "gaps_ms": [
+          78.1,
+          67.5,
+          64.4,
+          24.0,
+          46.2,
+          17.9,
+          17.0,
+          47.2,
+          17.4,
+          65.8,
+          16.6,
+          16.4,
+          14.0,
+          24.8,
+          25.5,
+          20.3,
+          30.1,
+          15.2,
+          25.4,
+          19.4,
+          44.5,
+          36.2,
+          30.8,
+          29.1,
+          76.6,
+          16.2,
+          10.7,
+          39.3,
+          13.6,
+          14.0,
+          35.9,
+          49.4
+        ],
+        "command_to_marker_ms": [
+          224.1,
+          210.9,
+          193.5,
+          241.2,
+          207.5,
+          173.9,
+          162.4,
+          152,
+          182.2,
+          149.5,
+          132.9,
+          112.3,
+          118.4,
+          92.0,
+          106.4,
+          87.5,
+          67.6,
+          73.2,
+          97.0,
+          86.0,
+          86.5,
+          70.3,
+          125.2,
+          108.3,
+          90.1,
+          87.8,
+          91.7,
+          73.2,
+          64.7,
+          71.6,
+          55.0,
+          64.1,
+          70.4,
+          89.0,
+          73.3,
+          50.2,
+          49.8,
+          63.7,
+          46.0,
+          49.1,
+          77.7,
+          60.5,
+          79.9,
+          62.8,
+          72.4,
+          49.7,
+          59.8,
+          127.1,
+          111.8,
+          115.8,
+          107.2,
+          84.1,
+          114.2,
+          83.7,
+          69.4,
+          69.2,
+          67.6,
+          49.8,
+          87.7
+        ]
+      }
+    }
+  ],
+  "epoch": "infra_r123_20261218_screen_943437112671",
+  "complete_sha256": "4e223f19e3cc262a3b4611808075beb5eecbbd8acaff2272d2be95d025847566",
+  "attempts_failed": [
+    {
+      "file": "002-portrait-atlas-01.json",
+      "failure": "RuntimeError: display startup: deferred service_latency",
+      "admission": [
+        "deferred service_latency"
+      ],
+      "exit_code": 72
+    }
+  ]
+}

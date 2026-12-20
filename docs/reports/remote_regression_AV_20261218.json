@@ -1,0 +1,88 @@
+{
+  "baseline_contrast": {
+    "failed": 2,
+    "passed": 4,
+    "reason": "AU always encodes YUV. It has no GBR-to-YUV restart on picture two.",
+    "target": "AU native encoder against new mode-switch tests"
+  },
+  "changes_from_au": {
+    "chimera_tp/platform/linux_x264.py": "c1c81959f2346327e1821d9bba7209c72f156fd974fabb4283278e3f766b241a",
+    "native/chimera_x264/encode.c": "069f492e703cabb0a507d547ba4676b5c86f8fa5071c1778443224c1aa6046f8",
+    "tests/test_linux_x264.py": "eefd5c7f423b70d3fcd180b3af351df05c561c32b888ec09f7bfff48e2c04982",
+    "tests/test_x264_pixels.c": "c087d30cd8206dfd6b3aabc4cf5e2a86962f64bcf4ebe94dfaf37bd89884bd8e"
+  },
+  "codec_sha256": "81c15d789aadff4070d6a1a852d025646370eb6c4756738181b496b4dd23fe9c",
+  "epoch": "infra_r123_20261218_screen_b2d9279b606f",
+  "libx264_abi": 165,
+  "notes": [
+    "Tests overlap. Do not add pass totals.",
+    "The isolated Git tree is based on the published integration branch. The runtime uses a separately verified 381-module tree. The two builds exclude unrelated workspace changes.",
+    "The frozen runtime was tested with synthetic content. See the individual live checks for service and physical device scope."
+  ],
+  "observed_utc": "2026-12-18T12:30:00Z",
+  "runs": [
+    {
+      "exit_code": 0,
+      "passed": 1048,
+      "skipped": 14,
+      "target": "Windows frozen AV"
+    },
+    {
+      "exit_code": 0,
+      "passed": 365,
+      "skipped": 0,
+      "target": "WSL Ubuntu 24.04 Python 3.12.3 wheel import with packaged x264 and PipeWire"
+    },
+    {
+      "exit_code": 0,
+      "passed": 91,
+      "skipped": 0,
+      "target": "WSL native x264 with updated Python guard"
+    },
+    {
+      "exit_code": 0,
+      "frames": 30,
+      "points": 1956000,
+      "target": "C compiled -Wall -Wextra -Werror -O3; scalar and SSSE3, guarded source and reconstruction pages",
+      "widths": 15
+    },
+    {
+      "exit_code": 0,
+      "passed": 146,
+      "skipped": 1,
+      "target": "Windows release checks"
+    },
+    {
+      "exit_code": 0,
+      "passed": 1,
+      "skipped": 0,
+      "target": "WSL symlink skipped on Windows"
+    },
+    {
+      "deselected": 16,
+      "exit_code": 0,
+      "passed": 29,
+      "target": "Legacy compatibility subset"
+    },
+    {
+      "exit_code": 0,
+      "passed": 1082,
+      "skipped": 14,
+      "target": "Published Git source content, Windows core"
+    },
+    {
+      "deselected": 20,
+      "exit_code": 0,
+      "passed": 4,
+      "target": "Published Git source content, remote v39-41 and v43"
+    }
+  ],
+  "schema": "chimera.display.validation.v1",
+  "source_commit": "836fb5d0d264fa512c471b5c9cfcb4def19bbd8f",
+  "source_sha256": "2a51d9a2e9386ae48a5f6f0fd6a63114d08f1eeff44729e9acabae553e3434bf",
+  "tested_wheels": {
+    "ubuntu": "cb5dd9554530eb3d6d2ce08322dfc43dbc261c283c8d86d3faf1728058f1a0f2",
+    "windows": "1cbe66acb708c4354f0ae0d64e16d7a58cf8b3332948e86faf2637fe57c16688"
+  },
+  "tree_sha256": "b2d9279b606f40f3620cb427e0cdd65cedef2d857f6d03a516030536435ea690"
+}

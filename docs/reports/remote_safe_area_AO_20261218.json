@@ -1,0 +1,8438 @@
+{
+  "schema": "chimera.remote.safe-area.v1",
+  "scope": "Exercise the controller with injected CSS insets and a reduced visual viewport.\n\nThis is a browser layout test. It cannot attest to a physical iOS or Android\ndisplay, a specific Safari build, system gesture arbitration or input latency.\n",
+  "checks": [
+    {
+      "engine": "webkit",
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      "case": [
+        375,
+        667,
+        0,
+        0,
+        0,
+        0
+      ],
+      "rows": [
+        {
+          "size": [
+            375,
+            667
+          ],
+          "insets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              6,
+              163,
+              369,
+              595
+            ],
+            "navigation": [
+              10,
+              601,
+              365,
+              659
+            ],
+            "bar": [
+              27,
+              169,
+              348.13,
+              211
+            ],
+            "capsule": [
+              19.5,
+              537,
+              355.5,
+              585
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            61,
+            217,
+            361,
+            533
+          ],
+          "keyboard": [
+            364,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              0,
+              8,
+              375,
+              284
+            ],
+            "navigation": [
+              10,
+              601,
+              365,
+              659
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              284,
+              375,
+              372
+            ],
+            "field": [
+              66.91,
+              291,
+              287,
+              325
+            ],
+            "done": [
+              333,
+              290,
+              369,
+              326
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              6,
+              163,
+              369,
+              595
+            ],
+            "navigation": [
+              10,
+              601,
+              365,
+              659
+            ],
+            "bar": [
+              10,
+              169,
+              365,
+              211
+            ],
+            "capsule": [
+              19.5,
+              537,
+              355.5,
+              585
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            375,
+            667
+          ],
+          "insets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              0,
+              0,
+              375,
+              667
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              6,
+              371,
+              48
+            ],
+            "capsule": [
+              19.5,
+              609,
+              355.5,
+              657
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            67,
+            54,
+            367,
+            370
+          ],
+          "keyboard": [
+            364,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              0,
+              0,
+              375,
+              276
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              276,
+              375,
+              364
+            ],
+            "field": [
+              66.91,
+              283,
+              287,
+              317
+            ],
+            "done": [
+              333,
+              282,
+              369,
+              318
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              0,
+              0,
+              375,
+              667
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              6,
+              371,
+              48
+            ],
+            "capsule": [
+              19.5,
+              609,
+              355.5,
+              657
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            667,
+            375
+          ],
+          "insets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              116.8,
+              55,
+              660.98,
+              370
+            ],
+            "navigation": [
+              6,
+              84,
+              110.8,
+              370
+            ],
+            "bar": [
+              122.89,
+              61,
+              655.08,
+              105
+            ],
+            "capsule": [
+              197.89,
+              314,
+              580.22,
+              360
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            352.98,
+            109,
+            652.98,
+            364
+          ],
+          "keyboard": [
+            177,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              0,
+              8,
+              667,
+              138
+            ],
+            "navigation": [
+              6,
+              84,
+              110.8,
+              370
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              138,
+              667,
+              185
+            ],
+            "field": [
+              81.58,
+              145,
+              314,
+              179
+            ],
+            "done": [
+              360,
+              144,
+              396,
+              180
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.3535
+          },
+          "restored": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              116.8,
+              55,
+              660.98,
+              370
+            ],
+            "navigation": [
+              6,
+              84,
+              110.8,
+              370
+            ],
+            "bar": [
+              122.89,
+              61,
+              655.08,
+              105
+            ],
+            "capsule": [
+              197.89,
+              314,
+              580.22,
+              360
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            667,
+            375
+          ],
+          "insets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              0,
+              0,
+              667,
+              375
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              12,
+              6,
+              654.98,
+              50
+            ],
+            "capsule": [
+              142.5,
+              319,
+              524.83,
+              365
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            359,
+            54,
+            659,
+            369
+          ],
+          "keyboard": [
+            177,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              0,
+              0,
+              667,
+              130
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              130,
+              667,
+              177
+            ],
+            "field": [
+              81.58,
+              137,
+              314,
+              171
+            ],
+            "done": [
+              360,
+              136,
+              396,
+              172
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.8846
+          },
+          "restored": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              0,
+              0,
+              667,
+              375
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              12,
+              6,
+              654.98,
+              50
+            ],
+            "capsule": [
+              142.5,
+              319,
+              524.83,
+              365
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "moved": [
+            {
+              "viewport": [
+                667,
+                375
+              ],
+              "stage": [
+                0,
+                0,
+                667,
+                375
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                12,
+                6,
+                654.98,
+                50
+              ],
+              "capsule": [
+                5,
+                54,
+                387.33,
+                100
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                667,
+                375
+              ],
+              "stage": [
+                0,
+                0,
+                667,
+                375
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                12,
+                6,
+                654.98,
+                50
+              ],
+              "capsule": [
+                280,
+                324,
+                662.33,
+                370
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                375,
+                667
+              ],
+              "stage": [
+                0,
+                0,
+                375,
+                667
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                4,
+                6,
+                371,
+                48
+              ],
+              "capsule": [
+                34,
+                324,
+                370,
+                372
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            }
+          ]
+        }
+      ],
+      "source_sha256": "775738ee7f1fb4d899d0ebb0eef528de3e36be7a2b281e3a79b45ee8e1442254"
+    },
+    {
+      "engine": "webkit",
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      "case": [
+        390,
+        844,
+        47,
+        34,
+        47,
+        21
+      ],
+      "rows": [
+        {
+          "size": [
+            390,
+            844
+          ],
+          "insets": [
+            47,
+            0,
+            34,
+            0
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              6,
+              204,
+              384,
+              737.98
+            ],
+            "navigation": [
+              10,
+              744,
+              380,
+              802
+            ],
+            "bar": [
+              27.5,
+              210,
+              362.83,
+              254
+            ],
+            "capsule": [
+              16.5,
+              677.98,
+              373.5,
+              727.98
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            76,
+            258,
+            376,
+            574
+          ],
+          "keyboard": [
+            541,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              0,
+              47,
+              390,
+              461
+            ],
+            "navigation": [
+              10,
+              744,
+              380,
+              802
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              461,
+              390,
+              549
+            ],
+            "field": [
+              66.91,
+              468,
+              302,
+              502
+            ],
+            "done": [
+              348,
+              467,
+              384,
+              503
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              6,
+              204,
+              384,
+              737.98
+            ],
+            "navigation": [
+              10,
+              744,
+              380,
+              802
+            ],
+            "bar": [
+              10,
+              210,
+              380,
+              254
+            ],
+            "capsule": [
+              16.5,
+              677.98,
+              373.5,
+              727.98
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            390,
+            844
+          ],
+          "insets": [
+            47,
+            0,
+            34,
+            0
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              0,
+              47,
+              390,
+              809.98
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              53,
+              386,
+              97
+            ],
+            "capsule": [
+              16.5,
+              749.98,
+              373.5,
+              799.98
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            82,
+            101,
+            382,
+            417
+          ],
+          "keyboard": [
+            541,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              0,
+              47,
+              390,
+              453
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              453,
+              390,
+              541
+            ],
+            "field": [
+              66.91,
+              460,
+              302,
+              494
+            ],
+            "done": [
+              348,
+              459,
+              384,
+              495
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              0,
+              47,
+              390,
+              809.98
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              53,
+              386,
+              97
+            ],
+            "capsule": [
+              16.5,
+              749.98,
+              373.5,
+              799.98
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            844,
+            390
+          ],
+          "insets": [
+            0,
+            47,
+            21,
+            47
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              173,
+              55,
+              797,
+              369
+            ],
+            "navigation": [
+              47,
+              84,
+              167,
+              369
+            ],
+            "bar": [
+              182.5,
+              61,
+              787.48,
+              105
+            ],
+            "capsule": [
+              294,
+              313,
+              676.33,
+              359
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            489,
+            109,
+            789,
+            363
+          ],
+          "keyboard": [
+            192,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              47,
+              8,
+              797,
+              153
+            ],
+            "navigation": [
+              47,
+              84,
+              167,
+              369
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              153,
+              843.98,
+              200
+            ],
+            "field": [
+              123.58,
+              160,
+              411.78,
+              194
+            ],
+            "done": [
+              457.78,
+              159,
+              493.78,
+              195
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.1655
+          },
+          "restored": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              173,
+              55,
+              797,
+              369
+            ],
+            "navigation": [
+              47,
+              84,
+              167,
+              369
+            ],
+            "bar": [
+              182.5,
+              61,
+              787.48,
+              105
+            ],
+            "capsule": [
+              294,
+              313,
+              676.33,
+              359
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            844,
+            390
+          ],
+          "insets": [
+            0,
+            47,
+            21,
+            47
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              47,
+              1.5,
+              797,
+              367.5
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              750,
+              6.5,
+              794,
+              362.5
+            ],
+            "capsule": [
+              50,
+              45,
+              94,
+              324
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            445,
+            7.5,
+            745,
+            323.5
+          ],
+          "keyboard": [
+            192,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              47,
+              0,
+              797,
+              145
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              145,
+              843.98,
+              192
+            ],
+            "field": [
+              123.58,
+              152,
+              411.78,
+              186
+            ],
+            "done": [
+              457.78,
+              151,
+              493.78,
+              187
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.5241
+          },
+          "restored": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              47,
+              1.5,
+              797,
+              367.5
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              750,
+              6.5,
+              794,
+              362.5
+            ],
+            "capsule": [
+              50,
+              45,
+              94,
+              324
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "moved": [
+            {
+              "viewport": [
+                844,
+                390
+              ],
+              "stage": [
+                47,
+                1.5,
+                797,
+                367.5
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                750,
+                6.5,
+                794,
+                362.5
+              ],
+              "capsule": [
+                52,
+                6.5,
+                96,
+                285.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                844,
+                390
+              ],
+              "stage": [
+                47,
+                1.5,
+                797,
+                367.5
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                750,
+                6.5,
+                794,
+                362.5
+              ],
+              "capsule": [
+                703,
+                83.5,
+                747,
+                362.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                390,
+                844
+              ],
+              "stage": [
+                0,
+                47,
+                390,
+                809.98
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                4,
+                53,
+                386,
+                97
+              ],
+              "capsule": [
+                5,
+                129,
+                362,
+                179
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            }
+          ]
+        }
+      ],
+      "source_sha256": "775738ee7f1fb4d899d0ebb0eef528de3e36be7a2b281e3a79b45ee8e1442254"
+    },
+    {
+      "engine": "webkit",
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      "case": [
+        393,
+        852,
+        59,
+        34,
+        59,
+        21
+      ],
+      "rows": [
+        {
+          "size": [
+            393,
+            852
+          ],
+          "insets": [
+            59,
+            0,
+            34,
+            0
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              6,
+              216,
+              387,
+              746
+            ],
+            "navigation": [
+              10,
+              752,
+              383,
+              810
+            ],
+            "bar": [
+              29,
+              222,
+              364.33,
+              266
+            ],
+            "capsule": [
+              18,
+              686,
+              375,
+              736
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            79,
+            270,
+            379,
+            586
+          ],
+          "keyboard": [
+            549,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              0,
+              59,
+              393,
+              469
+            ],
+            "navigation": [
+              10,
+              752,
+              383,
+              810
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              469,
+              393,
+              557
+            ],
+            "field": [
+              66.91,
+              476,
+              305,
+              510
+            ],
+            "done": [
+              351,
+              475,
+              387,
+              511
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              6,
+              216,
+              387,
+              746
+            ],
+            "navigation": [
+              10,
+              752,
+              383,
+              810
+            ],
+            "bar": [
+              11,
+              222,
+              382.47,
+              266
+            ],
+            "capsule": [
+              18,
+              686,
+              375,
+              736
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            393,
+            852
+          ],
+          "insets": [
+            59,
+            0,
+            34,
+            0
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              0,
+              59,
+              393,
+              818
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              65,
+              389,
+              109
+            ],
+            "capsule": [
+              18,
+              758,
+              375,
+              808
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            85,
+            113,
+            385,
+            429
+          ],
+          "keyboard": [
+            549,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              0,
+              59,
+              393,
+              461
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              461,
+              393,
+              549
+            ],
+            "field": [
+              66.91,
+              468,
+              305,
+              502
+            ],
+            "done": [
+              351,
+              467,
+              387,
+              503
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              0,
+              59,
+              393,
+              818
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              65,
+              389,
+              109
+            ],
+            "capsule": [
+              18,
+              758,
+              375,
+              808
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            852,
+            393
+          ],
+          "insets": [
+            0,
+            59,
+            21,
+            59
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              182.44,
+              55,
+              793,
+              372
+            ],
+            "navigation": [
+              59,
+              84,
+              176.44,
+              372
+            ],
+            "bar": [
+              188.22,
+              61,
+              786.78,
+              105
+            ],
+            "capsule": [
+              296.72,
+              316,
+              679.05,
+              362
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            485,
+            109,
+            785,
+            366
+          ],
+          "keyboard": [
+            195,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              59,
+              8,
+              793,
+              156
+            ],
+            "navigation": [
+              59,
+              84,
+              176.44,
+              372
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              156,
+              852,
+              203
+            ],
+            "field": [
+              135.58,
+              163,
+              414.19,
+              197
+            ],
+            "done": [
+              460.19,
+              162,
+              496.19,
+              198
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.1419
+          },
+          "restored": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              182.44,
+              55,
+              793,
+              372
+            ],
+            "navigation": [
+              59,
+              84,
+              176.44,
+              372
+            ],
+            "bar": [
+              188.22,
+              61,
+              786.78,
+              105
+            ],
+            "capsule": [
+              296.72,
+              316,
+              679.05,
+              362
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            852,
+            393
+          ],
+          "insets": [
+            0,
+            59,
+            21,
+            59
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              59,
+              7.5,
+              793,
+              364.5
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              746,
+              12.5,
+              790,
+              359.5
+            ],
+            "capsule": [
+              62,
+              46.5,
+              106,
+              325.5
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            441,
+            13.5,
+            741,
+            329.5
+          ],
+          "keyboard": [
+            195,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              59,
+              0,
+              793,
+              148
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              148,
+              852,
+              195
+            ],
+            "field": [
+              135.58,
+              155,
+              414.19,
+              189
+            ],
+            "done": [
+              460.19,
+              154,
+              496.19,
+              190
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.4122
+          },
+          "restored": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              59,
+              7.5,
+              793,
+              364.5
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              746,
+              12.5,
+              790,
+              359.5
+            ],
+            "capsule": [
+              62,
+              46.5,
+              106,
+              325.5
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "moved": [
+            {
+              "viewport": [
+                852,
+                393
+              ],
+              "stage": [
+                59,
+                7.5,
+                793,
+                364.5
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                746,
+                12.5,
+                790,
+                359.5
+              ],
+              "capsule": [
+                64,
+                12.5,
+                108,
+                291.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                852,
+                393
+              ],
+              "stage": [
+                59,
+                7.5,
+                793,
+                364.5
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                746,
+                12.5,
+                790,
+                359.5
+              ],
+              "capsule": [
+                699,
+                80.5,
+                743,
+                359.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                393,
+                852
+              ],
+              "stage": [
+                0,
+                59,
+                393,
+                818
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                4,
+                65,
+                389,
+                109
+              ],
+              "capsule": [
+                5,
+                132,
+                362,
+                182
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            }
+          ]
+        }
+      ],
+      "source_sha256": "775738ee7f1fb4d899d0ebb0eef528de3e36be7a2b281e3a79b45ee8e1442254"
+    },
+    {
+      "engine": "webkit",
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      "case": [
+        430,
+        932,
+        59,
+        34,
+        59,
+        21
+      ],
+      "rows": [
+        {
+          "size": [
+            430,
+            932
+          ],
+          "insets": [
+            59,
+            0,
+            34,
+            0
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              6,
+              216,
+              424,
+              826
+            ],
+            "navigation": [
+              10,
+              832,
+              420,
+              890
+            ],
+            "bar": [
+              47.5,
+              222,
+              382.83,
+              266
+            ],
+            "capsule": [
+              36.5,
+              766,
+              393.5,
+              816
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            116,
+            270,
+            416,
+            586
+          ],
+          "keyboard": [
+            629,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              0,
+              59,
+              430,
+              549
+            ],
+            "navigation": [
+              10,
+              832,
+              420,
+              890
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              549,
+              430,
+              637
+            ],
+            "field": [
+              66.91,
+              556,
+              342,
+              590
+            ],
+            "done": [
+              388,
+              555,
+              424,
+              591
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              6,
+              216,
+              424,
+              826
+            ],
+            "navigation": [
+              10,
+              832,
+              420,
+              890
+            ],
+            "bar": [
+              29.5,
+              222,
+              400.97,
+              266
+            ],
+            "capsule": [
+              36.5,
+              766,
+              393.5,
+              816
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            430,
+            932
+          ],
+          "insets": [
+            59,
+            0,
+            34,
+            0
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              0,
+              59,
+              430,
+              898
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              10,
+              65,
+              420.47,
+              109
+            ],
+            "capsule": [
+              36.5,
+              838,
+              393.5,
+              888
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            122,
+            113,
+            422,
+            429
+          ],
+          "keyboard": [
+            629,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              0,
+              59,
+              430,
+              541
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              541,
+              430,
+              629
+            ],
+            "field": [
+              66.91,
+              548,
+              342,
+              582
+            ],
+            "done": [
+              388,
+              547,
+              424,
+              583
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              0,
+              59,
+              430,
+              898
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              10,
+              65,
+              420.47,
+              109
+            ],
+            "capsule": [
+              36.5,
+              838,
+              393.5,
+              888
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            932,
+            430
+          ],
+          "insets": [
+            0,
+            59,
+            21,
+            59
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              195.23,
+              55,
+              873,
+              409
+            ],
+            "navigation": [
+              59,
+              82,
+              189.23,
+              409
+            ],
+            "bar": [
+              231.61,
+              61,
+              836.59,
+              105
+            ],
+            "capsule": [
+              343.11,
+              353,
+              725.44,
+              399
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            565,
+            109,
+            865,
+            403
+          ],
+          "keyboard": [
+            232,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              59,
+              8,
+              873,
+              193
+            ],
+            "navigation": [
+              59,
+              82,
+              189.23,
+              409
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              193,
+              932,
+              240
+            ],
+            "field": [
+              135.58,
+              200,
+              462.19,
+              234
+            ],
+            "done": [
+              508.19,
+              199,
+              544.19,
+              235
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1.9135
+          },
+          "restored": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              195.23,
+              55,
+              873,
+              409
+            ],
+            "navigation": [
+              59,
+              82,
+              189.23,
+              409
+            ],
+            "bar": [
+              231.61,
+              61,
+              836.59,
+              105
+            ],
+            "capsule": [
+              343.11,
+              353,
+              725.44,
+              399
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            932,
+            430
+          ],
+          "insets": [
+            0,
+            59,
+            21,
+            59
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              59,
+              3.5,
+              873,
+              405.48
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              826,
+              8.48,
+              870,
+              400.47
+            ],
+            "capsule": [
+              62,
+              64.98,
+              106,
+              343.98
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            521,
+            9.5,
+            821,
+            325.5
+          ],
+          "keyboard": [
+            232,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              59,
+              0,
+              873,
+              185
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              185,
+              932,
+              232
+            ],
+            "field": [
+              135.58,
+              192,
+              462.19,
+              226
+            ],
+            "done": [
+              508.19,
+              191,
+              544.19,
+              227
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.1729
+          },
+          "restored": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              59,
+              3.5,
+              873,
+              405.48
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              826,
+              8.48,
+              870,
+              400.47
+            ],
+            "capsule": [
+              62,
+              64.98,
+              106,
+              343.98
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "moved": [
+            {
+              "viewport": [
+                932,
+                430
+              ],
+              "stage": [
+                59,
+                3.5,
+                873,
+                405.48
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                826,
+                8.48,
+                870,
+                400.47
+              ],
+              "capsule": [
+                64,
+                8.5,
+                108,
+                287.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                932,
+                430
+              ],
+              "stage": [
+                59,
+                3.5,
+                873,
+                405.48
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                826,
+                8.48,
+                870,
+                400.47
+              ],
+              "capsule": [
+                779,
+                121.5,
+                823,
+                400.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                430,
+                932
+              ],
+              "stage": [
+                0,
+                59,
+                430,
+                898
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                10,
+                65,
+                420.47,
+                109
+              ],
+              "capsule": [
+                5,
+                177,
+                362,
+                227
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            }
+          ]
+        }
+      ],
+      "source_sha256": "775738ee7f1fb4d899d0ebb0eef528de3e36be7a2b281e3a79b45ee8e1442254"
+    },
+    {
+      "engine": "chromium",
+      "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "case": [
+        375,
+        667,
+        0,
+        0,
+        0,
+        0
+      ],
+      "rows": [
+        {
+          "size": [
+            375,
+            667
+          ],
+          "insets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              6,
+              163.78,
+              369,
+              595
+            ],
+            "navigation": [
+              10,
+              601,
+              365,
+              659
+            ],
+            "bar": [
+              41.16,
+              169.78,
+              333.84,
+              211.78
+            ],
+            "capsule": [
+              19.5,
+              537,
+              355.5,
+              585
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            61,
+            217.78,
+            361,
+            531.78
+          ],
+          "keyboard": [
+            364,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              0,
+              8,
+              375,
+              284
+            ],
+            "navigation": [
+              10,
+              601,
+              365,
+              659
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              284,
+              375,
+              372
+            ],
+            "field": [
+              69,
+              291,
+              287,
+              325
+            ],
+            "done": [
+              333,
+              290,
+              369,
+              326
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              6,
+              163.78,
+              369,
+              595
+            ],
+            "navigation": [
+              10,
+              601,
+              365,
+              659
+            ],
+            "bar": [
+              10,
+              169.78,
+              365,
+              211.78
+            ],
+            "capsule": [
+              19.5,
+              537,
+              355.5,
+              585
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            375,
+            667
+          ],
+          "insets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              0,
+              0,
+              375,
+              667
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              6,
+              371,
+              48
+            ],
+            "capsule": [
+              19.5,
+              609,
+              355.5,
+              657
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            67,
+            54,
+            367,
+            368
+          ],
+          "keyboard": [
+            364,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              0,
+              0,
+              375,
+              276
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              276,
+              375,
+              364
+            ],
+            "field": [
+              69,
+              283,
+              287,
+              317
+            ],
+            "done": [
+              333,
+              282,
+              369,
+              318
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              375,
+              667
+            ],
+            "stage": [
+              0,
+              0,
+              375,
+              667
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              6,
+              371,
+              48
+            ],
+            "capsule": [
+              19.5,
+              609,
+              355.5,
+              657
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            667,
+            375
+          ],
+          "insets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              116.8,
+              55,
+              660.98,
+              370
+            ],
+            "navigation": [
+              6,
+              84.78,
+              110.8,
+              370
+            ],
+            "bar": [
+              122.8,
+              61,
+              654.98,
+              105
+            ],
+            "capsule": [
+              196.58,
+              314,
+              581.2,
+              360
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            352.98,
+            109,
+            652.98,
+            364
+          ],
+          "keyboard": [
+            177,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              0,
+              8,
+              667,
+              138
+            ],
+            "navigation": [
+              6,
+              84.78,
+              110.8,
+              370
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              138,
+              667,
+              185
+            ],
+            "field": [
+              84.34,
+              145,
+              314,
+              179
+            ],
+            "done": [
+              360,
+              144,
+              396,
+              180
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.3535
+          },
+          "restored": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              116.8,
+              55,
+              660.98,
+              370
+            ],
+            "navigation": [
+              6,
+              84.78,
+              110.8,
+              370
+            ],
+            "bar": [
+              122.8,
+              61,
+              654.98,
+              105
+            ],
+            "capsule": [
+              196.58,
+              314,
+              581.2,
+              360
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            667,
+            375
+          ],
+          "insets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              0,
+              0,
+              667,
+              375
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              14.22,
+              6,
+              652.78,
+              50
+            ],
+            "capsule": [
+              141.19,
+              319,
+              525.81,
+              365
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            359,
+            54,
+            659,
+            368
+          ],
+          "keyboard": [
+            177,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              0,
+              0,
+              667,
+              130
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              130,
+              667,
+              177
+            ],
+            "field": [
+              84.34,
+              137,
+              314,
+              171
+            ],
+            "done": [
+              360,
+              136,
+              396,
+              172
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.8846
+          },
+          "restored": {
+            "viewport": [
+              667,
+              375
+            ],
+            "stage": [
+              0,
+              0,
+              667,
+              375
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              14.22,
+              6,
+              652.78,
+              50
+            ],
+            "capsule": [
+              141.19,
+              319,
+              525.81,
+              365
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "moved": [
+            {
+              "viewport": [
+                667,
+                375
+              ],
+              "stage": [
+                0,
+                0,
+                667,
+                375
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                14.22,
+                6,
+                652.78,
+                50
+              ],
+              "capsule": [
+                5,
+                54,
+                389.63,
+                100
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                667,
+                375
+              ],
+              "stage": [
+                0,
+                0,
+                667,
+                375
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                14.22,
+                6,
+                652.78,
+                50
+              ],
+              "capsule": [
+                277,
+                324,
+                661.63,
+                370
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                375,
+                667
+              ],
+              "stage": [
+                0,
+                0,
+                375,
+                667
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                4,
+                6,
+                371,
+                48
+              ],
+              "capsule": [
+                34,
+                324,
+                370,
+                372
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            }
+          ]
+        }
+      ],
+      "source_sha256": "775738ee7f1fb4d899d0ebb0eef528de3e36be7a2b281e3a79b45ee8e1442254"
+    },
+    {
+      "engine": "chromium",
+      "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "case": [
+        390,
+        844,
+        47,
+        34,
+        47,
+        21
+      ],
+      "rows": [
+        {
+          "size": [
+            390,
+            844
+          ],
+          "insets": [
+            47,
+            0,
+            34,
+            0
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              6,
+              204.78,
+              384,
+              738
+            ],
+            "navigation": [
+              10,
+              744,
+              380,
+              802
+            ],
+            "bar": [
+              43.66,
+              210.78,
+              346.34,
+              254.78
+            ],
+            "capsule": [
+              16.5,
+              678,
+              373.5,
+              728
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            76,
+            258.78,
+            376,
+            572.78
+          ],
+          "keyboard": [
+            541,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              0,
+              47,
+              390,
+              461
+            ],
+            "navigation": [
+              10,
+              744,
+              380,
+              802
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              461,
+              390,
+              549
+            ],
+            "field": [
+              69,
+              468,
+              302,
+              502
+            ],
+            "done": [
+              348,
+              467,
+              384,
+              503
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              6,
+              204.78,
+              384,
+              738
+            ],
+            "navigation": [
+              10,
+              744,
+              380,
+              802
+            ],
+            "bar": [
+              10,
+              210.78,
+              380,
+              254.78
+            ],
+            "capsule": [
+              16.5,
+              678,
+              373.5,
+              728
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            390,
+            844
+          ],
+          "insets": [
+            47,
+            0,
+            34,
+            0
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              0,
+              47,
+              390,
+              810
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              53,
+              386,
+              97
+            ],
+            "capsule": [
+              16.5,
+              750,
+              373.5,
+              800
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            82,
+            101,
+            382,
+            415
+          ],
+          "keyboard": [
+            541,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              0,
+              47,
+              390,
+              453
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              453,
+              390,
+              541
+            ],
+            "field": [
+              69,
+              460,
+              302,
+              494
+            ],
+            "done": [
+              348,
+              459,
+              384,
+              495
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              390,
+              844
+            ],
+            "stage": [
+              0,
+              47,
+              390,
+              810
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              53,
+              386,
+              97
+            ],
+            "capsule": [
+              16.5,
+              750,
+              373.5,
+              800
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            844,
+            390
+          ],
+          "insets": [
+            0,
+            47,
+            21,
+            47
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              173,
+              55,
+              796.98,
+              369
+            ],
+            "navigation": [
+              47,
+              84.78,
+              167,
+              369
+            ],
+            "bar": [
+              184.7,
+              61,
+              785.27,
+              105
+            ],
+            "capsule": [
+              292.67,
+              313,
+              677.3,
+              359
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            488.98,
+            109,
+            788.98,
+            363
+          ],
+          "keyboard": [
+            192,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              47,
+              8,
+              797,
+              153
+            ],
+            "navigation": [
+              47,
+              84.78,
+              167,
+              369
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              153,
+              844,
+              200
+            ],
+            "field": [
+              126.34,
+              160,
+              411.8,
+              194
+            ],
+            "done": [
+              457.8,
+              159,
+              493.8,
+              195
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.1655
+          },
+          "restored": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              173,
+              55,
+              796.98,
+              369
+            ],
+            "navigation": [
+              47,
+              84.78,
+              167,
+              369
+            ],
+            "bar": [
+              184.7,
+              61,
+              785.27,
+              105
+            ],
+            "capsule": [
+              292.67,
+              313,
+              677.3,
+              359
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            844,
+            390
+          ],
+          "insets": [
+            0,
+            47,
+            21,
+            47
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              47,
+              1.5,
+              797,
+              367.5
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              750,
+              6.5,
+              794,
+              362.5
+            ],
+            "capsule": [
+              50,
+              45,
+              94,
+              324
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            445,
+            7.5,
+            745,
+            321.5
+          ],
+          "keyboard": [
+            192,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              47,
+              0,
+              797,
+              145
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              145,
+              844,
+              192
+            ],
+            "field": [
+              126.34,
+              152,
+              411.8,
+              186
+            ],
+            "done": [
+              457.8,
+              151,
+              493.8,
+              187
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.5241
+          },
+          "restored": {
+            "viewport": [
+              844,
+              390
+            ],
+            "stage": [
+              47,
+              1.5,
+              797,
+              367.5
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              750,
+              6.5,
+              794,
+              362.5
+            ],
+            "capsule": [
+              50,
+              45,
+              94,
+              324
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "moved": [
+            {
+              "viewport": [
+                844,
+                390
+              ],
+              "stage": [
+                47,
+                1.5,
+                797,
+                367.5
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                750,
+                6.5,
+                794,
+                362.5
+              ],
+              "capsule": [
+                52,
+                6.5,
+                96,
+                285.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                844,
+                390
+              ],
+              "stage": [
+                47,
+                1.5,
+                797,
+                367.5
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                750,
+                6.5,
+                794,
+                362.5
+              ],
+              "capsule": [
+                703,
+                83.5,
+                747,
+                362.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                390,
+                844
+              ],
+              "stage": [
+                0,
+                47,
+                390,
+                810
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                4,
+                53,
+                386,
+                97
+              ],
+              "capsule": [
+                5,
+                129,
+                362,
+                179
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            }
+          ]
+        }
+      ],
+      "source_sha256": "775738ee7f1fb4d899d0ebb0eef528de3e36be7a2b281e3a79b45ee8e1442254"
+    },
+    {
+      "engine": "chromium",
+      "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "case": [
+        393,
+        852,
+        59,
+        34,
+        59,
+        21
+      ],
+      "rows": [
+        {
+          "size": [
+            393,
+            852
+          ],
+          "insets": [
+            59,
+            0,
+            34,
+            0
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              6,
+              216.78,
+              387,
+              746
+            ],
+            "navigation": [
+              10,
+              752,
+              383,
+              810
+            ],
+            "bar": [
+              45.16,
+              222.78,
+              347.84,
+              266.78
+            ],
+            "capsule": [
+              18,
+              686,
+              375,
+              736
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            79,
+            270.78,
+            379,
+            584.78
+          ],
+          "keyboard": [
+            549,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              0,
+              59,
+              393,
+              469
+            ],
+            "navigation": [
+              10,
+              752,
+              383,
+              810
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              469,
+              393,
+              557
+            ],
+            "field": [
+              69,
+              476,
+              305,
+              510
+            ],
+            "done": [
+              351,
+              475,
+              387,
+              511
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              6,
+              216.78,
+              387,
+              746
+            ],
+            "navigation": [
+              10,
+              752,
+              383,
+              810
+            ],
+            "bar": [
+              10.22,
+              222.78,
+              382.78,
+              266.78
+            ],
+            "capsule": [
+              18,
+              686,
+              375,
+              736
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            393,
+            852
+          ],
+          "insets": [
+            59,
+            0,
+            34,
+            0
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              0,
+              59,
+              393,
+              818
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              65,
+              389,
+              109
+            ],
+            "capsule": [
+              18,
+              758,
+              375,
+              808
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            85,
+            113,
+            385,
+            427
+          ],
+          "keyboard": [
+            549,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              0,
+              59,
+              393,
+              461
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              461,
+              393,
+              549
+            ],
+            "field": [
+              69,
+              468,
+              305,
+              502
+            ],
+            "done": [
+              351,
+              467,
+              387,
+              503
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              393,
+              852
+            ],
+            "stage": [
+              0,
+              59,
+              393,
+              818
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              4,
+              65,
+              389,
+              109
+            ],
+            "capsule": [
+              18,
+              758,
+              375,
+              808
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            852,
+            393
+          ],
+          "insets": [
+            0,
+            59,
+            21,
+            59
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              182.44,
+              55,
+              792.98,
+              372
+            ],
+            "navigation": [
+              59,
+              84.78,
+              176.44,
+              372
+            ],
+            "bar": [
+              188.43,
+              61,
+              786.98,
+              105
+            ],
+            "capsule": [
+              295.39,
+              316,
+              680.02,
+              362
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            484.98,
+            109,
+            784.98,
+            366
+          ],
+          "keyboard": [
+            195,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              59,
+              8,
+              793,
+              156
+            ],
+            "navigation": [
+              59,
+              84.78,
+              176.44,
+              372
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              156,
+              852,
+              203
+            ],
+            "field": [
+              138.34,
+              163,
+              414.19,
+              197
+            ],
+            "done": [
+              460.19,
+              162,
+              496.19,
+              198
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.1419
+          },
+          "restored": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              182.44,
+              55,
+              792.98,
+              372
+            ],
+            "navigation": [
+              59,
+              84.78,
+              176.44,
+              372
+            ],
+            "bar": [
+              188.43,
+              61,
+              786.98,
+              105
+            ],
+            "capsule": [
+              295.39,
+              316,
+              680.02,
+              362
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            852,
+            393
+          ],
+          "insets": [
+            0,
+            59,
+            21,
+            59
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              59,
+              7.5,
+              793,
+              364.5
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              746,
+              12.5,
+              790,
+              359.5
+            ],
+            "capsule": [
+              62,
+              46.5,
+              106,
+              325.5
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            441,
+            13.5,
+            741,
+            327.5
+          ],
+          "keyboard": [
+            195,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              59,
+              0,
+              793,
+              148
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              148,
+              852,
+              195
+            ],
+            "field": [
+              138.34,
+              155,
+              414.19,
+              189
+            ],
+            "done": [
+              460.19,
+              154,
+              496.19,
+              190
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.4122
+          },
+          "restored": {
+            "viewport": [
+              852,
+              393
+            ],
+            "stage": [
+              59,
+              7.5,
+              793,
+              364.5
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              746,
+              12.5,
+              790,
+              359.5
+            ],
+            "capsule": [
+              62,
+              46.5,
+              106,
+              325.5
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "moved": [
+            {
+              "viewport": [
+                852,
+                393
+              ],
+              "stage": [
+                59,
+                7.5,
+                793,
+                364.5
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                746,
+                12.5,
+                790,
+                359.5
+              ],
+              "capsule": [
+                64,
+                12.5,
+                108,
+                291.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                852,
+                393
+              ],
+              "stage": [
+                59,
+                7.5,
+                793,
+                364.5
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                746,
+                12.5,
+                790,
+                359.5
+              ],
+              "capsule": [
+                699,
+                80.5,
+                743,
+                359.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                393,
+                852
+              ],
+              "stage": [
+                0,
+                59,
+                393,
+                818
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                4,
+                65,
+                389,
+                109
+              ],
+              "capsule": [
+                5,
+                132,
+                362,
+                182
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            }
+          ]
+        }
+      ],
+      "source_sha256": "775738ee7f1fb4d899d0ebb0eef528de3e36be7a2b281e3a79b45ee8e1442254"
+    },
+    {
+      "engine": "chromium",
+      "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "case": [
+        430,
+        932,
+        59,
+        34,
+        59,
+        21
+      ],
+      "rows": [
+        {
+          "size": [
+            430,
+            932
+          ],
+          "insets": [
+            59,
+            0,
+            34,
+            0
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              6,
+              216.78,
+              424,
+              826
+            ],
+            "navigation": [
+              10,
+              832,
+              420,
+              890
+            ],
+            "bar": [
+              63.66,
+              222.78,
+              366.34,
+              266.78
+            ],
+            "capsule": [
+              36.5,
+              766,
+              393.5,
+              816
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            116,
+            270.78,
+            416,
+            584.78
+          ],
+          "keyboard": [
+            629,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              0,
+              59,
+              430,
+              549
+            ],
+            "navigation": [
+              10,
+              832,
+              420,
+              890
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              549,
+              430,
+              637
+            ],
+            "field": [
+              69,
+              556,
+              342,
+              590
+            ],
+            "done": [
+              388,
+              555,
+              424,
+              591
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              6,
+              216.78,
+              424,
+              826
+            ],
+            "navigation": [
+              10,
+              832,
+              420,
+              890
+            ],
+            "bar": [
+              28.72,
+              222.78,
+              401.28,
+              266.78
+            ],
+            "capsule": [
+              36.5,
+              766,
+              393.5,
+              816
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            430,
+            932
+          ],
+          "insets": [
+            59,
+            0,
+            34,
+            0
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              0,
+              59,
+              430,
+              898
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              9.22,
+              65,
+              420.78,
+              109
+            ],
+            "capsule": [
+              36.5,
+              838,
+              393.5,
+              888
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            122,
+            113,
+            422,
+            427
+          ],
+          "keyboard": [
+            629,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              0,
+              59,
+              430,
+              541
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              541,
+              430,
+              629
+            ],
+            "field": [
+              69,
+              548,
+              342,
+              582
+            ],
+            "done": [
+              388,
+              547,
+              424,
+              583
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "restored": {
+            "viewport": [
+              430,
+              932
+            ],
+            "stage": [
+              0,
+              59,
+              430,
+              898
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              9.22,
+              65,
+              420.78,
+              109
+            ],
+            "capsule": [
+              36.5,
+              838,
+              393.5,
+              888
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            932,
+            430
+          ],
+          "insets": [
+            0,
+            59,
+            21,
+            59
+          ],
+          "full": false,
+          "layout": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              195.23,
+              55,
+              872.98,
+              409
+            ],
+            "navigation": [
+              59,
+              82.78,
+              189.23,
+              409
+            ],
+            "bar": [
+              233.83,
+              61,
+              834.39,
+              105
+            ],
+            "capsule": [
+              341.8,
+              353,
+              726.42,
+              399
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            564.98,
+            109,
+            864.98,
+            403
+          ],
+          "keyboard": [
+            232,
+            8
+          ],
+          "typing": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              59,
+              8,
+              873,
+              193
+            ],
+            "navigation": [
+              59,
+              82.78,
+              189.23,
+              409
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              193,
+              932,
+              240
+            ],
+            "field": [
+              138.34,
+              200,
+              462.19,
+              234
+            ],
+            "done": [
+              508.19,
+              199,
+              544.19,
+              235
+            ],
+            "full": false,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1.9135
+          },
+          "restored": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              195.23,
+              55,
+              872.98,
+              409
+            ],
+            "navigation": [
+              59,
+              82.78,
+              189.23,
+              409
+            ],
+            "bar": [
+              233.83,
+              61,
+              834.39,
+              105
+            ],
+            "capsule": [
+              341.8,
+              353,
+              726.42,
+              399
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": false,
+            "fitted": false,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          }
+        },
+        {
+          "size": [
+            932,
+            430
+          ],
+          "insets": [
+            0,
+            59,
+            21,
+            59
+          ],
+          "full": true,
+          "layout": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              59,
+              3.5,
+              873,
+              405.48
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              826,
+              8.49,
+              870,
+              400.48
+            ],
+            "capsule": [
+              62,
+              64.98,
+              106,
+              343.98
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "settings": [
+            521,
+            9.5,
+            821,
+            323.5
+          ],
+          "keyboard": [
+            232,
+            0
+          ],
+          "typing": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              59,
+              0,
+              873,
+              185
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "capsule": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              185,
+              932,
+              232
+            ],
+            "field": [
+              138.34,
+              192,
+              462.19,
+              226
+            ],
+            "done": [
+              508.19,
+              191,
+              544.19,
+              227
+            ],
+            "full": true,
+            "fitted": true,
+            "sidebars": false,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 2.1729
+          },
+          "restored": {
+            "viewport": [
+              932,
+              430
+            ],
+            "stage": [
+              59,
+              3.5,
+              873,
+              405.48
+            ],
+            "navigation": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "bar": [
+              826,
+              8.49,
+              870,
+              400.48
+            ],
+            "capsule": [
+              62,
+              64.98,
+              106,
+              343.98
+            ],
+            "settings": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawer": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "field": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "full": true,
+            "fitted": false,
+            "sidebars": true,
+            "missed": [],
+            "overflow": [
+              0,
+              0
+            ],
+            "zoom": 1
+          },
+          "moved": [
+            {
+              "viewport": [
+                932,
+                430
+              ],
+              "stage": [
+                59,
+                3.5,
+                873,
+                405.48
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                826,
+                8.49,
+                870,
+                400.48
+              ],
+              "capsule": [
+                64,
+                8.5,
+                108,
+                287.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                932,
+                430
+              ],
+              "stage": [
+                59,
+                3.5,
+                873,
+                405.48
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                826,
+                8.49,
+                870,
+                400.48
+              ],
+              "capsule": [
+                779,
+                121.5,
+                823,
+                400.5
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": true,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            },
+            {
+              "viewport": [
+                430,
+                932
+              ],
+              "stage": [
+                0,
+                59,
+                430,
+                898
+              ],
+              "navigation": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "bar": [
+                9.22,
+                65,
+                420.78,
+                109
+              ],
+              "capsule": [
+                5,
+                177,
+                362,
+                227
+              ],
+              "settings": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "drawer": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "field": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "done": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "full": true,
+              "fitted": false,
+              "sidebars": false,
+              "missed": [],
+              "overflow": [
+                0,
+                0
+              ],
+              "zoom": 1
+            }
+          ]
+        }
+      ],
+      "source_sha256": "775738ee7f1fb4d899d0ebb0eef528de3e36be7a2b281e3a79b45ee8e1442254"
+    }
+  ]
+}

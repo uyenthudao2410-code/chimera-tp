@@ -1,0 +1,593 @@
+{
+  "schema": "chimera.display.transition.v1",
+  "scope": "Cold Chrome sessions, PNG then High 4:4:4 AVC on loopback, no physical scanout.",
+  "packets_sha256": "0f829fb97591cf5093c31c2c040d7418e8b847f3390b26d0908c6d12923b8dfc",
+  "script_sha256": "e6dcb586a4b4847e7384971771c814de31d26b3b9db94a8a2551b2f4ef2519e7",
+  "width": 1366,
+  "height": 768,
+  "png_bytes": 397971,
+  "idr_bytes": 166097,
+  "rounds": 12,
+  "summary": {
+    "default": {
+      "first_ack_ms": {
+        "n": 12,
+        "p50": 65.4,
+        "p95": 118.29,
+        "p99": 118.29,
+        "max": 118.29
+      },
+      "first_submit_ms": {
+        "n": 12,
+        "p50": 2.65,
+        "p95": 4.7,
+        "p99": 4.7,
+        "max": 4.7
+      },
+      "first_decode_ms": {
+        "n": 12,
+        "p50": 57.0,
+        "p95": 108.0,
+        "p99": 108.0,
+        "max": 108.0
+      },
+      "first_draw_ms": {
+        "n": 12,
+        "p50": 4.1,
+        "p95": 5.9,
+        "p99": 5.9,
+        "max": 5.9
+      },
+      "steady_p50_ms": {
+        "n": 12,
+        "p50": 3.74,
+        "p95": 5.61,
+        "p99": 5.61,
+        "max": 5.61
+      }
+    },
+    "prefer-software": {
+      "first_ack_ms": {
+        "n": 12,
+        "p50": 44.03,
+        "p95": 244.78,
+        "p99": 244.78,
+        "max": 244.78
+      },
+      "first_submit_ms": {
+        "n": 12,
+        "p50": 3.15,
+        "p95": 7.1,
+        "p99": 7.1,
+        "max": 7.1
+      },
+      "first_decode_ms": {
+        "n": 12,
+        "p50": 33.9,
+        "p95": 228.2,
+        "p99": 228.2,
+        "max": 228.2
+      },
+      "first_draw_ms": {
+        "n": 12,
+        "p50": 4.3,
+        "p95": 8.5,
+        "p99": 8.5,
+        "max": 8.5
+      },
+      "steady_p50_ms": {
+        "n": 12,
+        "p50": 4.08,
+        "p95": 5.29,
+        "p99": 5.29,
+        "max": 5.29
+      }
+    }
+  },
+  "trials": [
+    {
+      "turn": 1,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 98.798,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.98,
+        "p95": 4.79,
+        "p99": 4.79,
+        "max": 4.79
+      },
+      "first_submit_ms": 2.6,
+      "first_decode_ms": 91.3,
+      "first_draw_ms": 3.8,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 1,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 99.887,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.46,
+        "p95": 5.97,
+        "p99": 5.97,
+        "max": 5.97
+      },
+      "first_submit_ms": 3.3,
+      "first_decode_ms": 91.1,
+      "first_draw_ms": 4.0,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 2,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 117.432,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.31,
+        "p95": 5.18,
+        "p99": 5.18,
+        "max": 5.18
+      },
+      "first_submit_ms": 3.5,
+      "first_decode_ms": 94.6,
+      "first_draw_ms": 4.0,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 2,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 118.292,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.82,
+        "p95": 6.48,
+        "p99": 6.48,
+        "max": 6.48
+      },
+      "first_submit_ms": 3.3,
+      "first_decode_ms": 108.0,
+      "first_draw_ms": 5.9,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 3,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 53.34,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.03,
+        "p95": 5.09,
+        "p99": 5.09,
+        "max": 5.09
+      },
+      "first_submit_ms": 4.7,
+      "first_decode_ms": 42.8,
+      "first_draw_ms": 4.6,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 3,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 111.855,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.24,
+        "p95": 4.86,
+        "p99": 4.86,
+        "max": 4.86
+      },
+      "first_submit_ms": 3.0,
+      "first_decode_ms": 103.3,
+      "first_draw_ms": 4.8,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 4,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 60.349,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.76,
+        "p95": 4.75,
+        "p99": 4.75,
+        "max": 4.75
+      },
+      "first_submit_ms": 7.1,
+      "first_decode_ms": 46.6,
+      "first_draw_ms": 5.6,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 4,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 112.874,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.99,
+        "p95": 7.36,
+        "p99": 7.36,
+        "max": 7.36
+      },
+      "first_submit_ms": 3.0,
+      "first_decode_ms": 104.8,
+      "first_draw_ms": 3.9,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 5,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 36.482,
+      "steady_ms": {
+        "n": 7,
+        "p50": 5.61,
+        "p95": 6.44,
+        "p99": 6.44,
+        "max": 6.44
+      },
+      "first_submit_ms": 2.9,
+      "first_decode_ms": 28.2,
+      "first_draw_ms": 4.5,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 5,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 244.78,
+      "steady_ms": {
+        "n": 7,
+        "p50": 5.29,
+        "p95": 8.03,
+        "p99": 8.03,
+        "max": 8.03
+      },
+      "first_submit_ms": 4.8,
+      "first_decode_ms": 228.2,
+      "first_draw_ms": 8.5,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 6,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 45.581,
+      "steady_ms": {
+        "n": 7,
+        "p50": 5.24,
+        "p95": 11.73,
+        "p99": 11.73,
+        "max": 11.73
+      },
+      "first_submit_ms": 4,
+      "first_decode_ms": 32.8,
+      "first_draw_ms": 7.8,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 6,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 102.284,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.61,
+        "p95": 4.52,
+        "p99": 4.52,
+        "max": 4.52
+      },
+      "first_submit_ms": 2.6,
+      "first_decode_ms": 94.4,
+      "first_draw_ms": 4.3,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 7,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 100.676,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.52,
+        "p95": 3.78,
+        "p99": 3.78,
+        "max": 3.78
+      },
+      "first_submit_ms": 2.9,
+      "first_decode_ms": 93.1,
+      "first_draw_ms": 3.7,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 7,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 42.486,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.11,
+        "p95": 5.24,
+        "p99": 5.24,
+        "max": 5.24
+      },
+      "first_submit_ms": 3.9,
+      "first_decode_ms": 32.6,
+      "first_draw_ms": 4.7,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 8,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 41.932,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.45,
+        "p95": 4.94,
+        "p99": 4.94,
+        "max": 4.94
+      },
+      "first_submit_ms": 2.4,
+      "first_decode_ms": 35.0,
+      "first_draw_ms": 3.7,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 8,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 44.617,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.09,
+        "p95": 4.29,
+        "p99": 4.29,
+        "max": 4.29
+      },
+      "first_submit_ms": 2.5,
+      "first_decode_ms": 37.6,
+      "first_draw_ms": 3.3,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 9,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 35.193,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.73,
+        "p95": 4.75,
+        "p99": 4.75,
+        "max": 4.75
+      },
+      "first_submit_ms": 2.7,
+      "first_decode_ms": 25.8,
+      "first_draw_ms": 5.8,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 9,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 36.714,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.59,
+        "p95": 4.32,
+        "p99": 4.32,
+        "max": 4.32
+      },
+      "first_submit_ms": 2.7,
+      "first_decode_ms": 29.4,
+      "first_draw_ms": 3.6,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 10,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 32.809,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.2,
+        "p95": 3.46,
+        "p99": 3.46,
+        "max": 3.46
+      },
+      "first_submit_ms": 2.5,
+      "first_decode_ms": 24.7,
+      "first_draw_ms": 4.4,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 10,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 24.138,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.49,
+        "p95": 4.57,
+        "p99": 4.57,
+        "max": 4.57
+      },
+      "first_submit_ms": 2.2,
+      "first_decode_ms": 16.0,
+      "first_draw_ms": 5.0,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 11,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 77.463,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.74,
+        "p95": 4.38,
+        "p99": 4.38,
+        "max": 4.38
+      },
+      "first_submit_ms": 2.1,
+      "first_decode_ms": 71.2,
+      "first_draw_ms": 3.3,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 11,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 21.39,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.14,
+        "p95": 3.8,
+        "p99": 3.8,
+        "max": 3.8
+      },
+      "first_submit_ms": 2.3,
+      "first_decode_ms": 14.1,
+      "first_draw_ms": 3.9,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 12,
+      "policy": "prefer-software",
+      "effective": "prefer-software",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 34.146,
+      "steady_ms": {
+        "n": 7,
+        "p50": 4.05,
+        "p95": 4.56,
+        "p99": 4.56,
+        "max": 4.56
+      },
+      "first_submit_ms": 2.4,
+      "first_decode_ms": 26.6,
+      "first_draw_ms": 4.2,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    },
+    {
+      "turn": 12,
+      "policy": "default",
+      "effective": "default",
+      "browser": "159.0.8154.112",
+      "codec": "avc1.F40020",
+      "first_ack_ms": 23.51,
+      "steady_ms": {
+        "n": 7,
+        "p50": 3.16,
+        "p95": 4.87,
+        "p99": 4.87,
+        "max": 4.87
+      },
+      "first_submit_ms": 2.3,
+      "first_decode_ms": 15.5,
+      "first_draw_ms": 3.8,
+      "pixels": "0f37b21d9939ace9631f41f3ac2c316a0ef18b2d479602e1ebd3f25656a46201",
+      "psnr_db": 27.92,
+      "frames": 8
+    }
+  ]
+}

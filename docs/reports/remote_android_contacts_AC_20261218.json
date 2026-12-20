@@ -1,0 +1,1207 @@
+{
+  "schema": "chimera.android.contacts-and-typing.v2",
+  "tree_sha256": "b95b0b14c2706f823184698b68074f5bd7ebaa793618001c4b9ea110e1bf551b",
+  "android": "15",
+  "emulated": true,
+  "screen": "Physical size: 1080x2400",
+  "density": "Physical density: 440",
+  "engine": "WebView 110.0.5481.154",
+  "sources": {
+    "benchmarks/bench_remote_contacts.py": "b7a3515b938256fa777c5f2b4d61dbde94b902420279d89fc4f2554e214fd5a2",
+    "benchmarks/bench_remote_android.py": "59a02808b63d3333dfec0473a08c64112d8f314f8bcf2d1ec5b1f1fd9f4ed357",
+    "benchmarks/remote_android_lab.py": "ae602fdc884ecb5a75011f818bca8e01963ab13f71716a9f720a30d636e74b22",
+    "benchmarks/remote_android_input.py": "befaf3c440d2cbc27bc7d6cb76b0edef7144b87a15f78fb3931d1b05190eddfa",
+    "benchmarks/remote_touch_lab.py": "67cd63e639c395e2e506253b70d427d947b7fe16b0db58ac12dff1eae9590799",
+    "benchmarks/build_remote_android.py": "d28e931828c8869d684f3fad4839b3f4d7f421c306fc7a13a57ddae9b3eb2c97",
+    "benchmarks/android_touch/AndroidManifest.xml": "830776edbf053166c20a3d1cb25d2f9860c63f09ce4bc8c2a921d70d4756cefa",
+    "benchmarks/android_touch/ChimeraTouchLab.java": "3caaa52587390731b97d9ba33fb3bb259b815b727ceae4472087f61e8065dedb",
+    "benchmarks/android_touch/GestureProbe.java": "0588f68635a0ca25213a92f7c4e1b5e434db09dbc4898e8cb995dad8d589dfc5",
+    "benchmarks/android_touch/res/xml/loopback.xml": "355040bde7e74f93c4ab0adbf8208ac331ae84f6448beb494a977217672f8a13",
+    "chimera_tp/platform/remote_mobile_ui.py": "7fc2d0d5b18bae56fb2dc10f2526eac90a08bfd3e5caa97a69f34e4efd75f8a9",
+    "chimera_tp/platform/remote_touch_ui.py": "caf2306b48038b5956529e9e2f861c091e8d43ef6e4b06e9e56dd1aa6ac1b80b",
+    "chimera_tp/platform/remote_video_ui.py": "f272bd969707c854d81f0ccaa1ed4db112b1b08d2167aa8d0485a15aabec90b1"
+  },
+  "raw_sha256": {
+    "androidFrozenAC.json": "50c1b91daeb6bbf1bc6392149f200b30dfc09ec0b9e172ec063d9cdbfcaae25f",
+    "gestureFrozenAC.json": "1b1fcef1b290f6761795ddbdd69ae4c48ca499970bd545e5e8d41e7db9aa8628"
+  },
+  "gestures": {
+    "schema": "chimera.android.contacts.v1",
+    "at": "2026-12-18T05:36:58.610222+00:00",
+    "scope": "Android emulator, in-app MotionEvent sequences, WebView and private WS RGB echo. No physical touchscreen, GNOME or panel timing.",
+    "summary": {
+      "portrait": {
+        "SCROLL_TWO": {
+          "contacts": 2,
+          "moves": 16,
+          "duration_ms": 524.8,
+          "packets": 16,
+          "end_zoom": 1,
+          "acknowledged": 16,
+          "decode_ms": {
+            "n": 16,
+            "p50": 0.9,
+            "p95": 18.1,
+            "p99": 18.1,
+            "max": 18.1
+          },
+          "first_command_to_ack_ms": 12.8,
+          "travel_css": -63.992,
+          "error_css": 0.008
+        },
+        "SCROLL_THREE": {
+          "contacts": 3,
+          "moves": 14,
+          "duration_ms": 550.3,
+          "packets": 13,
+          "end_zoom": 1,
+          "acknowledged": 13,
+          "decode_ms": {
+            "n": 13,
+            "p50": 0.8,
+            "p95": 2.7,
+            "p99": 2.7,
+            "max": 2.7
+          },
+          "first_command_to_ack_ms": 4.6,
+          "travel_css": 63.992,
+          "error_css": -0.008
+        },
+        "CANCEL_TWO": {
+          "contacts": 2,
+          "moves": 17,
+          "duration_ms": 383.5,
+          "packets": 17,
+          "end_zoom": 1,
+          "acknowledged": 17,
+          "decode_ms": {
+            "n": 17,
+            "p50": 0.7,
+            "p95": 3.4,
+            "p99": 3.4,
+            "max": 3.4
+          },
+          "first_command_to_ack_ms": 2.3,
+          "travel_css": -61.202,
+          "error_css": -0.002
+        },
+        "SPREAD": {
+          "contacts": 2,
+          "moves": 17,
+          "duration_ms": 876.5,
+          "packets": 0,
+          "end_zoom": 2,
+          "pan_css": -32.15
+        },
+        "PINCH": {
+          "contacts": 2,
+          "moves": 18,
+          "duration_ms": 541.2,
+          "packets": 0,
+          "end_zoom": 1
+        },
+        "DRAG": {
+          "contacts": 1,
+          "moves": 16,
+          "duration_ms": 516.4,
+          "packets": 18,
+          "end_zoom": 1,
+          "acknowledged": 18,
+          "decode_ms": {
+            "n": 18,
+            "p50": 0.9,
+            "p95": 3.7,
+            "p99": 3.7,
+            "max": 3.7
+          },
+          "first_command_to_ack_ms": 9.9,
+          "travel_css": 63.887,
+          "error_css": -0.113
+        }
+      },
+      "landscape": {
+        "SCROLL_TWO": {
+          "contacts": 2,
+          "moves": 12,
+          "duration_ms": 539.6,
+          "packets": 11,
+          "end_zoom": 1,
+          "acknowledged": 11,
+          "decode_ms": {
+            "n": 11,
+            "p50": 1.0,
+            "p95": 5.6,
+            "p99": 5.6,
+            "max": 5.6
+          },
+          "first_command_to_ack_ms": 6.6,
+          "travel_css": -64.0,
+          "error_css": -0.0
+        },
+        "SCROLL_THREE": {
+          "contacts": 3,
+          "moves": 10,
+          "duration_ms": 506.6,
+          "packets": 9,
+          "end_zoom": 1,
+          "acknowledged": 9,
+          "decode_ms": {
+            "n": 9,
+            "p50": 2.1,
+            "p95": 10.2,
+            "p99": 10.2,
+            "max": 10.2
+          },
+          "first_command_to_ack_ms": 23.5,
+          "travel_css": 64.0,
+          "error_css": 0.0
+        },
+        "CANCEL_TWO": {
+          "contacts": 2,
+          "moves": 15,
+          "duration_ms": 385.8,
+          "packets": 15,
+          "end_zoom": 1,
+          "acknowledged": 15,
+          "decode_ms": {
+            "n": 15,
+            "p50": 0.7,
+            "p95": 3.1,
+            "p99": 3.1,
+            "max": 3.1
+          },
+          "first_command_to_ack_ms": 2.9,
+          "travel_css": -59.198,
+          "error_css": 0.002
+        },
+        "SPREAD": {
+          "contacts": 2,
+          "moves": 19,
+          "duration_ms": 878.3,
+          "packets": 0,
+          "end_zoom": 2,
+          "pan_css": -31.94
+        },
+        "PINCH": {
+          "contacts": 2,
+          "moves": 17,
+          "duration_ms": 529.1,
+          "packets": 0,
+          "end_zoom": 1
+        },
+        "DRAG": {
+          "contacts": 1,
+          "moves": 18,
+          "duration_ms": 521.5,
+          "packets": 20,
+          "end_zoom": 1,
+          "acknowledged": 20,
+          "decode_ms": {
+            "n": 20,
+            "p50": 0.7,
+            "p95": 1.9,
+            "p99": 2.5,
+            "max": 2.5
+          },
+          "first_command_to_ack_ms": 5.9,
+          "travel_css": 64.027,
+          "error_css": 0.027
+        }
+      }
+    },
+    "received": 119,
+    "acknowledged": 120,
+    "echo_coalescing": []
+  },
+  "touch": {
+    "schema": "chimera.android.touch.v1",
+    "scope": "Android emulator, WebView, adb reverse, local image echo, no GNOME or scanout",
+    "source_sha256": "cb28ae5dbb4b45dd6c00162b5403661f43c939a3d4f01d10bffe126358b5f0e8",
+    "mode": "tiles420",
+    "summary": {
+      "portrait": {
+        "offline_ime": {
+          "height_css": 294.82,
+          "image_before_css": 381.09,
+          "image_during_css": 393.09,
+          "zoom": 1,
+          "actions": [
+            {
+              "action": "composing",
+              "events": [
+                "compositionstart",
+                "compositionupdate",
+                "input"
+              ]
+            },
+            {
+              "action": "composing",
+              "events": [
+                "compositionupdate",
+                "input"
+              ]
+            },
+            {
+              "action": "commit",
+              "events": [
+                "compositionupdate",
+                "input",
+                "compositionend"
+              ],
+              "event_trust": [
+                true,
+                true,
+                false
+              ],
+              "edit_to_ack_ms": 8.4
+            },
+            {
+              "action": "suffix",
+              "events": [
+                "input"
+              ],
+              "event_trust": [
+                true
+              ],
+              "edit_to_ack_ms": 13.7
+            },
+            {
+              "action": "backspace",
+              "events": [
+                "input"
+              ],
+              "event_trust": [
+                true
+              ],
+              "edit_to_ack_ms": 6.2
+            }
+          ]
+        },
+        "viewport": [
+          393,
+          873
+        ],
+        "dpr": 2.75,
+        "keyboard_viewport": [
+          393.0909118652344,
+          578.1818237304688,
+          1
+        ],
+        "keyboard_focus": true,
+        "keyboard_resized": true,
+        "release_to_ack_ms": {
+          "n": 8,
+          "p50": 7.75,
+          "p95": 16.4,
+          "p99": 16.4,
+          "max": 16.4
+        },
+        "taps": [
+          {
+            "x": 784,
+            "y": 384,
+            "release_to_ack_ms": 11.3,
+            "command_to_ack_ms": 10.2,
+            "decode_ms": 2.9
+          },
+          {
+            "x": 583,
+            "y": 384,
+            "release_to_ack_ms": 3.3,
+            "command_to_ack_ms": 3.1,
+            "decode_ms": 1.0
+          },
+          {
+            "x": 784,
+            "y": 384,
+            "release_to_ack_ms": 16.4,
+            "command_to_ack_ms": 16.0,
+            "decode_ms": 11.1
+          },
+          {
+            "x": 583,
+            "y": 384,
+            "release_to_ack_ms": 3.6,
+            "command_to_ack_ms": 3.4,
+            "decode_ms": 0.6
+          },
+          {
+            "x": 784,
+            "y": 384,
+            "release_to_ack_ms": 7.7,
+            "command_to_ack_ms": 7.4,
+            "decode_ms": 0.5
+          },
+          {
+            "x": 583,
+            "y": 384,
+            "release_to_ack_ms": 8.9,
+            "command_to_ack_ms": 8.6,
+            "decode_ms": 0.7
+          },
+          {
+            "x": 784,
+            "y": 384,
+            "release_to_ack_ms": 7.8,
+            "command_to_ack_ms": 6.4,
+            "decode_ms": 3.3
+          },
+          {
+            "x": 583,
+            "y": 384,
+            "release_to_ack_ms": 6.4,
+            "command_to_ack_ms": 5.8,
+            "decode_ms": 0.8
+          }
+        ],
+        "scrolls": [
+          {
+            "moves": 22,
+            "packets": 68,
+            "frames": 68,
+            "requested_css": -96,
+            "drag_before_release_css": -95.34,
+            "after_release_css": -53.83,
+            "contact_css": -96.0,
+            "inertia_css": -53.17,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 750.0,
+            "first_move_to_ack_ms": 4.9,
+            "first_command_to_ack_ms": 2.8,
+            "frame_gap_ms": {
+              "n": 67,
+              "p50": 16.6,
+              "p95": 30.7,
+              "p99": 41.7,
+              "max": 41.7
+            },
+            "decode_ms": {
+              "n": 68,
+              "p50": 0.7,
+              "p95": 1.7,
+              "p99": 9.8,
+              "max": 9.8
+            },
+            "contact_ms": 450.8,
+            "ack_hz_while_held": 46.58
+          },
+          {
+            "moves": 25,
+            "packets": 69,
+            "frames": 69,
+            "requested_css": 96,
+            "drag_before_release_css": 93.6,
+            "after_release_css": 55.57,
+            "contact_css": 96.0,
+            "inertia_css": 53.17,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 754.3,
+            "first_move_to_ack_ms": 3.4,
+            "first_command_to_ack_ms": 3.3,
+            "frame_gap_ms": {
+              "n": 68,
+              "p50": 16.9,
+              "p95": 24.9,
+              "p99": 34.6,
+              "max": 34.6
+            },
+            "decode_ms": {
+              "n": 69,
+              "p50": 0.6,
+              "p95": 1.9,
+              "p99": 2.6,
+              "max": 2.6
+            },
+            "contact_ms": 452.4,
+            "ack_hz_while_held": 50.84
+          },
+          {
+            "moves": 21,
+            "packets": 67,
+            "frames": 67,
+            "requested_css": -96,
+            "drag_before_release_css": -92.06,
+            "after_release_css": -57.1,
+            "contact_css": -96.0,
+            "inertia_css": -53.17,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 761.4,
+            "first_move_to_ack_ms": 6.5,
+            "first_command_to_ack_ms": 6.0,
+            "frame_gap_ms": {
+              "n": 66,
+              "p50": 16.7,
+              "p95": 25.6,
+              "p99": 48.6,
+              "max": 48.6
+            },
+            "decode_ms": {
+              "n": 67,
+              "p50": 0.6,
+              "p95": 1.5,
+              "p99": 3.9,
+              "max": 3.9
+            },
+            "contact_ms": 430.0,
+            "ack_hz_while_held": 44.19
+          },
+          {
+            "moves": 26,
+            "packets": 73,
+            "frames": 73,
+            "requested_css": 96,
+            "drag_before_release_css": 95.57,
+            "after_release_css": 53.6,
+            "contact_css": 96.0,
+            "inertia_css": 53.17,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 762.1,
+            "first_move_to_ack_ms": 3.7,
+            "first_command_to_ack_ms": 3.7,
+            "frame_gap_ms": {
+              "n": 72,
+              "p50": 16.7,
+              "p95": 21.7,
+              "p99": 45.4,
+              "max": 45.4
+            },
+            "decode_ms": {
+              "n": 73,
+              "p50": 0.7,
+              "p95": 2.1,
+              "p99": 27.7,
+              "max": 27.7
+            },
+            "contact_ms": 460.5,
+            "ack_hz_while_held": 54.29
+          },
+          {
+            "moves": 21,
+            "packets": 68,
+            "frames": 68,
+            "requested_css": -96,
+            "drag_before_release_css": -94.03,
+            "after_release_css": -55.13,
+            "contact_css": -96.0,
+            "inertia_css": -53.17,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 758.2,
+            "first_move_to_ack_ms": 6.7,
+            "first_command_to_ack_ms": 6.1,
+            "frame_gap_ms": {
+              "n": 67,
+              "p50": 16.8,
+              "p95": 27.1,
+              "p99": 38.7,
+              "max": 38.7
+            },
+            "decode_ms": {
+              "n": 68,
+              "p50": 0.7,
+              "p95": 2.0,
+              "p99": 3.4,
+              "max": 3.4
+            },
+            "contact_ms": 443.2,
+            "ack_hz_while_held": 45.13
+          },
+          {
+            "moves": 26,
+            "packets": 72,
+            "frames": 72,
+            "requested_css": 96,
+            "drag_before_release_css": 94.47,
+            "after_release_css": 54.7,
+            "contact_css": 96.0,
+            "inertia_css": 53.17,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 746.3,
+            "first_move_to_ack_ms": 5.4,
+            "first_command_to_ack_ms": 5.3,
+            "frame_gap_ms": {
+              "n": 71,
+              "p50": 16.7,
+              "p95": 18.8,
+              "p99": 21.8,
+              "max": 21.8
+            },
+            "decode_ms": {
+              "n": 72,
+              "p50": 0.7,
+              "p95": 2.0,
+              "p99": 2.5,
+              "max": 2.5
+            },
+            "contact_ms": 451.1,
+            "ack_hz_while_held": 55.42
+          },
+          {
+            "moves": 14,
+            "packets": 57,
+            "frames": 57,
+            "requested_css": -96,
+            "drag_before_release_css": -92.73,
+            "after_release_css": -56.44,
+            "contact_css": -96.0,
+            "inertia_css": -53.17,
+            "physics_gap_ms": {
+              "n": 44,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 33.33,
+              "max": 33.33
+            },
+            "coast_ms": 716.6,
+            "first_move_to_ack_ms": 3.5,
+            "first_command_to_ack_ms": 3.3,
+            "frame_gap_ms": {
+              "n": 56,
+              "p50": 17.0,
+              "p95": 44.1,
+              "p99": 121.5,
+              "max": 121.5
+            },
+            "decode_ms": {
+              "n": 57,
+              "p50": 0.8,
+              "p95": 2.0,
+              "p99": 23.1,
+              "max": 23.1
+            },
+            "contact_ms": 457.8,
+            "ack_hz_while_held": 28.4
+          },
+          {
+            "moves": 26,
+            "packets": 71,
+            "frames": 71,
+            "requested_css": 96,
+            "drag_before_release_css": 94.26,
+            "after_release_css": 54.91,
+            "contact_css": 96.0,
+            "inertia_css": 53.17,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 740.0,
+            "first_move_to_ack_ms": 2.9,
+            "first_command_to_ack_ms": 2.7,
+            "frame_gap_ms": {
+              "n": 70,
+              "p50": 16.7,
+              "p95": 19.0,
+              "p99": 20.3,
+              "max": 20.3
+            },
+            "decode_ms": {
+              "n": 71,
+              "p50": 0.7,
+              "p95": 1.7,
+              "p99": 3.3,
+              "max": 3.3
+            },
+            "contact_ms": 453.0,
+            "ack_hz_while_held": 55.19
+          }
+        ]
+      },
+      "landscape": {
+        "offline_ime": {
+          "height_css": 165,
+          "image_before_css": 583.07,
+          "image_during_css": 583.09,
+          "zoom": 1.8112,
+          "actions": [
+            {
+              "action": "composing",
+              "events": [
+                "compositionstart",
+                "compositionupdate",
+                "input"
+              ]
+            },
+            {
+              "action": "composing",
+              "events": [
+                "compositionupdate",
+                "input"
+              ]
+            },
+            {
+              "action": "commit",
+              "events": [
+                "compositionupdate",
+                "input",
+                "compositionend"
+              ],
+              "event_trust": [
+                true,
+                true,
+                false
+              ],
+              "edit_to_ack_ms": 14.7
+            },
+            {
+              "action": "suffix",
+              "events": [
+                "input"
+              ],
+              "event_trust": [
+                true
+              ],
+              "edit_to_ack_ms": 16.3
+            },
+            {
+              "action": "backspace",
+              "events": [
+                "input"
+              ],
+              "event_trust": [
+                true
+              ],
+              "edit_to_ack_ms": 4.4
+            }
+          ]
+        },
+        "viewport": [
+          873,
+          393
+        ],
+        "dpr": 2.75,
+        "keyboard_viewport": [
+          873.0908813476562,
+          228,
+          1
+        ],
+        "keyboard_focus": true,
+        "keyboard_resized": true,
+        "release_to_ack_ms": {
+          "n": 8,
+          "p50": 8.5,
+          "p95": 11.5,
+          "p99": 11.5,
+          "max": 11.5
+        },
+        "taps": [
+          {
+            "x": 748,
+            "y": 384,
+            "release_to_ack_ms": 8.7,
+            "command_to_ack_ms": 7.9,
+            "decode_ms": 2.7
+          },
+          {
+            "x": 617,
+            "y": 384,
+            "release_to_ack_ms": 3.8,
+            "command_to_ack_ms": 3.6,
+            "decode_ms": 0.7
+          },
+          {
+            "x": 748,
+            "y": 384,
+            "release_to_ack_ms": 11.5,
+            "command_to_ack_ms": 11.2,
+            "decode_ms": 1.2
+          },
+          {
+            "x": 617,
+            "y": 384,
+            "release_to_ack_ms": 3.2,
+            "command_to_ack_ms": 2.9,
+            "decode_ms": 0.5
+          },
+          {
+            "x": 748,
+            "y": 384,
+            "release_to_ack_ms": 10.1,
+            "command_to_ack_ms": 9.8,
+            "decode_ms": 1.8
+          },
+          {
+            "x": 617,
+            "y": 384,
+            "release_to_ack_ms": 9.5,
+            "command_to_ack_ms": 9.2,
+            "decode_ms": 3.7
+          },
+          {
+            "x": 748,
+            "y": 384,
+            "release_to_ack_ms": 5.3,
+            "command_to_ack_ms": 4.8,
+            "decode_ms": 0.6
+          },
+          {
+            "x": 617,
+            "y": 384,
+            "release_to_ack_ms": 8.3,
+            "command_to_ack_ms": 8.1,
+            "decode_ms": 1.3
+          }
+        ],
+        "scrolls": [
+          {
+            "moves": 16,
+            "packets": 56,
+            "frames": 56,
+            "requested_css": -96,
+            "drag_before_release_css": -92.52,
+            "after_release_css": -56.66,
+            "contact_css": -96.0,
+            "inertia_css": -53.18,
+            "physics_gap_ms": {
+              "n": 40,
+              "p50": 16.67,
+              "p95": 33.33,
+              "p99": 50.0,
+              "max": 50.0
+            },
+            "coast_ms": 710.3,
+            "first_move_to_ack_ms": 3.2,
+            "first_command_to_ack_ms": 3.0,
+            "frame_gap_ms": {
+              "n": 55,
+              "p50": 16.6,
+              "p95": 64.3,
+              "p99": 115.8,
+              "max": 115.8
+            },
+            "decode_ms": {
+              "n": 56,
+              "p50": 0.65,
+              "p95": 2.9,
+              "p99": 14.0,
+              "max": 14.0
+            },
+            "contact_ms": 463.4,
+            "ack_hz_while_held": 32.37
+          },
+          {
+            "moves": 26,
+            "packets": 72,
+            "frames": 72,
+            "requested_css": 96,
+            "drag_before_release_css": 95.13,
+            "after_release_css": 54.05,
+            "contact_css": 96.0,
+            "inertia_css": 53.18,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 746.0,
+            "first_move_to_ack_ms": 2.9,
+            "first_command_to_ack_ms": 2.7,
+            "frame_gap_ms": {
+              "n": 71,
+              "p50": 16.6,
+              "p95": 20.0,
+              "p99": 22.9,
+              "max": 22.9
+            },
+            "decode_ms": {
+              "n": 72,
+              "p50": 0.6,
+              "p95": 1.4,
+              "p99": 3.1,
+              "max": 3.1
+            },
+            "contact_ms": 450.8,
+            "ack_hz_while_held": 55.46
+          },
+          {
+            "moves": 26,
+            "packets": 44,
+            "frames": 44,
+            "requested_css": -96,
+            "drag_before_release_css": -93.61,
+            "after_release_css": -39.88,
+            "contact_css": -96.0,
+            "inertia_css": -37.5,
+            "physics_gap_ms": {
+              "n": 17,
+              "p50": 16.67,
+              "p95": 183.33,
+              "p99": 183.33,
+              "max": 183.33
+            },
+            "coast_ms": 299.4,
+            "first_move_to_ack_ms": 2.9,
+            "first_command_to_ack_ms": 2.8,
+            "frame_gap_ms": {
+              "n": 43,
+              "p50": 16.7,
+              "p95": 21.7,
+              "p99": 149.9,
+              "max": 149.9
+            },
+            "decode_ms": {
+              "n": 44,
+              "p50": 1.0,
+              "p95": 3.7,
+              "p99": 15.0,
+              "max": 15.0
+            },
+            "contact_ms": 450.6,
+            "ack_hz_while_held": 55.48
+          },
+          {
+            "moves": 24,
+            "packets": 69,
+            "frames": 69,
+            "requested_css": 96,
+            "drag_before_release_css": 92.95,
+            "after_release_css": 56.24,
+            "contact_css": 96.0,
+            "inertia_css": 53.18,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 748.5,
+            "first_move_to_ack_ms": 3.7,
+            "first_command_to_ack_ms": 3.4,
+            "frame_gap_ms": {
+              "n": 68,
+              "p50": 16.65,
+              "p95": 24.1,
+              "p99": 26.4,
+              "max": 26.4
+            },
+            "decode_ms": {
+              "n": 69,
+              "p50": 0.9,
+              "p95": 1.5,
+              "p99": 2.2,
+              "max": 2.2
+            },
+            "contact_ms": 431.4,
+            "ack_hz_while_held": 53.31
+          },
+          {
+            "moves": 26,
+            "packets": 73,
+            "frames": 73,
+            "requested_css": -96,
+            "drag_before_release_css": -94.25,
+            "after_release_css": -54.93,
+            "contact_css": -96.0,
+            "inertia_css": -53.18,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 761.4,
+            "first_move_to_ack_ms": 6.2,
+            "first_command_to_ack_ms": 6.1,
+            "frame_gap_ms": {
+              "n": 72,
+              "p50": 16.65,
+              "p95": 18.8,
+              "p99": 19.3,
+              "max": 19.3
+            },
+            "decode_ms": {
+              "n": 73,
+              "p50": 1.0,
+              "p95": 2.5,
+              "p99": 3.0,
+              "max": 3.0
+            },
+            "contact_ms": 454.3,
+            "ack_hz_while_held": 55.03
+          },
+          {
+            "moves": 20,
+            "packets": 66,
+            "frames": 66,
+            "requested_css": 96,
+            "drag_before_release_css": 94.25,
+            "after_release_css": 54.93,
+            "contact_css": 96.0,
+            "inertia_css": 53.18,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 748.0,
+            "first_move_to_ack_ms": 5.6,
+            "first_command_to_ack_ms": 5.2,
+            "frame_gap_ms": {
+              "n": 65,
+              "p50": 16.7,
+              "p95": 32.3,
+              "p99": 48.4,
+              "max": 48.4
+            },
+            "decode_ms": {
+              "n": 66,
+              "p50": 0.8,
+              "p95": 2.1,
+              "p99": 3.3,
+              "max": 3.3
+            },
+            "contact_ms": 434.8,
+            "ack_hz_while_held": 43.7
+          },
+          {
+            "moves": 26,
+            "packets": 72,
+            "frames": 72,
+            "requested_css": -96,
+            "drag_before_release_css": -94.92,
+            "after_release_css": -54.26,
+            "contact_css": -96.0,
+            "inertia_css": -53.18,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 748.7,
+            "first_move_to_ack_ms": 2.9,
+            "first_command_to_ack_ms": 2.8,
+            "frame_gap_ms": {
+              "n": 71,
+              "p50": 16.7,
+              "p95": 18.5,
+              "p99": 20.6,
+              "max": 20.6
+            },
+            "decode_ms": {
+              "n": 72,
+              "p50": 0.6,
+              "p95": 1.8,
+              "p99": 2.9,
+              "max": 2.9
+            },
+            "contact_ms": 451.9,
+            "ack_hz_while_held": 55.32
+          },
+          {
+            "moves": 17,
+            "packets": 64,
+            "frames": 63,
+            "requested_css": 96,
+            "drag_before_release_css": 92.52,
+            "after_release_css": 56.66,
+            "contact_css": 96.0,
+            "inertia_css": 53.18,
+            "physics_gap_ms": {
+              "n": 45,
+              "p50": 16.67,
+              "p95": 16.67,
+              "p99": 16.67,
+              "max": 16.67
+            },
+            "coast_ms": 758.8,
+            "first_move_to_ack_ms": 6.5,
+            "first_command_to_ack_ms": 6.1,
+            "frame_gap_ms": {
+              "n": 62,
+              "p50": 16.8,
+              "p95": 39.8,
+              "p99": 69.1,
+              "max": 69.1
+            },
+            "decode_ms": {
+              "n": 63,
+              "p50": 0.6,
+              "p95": 3.5,
+              "p99": 60.9,
+              "max": 60.9
+            },
+            "contact_ms": 434.5,
+            "ack_hz_while_held": 34.52
+          }
+        ]
+      }
+    },
+    "received": 1083,
+    "acknowledged": 1083,
+    "echo_coalescing": [
+      {
+        "record": 41,
+        "commands": 64,
+        "echoes": 63
+      }
+    ]
+  },
+  "inertia_css": [
+    {
+      "orientation": "portrait",
+      "run": 1,
+      "inertia": 53.17,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "portrait",
+      "run": 2,
+      "inertia": 53.17,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "portrait",
+      "run": 3,
+      "inertia": 53.17,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "portrait",
+      "run": 4,
+      "inertia": 53.17,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "portrait",
+      "run": 5,
+      "inertia": 53.17,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "portrait",
+      "run": 6,
+      "inertia": 53.17,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "portrait",
+      "run": 7,
+      "inertia": 53.17,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "portrait",
+      "run": 8,
+      "inertia": 53.17,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "landscape",
+      "run": 1,
+      "inertia": 53.18,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "landscape",
+      "run": 2,
+      "inertia": 53.18,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "landscape",
+      "run": 3,
+      "inertia": 37.5,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "landscape",
+      "run": 4,
+      "inertia": 53.18,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "landscape",
+      "run": 5,
+      "inertia": 53.18,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "landscape",
+      "run": 6,
+      "inertia": 53.18,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "landscape",
+      "run": 7,
+      "inertia": 53.18,
+      "error_css": 0.0,
+      "direction_correct": true
+    },
+    {
+      "orientation": "landscape",
+      "run": 8,
+      "inertia": 53.18,
+      "error_css": 0.0,
+      "direction_correct": true
+    }
+  ],
+  "scope": "Android emulator, synthetic RGB echo. Each response is verified against the receiver and the final displayed marker. ACKs include the opening frame. No physical phone, remote host or panel scanout. Inertia is total commanded displacement minus measured contact travel. A signed direction check is recorded separately.",
+  "epoch": "infra_r123_20261218_screen_b95b0b14c270",
+  "apk_sha256": {
+    "Lab02.apk": "2485613ff298cc0feb212898a49be581c68cee39589305472b3e99976412f015",
+    "Gestures01.apk": "777aa24a5aeca9f4a4d1e8acd09d76ddcdef26d542aa47d7399b6a1751de8c11",
+    "Keyboard02.apk": "dfc0bf5b8832271eafa3df7e24d28c640c6407e01291d32a11a10ed2a3a8c258"
+  },
+  "verifier_sha256": "80db27fc2a3b18a78c7f681b673d343f65a2664e42466527ed853d54aa9b3f9a"
+}

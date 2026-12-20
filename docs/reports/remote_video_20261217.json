@@ -1,0 +1,2266 @@
+{
+  "date": "2026-12-17",
+  "status": "Lab",
+  "source_revision": "working tree based on 52c0ec1b3eb1",
+  "package": "chimera_tp 18.0.0",
+  "live_reference": "infra_verified_r123_20261217_v64g_glass",
+  "wheel": {
+    "filename": "chimera_tp-18.0.0-py3-none-win_amd64.whl",
+    "sha256": "866cd8697b5ac7c0f8a189c2e084a7ac3ebdca1089746af5e6b80e12538fb173",
+    "size_bytes": 3210890
+  },
+  "linux_wheel": {
+    "filename": "chimera_tp-18.0.0-py3-none-linux_x86_64.whl",
+    "sha256": "e51ffaab63424088153fab33c7bc92cc2aee50a40b6edc20129ca81695e6c7bf",
+    "size_bytes": 2973447
+  },
+  "validation": {
+    "windows_pytest_passed": 162,
+    "windows_subtests_passed": 11,
+    "windows_deselected": 5,
+    "wsl_pytest_passed": 86,
+    "python_files_checked": 25,
+    "modules_byte_verified_per_wheel": 11,
+    "go_rtc_test_exit": 0,
+    "ruff_exit": 0,
+    "git_diff_check_exit": 0,
+    "windows_browser_cases": 13,
+    "windows_benchmark_cases_included": 8,
+    "windows_build_exit": 0,
+    "linux_build_exit": 0,
+    "wheel_import_verified_per_platform": 11,
+    "linux_wheel_encoded_access_units": 3
+  },
+  "scope": {
+    "baseline": "Same checkout with adaptive=false and copyrect=false. No direct competitor or previous-release comparison.",
+    "synthetic": "Headless Chrome, Windows Python 3.11.7, FFmpeg 9.0.2 via imageio-ffmpeg, Pillow 10.2.0. No live capture or external input.",
+    "motion_clock": "Synthetic 30 Hz source tick to application ACK received before extra 8 ms hold. Includes delivery and draw, excludes cold keyframe. 12 s per run.",
+    "typing_clock": "Chrome keydown to exact 8-bit pixel marker readback on canvas. 8 ms simulated round-trip. No physical display or OS injection.",
+    "idle": "Time from motion deadline to final marked strip ACK. Includes pre-commit readback overhead. No comparison across different last emitted source frames.",
+    "psnr": "Full RGB final moving surface. Bilinear upscale if smaller. Null indicates zero MSE.",
+    "windows": "Windows 1080p actual local capture via socket pair and isolated Chrome. Peak working set of test harness and capture worker separately. Excludes descendant processes.",
+    "linux": "Existing svhome build through loopback relay plus checkout viewer. Only ACK sent. No OS input or clipboard. Timings include relay connection and capture startup.",
+    "rounds": "Top-level motion, typing, windows_local and linux_running_peer were measured before the interleaved text repair. The repeat section uses the final runtime. The clip and variable link options were added to the benchmark after repeat and exercised separately. No peer service was upgraded.",
+    "prior_file_sha256": {
+      "chimera_tp/platform/remote_video_ui.py": "4a080e633ce9046095b7f2d7a3e783243604c219ac39ebb14f0d7be4c0abc1dd",
+      "chimera_tp/platform/linux_video_stream.py": "12074210964d54c59e5d555a60528a2e9ba289348579ef962e6092c749ce1126",
+      "chimera_tp/platform/remote_tiles.py": "f0aca71fdc32d3c1efe6d901d61c379adf7298be76d4c9fe27824a9f0bc9bae2",
+      "benchmarks/bench_remote_video.py": "3dfc863363cd3d6f6a7ae63d23dad37f74bc09074c777a7a5bc97dc69064a740",
+      "tests/test_remote_scroll.py": "e6596df0c5deecadf6d6bea912f599b34614bcd3519c92130b662455e375a6fe",
+      "tests/test_remote_video_browser.py": "ff627623e5e8aa4ccffd4ffbe85b1956718d370a9f8c89b38f94325643681e76"
+    },
+    "link_change": "1366x768 editor, centered 960x540 FFmpeg testsrc2 at 30 Hz in a one-second loop. Piecewise simulated application capacity, 8 ms ACK delay, no final repair. 450 ms pause in forward delivery, no injected packet loss. Segments are attributed by source tick. Fresh delay uses the first sample captured after the pause."
+  },
+  "motion": [
+    {
+      "mbps": 3.0,
+      "ack_extra_ms": 8.0,
+      "adaptive": false,
+      "workload": "split",
+      "first_local_ms": 139.2,
+      "seconds": 12.11,
+      "wire_frames": 116,
+      "render_acks": 115,
+      "draw_fps": 9.5,
+      "copy_packets": 0,
+      "copy_enabled": false,
+      "payload_mbps": 2.89,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 206.6,
+        "p95": 239.3,
+        "max": 468.7
+      },
+      "second_half_ms": {
+        "samples": 59,
+        "p50": 214.5,
+        "p95": 231.6,
+        "max": 239.3
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 2,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 19.57,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": false,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": false,
+        "packets": 0,
+        "bytes": 0,
+        "complete_ms": null,
+        "included_snapshot_ms": 0.0
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 3.0,
+      "ack_extra_ms": 8.0,
+      "adaptive": true,
+      "workload": "split",
+      "first_local_ms": 137.7,
+      "seconds": 12.07,
+      "wire_frames": 229,
+      "render_acks": 228,
+      "draw_fps": 18.9,
+      "copy_packets": 0,
+      "copy_enabled": true,
+      "payload_mbps": 1.87,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 67.0,
+        "p95": 93.2,
+        "max": 395.3
+      },
+      "second_half_ms": {
+        "samples": 121,
+        "p50": 68.0,
+        "p95": 89.9,
+        "max": 99.3
+      },
+      "levels": [
+        0,
+        3
+      ],
+      "video_keys": 4,
+      "motion_size": [
+        1280,
+        720
+      ],
+      "motion_rgb_psnr_db": 16.29,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": true,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": true,
+        "packets": 27,
+        "bytes": 415558,
+        "complete_ms": 2273.8,
+        "included_snapshot_ms": 274.9
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 15.8,
+      "ack_extra_ms": 8.0,
+      "adaptive": false,
+      "workload": "split",
+      "first_local_ms": 185.0,
+      "seconds": 12.0,
+      "wire_frames": 277,
+      "render_acks": 274,
+      "draw_fps": 22.8,
+      "copy_packets": 0,
+      "copy_enabled": false,
+      "payload_mbps": 6.93,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 58.7,
+        "p95": 76.0,
+        "max": 571.3
+      },
+      "second_half_ms": {
+        "samples": 134,
+        "p50": 58.7,
+        "p95": 76.5,
+        "max": 167.5
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 4,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 21.51,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": false,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": false,
+        "packets": 0,
+        "bytes": 0,
+        "complete_ms": null,
+        "included_snapshot_ms": 0.0
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 15.8,
+      "ack_extra_ms": 8.0,
+      "adaptive": true,
+      "workload": "split",
+      "first_local_ms": 157.9,
+      "seconds": 12.04,
+      "wire_frames": 255,
+      "render_acks": 253,
+      "draw_fps": 21.0,
+      "copy_packets": 0,
+      "copy_enabled": true,
+      "payload_mbps": 6.35,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 52.7,
+        "p95": 69.0,
+        "max": 391.2
+      },
+      "second_half_ms": {
+        "samples": 132,
+        "p50": 52.6,
+        "p95": 69.3,
+        "max": 86.3
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 3,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 24.2,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": true,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": true,
+        "packets": 27,
+        "bytes": 415558,
+        "complete_ms": 1565.4,
+        "included_snapshot_ms": 402.3
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 3.0,
+      "ack_extra_ms": 8.0,
+      "adaptive": false,
+      "workload": "scroll",
+      "first_local_ms": 201.7,
+      "seconds": 12.17,
+      "wire_frames": 116,
+      "render_acks": 115,
+      "draw_fps": 9.5,
+      "copy_packets": 0,
+      "copy_enabled": false,
+      "payload_mbps": 2.88,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 210.8,
+        "p95": 235.7,
+        "max": 474.6
+      },
+      "second_half_ms": {
+        "samples": 60,
+        "p50": 210.8,
+        "p95": 227.7,
+        "max": 235.8
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 2,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 19.74,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": false,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": false,
+        "packets": 0,
+        "bytes": 0,
+        "complete_ms": null,
+        "included_snapshot_ms": 0.0
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 3.0,
+      "ack_extra_ms": 8.0,
+      "adaptive": true,
+      "workload": "scroll",
+      "first_local_ms": 206.4,
+      "seconds": 12.02,
+      "wire_frames": 275,
+      "render_acks": 275,
+      "draw_fps": 22.9,
+      "copy_packets": 270,
+      "copy_enabled": true,
+      "payload_mbps": 2.49,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 64.5,
+        "p95": 129.0,
+        "max": 452.3
+      },
+      "second_half_ms": {
+        "samples": 143,
+        "p50": 63.9,
+        "p95": 109.4,
+        "max": 195.2
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 1,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 35.31,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": true,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": true,
+        "packets": 27,
+        "bytes": 413978,
+        "complete_ms": 2053.4,
+        "included_snapshot_ms": 149.6
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 15.8,
+      "ack_extra_ms": 8.0,
+      "adaptive": false,
+      "workload": "scroll",
+      "first_local_ms": 140.8,
+      "seconds": 12.01,
+      "wire_frames": 299,
+      "render_acks": 297,
+      "draw_fps": 24.7,
+      "copy_packets": 0,
+      "copy_enabled": false,
+      "payload_mbps": 7.45,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 52.2,
+        "p95": 69.6,
+        "max": 224.5
+      },
+      "second_half_ms": {
+        "samples": 151,
+        "p50": 52.1,
+        "p95": 69.1,
+        "max": 85.6
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 4,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 25.75,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": false,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": false,
+        "packets": 0,
+        "bytes": 0,
+        "complete_ms": null,
+        "included_snapshot_ms": 0.0
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 15.8,
+      "ack_extra_ms": 8.0,
+      "adaptive": true,
+      "workload": "scroll",
+      "first_local_ms": 148.7,
+      "seconds": 12.0,
+      "wire_frames": 289,
+      "render_acks": 289,
+      "draw_fps": 24.1,
+      "copy_packets": 285,
+      "copy_enabled": true,
+      "payload_mbps": 2.55,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 29.6,
+        "p95": 44.9,
+        "max": 154.1
+      },
+      "second_half_ms": {
+        "samples": 140,
+        "p50": 30.2,
+        "p95": 44.3,
+        "max": 53.4
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 1,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 33.86,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": true,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": true,
+        "packets": 27,
+        "bytes": 413978,
+        "complete_ms": 1310.2,
+        "included_snapshot_ms": 161.5
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 3.0,
+      "ack_extra_ms": 8.0,
+      "adaptive": false,
+      "workload": "pan",
+      "first_local_ms": 106.5,
+      "seconds": 12.16,
+      "wire_frames": 118,
+      "render_acks": 117,
+      "draw_fps": 9.6,
+      "copy_packets": 0,
+      "copy_enabled": false,
+      "payload_mbps": 2.93,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 214.6,
+        "p95": 273.3,
+        "max": 298.5
+      },
+      "second_half_ms": {
+        "samples": 60,
+        "p50": 214.7,
+        "p95": 264.8,
+        "max": 289.6
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 2,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 16.52,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": false,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": false,
+        "packets": 0,
+        "bytes": 0,
+        "complete_ms": null,
+        "included_snapshot_ms": 0.0
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 3.0,
+      "ack_extra_ms": 8.0,
+      "adaptive": true,
+      "workload": "pan",
+      "first_local_ms": 756.9,
+      "seconds": 12.06,
+      "wire_frames": 197,
+      "render_acks": 196,
+      "draw_fps": 16.3,
+      "copy_packets": 43,
+      "copy_enabled": true,
+      "payload_mbps": 1.94,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 64.1,
+        "p95": 168.5,
+        "max": 492.4
+      },
+      "second_half_ms": {
+        "samples": 104,
+        "p50": 63.9,
+        "p95": 80.9,
+        "max": 97.1
+      },
+      "levels": [
+        0,
+        1,
+        3
+      ],
+      "video_keys": 4,
+      "motion_size": [
+        1280,
+        720
+      ],
+      "motion_rgb_psnr_db": 14.78,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": true,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": true,
+        "packets": 27,
+        "bytes": 414622,
+        "complete_ms": 2122.2,
+        "included_snapshot_ms": 168.2
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 15.8,
+      "ack_extra_ms": 8.0,
+      "adaptive": false,
+      "workload": "pan",
+      "first_local_ms": 138.1,
+      "seconds": 12.0,
+      "wire_frames": 288,
+      "render_acks": 287,
+      "draw_fps": 23.9,
+      "copy_packets": 0,
+      "copy_enabled": false,
+      "payload_mbps": 7.19,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 59.0,
+        "p95": 68.0,
+        "max": 377.6
+      },
+      "second_half_ms": {
+        "samples": 148,
+        "p50": 58.9,
+        "p95": 67.6,
+        "max": 75.5
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 4,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 23.9,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": false,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": false,
+        "packets": 0,
+        "bytes": 0,
+        "complete_ms": null,
+        "included_snapshot_ms": 0.0
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": 15.8,
+      "ack_extra_ms": 8.0,
+      "adaptive": true,
+      "workload": "pan",
+      "first_local_ms": 708.9,
+      "seconds": 12.0,
+      "wire_frames": 307,
+      "render_acks": 307,
+      "draw_fps": 25.6,
+      "copy_packets": 301,
+      "copy_enabled": true,
+      "payload_mbps": 3.25,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 33.3,
+        "p95": 47.6,
+        "max": 153.9
+      },
+      "second_half_ms": {
+        "samples": 153,
+        "p50": 32.7,
+        "p95": 54.2,
+        "max": 153.9
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 1,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 23.59,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": true,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": true,
+        "packets": 27,
+        "bytes": 414622,
+        "complete_ms": 1216.4,
+        "included_snapshot_ms": 160.0
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    }
+  ],
+  "typing": [
+    {
+      "browser": "159.0.8154.59",
+      "verified_keys": 50,
+      "hybrid": false,
+      "resolution": [
+        1366,
+        768
+      ],
+      "mbps": 3.0,
+      "rtt_ms": 8,
+      "keydown_to_draw_ms": {
+        "p50": 128.8,
+        "p95": 177.2,
+        "max": 666
+      },
+      "keydown_to_pixel_ms": {
+        "p50": 139.5,
+        "p95": 187.5,
+        "max": 689.6
+      },
+      "after_first_key_pixel_ms": {
+        "p50": 139.3,
+        "p95": 183.6,
+        "max": 197.5
+      },
+      "keydown_to_next_raf_ms": {
+        "p50": 140.5,
+        "p95": 188.3,
+        "max": 739.8
+      },
+      "mean_update_bytes": 31527,
+      "max_update_bytes": 51267,
+      "errors": 0,
+      "slowest_key_index": 1,
+      "slowest_key_cumulative_ms": {
+        "sent": 64.6,
+        "received": 158.7,
+        "beginDraw": 665.2,
+        "drawEnd": 666,
+        "read": 689.6
+      },
+      "stage_p95_ms": {
+        "sent": 16,
+        "received": 149.4,
+        "beginDraw": 10.8,
+        "drawEnd": 2.3,
+        "read": 20.2
+      }
+    },
+    {
+      "browser": "159.0.8154.59",
+      "verified_keys": 50,
+      "hybrid": true,
+      "resolution": [
+        1366,
+        768
+      ],
+      "mbps": 3.0,
+      "rtt_ms": 8,
+      "keydown_to_draw_ms": {
+        "p50": 34.7,
+        "p95": 38,
+        "max": 47.5
+      },
+      "keydown_to_pixel_ms": {
+        "p50": 35.5,
+        "p95": 39.7,
+        "max": 62.8
+      },
+      "after_first_key_pixel_ms": {
+        "p50": 35.5,
+        "p95": 39.2,
+        "max": 40.1
+      },
+      "keydown_to_next_raf_ms": {
+        "p50": 37.2,
+        "p95": 44.8,
+        "max": 63.8
+      },
+      "mean_update_bytes": 1504,
+      "max_update_bytes": 1931,
+      "errors": 0,
+      "slowest_key_index": 1,
+      "slowest_key_cumulative_ms": {
+        "sent": 15.5,
+        "received": 45.7,
+        "beginDraw": 47.5,
+        "drawEnd": 47.5,
+        "read": 62.8
+      },
+      "stage_p95_ms": {
+        "sent": 15.7,
+        "received": 20.9,
+        "beginDraw": 1.8,
+        "drawEnd": 0.1,
+        "read": 1.4
+      }
+    },
+    {
+      "browser": "159.0.8154.59",
+      "verified_keys": 50,
+      "hybrid": false,
+      "resolution": [
+        1366,
+        768
+      ],
+      "mbps": 15.8,
+      "rtt_ms": 8,
+      "keydown_to_draw_ms": {
+        "p50": 60.5,
+        "p95": 70.4,
+        "max": 488.8
+      },
+      "keydown_to_pixel_ms": {
+        "p50": 70.3,
+        "p95": 80.8,
+        "max": 599.6
+      },
+      "after_first_key_pixel_ms": {
+        "p50": 70.1,
+        "p95": 79.9,
+        "max": 81.7
+      },
+      "keydown_to_next_raf_ms": {
+        "p50": 71.0,
+        "p95": 82.2,
+        "max": 620.3
+      },
+      "mean_update_bytes": 31623,
+      "max_update_bytes": 52279,
+      "errors": 0,
+      "slowest_key_index": 1,
+      "slowest_key_cumulative_ms": {
+        "sent": 55.3,
+        "received": 84.2,
+        "beginDraw": 487.5,
+        "drawEnd": 488.8,
+        "read": 599.6
+      },
+      "stage_p95_ms": {
+        "sent": 15.9,
+        "received": 44.6,
+        "beginDraw": 10.8,
+        "drawEnd": 1.7,
+        "read": 14.9
+      }
+    },
+    {
+      "browser": "159.0.8154.59",
+      "verified_keys": 50,
+      "hybrid": true,
+      "resolution": [
+        1366,
+        768
+      ],
+      "mbps": 15.8,
+      "rtt_ms": 8,
+      "keydown_to_draw_ms": {
+        "p50": 30.3,
+        "p95": 31.7,
+        "max": 34.1
+      },
+      "keydown_to_pixel_ms": {
+        "p50": 31.2,
+        "p95": 33.1,
+        "max": 50.9
+      },
+      "after_first_key_pixel_ms": {
+        "p50": 31.1,
+        "p95": 32.2,
+        "max": 40.9
+      },
+      "keydown_to_next_raf_ms": {
+        "p50": 35.9,
+        "p95": 39,
+        "max": 52.2
+      },
+      "mean_update_bytes": 1504,
+      "max_update_bytes": 1931,
+      "errors": 0,
+      "slowest_key_index": 1,
+      "slowest_key_cumulative_ms": {
+        "sent": 16.7,
+        "received": 32.1,
+        "beginDraw": 34.1,
+        "drawEnd": 34.1,
+        "read": 50.9
+      },
+      "stage_p95_ms": {
+        "sent": 15.5,
+        "received": 16.2,
+        "beginDraw": 0.9,
+        "drawEnd": 0.1,
+        "read": 1.2
+      }
+    }
+  ],
+  "windows_local": [
+    {
+      "mode": "444",
+      "isolated": false,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 1,
+      "bytes": 85166,
+      "first_packet_ms": 463.6,
+      "video_packets": 1,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 786.8,
+      "parent_start_mib": 40.68,
+      "parent_peak_mib": 103.8,
+      "capture_child_peak_mib": null,
+      "codec": "H.264 4:4:4",
+      "browser": "159.0.8154.59"
+    },
+    {
+      "mode": "444",
+      "isolated": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 56,
+      "bytes": 222777,
+      "first_packet_ms": 630.6,
+      "video_packets": 2,
+      "hybrid_packets": 54,
+      "idle_committed": true,
+      "first_complete_ack_ms": 969.0,
+      "parent_start_mib": 40.88,
+      "parent_peak_mib": 43.04,
+      "capture_child_peak_mib": 104.67,
+      "codec": "PNG 1:1",
+      "browser": "159.0.8154.59"
+    },
+    {
+      "mode": "tile",
+      "isolated": false,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 2,
+      "bytes": 132401,
+      "first_packet_ms": 299.4,
+      "video_packets": 0,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 363.3,
+      "parent_start_mib": 40.92,
+      "parent_peak_mib": 101.54,
+      "capture_child_peak_mib": null,
+      "codec": "PNG 1:1",
+      "browser": "159.0.8154.59"
+    },
+    {
+      "mode": "tile",
+      "isolated": true,
+      "chrome": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "packets": 2,
+      "bytes": 132401,
+      "first_packet_ms": 399.0,
+      "video_packets": 0,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 441.2,
+      "parent_start_mib": 40.78,
+      "parent_peak_mib": 43.44,
+      "capture_child_peak_mib": 86.09,
+      "codec": "PNG 1:1",
+      "browser": "159.0.8154.59"
+    },
+    {
+      "mode": "scaled",
+      "isolated": false,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 34732,
+      "first_packet_ms": 975.2,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 1090.2,
+      "parent_start_mib": 40.6,
+      "parent_peak_mib": 44.04,
+      "capture_child_peak_mib": null,
+      "codec": "H.264",
+      "browser": "159.0.8154.59"
+    },
+    {
+      "mode": "scaled",
+      "isolated": true,
+      "chrome": true,
+      "size": [
+        960,
+        540
+      ],
+      "packets": 5,
+      "bytes": 34732,
+      "first_packet_ms": 1120.9,
+      "video_packets": 5,
+      "hybrid_packets": 0,
+      "idle_committed": false,
+      "first_complete_ack_ms": 1373.7,
+      "parent_start_mib": 40.79,
+      "parent_peak_mib": 43.04,
+      "capture_child_peak_mib": 27.92,
+      "codec": "H.264",
+      "browser": "159.0.8154.59"
+    }
+  ],
+  "linux_running_peer": [
+    {
+      "requested": "h264",
+      "http_upgrade": 101,
+      "browser": "159.0.8154.59",
+      "actual": "H.264 4:4:4",
+      "size": [
+        1366,
+        768
+      ],
+      "packets": 4,
+      "drawn": 4,
+      "bytes": 137329,
+      "first_packet_ms": 591.7,
+      "first_complete_ack_ms": 766.7,
+      "local_draw_p95_ms": 172.4,
+      "host_level": null,
+      "js_errors": 0,
+      "decode_errors": 0
+    },
+    {
+      "requested": "tile",
+      "http_upgrade": 101,
+      "browser": "159.0.8154.59",
+      "actual": "PNG 1:1",
+      "size": [
+        1366,
+        768
+      ],
+      "packets": 1,
+      "drawn": 1,
+      "bytes": 148363,
+      "first_packet_ms": 357.3,
+      "first_complete_ack_ms": 371.5,
+      "local_draw_p95_ms": 11.6,
+      "host_level": null,
+      "js_errors": 0,
+      "decode_errors": 0
+    }
+  ],
+  "sha256": {
+    "chimera_tp/platform/remote_mobile_ui.py": "8f5660a37244cf6060ed8b1ef953f9cc1f05fa870d254364bed8ce7cf39078a7",
+    "chimera_tp/platform/linux_remote_worker.py": "15d7e64198091ad5448eb2f45151068eccf621d8cb2284cbd1b34efec237cb6e",
+    "chimera_tp/platform/remote_video.py": "25017af62ed77864afc3bdcec03e1697e90fd792755afe28be10d6405dc08e40",
+    "chimera_tp/platform/remote_ws.py": "3fa90614ac5879303a64ec765aa9baf8ebd2a23f3c5a9e2621c3b842e4c398cf",
+    "chimera_tp/platform/remote_video_ui.py": "5577952490d7e06a0efa21e6333217f41c2b41be024001b52413577023488638",
+    "chimera_tp/platform/linux_video_stream.py": "cf4bb299c72a266d238154909f79557f37cebb3edafa62bd5c9b44643e3ffc58",
+    "chimera_tp/platform/dxgi_stream.py": "7eefd28123e5ca122a60f7f2ff2152350c401a2d6b7f97cf15a1d65904c0ac34",
+    "chimera_tp/platform/h264_stream.py": "694b9445a8cc69df53ec53e5c2a5ee3624fc096f89f824ae0d0c032268174dc5",
+    "chimera_tp/platform/windows_video_worker.py": "af00c47e48fbc4573138c19e047a916c94c6542f6cf4b6de630827cea7994c0f",
+    "chimera_tp/platform/remote_scroll.py": "1320d2c22d35f8106954052f06f2aeb1cae20b51c4eac6e36a04a75430b6e4af",
+    "chimera_tp/platform/remote_tiles.py": "a0acfe4af4b280dcf8efe4754c8b9b79ece40f99f3eb4df4902cc517bf97c1a0",
+    "benchmarks/remote_video_lab.py": "e6250e069545920839ea0b33f6ad830105f2edf5841182d16c6ada78818e525c",
+    "benchmarks/bench_remote_video.py": "8019416721efc3ec828b84d7a5ad654b8463d7bfd1c7d6dd9b51f115a6d38cdd",
+    "benchmarks/bench_windows_video.py": "d9ce7cef0a35468c8d6700f7c4bc1c206752c5bba9ab44557ae2d6188a3cac09",
+    "benchmarks/bench_remote_interaction.py": "aed3c69a3add98c33310b8c39fb6947b45583e7b4576329badd1379d00dc9a24",
+    "tests/test_remote_video.py": "260533832e681e3302a4d4993f81c689353e6bec5636958512857aaed4e770fd",
+    "tests/test_windows_video_worker.py": "b6793d4d57cda95c898f979f5acd38ca0a6d9cb4f7b84328a509393df142a4a4",
+    "tests/test_remote_scroll.py": "b3b171b04f41fba1a7071fe3e8896aa78f9120805a296adc82d1faa646bc21dc",
+    "tests/test_remote_video_browser.py": "929c5c45be1b4533964f6d337fffa4a0e16d2db19104bf36d6be66843c422a03",
+    "tests/test_remote_control_suite.py": "4b4cc3ff0c24739ee5508ed4709cf2ba8a6c2a16e4aa4a179e575158ef5bc680",
+    "tests/test_clipboard_sync_and_keepalive.py": "69f542aee7d3253d1db309d77c18211905ac2f2f0f17e8ac29ed66098c6f0791",
+    "tests/test_linux_video_worker.py": "aea71e577c09f91a8df3cb2fe28291d9ac851f8004acdaa7dfbafea329eaa8f3",
+    "benchmarks/check_remote_video.py": "6943c70bf45b3843360934a5abc82026af53a35edb198aa246ecf0d77aed362b",
+    "benchmarks/remote_variable_link.py": "81818c6178ecffc02392b0f4b1687566ac52939697d7e9c7b99d4c1097437520",
+    "tests/test_remote_video_benchmark.py": "658334f4833b46fd7db45e5af87308a375dc735158e81779b1f260f54fbdb0c2"
+  },
+  "source_archive_sha256": "f7a47d53babbe5414f6b45fbaba54c744dd714ba7c9ebfe75259da56684cf98f",
+  "repeat": {
+    "typing": [
+      {
+        "browser": "159.0.8154.59",
+        "verified_keys": 50,
+        "hybrid": false,
+        "resolution": [
+          1366,
+          768
+        ],
+        "mbps": 3.0,
+        "rtt_ms": 8.0,
+        "keydown_to_draw_ms": {
+          "p50": 128.7,
+          "p95": 171.9,
+          "max": 432.2
+        },
+        "keydown_to_pixel_ms": {
+          "p50": 141.6,
+          "p95": 184.2,
+          "max": 531
+        },
+        "after_first_key_pixel_ms": {
+          "p50": 141.4,
+          "p95": 184.1,
+          "max": 189.7
+        },
+        "keydown_to_next_raf_ms": {
+          "p50": 142.7,
+          "p95": 185.7,
+          "max": 551.4
+        },
+        "mean_update_bytes": 31658,
+        "max_update_bytes": 49831,
+        "errors": 0,
+        "slowest_key_index": 1,
+        "slowest_key_cumulative_ms": {
+          "sent": 65.5,
+          "received": 132.5,
+          "beginDraw": 430.3,
+          "drawEnd": 432.2,
+          "read": 531
+        },
+        "stage_p95_ms": {
+          "sent": 15.6,
+          "received": 145.1,
+          "beginDraw": 9.5,
+          "drawEnd": 2.0,
+          "read": 17.4
+        }
+      },
+      {
+        "browser": "159.0.8154.59",
+        "verified_keys": 50,
+        "hybrid": true,
+        "resolution": [
+          1366,
+          768
+        ],
+        "mbps": 3.0,
+        "rtt_ms": 8.0,
+        "keydown_to_draw_ms": {
+          "p50": 35.0,
+          "p95": 39,
+          "max": 91.8
+        },
+        "keydown_to_pixel_ms": {
+          "p50": 36.1,
+          "p95": 40.3,
+          "max": 337.2
+        },
+        "after_first_key_pixel_ms": {
+          "p50": 36,
+          "p95": 38.9,
+          "max": 40.4
+        },
+        "keydown_to_next_raf_ms": {
+          "p50": 38.7,
+          "p95": 44.6,
+          "max": 338.2
+        },
+        "mean_update_bytes": 1504,
+        "max_update_bytes": 1931,
+        "errors": 0,
+        "slowest_key_index": 1,
+        "slowest_key_cumulative_ms": {
+          "sent": 57,
+          "received": 89.6,
+          "beginDraw": 91.8,
+          "drawEnd": 91.8,
+          "read": 337.2
+        },
+        "stage_p95_ms": {
+          "sent": 15.9,
+          "received": 23.2,
+          "beginDraw": 1.0,
+          "drawEnd": 0.1,
+          "read": 1.8
+        }
+      },
+      {
+        "browser": "159.0.8154.59",
+        "verified_keys": 50,
+        "hybrid": false,
+        "resolution": [
+          1366,
+          768
+        ],
+        "mbps": 15.8,
+        "rtt_ms": 8.0,
+        "keydown_to_draw_ms": {
+          "p50": 57.8,
+          "p95": 68.1,
+          "max": 534.7
+        },
+        "keydown_to_pixel_ms": {
+          "p50": 68.5,
+          "p95": 79.6,
+          "max": 643.5
+        },
+        "after_first_key_pixel_ms": {
+          "p50": 68.2,
+          "p95": 78.4,
+          "max": 81.3
+        },
+        "keydown_to_next_raf_ms": {
+          "p50": 69.0,
+          "p95": 80.1,
+          "max": 652
+        },
+        "mean_update_bytes": 31500,
+        "max_update_bytes": 52538,
+        "errors": 0,
+        "slowest_key_index": 1,
+        "slowest_key_cumulative_ms": {
+          "sent": 63.9,
+          "received": 97.6,
+          "beginDraw": 533.3,
+          "drawEnd": 534.7,
+          "read": 643.5
+        },
+        "stage_p95_ms": {
+          "sent": 15.3,
+          "received": 44.6,
+          "beginDraw": 10.1,
+          "drawEnd": 1.9,
+          "read": 13.4
+        }
+      },
+      {
+        "browser": "159.0.8154.59",
+        "verified_keys": 50,
+        "hybrid": true,
+        "resolution": [
+          1366,
+          768
+        ],
+        "mbps": 15.8,
+        "rtt_ms": 8.0,
+        "keydown_to_draw_ms": {
+          "p50": 29.9,
+          "p95": 31.8,
+          "max": 82.4
+        },
+        "keydown_to_pixel_ms": {
+          "p50": 30.7,
+          "p95": 32.8,
+          "max": 430.7
+        },
+        "after_first_key_pixel_ms": {
+          "p50": 30.7,
+          "p95": 32.4,
+          "max": 65.9
+        },
+        "keydown_to_next_raf_ms": {
+          "p50": 35.1,
+          "p95": 39.2,
+          "max": 431.7
+        },
+        "mean_update_bytes": 1504,
+        "max_update_bytes": 1931,
+        "errors": 0,
+        "slowest_key_index": 1,
+        "slowest_key_cumulative_ms": {
+          "sent": 66,
+          "received": 80.6,
+          "beginDraw": 82.4,
+          "drawEnd": 82.4,
+          "read": 430.7
+        },
+        "stage_p95_ms": {
+          "sent": 16.1,
+          "received": 15.8,
+          "beginDraw": 0.7,
+          "drawEnd": 0.1,
+          "read": 1.1
+        }
+      }
+    ],
+    "motion": [
+      {
+        "mbps": 3.0,
+        "ack_extra_ms": 8.0,
+        "adaptive": false,
+        "workload": "scroll",
+        "first_local_ms": 151.0,
+        "seconds": 12.19,
+        "wire_frames": 119,
+        "render_acks": 118,
+        "draw_fps": 9.7,
+        "copy_packets": 0,
+        "copy_enabled": false,
+        "payload_mbps": 2.95,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 211.5,
+          "p95": 228.7,
+          "max": 262.1
+        },
+        "second_half_ms": {
+          "samples": 60,
+          "p50": 211.5,
+          "p95": 228.3,
+          "max": 236.5
+        },
+        "levels": [
+          0
+        ],
+        "video_keys": 2,
+        "motion_size": [
+          1366,
+          768
+        ],
+        "motion_rgb_psnr_db": 19.97,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": false,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": false,
+          "packets": 0,
+          "bytes": 0,
+          "complete_ms": null,
+          "included_snapshot_ms": 0.0
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 3.0,
+        "ack_extra_ms": 8.0,
+        "adaptive": true,
+        "workload": "scroll",
+        "first_local_ms": 718.4,
+        "seconds": 12.03,
+        "wire_frames": 277,
+        "render_acks": 277,
+        "draw_fps": 23.0,
+        "copy_packets": 273,
+        "copy_enabled": true,
+        "payload_mbps": 2.53,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 67.8,
+          "p95": 114.0,
+          "max": 199.1
+        },
+        "second_half_ms": {
+          "samples": 138,
+          "p50": 68.6,
+          "p95": 115.0,
+          "max": 165.4
+        },
+        "levels": [
+          0
+        ],
+        "video_keys": 1,
+        "motion_size": [
+          1366,
+          768
+        ],
+        "motion_rgb_psnr_db": 37.34,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": true,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": true,
+          "packets": 27,
+          "bytes": 413978,
+          "complete_ms": 2144.1,
+          "included_snapshot_ms": 168.2
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 15.8,
+        "ack_extra_ms": 8.0,
+        "adaptive": false,
+        "workload": "scroll",
+        "first_local_ms": 759.4,
+        "seconds": 12.02,
+        "wire_frames": 297,
+        "render_acks": 297,
+        "draw_fps": 24.7,
+        "copy_packets": 0,
+        "copy_enabled": false,
+        "payload_mbps": 7.4,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 58.0,
+          "p95": 66.8,
+          "max": 91.2
+        },
+        "second_half_ms": {
+          "samples": 147,
+          "p50": 58.0,
+          "p95": 66.7,
+          "max": 91.2
+        },
+        "levels": [
+          0
+        ],
+        "video_keys": 4,
+        "motion_size": [
+          1366,
+          768
+        ],
+        "motion_rgb_psnr_db": 24.86,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": false,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": false,
+          "packets": 0,
+          "bytes": 0,
+          "complete_ms": null,
+          "included_snapshot_ms": 0.0
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 15.8,
+        "ack_extra_ms": 8.0,
+        "adaptive": true,
+        "workload": "scroll",
+        "first_local_ms": 695.3,
+        "seconds": 12.0,
+        "wire_frames": 281,
+        "render_acks": 281,
+        "draw_fps": 23.4,
+        "copy_packets": 277,
+        "copy_enabled": true,
+        "payload_mbps": 2.55,
+        "peak_outstanding": 1,
+        "sample_to_ack_ms": {
+          "p50": 32.4,
+          "p95": 43.2,
+          "max": 57.7
+        },
+        "second_half_ms": {
+          "samples": 143,
+          "p50": 33.6,
+          "p95": 43.6,
+          "max": 57.6
+        },
+        "levels": [
+          0
+        ],
+        "video_keys": 1,
+        "motion_size": [
+          1366,
+          768
+        ],
+        "motion_rgb_psnr_db": 31.34,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": true,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": true,
+          "packets": 27,
+          "bytes": 413978,
+          "complete_ms": 1235.6,
+          "included_snapshot_ms": 146.5
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 3.0,
+        "ack_extra_ms": 8.0,
+        "adaptive": false,
+        "workload": "split",
+        "first_local_ms": 76.6,
+        "seconds": 12.17,
+        "wire_frames": 118,
+        "render_acks": 117,
+        "draw_fps": 9.6,
+        "copy_packets": 0,
+        "copy_enabled": false,
+        "payload_mbps": 2.93,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 216.1,
+          "p95": 241.2,
+          "max": 326.6
+        },
+        "second_half_ms": {
+          "samples": 60,
+          "p50": 216.0,
+          "p95": 232.9,
+          "max": 241.2
+        },
+        "levels": [
+          0
+        ],
+        "video_keys": 2,
+        "motion_size": [
+          1366,
+          768
+        ],
+        "motion_rgb_psnr_db": 19.47,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": false,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": false,
+          "packets": 0,
+          "bytes": 0,
+          "complete_ms": null,
+          "included_snapshot_ms": 0.0
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 3.0,
+        "ack_extra_ms": 8.0,
+        "adaptive": true,
+        "workload": "split",
+        "first_local_ms": 778.3,
+        "seconds": 12.02,
+        "wire_frames": 237,
+        "render_acks": 236,
+        "draw_fps": 19.6,
+        "copy_packets": 0,
+        "copy_enabled": true,
+        "payload_mbps": 1.94,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 65.7,
+          "p95": 82.4,
+          "max": 266.0
+        },
+        "second_half_ms": {
+          "samples": 122,
+          "p50": 65.6,
+          "p95": 82.1,
+          "max": 82.7
+        },
+        "levels": [
+          0,
+          3
+        ],
+        "video_keys": 4,
+        "motion_size": [
+          1280,
+          720
+        ],
+        "motion_rgb_psnr_db": 15.73,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": true,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": true,
+          "packets": 27,
+          "bytes": 415558,
+          "complete_ms": 2116.1,
+          "included_snapshot_ms": 207.9
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 15.8,
+        "ack_extra_ms": 8.0,
+        "adaptive": false,
+        "workload": "split",
+        "first_local_ms": 778.3,
+        "seconds": 12.0,
+        "wire_frames": 284,
+        "render_acks": 283,
+        "draw_fps": 23.6,
+        "copy_packets": 0,
+        "copy_enabled": false,
+        "payload_mbps": 7.09,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 54.0,
+          "p95": 63.1,
+          "max": 120.8
+        },
+        "second_half_ms": {
+          "samples": 144,
+          "p50": 54.0,
+          "p95": 63.1,
+          "max": 99.0
+        },
+        "levels": [
+          0
+        ],
+        "video_keys": 4,
+        "motion_size": [
+          1366,
+          768
+        ],
+        "motion_rgb_psnr_db": 24.27,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": false,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": false,
+          "packets": 0,
+          "bytes": 0,
+          "complete_ms": null,
+          "included_snapshot_ms": 0.0
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 15.8,
+        "ack_extra_ms": 8.0,
+        "adaptive": true,
+        "workload": "split",
+        "first_local_ms": 124.0,
+        "seconds": 12.03,
+        "wire_frames": 275,
+        "render_acks": 273,
+        "draw_fps": 22.7,
+        "copy_packets": 0,
+        "copy_enabled": true,
+        "payload_mbps": 6.87,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 57.3,
+          "p95": 74.5,
+          "max": 315.4
+        },
+        "second_half_ms": {
+          "samples": 136,
+          "p50": 57.3,
+          "p95": 67.1,
+          "max": 75.7
+        },
+        "levels": [
+          0
+        ],
+        "video_keys": 4,
+        "motion_size": [
+          1366,
+          768
+        ],
+        "motion_rgb_psnr_db": 21.84,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": true,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": true,
+          "packets": 27,
+          "bytes": 415558,
+          "complete_ms": 1480.1,
+          "included_snapshot_ms": 294.3
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 3.0,
+        "ack_extra_ms": 8.0,
+        "adaptive": false,
+        "workload": "pan",
+        "first_local_ms": 704.1,
+        "seconds": 12.08,
+        "wire_frames": 119,
+        "render_acks": 119,
+        "draw_fps": 9.8,
+        "copy_packets": 0,
+        "copy_enabled": false,
+        "payload_mbps": 2.97,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 200.8,
+          "p95": 259.1,
+          "max": 292.5
+        },
+        "second_half_ms": {
+          "samples": 59,
+          "p50": 200.5,
+          "p95": 258.7,
+          "max": 267.4
+        },
+        "levels": [
+          0
+        ],
+        "video_keys": 2,
+        "motion_size": [
+          1366,
+          768
+        ],
+        "motion_rgb_psnr_db": 15.25,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": false,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": false,
+          "packets": 0,
+          "bytes": 0,
+          "complete_ms": null,
+          "included_snapshot_ms": 0.0
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 3.0,
+        "ack_extra_ms": 8.0,
+        "adaptive": true,
+        "workload": "pan",
+        "first_local_ms": 91.9,
+        "seconds": 12.03,
+        "wire_frames": 219,
+        "render_acks": 219,
+        "draw_fps": 18.2,
+        "copy_packets": 10,
+        "copy_enabled": true,
+        "payload_mbps": 1.82,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 66.4,
+          "p95": 99.6,
+          "max": 351.4
+        },
+        "second_half_ms": {
+          "samples": 117,
+          "p50": 66.3,
+          "p95": 91.1,
+          "max": 99.6
+        },
+        "levels": [
+          0,
+          3
+        ],
+        "video_keys": 4,
+        "motion_size": [
+          1280,
+          720
+        ],
+        "motion_rgb_psnr_db": 14.54,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": true,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": true,
+          "packets": 27,
+          "bytes": 414622,
+          "complete_ms": 2066.6,
+          "included_snapshot_ms": 144.0
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 15.8,
+        "ack_extra_ms": 8.0,
+        "adaptive": false,
+        "workload": "pan",
+        "first_local_ms": 151.6,
+        "seconds": 12.03,
+        "wire_frames": 293,
+        "render_acks": 292,
+        "draw_fps": 24.3,
+        "copy_packets": 0,
+        "copy_enabled": false,
+        "payload_mbps": 7.3,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 51.8,
+          "p95": 67.9,
+          "max": 250.2
+        },
+        "second_half_ms": {
+          "samples": 149,
+          "p50": 51.7,
+          "p95": 68.1,
+          "max": 77.1
+        },
+        "levels": [
+          0
+        ],
+        "video_keys": 4,
+        "motion_size": [
+          1366,
+          768
+        ],
+        "motion_rgb_psnr_db": 21.04,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": false,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": false,
+          "packets": 0,
+          "bytes": 0,
+          "complete_ms": null,
+          "included_snapshot_ms": 0.0
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      },
+      {
+        "mbps": 15.8,
+        "ack_extra_ms": 8.0,
+        "adaptive": true,
+        "workload": "pan",
+        "first_local_ms": 145.7,
+        "seconds": 12.0,
+        "wire_frames": 303,
+        "render_acks": 303,
+        "draw_fps": 25.2,
+        "copy_packets": 296,
+        "copy_enabled": true,
+        "payload_mbps": 3.23,
+        "peak_outstanding": 2,
+        "sample_to_ack_ms": {
+          "p50": 32.2,
+          "p95": 46.3,
+          "max": 240.7
+        },
+        "second_half_ms": {
+          "samples": 154,
+          "p50": 31.7,
+          "p95": 45.8,
+          "max": 62.4
+        },
+        "levels": [
+          0
+        ],
+        "video_keys": 1,
+        "motion_size": [
+          1366,
+          768
+        ],
+        "motion_rgb_psnr_db": 25.84,
+        "motion_rgb_exact": false,
+        "final_size": [
+          1366,
+          768
+        ],
+        "final_rgb_exact": true,
+        "motion_exact_by_coverage": false,
+        "idle": {
+          "requested": true,
+          "packets": 27,
+          "bytes": 414622,
+          "complete_ms": 1182.8,
+          "included_snapshot_ms": 163.8
+        },
+        "browser": "159.0.8154.59",
+        "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+      }
+    ]
+  },
+  "link_change": [
+    {
+      "mbps": null,
+      "ack_extra_ms": 8.0,
+      "adaptive": false,
+      "workload": "video",
+      "link": {
+        "segments": [
+          {
+            "until_s": 6.0,
+            "mbps": 15.8
+          },
+          {
+            "until_s": 12.0,
+            "mbps": 3.0
+          },
+          {
+            "until_s": 12.45,
+            "mbps": 0.0
+          },
+          {
+            "until_s": 18.0,
+            "mbps": 3.0
+          },
+          {
+            "until_s": 44,
+            "mbps": 15.8
+          }
+        ],
+        "changes": [
+          {
+            "source_s": 0.033,
+            "level": 0,
+            "width": 1366
+          }
+        ],
+        "fresh_after_pause_ms": 266.6,
+        "phases": [
+          {
+            "name": "before",
+            "start_s": 0,
+            "end_s": 6,
+            "draws": 126,
+            "fps": 21.0,
+            "offered_mbps": 6.45,
+            "widths": [
+              1366
+            ],
+            "median_ms": 50.5,
+            "p95_ms": 67.2,
+            "max_ms": 194.0
+          },
+          {
+            "name": "limited",
+            "start_s": 6,
+            "end_s": 12,
+            "draws": 60,
+            "fps": 10.0,
+            "offered_mbps": 2.98,
+            "widths": [
+              1366
+            ],
+            "median_ms": 208.4,
+            "p95_ms": 233.4,
+            "max_ms": 635.1
+          },
+          {
+            "name": "pause_and_catchup",
+            "start_s": 12,
+            "end_s": 13.5,
+            "draws": 11,
+            "fps": 7.3,
+            "offered_mbps": 2.28,
+            "widths": [
+              1366
+            ],
+            "median_ms": 216.6,
+            "p95_ms": 608.4,
+            "max_ms": 608.4
+          },
+          {
+            "name": "limited_steady",
+            "start_s": 13.5,
+            "end_s": 18,
+            "draws": 45,
+            "fps": 10.0,
+            "offered_mbps": 3.0,
+            "widths": [
+              1366
+            ],
+            "median_ms": 208.3,
+            "p95_ms": 233.3,
+            "max_ms": 242.4
+          },
+          {
+            "name": "after",
+            "start_s": 18,
+            "end_s": 36,
+            "draws": 395,
+            "fps": 21.9,
+            "offered_mbps": 6.58,
+            "widths": [
+              1366
+            ],
+            "median_ms": 49.9,
+            "p95_ms": 66.3,
+            "max_ms": 91.4
+          },
+          {
+            "name": "final",
+            "start_s": 36,
+            "end_s": 44,
+            "draws": 176,
+            "fps": 22.0,
+            "offered_mbps": 6.62,
+            "widths": [
+              1366
+            ],
+            "median_ms": 49.7,
+            "p95_ms": 66.1,
+            "max_ms": 90.9
+          }
+        ]
+      },
+      "clip_sha256": "bed3f02ddc416335e6cedefcab48a996ea0caa8490a610de9997f50236d83822",
+      "first_local_ms": 158.3,
+      "seconds": 44.02,
+      "wire_frames": 815,
+      "render_acks": 813,
+      "draw_fps": 18.5,
+      "copy_packets": 0,
+      "copy_enabled": false,
+      "payload_mbps": 5.56,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 50.6,
+        "p95": 216.6,
+        "max": 635.1
+      },
+      "second_half_ms": {
+        "samples": 483,
+        "p50": 49.8,
+        "p95": 66.1,
+        "max": 91.4
+      },
+      "levels": [
+        0
+      ],
+      "video_keys": 10,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 30.72,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": false,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": false,
+        "packets": 0,
+        "bytes": 0,
+        "complete_ms": null,
+        "included_snapshot_ms": 0.0
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    },
+    {
+      "mbps": null,
+      "ack_extra_ms": 8.0,
+      "adaptive": true,
+      "workload": "video",
+      "link": {
+        "segments": [
+          {
+            "until_s": 6.0,
+            "mbps": 15.8
+          },
+          {
+            "until_s": 12.0,
+            "mbps": 3.0
+          },
+          {
+            "until_s": 12.45,
+            "mbps": 0.0
+          },
+          {
+            "until_s": 18.0,
+            "mbps": 3.0
+          },
+          {
+            "until_s": 44,
+            "mbps": 15.8
+          }
+        ],
+        "changes": [
+          {
+            "source_s": 0.033,
+            "level": 0,
+            "width": 1366
+          },
+          {
+            "source_s": 6.467,
+            "level": 3,
+            "width": 1280
+          },
+          {
+            "source_s": 16.667,
+            "level": 2,
+            "width": 1366
+          },
+          {
+            "source_s": 22.633,
+            "level": 1,
+            "width": 1366
+          },
+          {
+            "source_s": 28.7,
+            "level": 0,
+            "width": 1366
+          }
+        ],
+        "fresh_after_pause_ms": 115.6,
+        "phases": [
+          {
+            "name": "before",
+            "start_s": 0,
+            "end_s": 6,
+            "draws": 124,
+            "fps": 20.7,
+            "offered_mbps": 6.36,
+            "widths": [
+              1366
+            ],
+            "median_ms": 57.4,
+            "p95_ms": 66.8,
+            "max_ms": 242.0
+          },
+          {
+            "name": "limited",
+            "start_s": 6,
+            "end_s": 12,
+            "draws": 103,
+            "fps": 17.2,
+            "offered_mbps": 1.75,
+            "widths": [
+              1280,
+              1366
+            ],
+            "median_ms": 57.7,
+            "p95_ms": 174.0,
+            "max_ms": 217.7
+          },
+          {
+            "name": "pause_and_catchup",
+            "start_s": 12,
+            "end_s": 13.5,
+            "draws": 20,
+            "fps": 13.3,
+            "offered_mbps": 1.28,
+            "widths": [
+              1280
+            ],
+            "median_ms": 57.4,
+            "p95_ms": 449.6,
+            "max_ms": 457.0
+          },
+          {
+            "name": "limited_steady",
+            "start_s": 13.5,
+            "end_s": 18,
+            "draws": 79,
+            "fps": 17.6,
+            "offered_mbps": 2.05,
+            "widths": [
+              1280,
+              1366
+            ],
+            "median_ms": 65.3,
+            "p95_ms": 140.7,
+            "max_ms": 216.6
+          },
+          {
+            "name": "after",
+            "start_s": 18,
+            "end_s": 36,
+            "draws": 378,
+            "fps": 21.0,
+            "offered_mbps": 5.05,
+            "widths": [
+              1366
+            ],
+            "median_ms": 48.6,
+            "p95_ms": 65.2,
+            "max_ms": 148.6
+          },
+          {
+            "name": "final",
+            "start_s": 36,
+            "end_s": 44,
+            "draws": 176,
+            "fps": 22.0,
+            "offered_mbps": 6.69,
+            "widths": [
+              1366
+            ],
+            "median_ms": 54.6,
+            "p95_ms": 65.1,
+            "max_ms": 73.2
+          }
+        ]
+      },
+      "clip_sha256": "bed3f02ddc416335e6cedefcab48a996ea0caa8490a610de9997f50236d83822",
+      "first_local_ms": 143.6,
+      "seconds": 44.02,
+      "wire_frames": 885,
+      "render_acks": 880,
+      "draw_fps": 20.0,
+      "copy_packets": 0,
+      "copy_enabled": true,
+      "payload_mbps": 4.64,
+      "peak_outstanding": 2,
+      "sample_to_ack_ms": {
+        "p50": 54.6,
+        "p95": 82.5,
+        "max": 457.0
+      },
+      "second_half_ms": {
+        "samples": 478,
+        "p50": 48.8,
+        "p95": 65.2,
+        "max": 148.6
+      },
+      "levels": [
+        0,
+        3,
+        2,
+        1,
+        0
+      ],
+      "video_keys": 12,
+      "motion_size": [
+        1366,
+        768
+      ],
+      "motion_rgb_psnr_db": 22.66,
+      "motion_rgb_exact": false,
+      "final_size": [
+        1366,
+        768
+      ],
+      "final_rgb_exact": false,
+      "motion_exact_by_coverage": false,
+      "idle": {
+        "requested": false,
+        "packets": 0,
+        "bytes": 0,
+        "complete_ms": null,
+        "included_snapshot_ms": 0.0
+      },
+      "browser": "159.0.8154.59",
+      "source_sha256": "d06e8ecfe16db777ac9395d241d7a573c01f2bcb828b8534d9348c000df63aef"
+    }
+  ],
+  "repair_regression": {
+    "case": "test_typing_keeps_native_surface_after_adaptive_repair",
+    "widths": [
+      640,
+      1366
+    ],
+    "height": 384,
+    "forced_level": 3,
+    "checks": [
+      "early edit in a staged row",
+      "late edit in a pending row",
+      "native RGB before and after typing",
+      "resume H.264 on motion without decoder restart"
+    ],
+    "before": "two failures: restart at width 640 and premature video at width 1366",
+    "after": "both passed via Chrome and FFmpeg"
+  }
+}

@@ -1,0 +1,236 @@
+{
+  "browser_attempts": [
+    {
+      "duration_s": 243.708,
+      "run": "allBrowserARChromium",
+      "sha256": "e24a316a871c868532ae3156982edcaacaae11a15202dfeae2c60fcf582dab35",
+      "tests": 42,
+      "unsuccessful": [
+        "tests/test_remote_axis_browser.py::test_contact_chain_pinch_keeps_local_zoom_when_contacts_change[chromium-replace]",
+        "tests/test_remote_axis_browser.py::test_contact_chain_clean_group_tap_clicks_once[chromium-2-2]"
+      ]
+    },
+    {
+      "duration_s": 350.36,
+      "run": "allBrowserARWebkit",
+      "sha256": "8413f8c0aa6219cd99ce54f1f519eaed2c6255e44894814027d57240b2af3e16",
+      "tests": 37,
+      "unsuccessful": [
+        "tests/test_remote_axis_browser.py::test_direct_scroll_tap_and_brake_do_not_require_mode_changes[webkit-size1]",
+        "tests/test_remote_axis_browser.py::test_backlogged_android_lift_with_a_full_window_of_travel[webkit-2]"
+      ]
+    },
+    {
+      "duration_s": 7.016,
+      "run": "allBrowserARR2",
+      "sha256": "c02db576c36f8e384767cce6dcf1f9dcf32f4de5da54cd8125e80e506a7b714c",
+      "tests": 2,
+      "unsuccessful": []
+    },
+    {
+      "duration_s": 7.932,
+      "run": "allBrowserARR3",
+      "sha256": "f62063aa01adedbf127d73c7be1917e3930f4fcdfe192133022bd1fd3347da71",
+      "tests": 2,
+      "unsuccessful": []
+    },
+    {
+      "duration_s": 19.678,
+      "run": "allBrowserARR4",
+      "sha256": "b7783d0418bfe134edcbfa484e143a25441ace9be400f7ab1a223bed2886e219",
+      "tests": 2,
+      "unsuccessful": []
+    },
+    {
+      "duration_s": 21.197,
+      "run": "allBrowserARR5",
+      "sha256": "5e929b215c08d636140eb752855201f7081798873082cc1a8fde7489315bda18",
+      "tests": 2,
+      "unsuccessful": []
+    }
+  ],
+  "browser_selection": "touch_zoom_uses or contact_chain or pair_deadline_is_decided or two_finger_context_tap or two_finger_double_tap or backlogged_android_lift or direct_scroll_tap_and_brake or safe_areas_and_keyboard or sparse_webview_history or native_patch_fallback or batched_android_move or finger_remaining_after_pinch or view_lock_cancels_pending_paste or tap_to_brake or zoom_preserves_content or two_android_stalls or lift_only_last_sample or pinch_rotation or stale_context_timer",
+  "case_names": [
+    "tests/test_live_display.py::test_view_lock_cancels_pending_paste_and_respects_saved_choice[chromium]",
+    "tests/test_live_display.py::test_view_lock_cancels_pending_paste_and_respects_saved_choice[webkit]",
+    "tests/test_remote_axis_browser.py::test_backlogged_android_lift_with_a_full_window_of_travel[chromium-1]",
+    "tests/test_remote_axis_browser.py::test_backlogged_android_lift_with_a_full_window_of_travel[chromium-2]",
+    "tests/test_remote_axis_browser.py::test_backlogged_android_lift_with_a_full_window_of_travel[chromium-3]",
+    "tests/test_remote_axis_browser.py::test_backlogged_android_lift_with_a_full_window_of_travel[webkit-1]",
+    "tests/test_remote_axis_browser.py::test_backlogged_android_lift_with_a_full_window_of_travel[webkit-2]",
+    "tests/test_remote_axis_browser.py::test_backlogged_android_lift_with_a_full_window_of_travel[webkit-3]",
+    "tests/test_remote_axis_browser.py::test_batched_android_move_and_lift_keep_only_observed_travel[chromium-1]",
+    "tests/test_remote_axis_browser.py::test_batched_android_move_and_lift_keep_only_observed_travel[chromium-2]",
+    "tests/test_remote_axis_browser.py::test_batched_android_move_and_lift_keep_only_observed_travel[chromium-3]",
+    "tests/test_remote_axis_browser.py::test_batched_android_move_and_lift_keep_only_observed_travel[webkit-1]",
+    "tests/test_remote_axis_browser.py::test_batched_android_move_and_lift_keep_only_observed_travel[webkit-2]",
+    "tests/test_remote_axis_browser.py::test_batched_android_move_and_lift_keep_only_observed_travel[webkit-3]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_adding_a_finger_during_scroll_sends_only_scroll[chromium]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_adding_a_finger_during_scroll_sends_only_scroll[webkit]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_clean_group_tap_clicks_once[chromium-2-2]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_clean_group_tap_clicks_once[chromium-3-1]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_clean_group_tap_clicks_once[webkit-2-2]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_clean_group_tap_clicks_once[webkit-3-1]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_pinch_keeps_local_zoom_when_contacts_change[chromium-add]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_pinch_keeps_local_zoom_when_contacts_change[chromium-replace]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_pinch_keeps_local_zoom_when_contacts_change[webkit-add]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_pinch_keeps_local_zoom_when_contacts_change[webkit-replace]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_staggered_pair_then_second_tap[chromium-pair]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_staggered_pair_then_second_tap[chromium-single]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_staggered_pair_then_second_tap[webkit-pair]",
+    "tests/test_remote_axis_browser.py::test_contact_chain_staggered_pair_then_second_tap[webkit-single]",
+    "tests/test_remote_axis_browser.py::test_direct_scroll_tap_and_brake_do_not_require_mode_changes[chromium-size0]",
+    "tests/test_remote_axis_browser.py::test_direct_scroll_tap_and_brake_do_not_require_mode_changes[chromium-size1]",
+    "tests/test_remote_axis_browser.py::test_direct_scroll_tap_and_brake_do_not_require_mode_changes[webkit-size0]",
+    "tests/test_remote_axis_browser.py::test_direct_scroll_tap_and_brake_do_not_require_mode_changes[webkit-size1]",
+    "tests/test_remote_axis_browser.py::test_lift_only_last_sample_can_confirm_but_never_invent_momentum[chromium-1]",
+    "tests/test_remote_axis_browser.py::test_lift_only_last_sample_can_confirm_but_never_invent_momentum[chromium-2]",
+    "tests/test_remote_axis_browser.py::test_lift_only_last_sample_can_confirm_but_never_invent_momentum[chromium-3]",
+    "tests/test_remote_axis_browser.py::test_lift_only_last_sample_can_confirm_but_never_invent_momentum[webkit-1]",
+    "tests/test_remote_axis_browser.py::test_lift_only_last_sample_can_confirm_but_never_invent_momentum[webkit-2]",
+    "tests/test_remote_axis_browser.py::test_lift_only_last_sample_can_confirm_but_never_invent_momentum[webkit-3]",
+    "tests/test_remote_axis_browser.py::test_pair_deadline_is_decided_on_contact_but_still_requires_a_tap[chromium-150-2.4]",
+    "tests/test_remote_axis_browser.py::test_pair_deadline_is_decided_on_contact_but_still_requires_a_tap[chromium-310-1]",
+    "tests/test_remote_axis_browser.py::test_pair_deadline_is_decided_on_contact_but_still_requires_a_tap[webkit-150-2.4]",
+    "tests/test_remote_axis_browser.py::test_pair_deadline_is_decided_on_contact_but_still_requires_a_tap[webkit-310-1]",
+    "tests/test_remote_axis_browser.py::test_sparse_webview_history_confirms_only_recent_straight_scroll[chromium-1]",
+    "tests/test_remote_axis_browser.py::test_sparse_webview_history_confirms_only_recent_straight_scroll[chromium-2]",
+    "tests/test_remote_axis_browser.py::test_sparse_webview_history_confirms_only_recent_straight_scroll[chromium-3]",
+    "tests/test_remote_axis_browser.py::test_sparse_webview_history_confirms_only_recent_straight_scroll[webkit-1]",
+    "tests/test_remote_axis_browser.py::test_sparse_webview_history_confirms_only_recent_straight_scroll[webkit-2]",
+    "tests/test_remote_axis_browser.py::test_sparse_webview_history_confirms_only_recent_straight_scroll[webkit-3]",
+    "tests/test_remote_axis_browser.py::test_touch_zoom_uses_elapsed_time_after_missing_frames[chromium-False]",
+    "tests/test_remote_axis_browser.py::test_touch_zoom_uses_elapsed_time_after_missing_frames[chromium-True]",
+    "tests/test_remote_axis_browser.py::test_touch_zoom_uses_elapsed_time_after_missing_frames[webkit-False]",
+    "tests/test_remote_axis_browser.py::test_touch_zoom_uses_elapsed_time_after_missing_frames[webkit-True]",
+    "tests/test_remote_axis_browser.py::test_two_android_stalls_require_a_single_consistent_path[chromium-1]",
+    "tests/test_remote_axis_browser.py::test_two_android_stalls_require_a_single_consistent_path[chromium-2]",
+    "tests/test_remote_axis_browser.py::test_two_android_stalls_require_a_single_consistent_path[chromium-3]",
+    "tests/test_remote_axis_browser.py::test_two_android_stalls_require_a_single_consistent_path[webkit-1]",
+    "tests/test_remote_axis_browser.py::test_two_android_stalls_require_a_single_consistent_path[webkit-2]",
+    "tests/test_remote_axis_browser.py::test_two_android_stalls_require_a_single_consistent_path[webkit-3]",
+    "tests/test_remote_axis_browser.py::test_wheel_tap_to_brake_does_not_click_middle[chromium]",
+    "tests/test_remote_axis_browser.py::test_wheel_tap_to_brake_does_not_click_middle[webkit]",
+    "tests/test_remote_mobile_keyboard.py::test_touch_safe_areas_and_keyboard_survive_rotation[chromium-0]",
+    "tests/test_remote_mobile_keyboard.py::test_touch_safe_areas_and_keyboard_survive_rotation[chromium-1]",
+    "tests/test_remote_mobile_keyboard.py::test_touch_safe_areas_and_keyboard_survive_rotation[chromium-2]",
+    "tests/test_remote_mobile_keyboard.py::test_touch_safe_areas_and_keyboard_survive_rotation[chromium-3]",
+    "tests/test_remote_mobile_keyboard.py::test_touch_safe_areas_and_keyboard_survive_rotation[webkit-0]",
+    "tests/test_remote_mobile_keyboard.py::test_touch_safe_areas_and_keyboard_survive_rotation[webkit-1]",
+    "tests/test_remote_mobile_keyboard.py::test_touch_safe_areas_and_keyboard_survive_rotation[webkit-2]",
+    "tests/test_remote_mobile_keyboard.py::test_touch_safe_areas_and_keyboard_survive_rotation[webkit-3]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[chromium-blob_only]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[chromium-filter]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[chromium-no_stream]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[webkit-blob_only]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[webkit-filter]",
+    "tests/test_remote_surface_browser.py::test_native_patch_fallback_uses_the_browser_png_decoder[webkit-no_stream]",
+    "tests/test_remote_touch_browser.py::test_finger_remaining_after_pinch_pans_locally_then_lifts",
+    "tests/test_remote_touch_browser.py::test_pinch_rotation_preserves_center_and_last_valid_pixel",
+    "tests/test_remote_touch_browser.py::test_two_finger_context_tap_and_stale_context_timer",
+    "tests/test_remote_touch_browser.py::test_two_finger_double_tap_zooms_locally_without_context_click",
+    "tests/test_remote_touch_browser.py::test_zoom_preserves_content_bounds_and_does_not_generate_host_commands"
+  ],
+  "engine_tests": [
+    {
+      "deselected": 0,
+      "exit_code": 0,
+      "id": "coreAR",
+      "log_sha256": "ce0f773742edb45865f67e4b965fc57c4596759b344444aeb5d132c7c4130641",
+      "passed": 873,
+      "skip_reasons": [
+        "optional system libdeflate not available",
+        "optional libjpeg-turbo BGRX preview unavailable",
+        "native PipeWire RGB converter not installed",
+        "build native PipeWire motion helpers to exercise byte verification"
+      ],
+      "skipped": 4
+    },
+    {
+      "deselected": 0,
+      "exit_code": 0,
+      "id": "releaseAR",
+      "log_sha256": "45b0aeac96b6eea8536fd0b4883bd7965d9f2c47f044558032dd88724f2695dd",
+      "passed": 146,
+      "skip_reasons": [
+        "Linux release symlink"
+      ],
+      "skipped": 1
+    },
+    {
+      "deselected": 16,
+      "exit_code": 0,
+      "id": "compatFullAR",
+      "log_sha256": "829ebc788604b4ab4c8071ea77ff9471e988a61573d7a5f29dcbee630c1209a5",
+      "passed": 29,
+      "skip_reasons": [],
+      "skipped": 0
+    },
+    {
+      "deselected": 0,
+      "exit_code": 0,
+      "id": "nativeWSLAR",
+      "log_sha256": "2965f3ed2c1559f0bd44c522d4ef71d40d78f293ba5da34c2d287a94c0182bc1",
+      "passed": 307,
+      "skip_reasons": [],
+      "skipped": 0
+    },
+    {
+      "deselected": 14,
+      "exit_code": 0,
+      "id": "releaseLinkAR",
+      "log_sha256": "36adc2322b2dafb3406bd84551b95db4b0a4687e972a5e6404df6d3a199f67ef",
+      "passed": 1,
+      "skip_reasons": [],
+      "skipped": 0
+    },
+    {
+      "exit_code": 0,
+      "id": "rtcAR",
+      "log_sha256": "528e7173f8aeb8f428a18dc988032bdd7a34f473c15569042dbbbbacaab5f563",
+      "runner": "go test -count=1 ./..."
+    },
+    {
+      "deselected": 112,
+      "exit_code": 0,
+      "id": "transportAR",
+      "log_sha256": "e2101029c2e6f77e341733547bc7267165e9efe51fed205e77089fb136b30d21",
+      "passed": 2,
+      "skip_reasons": [],
+      "skipped": 0
+    }
+  ],
+  "epoch": "infra_r123_20261218_screen_b00eed6f9d0f",
+  "previous_failures": {
+    "test_backlogged_android_lift": {
+      "passed": 6,
+      "prior_failed": 6,
+      "prior_log_sha256": "aa75bab82b425abf246f8b9a5155cbf0b29d991e35cebda4079e4bdf104bc01b"
+    },
+    "test_contact_chain_": {
+      "passed": 14,
+      "prior_failed": 8,
+      "prior_log_sha256": "1264ee2467fc9decf38aad6fe6736c2dde7683967571f7ad9dd1113376bd6934"
+    },
+    "test_pair_deadline_is_decided": {
+      "passed": 4,
+      "prior_failed": 2,
+      "prior_log_sha256": "ae7db001b6b516d48a9a565b0877bcce5c2f319f209fc207b77191b52a664894"
+    },
+    "test_touch_zoom_uses_elapsed": {
+      "passed": 4,
+      "prior_failed": 4,
+      "prior_log_sha256": "c9e4356a12d035573c40e459d675d7dc8e32dbb0d9dd3a0aceb7e45718ad4bca"
+    }
+  },
+  "python_count": 381,
+  "schema": "chimera.remote.regression.v1",
+  "scope": "Targeted Chromium and WebKit checks after the reduced-motion CSS fix. Two disjoint test groups matched all 79 cases selected on AQ. The seven-file browser sweep on earlier builds was superseded. No full sweep claimed on this release. Engine test groups overlap. Compatibility, release and Go checks ran in the project workspace.",
+  "selected_passed": 79,
+  "static_checks": {
+    "display_lint": 0,
+    "display_whitespace": 0,
+    "runtime_syntax": 0
+  },
+  "tree_sha256": "b00eed6f9d0fe1c37b298b0c83b2db262c1ef3512bdb025bf174f9be060bd106"
+}

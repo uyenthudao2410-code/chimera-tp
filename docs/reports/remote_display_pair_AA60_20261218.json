@@ -1,0 +1,3481 @@
+{
+  "schema": "chimera.desktop-pair.v1",
+  "resumed": [],
+  "conditions": {
+    "peer": "svhome",
+    "keys": 24,
+    "rate": 60,
+    "seconds": 3,
+    "rest": 1.15,
+    "settle": 1.8,
+    "trace": false,
+    "samples": 0,
+    "poll_ms": 4,
+    "guest_start": "quiet",
+    "rdp_renderer": "software",
+    "web_input": "keyboard",
+    "guest_limits": {
+      "memory_mib": 640,
+      "memory_high_mib": 512,
+      "tasks": 122,
+      "cpu_quota_pct": 100,
+      "swap_bytes": 0
+    },
+    "bundle_sha256": "fc601767bd73c50c02e85f71183c3e88c4ebf4a1ac21374d254bbcb8553ceea6",
+    "mstscax_sha256": "5ef90d7157f4a681301a60021d0bef019d8a98c1292797a74c58e41d2f7b1373",
+    "capture_sha256": "0e27885323993068cd5107d815eb7ed916e67af804ab5fb4b012804f9c2c03bf",
+    "codec_sha256": "82c76680cd8f63f7b0fffa2a9606b49bb6b764058d01177eae9cc329b9f9b1d9"
+  },
+  "source": {
+    "benchmarks/run_display_matrix.py": "42933c7b26c3765cb6ee35d4d08c9667da658f4aa95750b0b142aab740f3f6bb",
+    "benchmarks/bench_display_pair.py": "63021698418c24d9ad0b4929ad83191f72520cc8607ab7e975f14984e90d90c5",
+    "benchmarks/display_analysis.py": "bab4ca0081f01d1eaacb5567a9fe07f435d60ca13459cceff35141f74f6473ed",
+    "benchmarks/display_clients.py": "3ad7eb6ff9ab0f83b4aa70c6661bddae7561250fb4492e41178df97b1ad36103",
+    "benchmarks/DisplayRdp.cs": "4cd46bde8b0d9f27f5a612aa2b23fff45da6501b03a4ccb635166a31e86659a3",
+    "benchmarks/display_transport.py": "fe7a6b29108f0b657d30aa7bfe01065fe014d7a2c56cb6ea9a69b8ad0a3c7430",
+    "benchmarks/display_session.py": "355616395500fc17c6b8658263b37c55de02a9ca54f5c82e63c0d50c9a8fe5bf",
+    "benchmarks/display_pattern.py": "e815acc85bc34fa63e2bb099f9d02b91fdc25e4b70dcda29394e9d13ad549f37",
+    "benchmarks/display_scene.py": "6d8796047e2d5b58609910e6118c3d95656fd693b3e5679ec851aeb5c64b54e8",
+    "benchmarks/display_trace.py": "58c0677277b6a750b2aac0ad7f40e62f1f55fe971eeb1c24fea2ec64fbb3e9e9",
+    "benchmarks/display_quality.py": "c72607d0c0b79ed37b18207e836711ffdcdb50a37a3b6421fa18722289b8e2b8",
+    "benchmarks/display_travel.py": "6b4011b487e7de6dd689bfa79bcabd07bbf03ac419ee15fb9bb688a9c1018e43",
+    "native/chimera_pipewire/capture.c": "02e313a55ad14d61ddc9f48f5154d0e64ad7a66dbb1c411bda4e8332b72b35b1",
+    "native/chimera_x264/encode.c": "3998fff918ac321169953ffbc74341777aa595d875cc20604eb3844e1261a378",
+    "scripts/build_pipewire.py": "679d9281b6bf66c0c2d351e7fe1b48307f45c5dc543eb69d83ad248caf077752",
+    "chimera_tp/platform/remote_mobile_ui.py": "d9ad2c794d7b452eac1f538368fd09e1cacb0943c244f7b7ab06c68e34a5baf6",
+    "chimera_tp/platform/remote_touch_ui.py": "19b2404b645131eb054c5616a889c27604986bf070a9bc3ea3adf11ebbec350d",
+    "chimera_tp/platform/remote_video_ui.py": "1ce67f12b53c2ec7cdec137f7ac4211cec96d4d69aaa4d68129df5b1371dae4e",
+    "chimera_tp/platform/remote_ws.py": "b9cd2f9702edab4dc9cf61c5f4fd6bf071df77e97a814f7e407c63bb5a8e4304",
+    "chimera_tp/platform/linux_remote_worker.py": "0cfc472f361b15afe0319d0a1a3fd936b6bd2e24ed46844428c1caabbe725198",
+    "chimera_tp/platform/linux_video_stream.py": "0c2b87e16d68a29583f8a81ecd594957c1c913539689ef8c9a119a02814964cc",
+    "chimera_tp/platform/linux_keyboard.py": "7b7d28ee83b2207054d3f6fb6cceeff8cc4af8e40df40624d4d87456c0c65a62",
+    "chimera_tp/platform/linux_pipewire.py": "1657cdac608c2851c65da65d9328795ef0c03809ff58e1cdd60c83caee75692d",
+    "chimera_tp/platform/linux_x264.py": "78ace6491c25f585ea0b55d7e54401d4d5768690b4b601fc456f084ad6e75bb5",
+    "chimera_tp/platform/remote_tiles.py": "f693f4f09da89d66bb7f621df5a4b9100a48e76bcefa9482da8aa16ed213762a",
+    "chimera_tp/platform/remote_scroll.py": "7076e32383153b25ef52cc5acabd61c065320c16bc780170843dbcfc36d3bb66",
+    "chimera_tp/platform/remote_damage.py": "a265b4442f48012042c3b4b4f2cfa65080e69a8400c363be973325e16dd8cd24",
+    "chimera_tp/platform/remote_pan.py": "cb9ed243a1286909a434ee770f7c5b5a8bae21d82b83547d9303cda267150b00",
+    "chimera_tp/platform/remote_panes.py": "49d5b47af615208c60cbfda063aceb97ad6fdc4eafabbb942d961198f5731c3f",
+    "chimera_tp/platform/remote_video.py": "33fcca53fe06c62f6e6c3f0af9963bd8f1585b1215ad9717deccba4602a988c8",
+    "chimera_tp/platform/h264_stream.py": "c8187625e76eeb20977266b355452ec9c61ffcb2917bb92dc9a74fcc0c39b282"
+  },
+  "chrome": [
+    "159.0.8154.112"
+  ],
+  "trials": {
+    "rdp": 8,
+    "web": 8
+  },
+  "failed_attempts": [],
+  "results": {
+    "d": {
+      "web": {
+        "trials": 2,
+        "verified_keys": 48,
+        "typing_dispatch_ms": {
+          "n": 48,
+          "p50": 0.1,
+          "p95": 0.1,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "reset_losses": 0,
+        "open_ms": {
+          "n": 2,
+          "p50": 415.05,
+          "p95": 430.7,
+          "p99": 430.7,
+          "max": 430.7
+        },
+        "open_phases": {
+          "connected_ms": {
+            "n": 2,
+            "p50": 25.1,
+            "p95": 25.5,
+            "p99": 25.5,
+            "max": 25.5
+          },
+          "connected_to_frame_ms": {
+            "n": 2,
+            "p50": 389.95,
+            "p95": 406.0,
+            "p99": 406.0,
+            "max": 406.0
+          }
+        },
+        "open_bytes_median": 82897.0,
+        "typing_ms": {
+          "n": 48,
+          "p50": 23.15,
+          "p95": 31.6,
+          "p99": 239.2,
+          "max": 239.2
+        },
+        "typing_lower_ms": {
+          "n": 48,
+          "p50": 20.9,
+          "p95": 28.0,
+          "p99": 235.9,
+          "max": 235.9
+        },
+        "typing_jitter": {
+          "to_app_excess_ms": {
+            "n": 48,
+            "p50": 2.11,
+            "p95": 5.01,
+            "p99": 11.71,
+            "max": 11.71
+          },
+          "after_app_excess_ms": {
+            "n": 48,
+            "p50": 5.13,
+            "p95": 12.05,
+            "p99": 222.08,
+            "max": 222.08
+          },
+          "over_100_ms": 1,
+          "over_100_ms_mostly_before_app": 0
+        },
+        "typing_bytes_per_key": 566.5,
+        "motion_fps": 39.5,
+        "painted": 347,
+        "observed_per_paint_pct": 70.03,
+        "first_input_ms": {
+          "n": 2,
+          "p50": 24.55,
+          "p95": 25.7,
+          "p99": 25.7,
+          "max": 25.7
+        },
+        "observed": 243,
+        "observed_within_window": 237,
+        "motion_lag_ms": {
+          "n": 243,
+          "p50": 54.1,
+          "p95": 78.8,
+          "p99": 97.83,
+          "max": 123.9
+        },
+        "last_lag_ms": {
+          "n": 2,
+          "p50": 58.85,
+          "p95": 68.2,
+          "p99": 68.2,
+          "max": 68.2
+        },
+        "motion_down_bytes_median": 1268660.5,
+        "effective_mbps": 3.383,
+        "total_down_bytes_median": 1365164.5,
+        "total_up_bytes_median": 3988.0,
+        "text_exact": 2,
+        "final_exact": 2,
+        "final_mae_median": 0.0,
+        "guest_cpu_s_median": 3.542,
+        "guest_peak_mib": 324.44,
+        "guest_cpu_including_boot_s_median": 10.592,
+        "guest_throttled_s_median": 0.315
+      },
+      "rdp": {
+        "trials": 2,
+        "verified_keys": 48,
+        "reset_losses": 0,
+        "open_ms": {
+          "n": 2,
+          "p50": 1033.8,
+          "p95": 1107.32,
+          "p99": 1107.32,
+          "max": 1107.32
+        },
+        "open_phases": {
+          "connected_ms": {
+            "n": 2,
+            "p50": 692.49,
+            "p95": 707.93,
+            "p99": 707.93,
+            "max": 707.93
+          },
+          "connected_to_frame_ms": {
+            "n": 2,
+            "p50": 341.31,
+            "p95": 399.39,
+            "p99": 399.39,
+            "max": 399.39
+          }
+        },
+        "open_bytes_median": 915761.0,
+        "typing_ms": {
+          "n": 48,
+          "p50": 23.84,
+          "p95": 39.82,
+          "p99": 40.64,
+          "max": 40.64
+        },
+        "typing_lower_ms": {
+          "n": 48,
+          "p50": 8.58,
+          "p95": 24.46,
+          "p99": 25.25,
+          "max": 25.25
+        },
+        "typing_jitter": {
+          "to_app_excess_ms": {
+            "n": 48,
+            "p50": 1.42,
+            "p95": 2.38,
+            "p99": 4.92,
+            "max": 4.92
+          },
+          "after_app_excess_ms": {
+            "n": 48,
+            "p50": 2.27,
+            "p95": 16.74,
+            "p99": 17.31,
+            "max": 17.31
+          },
+          "over_100_ms": 0,
+          "over_100_ms_mostly_before_app": 0
+        },
+        "typing_bytes_per_key": 4840.8,
+        "motion_fps": 7.167,
+        "painted": 126,
+        "observed_per_paint_pct": 44.44,
+        "first_input_ms": {
+          "n": 2,
+          "p50": 23.61,
+          "p95": 23.93,
+          "p99": 23.93,
+          "max": 23.93
+        },
+        "observed": 56,
+        "observed_within_window": 43,
+        "motion_lag_ms": {
+          "n": 56,
+          "p50": 635.19,
+          "p95": 805.88,
+          "p99": 822.56,
+          "max": 822.56
+        },
+        "last_lag_ms": {
+          "n": 2,
+          "p50": 793.82,
+          "p95": 805.88,
+          "p99": 805.88,
+          "max": 805.88
+        },
+        "motion_down_bytes_median": 15939189.0,
+        "effective_mbps": 42.505,
+        "total_down_bytes_median": 16972653.0,
+        "total_up_bytes_median": 20930.5,
+        "text_exact": 0,
+        "final_exact": 0,
+        "final_mae_median": 1.86201,
+        "guest_cpu_s_median": 4.141,
+        "guest_peak_mib": 355.51,
+        "guest_cpu_including_boot_s_median": 11.474,
+        "guest_throttled_s_median": 7.938
+      },
+      "lower_or_faster_observed": {
+        "open": "web",
+        "open_bytes": "web",
+        "typing_p50": "web",
+        "typing_p95": "web",
+        "typing_bytes": "web",
+        "fps": "web",
+        "lag_p50": "web",
+        "lag_p95": "web",
+        "last_lag_p95": "web",
+        "motion_bytes": "web",
+        "down": "web",
+        "up": "web",
+        "final_mae": "web",
+        "cpu": "web",
+        "memory": "web"
+      },
+      "paired": {
+        "first_in_pair": {
+          "web": 1,
+          "rdp": 1
+        },
+        "metrics": {
+          "open": {
+            "median_improvement": 618.755,
+            "median_improvement_pct": 59.76,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "open_bytes": {
+            "median_improvement": 832864.0,
+            "median_improvement_pct": 90.95,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_p50": {
+            "median_improvement": 2.66,
+            "median_improvement_pct": 9.72,
+            "web": 1,
+            "rdp": 0,
+            "unresolved": 1
+          },
+          "typing_p95": {
+            "median_improvement": 8.275,
+            "median_improvement_pct": 20.89,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_bytes": {
+            "median_improvement": 4274.3,
+            "median_improvement_pct": 88.3,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "fps": {
+            "median_improvement": 32.333,
+            "median_improvement_pct": 454.65,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "lag_p50": {
+            "median_improvement": 585.925,
+            "median_improvement_pct": 91.54,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "lag_p95": {
+            "median_improvement": 685.515,
+            "median_improvement_pct": 89.61,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "last_lag_p95": {
+            "median_improvement": 734.965,
+            "median_improvement_pct": 92.57,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "motion_bytes": {
+            "median_improvement": 14670528.5,
+            "median_improvement_pct": 92.03,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "down": {
+            "median_improvement": 15607488.5,
+            "median_improvement_pct": 91.95,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "up": {
+            "median_improvement": 16942.5,
+            "median_improvement_pct": 80.94,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "final_mae": {
+            "median_improvement": 1.86201,
+            "median_improvement_pct": 100.0,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "cpu": {
+            "median_improvement": 0.5985,
+            "median_improvement_pct": 14.49,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "memory": {
+            "median_improvement": 30.185,
+            "median_improvement_pct": 8.55,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "typing_intervals_ms": {
+        "p50": {
+          "web": [
+            20.9,
+            23.15
+          ],
+          "rdp": [
+            8.58,
+            23.84
+          ],
+          "earlier": "overlap"
+        },
+        "p95": {
+          "web": [
+            28.0,
+            31.6
+          ],
+          "rdp": [
+            24.46,
+            39.82
+          ],
+          "earlier": "overlap"
+        },
+        "p99": {
+          "web": [
+            235.9,
+            239.2
+          ],
+          "rdp": [
+            25.25,
+            40.64
+          ],
+          "earlier": "rdp"
+        }
+      }
+    },
+    "f": {
+      "web": {
+        "trials": 2,
+        "verified_keys": 48,
+        "typing_dispatch_ms": {
+          "n": 48,
+          "p50": 0.1,
+          "p95": 0.2,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "reset_losses": 0,
+        "open_ms": {
+          "n": 2,
+          "p50": 439.6,
+          "p95": 466.3,
+          "p99": 466.3,
+          "max": 466.3
+        },
+        "open_phases": {
+          "connected_ms": {
+            "n": 2,
+            "p50": 24.45,
+            "p95": 25.7,
+            "p99": 25.7,
+            "max": 25.7
+          },
+          "connected_to_frame_ms": {
+            "n": 2,
+            "p50": 415.15,
+            "p95": 440.6,
+            "p99": 440.6,
+            "max": 440.6
+          }
+        },
+        "open_bytes_median": 82897.0,
+        "typing_ms": {
+          "n": 48,
+          "p50": 23.15,
+          "p95": 32.0,
+          "p99": 79.2,
+          "max": 79.2
+        },
+        "typing_lower_ms": {
+          "n": 48,
+          "p50": 20.95,
+          "p95": 28.7,
+          "p99": 76.3,
+          "max": 76.3
+        },
+        "typing_jitter": {
+          "to_app_excess_ms": {
+            "n": 48,
+            "p50": 2.3,
+            "p95": 5.62,
+            "p99": 56.97,
+            "max": 56.97
+          },
+          "after_app_excess_ms": {
+            "n": 48,
+            "p50": 5.83,
+            "p95": 11.81,
+            "p99": 14.47,
+            "max": 14.47
+          },
+          "over_100_ms": 0,
+          "over_100_ms_mostly_before_app": 0
+        },
+        "typing_bytes_per_key": 566.5,
+        "motion_fps": 16.167,
+        "painted": 103,
+        "observed_per_paint_pct": 100.0,
+        "first_input_ms": {
+          "n": 2,
+          "p50": 54.1,
+          "p95": 79.2,
+          "p99": 79.2,
+          "max": 79.2
+        },
+        "observed": 103,
+        "observed_within_window": 97,
+        "motion_lag_ms": {
+          "n": 103,
+          "p50": 120.87,
+          "p95": 182.33,
+          "p99": 263.83,
+          "max": 279.23
+        },
+        "last_lag_ms": {
+          "n": 2,
+          "p50": 162.6,
+          "p95": 185.0,
+          "p99": 185.0,
+          "max": 185.0
+        },
+        "motion_down_bytes_median": 2182331.0,
+        "effective_mbps": 5.82,
+        "total_down_bytes_median": 2278836.0,
+        "total_up_bytes_median": 3362.5,
+        "text_exact": 2,
+        "final_exact": 2,
+        "final_mae_median": 0.0,
+        "guest_cpu_s_median": 4.089,
+        "guest_peak_mib": 340.48,
+        "guest_cpu_including_boot_s_median": 11.045,
+        "guest_throttled_s_median": 1.395
+      },
+      "rdp": {
+        "trials": 2,
+        "verified_keys": 48,
+        "reset_losses": 0,
+        "open_ms": {
+          "n": 2,
+          "p50": 1033.41,
+          "p95": 1119.52,
+          "p99": 1119.52,
+          "max": 1119.52
+        },
+        "open_phases": {
+          "connected_ms": {
+            "n": 2,
+            "p50": 766.02,
+            "p95": 838.59,
+            "p99": 838.59,
+            "max": 838.59
+          },
+          "connected_to_frame_ms": {
+            "n": 2,
+            "p50": 267.4,
+            "p95": 280.93,
+            "p99": 280.93,
+            "max": 280.93
+          }
+        },
+        "open_bytes_median": 915680.0,
+        "typing_ms": {
+          "n": 48,
+          "p50": 31.11,
+          "p95": 48.55,
+          "p99": 57.43,
+          "max": 57.43
+        },
+        "typing_lower_ms": {
+          "n": 48,
+          "p50": 16.18,
+          "p95": 33.93,
+          "p99": 42.7,
+          "max": 42.7
+        },
+        "typing_jitter": {
+          "to_app_excess_ms": {
+            "n": 48,
+            "p50": 1.65,
+            "p95": 5.94,
+            "p99": 9.24,
+            "max": 9.24
+          },
+          "after_app_excess_ms": {
+            "n": 48,
+            "p50": 7.89,
+            "p95": 25.21,
+            "p99": 33.67,
+            "max": 33.67
+          },
+          "over_100_ms": 0,
+          "over_100_ms_mostly_before_app": 0
+        },
+        "typing_bytes_per_key": 4841.9,
+        "motion_fps": 11.5,
+        "painted": 75,
+        "observed_per_paint_pct": 100.0,
+        "first_input_ms": {
+          "n": 2,
+          "p50": 35.8,
+          "p95": 48.47,
+          "p99": 48.47,
+          "max": 48.47
+        },
+        "observed": 75,
+        "observed_within_window": 69,
+        "motion_lag_ms": {
+          "n": 75,
+          "p50": 164.97,
+          "p95": 231.43,
+          "p99": 262.98,
+          "max": 262.98
+        },
+        "last_lag_ms": {
+          "n": 2,
+          "p50": 234.68,
+          "p95": 237.92,
+          "p99": 237.92,
+          "max": 237.92
+        },
+        "motion_down_bytes_median": 3098871.5,
+        "effective_mbps": 8.264,
+        "total_down_bytes_median": 4132254.5,
+        "total_up_bytes_median": 23269.5,
+        "text_exact": 0,
+        "final_exact": 0,
+        "final_mae_median": 0.49291,
+        "guest_cpu_s_median": 4.038,
+        "guest_peak_mib": 350.0,
+        "guest_cpu_including_boot_s_median": 11.454,
+        "guest_throttled_s_median": 3.692
+      },
+      "lower_or_faster_observed": {
+        "open": "web",
+        "open_bytes": "web",
+        "typing_p50": "web",
+        "typing_p95": "web",
+        "typing_bytes": "web",
+        "fps": "web",
+        "lag_p50": "web",
+        "lag_p95": "web",
+        "last_lag_p95": "web",
+        "motion_bytes": "web",
+        "down": "web",
+        "up": "web",
+        "final_mae": "web",
+        "cpu": "rdp",
+        "memory": "web"
+      },
+      "paired": {
+        "first_in_pair": {
+          "rdp": 1,
+          "web": 1
+        },
+        "metrics": {
+          "open": {
+            "median_improvement": 593.81,
+            "median_improvement_pct": 57.38,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "open_bytes": {
+            "median_improvement": 832783.0,
+            "median_improvement_pct": 90.95,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_p50": {
+            "median_improvement": 7.815,
+            "median_improvement_pct": 25.11,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_p95": {
+            "median_improvement": 17.535,
+            "median_improvement_pct": 34.54,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_bytes": {
+            "median_improvement": 4275.4,
+            "median_improvement_pct": 88.3,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "fps": {
+            "median_improvement": 4.6665,
+            "median_improvement_pct": 40.59,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "lag_p50": {
+            "median_improvement": 49.665,
+            "median_improvement_pct": 29.01,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "lag_p95": {
+            "median_improvement": 67.94,
+            "median_improvement_pct": 29.04,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "last_lag_p95": {
+            "median_improvement": 72.075,
+            "median_improvement_pct": 30.83,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "motion_bytes": {
+            "median_improvement": 916540.5,
+            "median_improvement_pct": 29.57,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "down": {
+            "median_improvement": 1853418.5,
+            "median_improvement_pct": 44.85,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "up": {
+            "median_improvement": 19907.0,
+            "median_improvement_pct": 85.55,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "final_mae": {
+            "median_improvement": 0.49291,
+            "median_improvement_pct": 100.0,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "cpu": {
+            "median_improvement": -0.0515,
+            "median_improvement_pct": -1.28,
+            "web": 0,
+            "rdp": 2,
+            "unresolved": 0
+          },
+          "memory": {
+            "median_improvement": 9.92,
+            "median_improvement_pct": 2.84,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "typing_intervals_ms": {
+        "p50": {
+          "web": [
+            20.95,
+            23.15
+          ],
+          "rdp": [
+            16.18,
+            31.11
+          ],
+          "earlier": "overlap"
+        },
+        "p95": {
+          "web": [
+            28.7,
+            32.0
+          ],
+          "rdp": [
+            33.93,
+            48.55
+          ],
+          "earlier": "web"
+        },
+        "p99": {
+          "web": [
+            76.3,
+            79.2
+          ],
+          "rdp": [
+            42.7,
+            57.43
+          ],
+          "earlier": "rdp"
+        }
+      }
+    },
+    "s": {
+      "web": {
+        "trials": 2,
+        "verified_keys": 48,
+        "typing_dispatch_ms": {
+          "n": 48,
+          "p50": 0.1,
+          "p95": 0.1,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "reset_losses": 0,
+        "open_ms": {
+          "n": 2,
+          "p50": 440.4,
+          "p95": 445.4,
+          "p99": 445.4,
+          "max": 445.4
+        },
+        "open_phases": {
+          "connected_ms": {
+            "n": 2,
+            "p50": 26.4,
+            "p95": 29,
+            "p99": 29,
+            "max": 29
+          },
+          "connected_to_frame_ms": {
+            "n": 2,
+            "p50": 414.0,
+            "p95": 416.4,
+            "p99": 416.4,
+            "max": 416.4
+          }
+        },
+        "open_bytes_median": 82897.0,
+        "typing_ms": {
+          "n": 48,
+          "p50": 23.2,
+          "p95": 28.5,
+          "p99": 35.3,
+          "max": 35.3
+        },
+        "typing_lower_ms": {
+          "n": 48,
+          "p50": 21.0,
+          "p95": 25.2,
+          "p99": 32.4,
+          "max": 32.4
+        },
+        "typing_jitter": {
+          "to_app_excess_ms": {
+            "n": 48,
+            "p50": 2.06,
+            "p95": 3.78,
+            "p99": 5.25,
+            "max": 5.25
+          },
+          "after_app_excess_ms": {
+            "n": 48,
+            "p50": 4.79,
+            "p95": 7.96,
+            "p99": 16.02,
+            "max": 16.02
+          },
+          "over_100_ms": 0,
+          "over_100_ms_mostly_before_app": 0
+        },
+        "typing_bytes_per_key": 566.5,
+        "motion_fps": 41.667,
+        "painted": 357,
+        "observed_per_paint_pct": 71.43,
+        "first_input_ms": {
+          "n": 2,
+          "p50": 25.3,
+          "p95": 28.3,
+          "p99": 28.3,
+          "max": 28.3
+        },
+        "observed": 255,
+        "observed_within_window": 250,
+        "motion_lag_ms": {
+          "n": 255,
+          "p50": 47.0,
+          "p95": 63.87,
+          "p99": 71.63,
+          "max": 84.8
+        },
+        "last_lag_ms": {
+          "n": 2,
+          "p50": 45.7,
+          "p95": 48.4,
+          "p99": 48.4,
+          "max": 48.4
+        },
+        "motion_down_bytes_median": 527704.5,
+        "effective_mbps": 1.407,
+        "total_down_bytes_median": 624208.5,
+        "total_up_bytes_median": 4042.0,
+        "text_exact": 2,
+        "final_exact": 2,
+        "final_mae_median": 0.0,
+        "guest_cpu_s_median": 3.612,
+        "guest_peak_mib": 323.7,
+        "guest_cpu_including_boot_s_median": 10.858,
+        "guest_throttled_s_median": 0.183
+      },
+      "rdp": {
+        "trials": 2,
+        "verified_keys": 48,
+        "reset_losses": 0,
+        "open_ms": {
+          "n": 2,
+          "p50": 1026.44,
+          "p95": 1058.03,
+          "p99": 1058.03,
+          "max": 1058.03
+        },
+        "open_phases": {
+          "connected_ms": {
+            "n": 2,
+            "p50": 725.12,
+            "p95": 766.83,
+            "p99": 766.83,
+            "max": 766.83
+          },
+          "connected_to_frame_ms": {
+            "n": 2,
+            "p50": 301.31,
+            "p95": 311.43,
+            "p99": 311.43,
+            "max": 311.43
+          }
+        },
+        "open_bytes_median": 915734.0,
+        "typing_ms": {
+          "n": 48,
+          "p50": 31.46,
+          "p95": 40.1,
+          "p99": 40.55,
+          "max": 40.55
+        },
+        "typing_lower_ms": {
+          "n": 48,
+          "p50": 16.05,
+          "p95": 25.37,
+          "p99": 26.04,
+          "max": 26.04
+        },
+        "typing_jitter": {
+          "to_app_excess_ms": {
+            "n": 48,
+            "p50": 1.35,
+            "p95": 3.21,
+            "p99": 4.74,
+            "max": 4.74
+          },
+          "after_app_excess_ms": {
+            "n": 48,
+            "p50": 7.95,
+            "p95": 17.01,
+            "p99": 17.48,
+            "max": 17.48
+          },
+          "over_100_ms": 0,
+          "over_100_ms_mostly_before_app": 0
+        },
+        "typing_bytes_per_key": 4841.9,
+        "motion_fps": 7.333,
+        "painted": 140,
+        "observed_per_paint_pct": 40.0,
+        "first_input_ms": {
+          "n": 2,
+          "p50": 39.81,
+          "p95": 39.9,
+          "p99": 39.9,
+          "max": 39.9
+        },
+        "observed": 56,
+        "observed_within_window": 44,
+        "motion_lag_ms": {
+          "n": 56,
+          "p50": 602.51,
+          "p95": 807.41,
+          "p99": 865.18,
+          "max": 865.18
+        },
+        "last_lag_ms": {
+          "n": 2,
+          "p50": 664.88,
+          "p95": 865.18,
+          "p99": 865.18,
+          "max": 865.18
+        },
+        "motion_down_bytes_median": 15639811.5,
+        "effective_mbps": 41.706,
+        "total_down_bytes_median": 16673362.5,
+        "total_up_bytes_median": 21008.5,
+        "text_exact": 0,
+        "final_exact": 0,
+        "final_mae_median": 1.8479,
+        "guest_cpu_s_median": 4.21,
+        "guest_peak_mib": 356.62,
+        "guest_cpu_including_boot_s_median": 11.787,
+        "guest_throttled_s_median": 7.191
+      },
+      "lower_or_faster_observed": {
+        "open": "web",
+        "open_bytes": "web",
+        "typing_p50": "web",
+        "typing_p95": "web",
+        "typing_bytes": "web",
+        "fps": "web",
+        "lag_p50": "web",
+        "lag_p95": "web",
+        "last_lag_p95": "web",
+        "motion_bytes": "web",
+        "down": "web",
+        "up": "web",
+        "final_mae": "web",
+        "cpu": "web",
+        "memory": "web"
+      },
+      "paired": {
+        "first_in_pair": {
+          "rdp": 1,
+          "web": 1
+        },
+        "metrics": {
+          "open": {
+            "median_improvement": 586.045,
+            "median_improvement_pct": 57.07,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "open_bytes": {
+            "median_improvement": 832837.0,
+            "median_improvement_pct": 90.95,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_p50": {
+            "median_improvement": 6.575,
+            "median_improvement_pct": 21.77,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_p95": {
+            "median_improvement": 11.5,
+            "median_improvement_pct": 28.75,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_bytes": {
+            "median_improvement": 4275.4,
+            "median_improvement_pct": 88.3,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "fps": {
+            "median_improvement": 34.333,
+            "median_improvement_pct": 469.14,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "lag_p50": {
+            "median_improvement": 588.44,
+            "median_improvement_pct": 92.34,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "lag_p95": {
+            "median_improvement": 662.645,
+            "median_improvement_pct": 91.26,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "last_lag_p95": {
+            "median_improvement": 619.175,
+            "median_improvement_pct": 92.31,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "motion_bytes": {
+            "median_improvement": 15112107.0,
+            "median_improvement_pct": 96.62,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "down": {
+            "median_improvement": 16049154.0,
+            "median_improvement_pct": 96.25,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "up": {
+            "median_improvement": 16966.5,
+            "median_improvement_pct": 80.76,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "final_mae": {
+            "median_improvement": 1.8479,
+            "median_improvement_pct": 100.0,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "cpu": {
+            "median_improvement": 0.5975,
+            "median_improvement_pct": 14.17,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "memory": {
+            "median_improvement": 31.945,
+            "median_improvement_pct": 9.01,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "typing_intervals_ms": {
+        "p50": {
+          "web": [
+            21.0,
+            23.2
+          ],
+          "rdp": [
+            16.05,
+            31.46
+          ],
+          "earlier": "overlap"
+        },
+        "p95": {
+          "web": [
+            25.2,
+            28.5
+          ],
+          "rdp": [
+            25.37,
+            40.1
+          ],
+          "earlier": "overlap"
+        },
+        "p99": {
+          "web": [
+            32.4,
+            35.3
+          ],
+          "rdp": [
+            26.04,
+            40.55
+          ],
+          "earlier": "overlap"
+        }
+      }
+    },
+    "v": {
+      "web": {
+        "trials": 2,
+        "verified_keys": 48,
+        "typing_dispatch_ms": {
+          "n": 48,
+          "p50": 0.1,
+          "p95": 0.2,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "reset_losses": 0,
+        "open_ms": {
+          "n": 2,
+          "p50": 424.3,
+          "p95": 431,
+          "p99": 431,
+          "max": 431
+        },
+        "open_phases": {
+          "connected_ms": {
+            "n": 2,
+            "p50": 24.9,
+            "p95": 26.6,
+            "p99": 26.6,
+            "max": 26.6
+          },
+          "connected_to_frame_ms": {
+            "n": 2,
+            "p50": 399.4,
+            "p95": 404.4,
+            "p99": 404.4,
+            "max": 404.4
+          }
+        },
+        "open_bytes_median": 82897.0,
+        "typing_ms": {
+          "n": 48,
+          "p50": 23.1,
+          "p95": 27.1,
+          "p99": 34.9,
+          "max": 34.9
+        },
+        "typing_lower_ms": {
+          "n": 48,
+          "p50": 20.6,
+          "p95": 23.8,
+          "p99": 31.4,
+          "max": 31.4
+        },
+        "typing_jitter": {
+          "to_app_excess_ms": {
+            "n": 48,
+            "p50": 2.1,
+            "p95": 3.07,
+            "p99": 3.56,
+            "max": 3.56
+          },
+          "after_app_excess_ms": {
+            "n": 48,
+            "p50": 5.0,
+            "p95": 8.62,
+            "p99": 17.48,
+            "max": 17.48
+          },
+          "over_100_ms": 0,
+          "over_100_ms_mostly_before_app": 0
+        },
+        "typing_bytes_per_key": 566.5,
+        "motion_fps": 40.667,
+        "painted": 360,
+        "observed_per_paint_pct": 69.17,
+        "first_input_ms": {
+          "n": 2,
+          "p50": 25.35,
+          "p95": 27.3,
+          "p99": 27.3,
+          "max": 27.3
+        },
+        "observed": 249,
+        "observed_within_window": 244,
+        "motion_lag_ms": {
+          "n": 249,
+          "p50": 52.8,
+          "p95": 59.27,
+          "p99": 84.87,
+          "max": 135.27
+        },
+        "last_lag_ms": {
+          "n": 2,
+          "p50": 55.45,
+          "p95": 56.8,
+          "p99": 56.8,
+          "max": 56.8
+        },
+        "motion_down_bytes_median": 797511.5,
+        "effective_mbps": 2.127,
+        "total_down_bytes_median": 894015.5,
+        "total_up_bytes_median": 4015.0,
+        "text_exact": 2,
+        "final_exact": 2,
+        "final_mae_median": 0.0,
+        "guest_cpu_s_median": 3.436,
+        "guest_peak_mib": 322.18,
+        "guest_cpu_including_boot_s_median": 10.519,
+        "guest_throttled_s_median": 0.189
+      },
+      "rdp": {
+        "trials": 2,
+        "verified_keys": 48,
+        "reset_losses": 0,
+        "open_ms": {
+          "n": 2,
+          "p50": 937.45,
+          "p95": 938.28,
+          "p99": 938.28,
+          "max": 938.28
+        },
+        "open_phases": {
+          "connected_ms": {
+            "n": 2,
+            "p50": 666.52,
+            "p95": 701.55,
+            "p99": 701.55,
+            "max": 701.55
+          },
+          "connected_to_frame_ms": {
+            "n": 2,
+            "p50": 270.92,
+            "p95": 305.11,
+            "p99": 305.11,
+            "max": 305.11
+          }
+        },
+        "open_bytes_median": 915680.0,
+        "typing_ms": {
+          "n": 48,
+          "p50": 31.6,
+          "p95": 40.05,
+          "p99": 40.4,
+          "max": 40.4
+        },
+        "typing_lower_ms": {
+          "n": 48,
+          "p50": 16.0,
+          "p95": 24.54,
+          "p99": 26.02,
+          "max": 26.02
+        },
+        "typing_jitter": {
+          "to_app_excess_ms": {
+            "n": 48,
+            "p50": 1.54,
+            "p95": 4.1,
+            "p99": 5.85,
+            "max": 5.85
+          },
+          "after_app_excess_ms": {
+            "n": 48,
+            "p50": 6.66,
+            "p95": 16.99,
+            "p99": 18.0,
+            "max": 18.0
+          },
+          "over_100_ms": 0,
+          "over_100_ms_mostly_before_app": 0
+        },
+        "typing_bytes_per_key": 4841.9,
+        "motion_fps": 25.833,
+        "painted": 204,
+        "observed_per_paint_pct": 78.92,
+        "first_input_ms": {
+          "n": 2,
+          "p50": 27.21,
+          "p95": 31.75,
+          "p99": 31.75,
+          "max": 31.75
+        },
+        "observed": 161,
+        "observed_within_window": 155,
+        "motion_lag_ms": {
+          "n": 161,
+          "p50": 123.14,
+          "p95": 148.27,
+          "p99": 164.88,
+          "max": 173.23
+        },
+        "last_lag_ms": {
+          "n": 2,
+          "p50": 85.75,
+          "p95": 106.51,
+          "p99": 106.51,
+          "max": 106.51
+        },
+        "motion_down_bytes_median": 6704902.0,
+        "effective_mbps": 17.88,
+        "total_down_bytes_median": 7738258.0,
+        "total_up_bytes_median": 27506.5,
+        "text_exact": 0,
+        "final_exact": 0,
+        "final_mae_median": 0.53553,
+        "guest_cpu_s_median": 3.873,
+        "guest_peak_mib": 351.55,
+        "guest_cpu_including_boot_s_median": 11.247,
+        "guest_throttled_s_median": 3.791
+      },
+      "lower_or_faster_observed": {
+        "open": "web",
+        "open_bytes": "web",
+        "typing_p50": "web",
+        "typing_p95": "web",
+        "typing_bytes": "web",
+        "fps": "web",
+        "lag_p50": "web",
+        "lag_p95": "web",
+        "last_lag_p95": "web",
+        "motion_bytes": "web",
+        "down": "web",
+        "up": "web",
+        "final_mae": "web",
+        "cpu": "web",
+        "memory": "web"
+      },
+      "paired": {
+        "first_in_pair": {
+          "web": 1,
+          "rdp": 1
+        },
+        "metrics": {
+          "open": {
+            "median_improvement": 513.15,
+            "median_improvement_pct": 54.74,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "open_bytes": {
+            "median_improvement": 832783.0,
+            "median_improvement_pct": 90.95,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_p50": {
+            "median_improvement": 8.46,
+            "median_improvement_pct": 26.81,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_p95": {
+            "median_improvement": 13.195,
+            "median_improvement_pct": 33.07,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_bytes": {
+            "median_improvement": 4275.4,
+            "median_improvement_pct": 88.3,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "fps": {
+            "median_improvement": 14.8335,
+            "median_improvement_pct": 57.4,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "lag_p50": {
+            "median_improvement": 69.83,
+            "median_improvement_pct": 58.42,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "lag_p95": {
+            "median_improvement": 90.57,
+            "median_improvement_pct": 60.96,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "last_lag_p95": {
+            "median_improvement": 30.305,
+            "median_improvement_pct": 30.91,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "motion_bytes": {
+            "median_improvement": 5907390.5,
+            "median_improvement_pct": 88.11,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "down": {
+            "median_improvement": 6844242.5,
+            "median_improvement_pct": 88.45,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "up": {
+            "median_improvement": 23491.5,
+            "median_improvement_pct": 85.4,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "final_mae": {
+            "median_improvement": 0.53553,
+            "median_improvement_pct": 100.0,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "cpu": {
+            "median_improvement": 0.437,
+            "median_improvement_pct": 11.28,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "memory": {
+            "median_improvement": 28.44,
+            "median_improvement_pct": 8.12,
+            "web": 2,
+            "rdp": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "typing_intervals_ms": {
+        "p50": {
+          "web": [
+            20.6,
+            23.1
+          ],
+          "rdp": [
+            16.0,
+            31.6
+          ],
+          "earlier": "overlap"
+        },
+        "p95": {
+          "web": [
+            23.8,
+            27.1
+          ],
+          "rdp": [
+            24.54,
+            40.05
+          ],
+          "earlier": "overlap"
+        },
+        "p99": {
+          "web": [
+            31.4,
+            34.9
+          ],
+          "rdp": [
+            26.02,
+            40.4
+          ],
+          "earlier": "overlap"
+        }
+      }
+    },
+    "all": {
+      "web": {
+        "trials": 8,
+        "verified_keys": 192,
+        "typing_dispatch_ms": {
+          "n": 192,
+          "p50": 0.1,
+          "p95": 0.2,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "reset_losses": 0,
+        "open_ms": {
+          "n": 8,
+          "p50": 430.85,
+          "p95": 466.3,
+          "p99": 466.3,
+          "max": 466.3
+        },
+        "open_phases": {
+          "connected_ms": {
+            "n": 8,
+            "p50": 25.1,
+            "p95": 29,
+            "p99": 29,
+            "max": 29
+          },
+          "connected_to_frame_ms": {
+            "n": 8,
+            "p50": 405.2,
+            "p95": 440.6,
+            "p99": 440.6,
+            "max": 440.6
+          }
+        },
+        "open_bytes_median": 82897.0,
+        "typing_ms": {
+          "n": 192,
+          "p50": 23.1,
+          "p95": 30.1,
+          "p99": 79.2,
+          "max": 239.2
+        },
+        "typing_lower_ms": {
+          "n": 192,
+          "p50": 20.9,
+          "p95": 26.5,
+          "p99": 76.3,
+          "max": 235.9
+        },
+        "typing_jitter": {
+          "to_app_excess_ms": {
+            "n": 192,
+            "p50": 2.12,
+            "p95": 4.62,
+            "p99": 11.71,
+            "max": 56.97
+          },
+          "after_app_excess_ms": {
+            "n": 192,
+            "p50": 5.16,
+            "p95": 10.54,
+            "p99": 17.48,
+            "max": 222.08
+          },
+          "over_100_ms": 1,
+          "over_100_ms_mostly_before_app": 0
+        },
+        "typing_bytes_per_key": 566.5,
+        "motion_fps": 34.5,
+        "painted": 1167,
+        "observed_per_paint_pct": 72.84,
+        "first_input_ms": {
+          "n": 8,
+          "p50": 26.5,
+          "p95": 79.2,
+          "p99": 79.2,
+          "max": 79.2
+        },
+        "observed": 850,
+        "observed_within_window": 828,
+        "motion_lag_ms": {
+          "n": 850,
+          "p50": 53.1,
+          "p95": 123.27,
+          "p99": 143.9,
+          "max": 279.23
+        },
+        "last_lag_ms": {
+          "n": 8,
+          "p50": 55.45,
+          "p95": 185.0,
+          "p99": 185.0,
+          "max": 185.0
+        },
+        "motion_down_bytes_median": 1036300.0,
+        "effective_mbps": 3.184,
+        "total_down_bytes_median": 1132804.0,
+        "total_up_bytes_median": 4001.5,
+        "text_exact": 8,
+        "final_exact": 8,
+        "final_mae_median": 0.0,
+        "guest_cpu_s_median": 3.612,
+        "guest_peak_mib": 340.48,
+        "guest_cpu_including_boot_s_median": 10.766,
+        "guest_throttled_s_median": 0.281
+      },
+      "rdp": {
+        "trials": 8,
+        "verified_keys": 192,
+        "reset_losses": 0,
+        "open_ms": {
+          "n": 8,
+          "p50": 977.58,
+          "p95": 1119.52,
+          "p99": 1119.52,
+          "max": 1119.52
+        },
+        "open_phases": {
+          "connected_ms": {
+            "n": 8,
+            "p50": 697.5,
+            "p95": 838.59,
+            "p99": 838.59,
+            "max": 838.59
+          },
+          "connected_to_frame_ms": {
+            "n": 8,
+            "p50": 287.22,
+            "p95": 399.39,
+            "p99": 399.39,
+            "max": 399.39
+          }
+        },
+        "open_bytes_median": 915707.0,
+        "typing_ms": {
+          "n": 192,
+          "p50": 31.11,
+          "p95": 40.4,
+          "p99": 56.82,
+          "max": 57.43
+        },
+        "typing_lower_ms": {
+          "n": 192,
+          "p50": 15.96,
+          "p95": 25.69,
+          "p99": 42.04,
+          "max": 42.7
+        },
+        "typing_jitter": {
+          "to_app_excess_ms": {
+            "n": 192,
+            "p50": 1.5,
+            "p95": 4.1,
+            "p99": 6.11,
+            "max": 9.24
+          },
+          "after_app_excess_ms": {
+            "n": 192,
+            "p50": 6.89,
+            "p95": 17.61,
+            "p99": 30.48,
+            "max": 33.67
+          },
+          "over_100_ms": 0,
+          "over_100_ms_mostly_before_app": 0
+        },
+        "typing_bytes_per_key": 4841.6,
+        "motion_fps": 12.958,
+        "painted": 545,
+        "observed_per_paint_pct": 63.85,
+        "first_input_ms": {
+          "n": 8,
+          "p50": 27.84,
+          "p95": 48.47,
+          "p99": 48.47,
+          "max": 48.47
+        },
+        "observed": 348,
+        "observed_within_window": 311,
+        "motion_lag_ms": {
+          "n": 348,
+          "p50": 154.49,
+          "p95": 765.29,
+          "p99": 822.53,
+          "max": 865.18
+        },
+        "last_lag_ms": {
+          "n": 8,
+          "p50": 351.25,
+          "p95": 865.18,
+          "p99": 865.18,
+          "max": 865.18
+        },
+        "motion_down_bytes_median": 10912374.5,
+        "effective_mbps": 27.589,
+        "total_down_bytes_median": 11945811.5,
+        "total_up_bytes_median": 22203.5,
+        "text_exact": 0,
+        "final_exact": 0,
+        "final_mae_median": 1.19172,
+        "guest_cpu_s_median": 4.054,
+        "guest_peak_mib": 356.62,
+        "guest_cpu_including_boot_s_median": 11.454,
+        "guest_throttled_s_median": 5.301
+      },
+      "lower_or_faster_observed": {
+        "open": "web",
+        "open_bytes": "web",
+        "typing_p50": "web",
+        "typing_p95": "web",
+        "typing_bytes": "web",
+        "fps": "web",
+        "lag_p50": "web",
+        "lag_p95": "web",
+        "last_lag_p95": "web",
+        "motion_bytes": "web",
+        "down": "web",
+        "up": "web",
+        "final_mae": "web",
+        "cpu": "web",
+        "memory": "web"
+      },
+      "paired": {
+        "first_in_pair": {
+          "rdp": 4,
+          "web": 4
+        },
+        "metrics": {
+          "open": {
+            "median_improvement": 560.175,
+            "median_improvement_pct": 57.16,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "open_bytes": {
+            "median_improvement": 832810.0,
+            "median_improvement_pct": 90.95,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_p50": {
+            "median_improvement": 7.625,
+            "median_improvement_pct": 24.36,
+            "web": 7,
+            "rdp": 0,
+            "unresolved": 1
+          },
+          "typing_p95": {
+            "median_improvement": 11.5,
+            "median_improvement_pct": 28.75,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "typing_bytes": {
+            "median_improvement": 4274.3,
+            "median_improvement_pct": 88.3,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "fps": {
+            "median_improvement": 23.3335,
+            "median_improvement_pct": 232.29,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "lag_p50": {
+            "median_improvement": 288.6,
+            "median_improvement_pct": 77.4,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "lag_p95": {
+            "median_improvement": 324.815,
+            "median_improvement_pct": 74.93,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "last_lag_p95": {
+            "median_improvement": 253.7,
+            "median_improvement_pct": 69.39,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "motion_bytes": {
+            "median_improvement": 10012425.5,
+            "median_improvement_pct": 89.95,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "down": {
+            "median_improvement": 10949331.5,
+            "median_improvement_pct": 90.09,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "up": {
+            "median_improvement": 18539.5,
+            "median_improvement_pct": 83.31,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "final_mae": {
+            "median_improvement": 1.19172,
+            "median_improvement_pct": 100.0,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          },
+          "cpu": {
+            "median_improvement": 0.4845,
+            "median_improvement_pct": 11.93,
+            "web": 6,
+            "rdp": 2,
+            "unresolved": 0
+          },
+          "memory": {
+            "median_improvement": 28.13,
+            "median_improvement_pct": 8.02,
+            "web": 8,
+            "rdp": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "typing_intervals_ms": {
+        "p50": {
+          "web": [
+            20.9,
+            23.1
+          ],
+          "rdp": [
+            15.96,
+            31.11
+          ],
+          "earlier": "overlap"
+        },
+        "p95": {
+          "web": [
+            26.5,
+            30.1
+          ],
+          "rdp": [
+            25.69,
+            40.4
+          ],
+          "earlier": "overlap"
+        },
+        "p99": {
+          "web": [
+            76.3,
+            79.2
+          ],
+          "rdp": [
+            42.04,
+            56.82
+          ],
+          "earlier": "rdp"
+        }
+      }
+    }
+  },
+  "records": [
+    {
+      "case": "001-01-f-rdp-1",
+      "sha256": "4864a4edfbbc2b13075b10084459ed246b6db709719c24087b64510811e3c0c4",
+      "at": "2026-12-18T03:28:19.740495+00:00",
+      "protocol": "rdp",
+      "mode": "f",
+      "cycle": 1,
+      "capacity": "load=0.61 cpu=4.22 io=0.14",
+      "summary": {
+        "open_ms": 1119.52,
+        "open_bytes": 915707,
+        "first_reset_received": true,
+        "first_input_ms": 48.47,
+        "typing_verified": 24,
+        "typing_ms": {
+          "n": 24,
+          "p50": 30.84,
+          "p95": 56.82,
+          "p99": 57.43,
+          "max": 57.43
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 16.03,
+          "p95": 42.04,
+          "p99": 42.7,
+          "max": 42.7
+        },
+        "typing_down_bytes": 116233,
+        "motion": {
+          "f": {
+            "fps": 11.33,
+            "source_paints": 37,
+            "unique": 37,
+            "lag_ms": {
+              "n": 37,
+              "p50": 162.86,
+              "p95": 237.92,
+              "p99": 262.98,
+              "max": 262.98
+            },
+            "last_ms": 237.92,
+            "down_bytes": 3060386,
+            "native": 37
+          }
+        },
+        "total_down_bytes": 4093850,
+        "total_up_bytes": 23274
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 4032571,
+        "throttled_usec": 3547013,
+        "peak_bytes": 367001600,
+        "peak_tasks": 90,
+        "time_ns": 11554870397,
+        "boot_cpu_usec": 7440535,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3512845521,
+          "cpu_permille": [
+            5.741,
+            7.77,
+            4.715
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 838.59,
+        "connected_to_frame_ms": 280.93
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "ae565aa8713bd47ef5bf1da70494469ab979d29ccdb0e0ca327d83375946bfe4",
+        "received_sha256": "cb61209bd4bf144e83802c79e9c93b2885b6c77fccdaa54a0a662549318177ec",
+        "mean_absolute_error": 0.49291,
+        "psnr_db": 47.54,
+        "exact_rgb": false
+      }
+    },
+    {
+      "case": "002-01-f-web-1",
+      "sha256": "e48c11c411169f40b25214d0ecf9b10d8de2ae18b74c8c4982b5b4846f921021",
+      "at": "2026-12-18T03:29:01.857120+00:00",
+      "protocol": "web",
+      "mode": "f",
+      "cycle": 1,
+      "capacity": "load=0.72 cpu=3.46 io=0.36",
+      "summary": {
+        "open_ms": 466.3,
+        "open_bytes": 82897,
+        "first_reset_received": true,
+        "first_input_ms": 29.0,
+        "typing_verified": 24,
+        "typing_dispatch_ms": {
+          "n": 24,
+          "p50": 0.05,
+          "p95": 0.1,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "typing_ms": {
+          "n": 24,
+          "p50": 24.0,
+          "p95": 32.0,
+          "p99": 32.2,
+          "max": 32.2
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 21.0,
+          "p95": 28.7,
+          "p99": 30.0,
+          "max": 30.0
+        },
+        "typing_down_bytes": 13596,
+        "motion": {
+          "f": {
+            "fps": 16.0,
+            "source_paints": 51,
+            "unique": 51,
+            "lag_ms": {
+              "n": 51,
+              "p50": 122.2,
+              "p95": 185.0,
+              "p99": 279.23,
+              "max": 279.23
+            },
+            "last_ms": 185.0,
+            "down_bytes": 2165614,
+            "native": 51
+          }
+        },
+        "total_down_bytes": 2262120,
+        "total_up_bytes": 3358
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 4103834,
+        "throttled_usec": 1463818,
+        "peak_bytes": 354947072,
+        "peak_tasks": 88,
+        "time_ns": 10566602067,
+        "boot_cpu_usec": 7039974,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3511893174,
+          "cpu_permille": [
+            2.382,
+            4.83,
+            8.41
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 25.7,
+        "connected_to_frame_ms": 440.6
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "ae565aa8713bd47ef5bf1da70494469ab979d29ccdb0e0ca327d83375946bfe4",
+        "received_sha256": "ae565aa8713bd47ef5bf1da70494469ab979d29ccdb0e0ca327d83375946bfe4",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      }
+    },
+    {
+      "case": "003-01-v-web-1",
+      "sha256": "2151c95a37d1fbc5a6cb29dc44073f6c82398766d014de154631a2ef67e63dce",
+      "at": "2026-12-18T03:31:07.341306+00:00",
+      "protocol": "web",
+      "mode": "v",
+      "cycle": 1,
+      "capacity": "load=0.80 cpu=2.25 io=0.00",
+      "summary": {
+        "open_ms": 417.6,
+        "open_bytes": 82897,
+        "first_reset_received": true,
+        "first_input_ms": 23.4,
+        "typing_verified": 24,
+        "typing_dispatch_ms": {
+          "n": 24,
+          "p50": 0.1,
+          "p95": 0.1,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "typing_ms": {
+          "n": 24,
+          "p50": 23.0,
+          "p95": 26.3,
+          "p99": 34.9,
+          "max": 34.9
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 20.75,
+          "p95": 23.8,
+          "p99": 31.4,
+          "max": 31.4
+        },
+        "typing_down_bytes": 13596,
+        "motion": {
+          "v": {
+            "fps": 39.67,
+            "source_paints": 179,
+            "unique": 121,
+            "lag_ms": {
+              "n": 121,
+              "p50": 44.57,
+              "p95": 54.97,
+              "p99": 57.83,
+              "max": 135.27
+            },
+            "last_ms": 56.8,
+            "down_bytes": 786322,
+            "native": 121
+          }
+        },
+        "total_down_bytes": 882826,
+        "total_up_bytes": 3988
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 3450090,
+        "throttled_usec": 248182,
+        "peak_bytes": 337829888,
+        "peak_tasks": 88,
+        "time_ns": 10122370792,
+        "boot_cpu_usec": 7203687,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3766123205,
+          "cpu_permille": [
+            3.205,
+            7.851,
+            7.599
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 23.2,
+        "connected_to_frame_ms": 394.4
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "a95122c2595a40531246c4d9f896d9fa48fd4af73da0ed8ccc4a68baff5a1fb0",
+        "received_sha256": "a95122c2595a40531246c4d9f896d9fa48fd4af73da0ed8ccc4a68baff5a1fb0",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      }
+    },
+    {
+      "case": "004-01-v-rdp-1",
+      "sha256": "e36cc339b7e75a572bbb0ae37d258b13a9730c5597f1dc9536f43cb0fa600e72",
+      "at": "2026-12-18T03:31:27.730932+00:00",
+      "protocol": "rdp",
+      "mode": "v",
+      "cycle": 1,
+      "capacity": "load=0.79 cpu=5.71 io=0.32",
+      "summary": {
+        "open_ms": 938.28,
+        "open_bytes": 915653,
+        "first_reset_received": true,
+        "first_input_ms": 22.68,
+        "typing_verified": 24,
+        "typing_ms": {
+          "n": 24,
+          "p50": 31.51,
+          "p95": 40.05,
+          "p99": 40.35,
+          "max": 40.35
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 16.0,
+          "p95": 24.54,
+          "p99": 25.69,
+          "max": 25.69
+        },
+        "typing_down_bytes": 116233,
+        "motion": {
+          "v": {
+            "fps": 25.67,
+            "source_paints": 103,
+            "unique": 80,
+            "lag_ms": {
+              "n": 80,
+              "p50": 123.23,
+              "p95": 140.61,
+              "p99": 148.41,
+              "max": 148.41
+            },
+            "last_ms": 65.0,
+            "down_bytes": 6662679,
+            "native": 80
+          }
+        },
+        "total_down_bytes": 7696035,
+        "total_up_bytes": 27411
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 3900106,
+        "throttled_usec": 3995865,
+        "peak_bytes": 368623616,
+        "peak_tasks": 95,
+        "time_ns": 11169836116,
+        "boot_cpu_usec": 7418829,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3512747685,
+          "cpu_permille": [
+            3.552,
+            7.446,
+            10.347
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 701.55,
+        "connected_to_frame_ms": 236.72
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "a95122c2595a40531246c4d9f896d9fa48fd4af73da0ed8ccc4a68baff5a1fb0",
+        "received_sha256": "b22dfde6665253ccb198ef42311d58c0ade727d7e2900003349cb5bf32a15a80",
+        "mean_absolute_error": 0.53553,
+        "psnr_db": 46.89,
+        "exact_rgb": false
+      }
+    },
+    {
+      "case": "005-01-s-rdp-1",
+      "sha256": "d1cb75a27778975f41a3609f5038ef708cbf749ea278251c3b5a31f1b3ca04fe",
+      "at": "2026-12-18T03:37:42.771263+00:00",
+      "protocol": "rdp",
+      "mode": "s",
+      "cycle": 1,
+      "capacity": "load=0.85 cpu=1.96 io=0.01",
+      "summary": {
+        "open_ms": 994.86,
+        "open_bytes": 915761,
+        "first_reset_received": true,
+        "first_input_ms": 39.9,
+        "typing_verified": 24,
+        "typing_ms": {
+          "n": 24,
+          "p50": 31.79,
+          "p95": 39.9,
+          "p99": 40.55,
+          "max": 40.55
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 16.09,
+          "p95": 24.72,
+          "p99": 26.03,
+          "max": 26.03
+        },
+        "typing_down_bytes": 116179,
+        "motion": {
+          "s": {
+            "fps": 7.67,
+            "source_paints": 71,
+            "unique": 27,
+            "lag_ms": {
+              "n": 27,
+              "p50": 548.04,
+              "p95": 623.13,
+              "p99": 631.57,
+              "max": 631.57
+            },
+            "last_ms": 464.57,
+            "down_bytes": 15077624,
+            "native": 27
+          }
+        },
+        "total_down_bytes": 16111142,
+        "total_up_bytes": 20919
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 4149859,
+        "throttled_usec": 6605384,
+        "peak_bytes": 369573888,
+        "peak_tasks": 94,
+        "time_ns": 11629022839,
+        "boot_cpu_usec": 7486677,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3511505093,
+          "cpu_permille": [
+            3.404,
+            3.541,
+            7.901
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 683.42,
+        "connected_to_frame_ms": 311.43
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "7406fd2f4b53954f013b3a118e7e1a554602edb8eb872a68d07042ca39842d5e",
+        "received_sha256": "147e4bb67a9150c7f9fbe933e513ef708b4f3f1b2d69d16228d1bebee16a71e5",
+        "mean_absolute_error": 1.8479,
+        "psnr_db": 37.35,
+        "exact_rgb": false
+      }
+    },
+    {
+      "case": "006-01-s-web-1",
+      "sha256": "812f1fc4a7742fff5b01b08237ba5c9bd41b4455172922f408ba55ad7214213d",
+      "at": "2026-12-18T03:38:24.885359+00:00",
+      "protocol": "web",
+      "mode": "s",
+      "cycle": 1,
+      "capacity": "load=0.73 cpu=4.63 io=0.00",
+      "summary": {
+        "open_ms": 435.4,
+        "open_bytes": 82897,
+        "first_reset_received": true,
+        "first_input_ms": 22.3,
+        "typing_verified": 24,
+        "typing_dispatch_ms": {
+          "n": 24,
+          "p50": 0.1,
+          "p95": 0.2,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "typing_ms": {
+          "n": 24,
+          "p50": 23.35,
+          "p95": 28.7,
+          "p99": 35.3,
+          "max": 35.3
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 21.0,
+          "p95": 25.0,
+          "p99": 32.4,
+          "max": 32.4
+        },
+        "typing_down_bytes": 13596,
+        "motion": {
+          "s": {
+            "fps": 42.0,
+            "source_paints": 176,
+            "unique": 129,
+            "lag_ms": {
+              "n": 129,
+              "p50": 49.5,
+              "p95": 69.0,
+              "p99": 83.37,
+              "max": 84.8
+            },
+            "last_ms": 48.4,
+            "down_bytes": 529567,
+            "native": 129
+          }
+        },
+        "total_down_bytes": 626071,
+        "total_up_bytes": 4060
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 3631165,
+        "throttled_usec": 261180,
+        "peak_bytes": 339427328,
+        "peak_tasks": 87,
+        "time_ns": 10255859984,
+        "boot_cpu_usec": 7190645,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3513167760,
+          "cpu_permille": [
+            66.139,
+            2.544,
+            8.877
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 23.8,
+        "connected_to_frame_ms": 411.6
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "7406fd2f4b53954f013b3a118e7e1a554602edb8eb872a68d07042ca39842d5e",
+        "received_sha256": "7406fd2f4b53954f013b3a118e7e1a554602edb8eb872a68d07042ca39842d5e",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      }
+    },
+    {
+      "case": "007-01-d-web-1",
+      "sha256": "d5c3422ed735fcf936b3793ac44025c4a5cd8f8053419a1646a8012bd44b0f87",
+      "at": "2026-12-18T03:38:45.271777+00:00",
+      "protocol": "web",
+      "mode": "d",
+      "cycle": 1,
+      "capacity": "load=0.86 cpu=5.81 io=0.19",
+      "summary": {
+        "open_ms": 399.4,
+        "open_bytes": 82897,
+        "first_reset_received": true,
+        "first_input_ms": 25.7,
+        "typing_verified": 24,
+        "typing_dispatch_ms": {
+          "n": 24,
+          "p50": 0.1,
+          "p95": 0.1,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "typing_ms": {
+          "n": 24,
+          "p50": 22.85,
+          "p95": 28.9,
+          "p99": 31.6,
+          "max": 31.6
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 20.9,
+          "p95": 25.5,
+          "p99": 28.0,
+          "max": 28.0
+        },
+        "typing_down_bytes": 13596,
+        "motion": {
+          "d": {
+            "fps": 40.33,
+            "source_paints": 170,
+            "unique": 124,
+            "lag_ms": {
+              "n": 124,
+              "p50": 53.97,
+              "p95": 79.23,
+              "p99": 85.3,
+              "max": 85.6
+            },
+            "last_ms": 49.5,
+            "down_bytes": 1273422,
+            "native": 124
+          }
+        },
+        "total_down_bytes": 1369926,
+        "total_up_bytes": 4015
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 3386595,
+        "throttled_usec": 329835,
+        "peak_bytes": 340197376,
+        "peak_tasks": 89,
+        "time_ns": 10208931504,
+        "boot_cpu_usec": 7086362,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3516404036,
+          "cpu_permille": [
+            62.068,
+            3.713,
+            5.659
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 25.5,
+        "connected_to_frame_ms": 373.9
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "2f0b0c5f02178afb62adceeee4ff9a4080458c70f14780f0dba7ec1a420c625f",
+        "received_sha256": "2f0b0c5f02178afb62adceeee4ff9a4080458c70f14780f0dba7ec1a420c625f",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      }
+    },
+    {
+      "case": "008-01-d-rdp-1",
+      "sha256": "36ebf74679d1a59228ccd85881ac12cff96d527f7fe72b476af6efc85b522eb5",
+      "at": "2026-12-18T03:39:15.658199+00:00",
+      "protocol": "rdp",
+      "mode": "d",
+      "cycle": 1,
+      "capacity": "load=0.86 cpu=4.18 io=0.19",
+      "summary": {
+        "open_ms": 960.29,
+        "open_bytes": 915707,
+        "first_reset_received": true,
+        "first_input_ms": 23.28,
+        "typing_verified": 24,
+        "typing_ms": {
+          "n": 24,
+          "p50": 27.74,
+          "p95": 39.82,
+          "p99": 40.29,
+          "max": 40.29
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 12.53,
+          "p95": 24.46,
+          "p99": 25.25,
+          "max": 25.25
+        },
+        "typing_down_bytes": 116179,
+        "motion": {
+          "d": {
+            "fps": 6.67,
+            "source_paints": 64,
+            "unique": 27,
+            "lag_ms": {
+              "n": 27,
+              "p50": 664.34,
+              "p95": 822.53,
+              "p99": 822.56,
+              "max": 822.56
+            },
+            "last_ms": 805.88,
+            "down_bytes": 15359849,
+            "native": 27
+          }
+        },
+        "total_down_bytes": 16393313,
+        "total_up_bytes": 20719
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 4064443,
+        "throttled_usec": 7593496,
+        "peak_bytes": 367095808,
+        "peak_tasks": 93,
+        "time_ns": 11841532284,
+        "boot_cpu_usec": 7306972,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3515881568,
+          "cpu_permille": [
+            7.679,
+            7.979,
+            7.39
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 677.06,
+        "connected_to_frame_ms": 283.23
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "2f0b0c5f02178afb62adceeee4ff9a4080458c70f14780f0dba7ec1a420c625f",
+        "received_sha256": "2629b2dda54a8e23f46552968e1e8339afd08960a3b9c2bad5fe614f85b54648",
+        "mean_absolute_error": 1.86201,
+        "psnr_db": 37.3,
+        "exact_rgb": false
+      }
+    },
+    {
+      "case": "009-02-f-web-1",
+      "sha256": "914c08e27c32ebacb51a7508042a7e8c85e342059bb4e21b83517c18fad5e5ef",
+      "at": "2026-12-18T03:39:57.923028+00:00",
+      "protocol": "web",
+      "mode": "f",
+      "cycle": 2,
+      "capacity": "load=0.45 cpu=4.49 io=0.01",
+      "summary": {
+        "open_ms": 412.9,
+        "open_bytes": 82897,
+        "first_reset_received": true,
+        "first_input_ms": 79.2,
+        "typing_verified": 24,
+        "typing_dispatch_ms": {
+          "n": 24,
+          "p50": 0.1,
+          "p95": 0.2,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "typing_ms": {
+          "n": 24,
+          "p50": 22.55,
+          "p95": 30.1,
+          "p99": 79.2,
+          "max": 79.2
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 20.85,
+          "p95": 27.6,
+          "p99": 76.3,
+          "max": 76.3
+        },
+        "typing_down_bytes": 13596,
+        "motion": {
+          "f": {
+            "fps": 16.33,
+            "source_paints": 52,
+            "unique": 52,
+            "lag_ms": {
+              "n": 52,
+              "p50": 118.8,
+              "p95": 148.47,
+              "p99": 263.83,
+              "max": 263.83
+            },
+            "last_ms": 140.2,
+            "down_bytes": 2199048,
+            "native": 52
+          }
+        },
+        "total_down_bytes": 2295552,
+        "total_up_bytes": 3367
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 4074730,
+        "throttled_usec": 1327169,
+        "peak_bytes": 357015552,
+        "peak_tasks": 87,
+        "time_ns": 10345094850,
+        "boot_cpu_usec": 6870577,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3513269901,
+          "cpu_permille": [
+            3.741,
+            7.702,
+            3.587
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 23.2,
+        "connected_to_frame_ms": 389.7
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "ae565aa8713bd47ef5bf1da70494469ab979d29ccdb0e0ca327d83375946bfe4",
+        "received_sha256": "ae565aa8713bd47ef5bf1da70494469ab979d29ccdb0e0ca327d83375946bfe4",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      }
+    },
+    {
+      "case": "010-02-f-rdp-1",
+      "sha256": "8839636bb69989b26410216f45149cd7ed776f39b3a7bb025f5292982783b78f",
+      "at": "2026-12-18T03:40:28.514327+00:00",
+      "protocol": "rdp",
+      "mode": "f",
+      "cycle": 2,
+      "capacity": "load=0.45 cpu=3.98 io=0.00",
+      "summary": {
+        "open_ms": 947.3,
+        "open_bytes": 915653,
+        "first_reset_received": true,
+        "first_input_ms": 23.14,
+        "typing_verified": 24,
+        "typing_ms": {
+          "n": 24,
+          "p50": 31.34,
+          "p95": 40.35,
+          "p99": 40.92,
+          "max": 40.92
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 16.31,
+          "p95": 25.17,
+          "p99": 25.63,
+          "max": 25.63
+        },
+        "typing_down_bytes": 116179,
+        "motion": {
+          "f": {
+            "fps": 11.67,
+            "source_paints": 38,
+            "unique": 38,
+            "lag_ms": {
+              "n": 38,
+              "p50": 177.47,
+              "p95": 231.43,
+              "p99": 231.54,
+              "max": 231.54
+            },
+            "last_ms": 231.43,
+            "down_bytes": 3137357,
+            "native": 38
+          }
+        },
+        "total_down_bytes": 4170659,
+        "total_up_bytes": 23265
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 4043259,
+        "throttled_usec": 3836494,
+        "peak_bytes": 365764608,
+        "peak_tasks": 93,
+        "time_ns": 11252487271,
+        "boot_cpu_usec": 7391816,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3514797304,
+          "cpu_permille": [
+            3.204,
+            7.503,
+            13.086
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 693.44,
+        "connected_to_frame_ms": 253.87
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "ae565aa8713bd47ef5bf1da70494469ab979d29ccdb0e0ca327d83375946bfe4",
+        "received_sha256": "cb61209bd4bf144e83802c79e9c93b2885b6c77fccdaa54a0a662549318177ec",
+        "mean_absolute_error": 0.49291,
+        "psnr_db": 47.54,
+        "exact_rgb": false
+      }
+    },
+    {
+      "case": "011-02-v-rdp-1",
+      "sha256": "b5777e55adc0a12ae006cce37e046c10ab690def66fb42a5844c120a6b8b2517",
+      "at": "2026-12-18T03:41:10.311887+00:00",
+      "protocol": "rdp",
+      "mode": "v",
+      "cycle": 2,
+      "capacity": "load=0.55 cpu=3.49 io=0.00",
+      "summary": {
+        "open_ms": 936.62,
+        "open_bytes": 915707,
+        "first_reset_received": true,
+        "first_input_ms": 31.75,
+        "typing_verified": 24,
+        "typing_ms": {
+          "n": 24,
+          "p50": 31.61,
+          "p95": 39.74,
+          "p99": 40.4,
+          "max": 40.4
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 16.0,
+          "p95": 24.37,
+          "p99": 26.02,
+          "max": 26.02
+        },
+        "typing_down_bytes": 116179,
+        "motion": {
+          "v": {
+            "fps": 26.0,
+            "source_paints": 101,
+            "unique": 81,
+            "lag_ms": {
+              "n": 81,
+              "p50": 115.07,
+              "p95": 156.53,
+              "p99": 173.23,
+              "max": 173.23
+            },
+            "last_ms": 106.51,
+            "down_bytes": 6747125,
+            "native": 81
+          }
+        },
+        "total_down_bytes": 7780481,
+        "total_up_bytes": 27602
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 3846198,
+        "throttled_usec": 3586608,
+        "peak_bytes": 366149632,
+        "peak_tasks": 93,
+        "time_ns": 11032147528,
+        "boot_cpu_usec": 7329381,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3260444772,
+          "cpu_permille": [
+            2.426,
+            2.89,
+            7.647
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 631.5,
+        "connected_to_frame_ms": 305.11
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "a95122c2595a40531246c4d9f896d9fa48fd4af73da0ed8ccc4a68baff5a1fb0",
+        "received_sha256": "b22dfde6665253ccb198ef42311d58c0ade727d7e2900003349cb5bf32a15a80",
+        "mean_absolute_error": 0.53553,
+        "psnr_db": 46.89,
+        "exact_rgb": false
+      }
+    },
+    {
+      "case": "012-02-v-web-1",
+      "sha256": "2798b84c8a2aade5f61fc676175c6e3d668c327a28901d5c845fba586eecd814",
+      "at": "2026-12-18T03:41:51.717643+00:00",
+      "protocol": "web",
+      "mode": "v",
+      "cycle": 2,
+      "capacity": "load=0.87 cpu=3.62 io=0.01",
+      "summary": {
+        "open_ms": 431,
+        "open_bytes": 82897,
+        "first_reset_received": true,
+        "first_input_ms": 27.3,
+        "typing_verified": 24,
+        "typing_dispatch_ms": {
+          "n": 24,
+          "p50": 0.05,
+          "p95": 0.2,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "typing_ms": {
+          "n": 24,
+          "p50": 23.2,
+          "p95": 27.1,
+          "p99": 27.3,
+          "max": 27.3
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 20.5,
+          "p95": 23.8,
+          "p99": 25.1,
+          "max": 25.1
+        },
+        "typing_down_bytes": 13596,
+        "motion": {
+          "v": {
+            "fps": 41.67,
+            "source_paints": 181,
+            "unique": 128,
+            "lag_ms": {
+              "n": 128,
+              "p50": 54.07,
+              "p95": 61.03,
+              "p99": 84.87,
+              "max": 95.5
+            },
+            "last_ms": 54.1,
+            "down_bytes": 808701,
+            "native": 128
+          }
+        },
+        "total_down_bytes": 905205,
+        "total_up_bytes": 4042
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 3421636,
+        "throttled_usec": 129243,
+        "peak_bytes": 337309696,
+        "peak_tasks": 87,
+        "time_ns": 10185486040,
+        "boot_cpu_usec": 6962282,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3763102128,
+          "cpu_permille": [
+            133.31,
+            3.606,
+            8.023
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 26.6,
+        "connected_to_frame_ms": 404.4
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "a95122c2595a40531246c4d9f896d9fa48fd4af73da0ed8ccc4a68baff5a1fb0",
+        "received_sha256": "a95122c2595a40531246c4d9f896d9fa48fd4af73da0ed8ccc4a68baff5a1fb0",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      }
+    },
+    {
+      "case": "013-02-s-web-1",
+      "sha256": "812ce4d26af315d721731b5005125957809f3f51de38cbb49073fd17e1c5c734",
+      "at": "2026-12-18T03:42:22.175921+00:00",
+      "protocol": "web",
+      "mode": "s",
+      "cycle": 2,
+      "capacity": "load=0.76 cpu=3.62 io=0.12",
+      "summary": {
+        "open_ms": 445.4,
+        "open_bytes": 82897,
+        "first_reset_received": true,
+        "first_input_ms": 28.3,
+        "typing_verified": 24,
+        "typing_dispatch_ms": {
+          "n": 24,
+          "p50": 0.1,
+          "p95": 0.1,
+          "p99": 0.1,
+          "max": 0.1
+        },
+        "typing_ms": {
+          "n": 24,
+          "p50": 23.0,
+          "p95": 28.3,
+          "p99": 28.5,
+          "max": 28.5
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 21.0,
+          "p95": 25.2,
+          "p99": 25.8,
+          "max": 25.8
+        },
+        "typing_down_bytes": 13596,
+        "motion": {
+          "s": {
+            "fps": 41.33,
+            "source_paints": 181,
+            "unique": 126,
+            "lag_ms": {
+              "n": 126,
+              "p50": 45.53,
+              "p95": 52.87,
+              "p99": 60.77,
+              "max": 61.13
+            },
+            "last_ms": 43.0,
+            "down_bytes": 525842,
+            "native": 126
+          }
+        },
+        "total_down_bytes": 622346,
+        "total_up_bytes": 4024
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 3593548,
+        "throttled_usec": 105129,
+        "peak_bytes": 337096704,
+        "peak_tasks": 88,
+        "time_ns": 10311476466,
+        "boot_cpu_usec": 7300246,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3766865148,
+          "cpu_permille": [
+            10.714,
+            7.692,
+            5.989
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 29,
+        "connected_to_frame_ms": 416.4
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "7406fd2f4b53954f013b3a118e7e1a554602edb8eb872a68d07042ca39842d5e",
+        "received_sha256": "7406fd2f4b53954f013b3a118e7e1a554602edb8eb872a68d07042ca39842d5e",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      }
+    },
+    {
+      "case": "014-02-s-rdp-1",
+      "sha256": "60b4f3a1184303868242c9ac7c6c5bf1aaed00e219302d8e6ddfc8e78b9a5e13",
+      "at": "2026-12-18T03:42:53.323865+00:00",
+      "protocol": "rdp",
+      "mode": "s",
+      "cycle": 2,
+      "capacity": "load=0.64 cpu=3.12 io=0.05",
+      "summary": {
+        "open_ms": 1058.03,
+        "open_bytes": 915707,
+        "first_reset_received": true,
+        "first_input_ms": 39.72,
+        "typing_verified": 24,
+        "typing_ms": {
+          "n": 24,
+          "p50": 27.71,
+          "p95": 40.1,
+          "p99": 40.4,
+          "max": 40.4
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 12.59,
+          "p95": 25.37,
+          "p99": 26.04,
+          "max": 26.04
+        },
+        "typing_down_bytes": 116233,
+        "motion": {
+          "s": {
+            "fps": 7.0,
+            "source_paints": 69,
+            "unique": 29,
+            "lag_ms": {
+              "n": 29,
+              "p50": 723.87,
+              "p95": 824.03,
+              "p99": 865.18,
+              "max": 865.18
+            },
+            "last_ms": 865.18,
+            "down_bytes": 16201999,
+            "native": 29
+          }
+        },
+        "total_down_bytes": 17235583,
+        "total_up_bytes": 21098
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 4269763,
+        "throttled_usec": 7775990,
+        "peak_bytes": 373940224,
+        "peak_tasks": 97,
+        "time_ns": 12188043091,
+        "boot_cpu_usec": 7666710,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3262517444,
+          "cpu_permille": [
+            3.359,
+            8.04,
+            2.492
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 766.83,
+        "connected_to_frame_ms": 291.2
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "7406fd2f4b53954f013b3a118e7e1a554602edb8eb872a68d07042ca39842d5e",
+        "received_sha256": "147e4bb67a9150c7f9fbe933e513ef708b4f3f1b2d69d16228d1bebee16a71e5",
+        "mean_absolute_error": 1.8479,
+        "psnr_db": 37.35,
+        "exact_rgb": false
+      }
+    },
+    {
+      "case": "015-02-d-rdp-1",
+      "sha256": "4b87464dd84187a44a20982c4e17f7984f3772f3c0488c352b1e116c0eec70b5",
+      "at": "2026-12-18T03:43:36.300857+00:00",
+      "protocol": "rdp",
+      "mode": "d",
+      "cycle": 2,
+      "capacity": "load=0.64 cpu=4.88 io=0.00",
+      "summary": {
+        "open_ms": 1107.32,
+        "open_bytes": 915815,
+        "first_reset_received": true,
+        "first_input_ms": 23.93,
+        "typing_verified": 24,
+        "typing_ms": {
+          "n": 24,
+          "p50": 23.83,
+          "p95": 39.23,
+          "p99": 40.64,
+          "max": 40.64
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 8.5,
+          "p95": 24.11,
+          "p99": 25.18,
+          "max": 25.18
+        },
+        "typing_down_bytes": 116179,
+        "motion": {
+          "d": {
+            "fps": 7.67,
+            "source_paints": 62,
+            "unique": 29,
+            "lag_ms": {
+              "n": 29,
+              "p50": 615.58,
+              "p95": 706.46,
+              "p99": 781.75,
+              "max": 781.75
+            },
+            "last_ms": 781.75,
+            "down_bytes": 16518529,
+            "native": 29
+          }
+        },
+        "total_down_bytes": 17551993,
+        "total_up_bytes": 21142
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 4217246,
+        "throttled_usec": 8283001,
+        "peak_bytes": 372776960,
+        "peak_tasks": 95,
+        "time_ns": 12057107941,
+        "boot_cpu_usec": 7359564,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3263080911,
+          "cpu_permille": [
+            57.215,
+            8.459,
+            7.669
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 707.93,
+        "connected_to_frame_ms": 399.39
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "8457bf3a0d431349d06922fb64d1c41752f3aaa5100ddf06c34df33c1e031663",
+        "mean_absolute_error": 2.04888,
+        "psnr_db": 36.78,
+        "exact_rgb": false
+      },
+      "final_quality": {
+        "source_sha256": "2f0b0c5f02178afb62adceeee4ff9a4080458c70f14780f0dba7ec1a420c625f",
+        "received_sha256": "2629b2dda54a8e23f46552968e1e8339afd08960a3b9c2bad5fe614f85b54648",
+        "mean_absolute_error": 1.86201,
+        "psnr_db": 37.3,
+        "exact_rgb": false
+      }
+    },
+    {
+      "case": "016-02-d-web-1",
+      "sha256": "d5e5658a1c2d835fd29ee3ed4aa7a90ba2d54c008a5f221e6ad05ad8b5fd354f",
+      "at": "2026-12-18T03:45:00.357447+00:00",
+      "protocol": "web",
+      "mode": "d",
+      "cycle": 2,
+      "capacity": "load=0.88 cpu=1.87 io=0.00",
+      "summary": {
+        "open_ms": 430.7,
+        "open_bytes": 82897,
+        "first_reset_received": true,
+        "first_input_ms": 23.4,
+        "typing_verified": 24,
+        "typing_dispatch_ms": {
+          "n": 24,
+          "p50": 0.1,
+          "p95": 0.1,
+          "p99": 0.2,
+          "max": 0.2
+        },
+        "typing_ms": {
+          "n": 24,
+          "p50": 23.4,
+          "p95": 33.6,
+          "p99": 239.2,
+          "max": 239.2
+        },
+        "typing_lower_ms": {
+          "n": 24,
+          "p50": 20.9,
+          "p95": 31.6,
+          "p99": 235.9,
+          "max": 235.9
+        },
+        "typing_down_bytes": 13596,
+        "motion": {
+          "d": {
+            "fps": 38.67,
+            "source_paints": 177,
+            "unique": 119,
+            "lag_ms": {
+              "n": 119,
+              "p50": 54.1,
+              "p95": 78.73,
+              "p99": 101.5,
+              "max": 123.9
+            },
+            "last_ms": 68.2,
+            "down_bytes": 1263899,
+            "native": 119
+          }
+        },
+        "total_down_bytes": 1360403,
+        "total_up_bytes": 3961
+      },
+      "resources": {
+        "limits": {
+          "memory_mib": 640.0,
+          "memory_high_mib": 512.0,
+          "swap_bytes": 0,
+          "tasks": 122,
+          "cpu_quota_pct": 100.0
+        },
+        "cpu_usec": 3696554,
+        "throttled_usec": 300915,
+        "peak_bytes": 336375808,
+        "peak_tasks": 86,
+        "time_ns": 10503168448,
+        "boot_cpu_usec": 7014634,
+        "guest_start": "quiet",
+        "quiet": {
+          "elapsed_ns": 3511142722,
+          "cpu_permille": [
+            2.592,
+            7.42,
+            3.475
+          ]
+        }
+      },
+      "open_phases": {
+        "connected_ms": 24.7,
+        "connected_to_frame_ms": 406.0
+      },
+      "quality": {
+        "source_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "received_sha256": "92afcc3e68c2084ba65043f5a9c1f963813a0b4f517349bec48b5f4d939a1a33",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      },
+      "final_quality": {
+        "source_sha256": "2f0b0c5f02178afb62adceeee4ff9a4080458c70f14780f0dba7ec1a420c625f",
+        "received_sha256": "2f0b0c5f02178afb62adceeee4ff9a4080458c70f14780f0dba7ec1a420c625f",
+        "mean_absolute_error": 0.0,
+        "psnr_db": null,
+        "exact_rgb": true
+      }
+    }
+  ],
+  "scope": [
+    "Microsoft mstscax against GNOME Remote Desktop and Chrome against Chimera WebSocket on one Linux peer.",
+    "Isolated 1366x768 Wayland, one CPU quota, same SSH tunnel type, no UDP transport.",
+    "Nominal frame schedule to observed pixels includes compositor delays and missed paints.",
+    "WebSocket open and ActiveX OnConnected denote different internal connection milestones.",
+    "Nominal software observation interval 4 ms. Different read APIs. No physical scanout.",
+    "Typing upper observations include sampling. Lower bounds use distinct events for the two clients.",
+    "Chrome input starts at a trusted DOM keydown and validates type_text at the socket.",
+    "Wire counters include startup and repairs. Motion Mbps divides motion bytes including rest by active time.",
+    "PSNR and RGB cover the initial text crop and the complete final frame after settling, not moving imagery.",
+    "CPU and peak include the private GNOME guest, applications and codec, not a resident daemon.",
+    "Winners are descriptive for this sample. Differences inside sampling jitter do not establish superiority.",
+    "Paired changes are positive for improvement in Chrome. Percentages use each paired RDP value.",
+    "Unresolved includes times within 4 ms and FPS within one frame per trial.",
+    "Typing bounds use arrival or a prior negative read and the first verified readback.",
+    "Jitter measures excess over each direction's per-session minimum, assuming negligible clock drift.",
+    "Mostly before app means forward excess alone exceeds half the observed key-to-pixel time.",
+    "Timing resolution, interval overlap and order counts are descriptive, not significance tests."
+  ]
+}

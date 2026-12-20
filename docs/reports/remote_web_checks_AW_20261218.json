@@ -1,0 +1,34 @@
+{
+  "base_tree_sha256": "b2d9279b606f40f3620cb427e0cdd65cedef2d857f6d03a516030536435ea690",
+  "changed_runtime_modules": [
+    "chimera_tp/platform/remote_mobile_ui.py"
+  ],
+  "exit_code": 0,
+  "failed": 0,
+  "idle_and_pair": {
+    "codec": "H.264",
+    "draw_before_ack": true,
+    "idle_wait_ms": 3000,
+    "passed": 4,
+    "single_connection": true,
+    "viewport": [
+      390,
+      844
+    ]
+  },
+  "junit_sha256": "eb4b8cca73ed98ac8c65953155719852b4288ab91baaba5c9ef25e6a7252667b",
+  "lint_exit_code": 0,
+  "node_syntax_exit_code": 0,
+  "passed": 14,
+  "python_files_compiled": 73,
+  "python_files_per_wheel": 381,
+  "schema": "chimera.display.mobile-startup.v1",
+  "scope": "Isolated loopback fixtures. Chromium and WebKit, simulated VideoDecoder for stalled startup. No physical handset and no live desktop.",
+  "sha256": {
+    "source": "46d9c7233c6064bb696c47615f8226fdf54422cdfad23ef7f1e8b438252b11de",
+    "ubuntu": "86ffd3d1d1d1abd9178656021e478eb2dcca76cd622ca8867382b8d401b63aea",
+    "windows": "6ff4eb5c44bcfbfb17fd19fcb65c0f71e407212529ee8f4b4655e64591d589a7"
+  },
+  "skipped": 0,
+  "tree_sha256": "477de3e05f4b91c35680cc032ce0c93a98f201dfa7d0992c523641b3df320219"
+}

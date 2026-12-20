@@ -1,0 +1,207 @@
+{
+  "code_links": [
+    {
+      "blocked_http": [],
+      "credits": [
+        {
+          "acks": 28,
+          "covered": 28,
+          "cumulative_extra": 0,
+          "errors": [],
+          "last_ack": 28,
+          "last_seq": 28,
+          "max_outstanding": 2,
+          "outstanding": 0,
+          "packets": 28
+        }
+      ],
+      "engine": "chrome",
+      "errors": [],
+      "http": 200,
+      "mobile": false,
+      "mode": "video=code",
+      "ok": true,
+      "only": true,
+      "stats": {
+        "avcInitAttempted": false,
+        "avcInitUsed": false,
+        "codec": "PNG 1:1",
+        "decoderFallbacks": 0,
+        "drawn": 28,
+        "dropped": 0,
+        "errors": 0,
+        "height": 768,
+        "lastAck": 28,
+        "mode": "tile",
+        "queue": 0,
+        "received": 28,
+        "width": 1366
+      },
+      "target": "svhome",
+      "version": "159.0.8154.112",
+      "wire": {
+        "ack": 28,
+        "blocked": 0,
+        "closed": [],
+        "disabled": 0,
+        "frames": 28,
+        "hints": 0,
+        "last": 28,
+        "opened": 1,
+        "paintedAt": 623.9000000059605,
+        "ping": 5,
+        "query": {
+          "atlas": "1",
+          "codec": "tile",
+          "columns": "1",
+          "copyrect": "1",
+          "lossless": "1",
+          "repeat": "1",
+          "surface": "1"
+        }
+      }
+    },
+    {
+      "blocked_http": [],
+      "credits": [
+        {
+          "acks": 68,
+          "covered": 68,
+          "cumulative_extra": 0,
+          "errors": [],
+          "last_ack": 68,
+          "last_seq": 69,
+          "max_outstanding": 2,
+          "outstanding": 1,
+          "packets": 69
+        }
+      ],
+      "engine": "webkit",
+      "errors": [],
+      "http": 200,
+      "mobile": true,
+      "mode": "video=code",
+      "ok": true,
+      "only": true,
+      "stats": {
+        "avcInitAttempted": false,
+        "avcInitUsed": false,
+        "codec": "PNG 1:1",
+        "decoderFallbacks": 0,
+        "drawn": 67,
+        "dropped": 0,
+        "errors": 0,
+        "height": 1080,
+        "lastAck": 68,
+        "mode": "tile",
+        "queue": 1,
+        "received": 69,
+        "width": 1920
+      },
+      "target": "win-desktop",
+      "version": "18.0",
+      "wire": {
+        "ack": 68,
+        "blocked": 0,
+        "closed": [],
+        "disabled": 0,
+        "frames": 69,
+        "hints": 0,
+        "last": 68,
+        "opened": 1,
+        "paintedAt": 6815,
+        "ping": 6,
+        "query": {
+          "atlas": "1",
+          "codec": "tile",
+          "columns": "1",
+          "copyrect": "1",
+          "lossless": "1",
+          "repeat": "1",
+          "surface": "1"
+        }
+      }
+    }
+  ],
+  "epoch": "infra_r123_20261218_screen_74c970432627",
+  "live_comparison": {
+    "coverage": 1,
+    "error_over_30_pct": 0.0921,
+    "first": [
+      0.01,
+      0.425,
+      9.691,
+      11.667,
+      70.873,
+      76.629
+    ],
+    "height": 768,
+    "idr_bytes": [
+      136887
+    ],
+    "last": [
+      0.01,
+      0.425,
+      9.691,
+      11.667,
+      70.873,
+      76.629
+    ],
+    "peak_violet": 0.01,
+    "received": 45,
+    "reference_png_stats": [
+      0.001,
+      0.352,
+      9.45,
+      11.675,
+      83.599,
+      86.741
+    ],
+    "requested_kbps": 8000,
+    "rgb_mae": 0.9771,
+    "variant": "AT",
+    "video_frames": 1,
+    "width": 1366
+  },
+  "live_frame_fields": [
+    "violet_pct",
+    "dark_saturated_pct",
+    "mean_dy",
+    "mean_dx",
+    "flat_y_pct",
+    "flat_x_pct"
+  ],
+  "sampling": "Every second row and column for descriptive statistics. RGB MAE and error over 30 use the full decoded image and full subsequent PNG at the same size. The desktop was never saved.",
+  "schema": "chimera.display.viewer.1",
+  "scope": "Windows to svhome in read-only mode. The live H.264 and later Code PNG capture are sequential. Scene changes between these pictures can affect error. Only one AVC picture was sent in this mostly static 8-second collection. The separate paired synthetic test exercises motion.",
+  "touch_loopback": {
+    "cases": [
+      "test_touch_long_press_and_trackpad_drag_release_once",
+      "test_adding_a_second_finger_to_a_drag_releases_once_before_scrolling",
+      "test_scaled_drag_and_rotation_use_the_visible_image[chromium]",
+      "test_direct_scroll_tap_and_brake_do_not_require_mode_changes[chromium-size0]",
+      "test_direct_scroll_tap_and_brake_do_not_require_mode_changes[chromium-size1]",
+      "test_switch_from_swipe_to_hold_and_release_stays_ordered[chromium]",
+      "test_stall_must_not_replay_after_braking_or_a_long_interruption[chromium]",
+      "test_contact_chain_pinch_keeps_local_zoom_when_contacts_change[chromium-replace]",
+      "test_contact_chain_pinch_keeps_local_zoom_when_contacts_change[chromium-add]",
+      "test_contact_chain_adding_a_finger_during_scroll_sends_only_scroll[chromium]",
+      "test_wheel_tap_to_brake_does_not_click_middle[chromium]",
+      "test_scaled_drag_and_rotation_use_the_visible_image[webkit]",
+      "test_direct_scroll_tap_and_brake_do_not_require_mode_changes[webkit-size0]",
+      "test_direct_scroll_tap_and_brake_do_not_require_mode_changes[webkit-size1]",
+      "test_switch_from_swipe_to_hold_and_release_stays_ordered[webkit]",
+      "test_stall_must_not_replay_after_braking_or_a_long_interruption[webkit]",
+      "test_contact_chain_pinch_keeps_local_zoom_when_contacts_change[webkit-replace]",
+      "test_contact_chain_pinch_keeps_local_zoom_when_contacts_change[webkit-add]",
+      "test_contact_chain_adding_a_finger_during_scroll_sends_only_scroll[webkit]",
+      "test_wheel_tap_to_brake_does_not_click_middle[webkit]",
+      "test_ime_cancel_and_telex_rewrite_do_not_corrupt_remote_text[chromium]",
+      "test_ime_cancel_and_telex_rewrite_do_not_corrupt_remote_text[webkit]"
+    ],
+    "exit_code": 0,
+    "junit_sha256": "922af3ed67d3edc50bf8a3a3553d95e8e6e7257cc29488dd94f745207ca28b54",
+    "scope": "Synthetic gestures. No physical phone or hardware keyboard. Windows, local fixture, no real desktop input."
+  },
+  "tree_sha256": "74c970432627be36c14db45ff3ce2014c98bd4af14e516001f51051d526f02ac"
+}

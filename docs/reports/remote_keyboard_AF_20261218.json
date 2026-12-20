@@ -1,0 +1,290 @@
+{
+  "schema": "chimera.display.keyboard.v1",
+  "scope": "Synthetic keys. Browser keydown to readable GTK marker. Deltas are signed ms relative to each session median, assuming low clock drift. No physical scanout.",
+  "config": {
+    "bundle_sha256": "6f0962036cd543e15b766560ae5f381c72ba07c0d9635ff933ad4f998f161a41",
+    "trace": false,
+    "chrome": "159.0.8154.112",
+    "poll_ms": 4,
+    "guest_start": "quiet",
+    "rate": 30,
+    "probe_log": true
+  },
+  "raw_sha256": {
+    "002-01-f-web-1.json": "9773093aed8ca2bf413973ed221e22c3ec97cc5c82ca4e59f52bdc1a45829433",
+    "003-01-v-web-1.json": "416ca17e53bf370d9619ee17e0d292f469869cc743aa262dbe913bbaab0cb569",
+    "006-01-s-web-1.json": "136e6ebda0849c2b9395703e137ac5964199c5770ad609d75642328f1e1b5237",
+    "007-01-d-web-1.json": "326f9d5862fb3dc3239d3fff8dff41a3d0ca51893d6b1ba0d5872b1a3bc3bac1",
+    "009-02-f-web-1.json": "32fe99b1ecf7bb128a9f549abea34c48049a32c00557d57b91094217070a79a7",
+    "012-02-v-web-1.json": "7c449ea3dd6c54cb1cf527f782603e152615da493c1e746ef8aacc5d84171c1b",
+    "013-02-s-web-1.json": "f30b2d3faeedea017f61e64a1c446ca17d9e37818e09f1a700d00bf2c4d684f3",
+    "016-02-d-web-1.json": "ff8a8f3c7e813f08e444fda900c3bfe99fcbd7c92d5f12a655af4dedb1dc8c20"
+  },
+  "ms": {
+    "keyboard_to_packet": {
+      "n": 192,
+      "p50": 0.1,
+      "p95": 0.2,
+      "p99": 0.2,
+      "max": 0.3
+    },
+    "packet_to_receive": {
+      "n": 192,
+      "p50": 20.75,
+      "p95": 26.0,
+      "p99": 37.5,
+      "max": 41.0
+    },
+    "receive_to_marker": {
+      "n": 192,
+      "p50": 2.4,
+      "p95": 4.3,
+      "p99": 6.9,
+      "max": 7.2
+    },
+    "total": {
+      "n": 192,
+      "p50": 23.2,
+      "p95": 28.5,
+      "p99": 39.8,
+      "max": 48.0
+    }
+  },
+  "keys_with_ping_before_image": 81,
+  "slowest": [
+    {
+      "file": "016-02-d-web-1.json",
+      "key": 7,
+      "ms": {
+        "keyboard_to_packet": 0.1,
+        "packet_to_receive": 41.0,
+        "receive_to_marker": 6.9,
+        "total": 48.0
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 22.4,
+          "rtt_ms": 25.2,
+          "echo_before_image": false
+        }
+      ],
+      "packet_to_gtk_delta": 10.015,
+      "gtk_to_receive_delta": 12.931
+    },
+    {
+      "file": "003-01-v-web-1.json",
+      "key": 23,
+      "ms": {
+        "keyboard_to_packet": 0.1,
+        "packet_to_receive": 37.5,
+        "receive_to_marker": 2.2,
+        "total": 39.8
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 20.7,
+          "rtt_ms": 13.6,
+          "echo_before_image": true
+        }
+      ],
+      "packet_to_gtk_delta": 15.854,
+      "gtk_to_receive_delta": 0.835
+    },
+    {
+      "file": "016-02-d-web-1.json",
+      "key": 24,
+      "ms": {
+        "keyboard_to_packet": 0.1,
+        "packet_to_receive": 33.5,
+        "receive_to_marker": 2.5,
+        "total": 36.1
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 20.4,
+          "rtt_ms": 15.3,
+          "echo_before_image": false
+        }
+      ],
+      "packet_to_gtk_delta": 2.652,
+      "gtk_to_receive_delta": 12.794
+    },
+    {
+      "file": "002-01-f-web-1.json",
+      "key": 21,
+      "ms": {
+        "keyboard_to_packet": 0.1,
+        "packet_to_receive": 29.3,
+        "receive_to_marker": 2.6,
+        "total": 32.0
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 21.2,
+          "rtt_ms": 12.1,
+          "echo_before_image": false
+        }
+      ],
+      "packet_to_gtk_delta": 4.867,
+      "gtk_to_receive_delta": 3.253
+    },
+    {
+      "file": "013-02-s-web-1.json",
+      "key": 16,
+      "ms": {
+        "keyboard_to_packet": 0.1,
+        "packet_to_receive": 27.5,
+        "receive_to_marker": 3.6,
+        "total": 31.2
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 21.1,
+          "rtt_ms": 10.1,
+          "echo_before_image": false
+        }
+      ],
+      "packet_to_gtk_delta": 1.684,
+      "gtk_to_receive_delta": 9.214
+    },
+    {
+      "file": "002-01-f-web-1.json",
+      "key": 22,
+      "ms": {
+        "keyboard_to_packet": 0.1,
+        "packet_to_receive": 27.1,
+        "receive_to_marker": 2.6,
+        "total": 29.8
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 21.3,
+          "rtt_ms": 7.6,
+          "echo_before_image": false
+        }
+      ],
+      "packet_to_gtk_delta": 1.554,
+      "gtk_to_receive_delta": 4.366
+    },
+    {
+      "file": "009-02-f-web-1.json",
+      "key": 11,
+      "ms": {
+        "keyboard_to_packet": 0.1,
+        "packet_to_receive": 26.9,
+        "receive_to_marker": 2.2,
+        "total": 29.2
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 20.7,
+          "rtt_ms": 8.5,
+          "echo_before_image": false
+        }
+      ],
+      "packet_to_gtk_delta": 2.272,
+      "gtk_to_receive_delta": 6.287
+    },
+    {
+      "file": "013-02-s-web-1.json",
+      "key": 22,
+      "ms": {
+        "keyboard_to_packet": 0.1,
+        "packet_to_receive": 26,
+        "receive_to_marker": 2.7,
+        "total": 28.8
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 21.5,
+          "rtt_ms": 8.1,
+          "echo_before_image": false
+        }
+      ],
+      "packet_to_gtk_delta": 1.845,
+      "gtk_to_receive_delta": 7.553
+    },
+    {
+      "file": "003-01-v-web-1.json",
+      "key": 9,
+      "ms": {
+        "keyboard_to_packet": 0.1,
+        "packet_to_receive": 26.7,
+        "receive_to_marker": 1.9,
+        "total": 28.7
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 21.1,
+          "rtt_ms": 12.7,
+          "echo_before_image": false
+        }
+      ],
+      "packet_to_gtk_delta": 1.883,
+      "gtk_to_receive_delta": 4.006
+    },
+    {
+      "file": "016-02-d-web-1.json",
+      "key": 8,
+      "ms": {
+        "keyboard_to_packet": 0.2,
+        "packet_to_receive": 21.1,
+        "receive_to_marker": 7.2,
+        "total": 28.5
+      },
+      "probes": [],
+      "packet_to_gtk_delta": 3.204,
+      "gtk_to_receive_delta": -0.158
+    },
+    {
+      "file": "012-02-v-web-1.json",
+      "key": 8,
+      "ms": {
+        "keyboard_to_packet": 0.1,
+        "packet_to_receive": 24.7,
+        "receive_to_marker": 3.5,
+        "total": 28.3
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 20.2,
+          "rtt_ms": 8.1,
+          "echo_before_image": false
+        }
+      ],
+      "packet_to_gtk_delta": 3.442,
+      "gtk_to_receive_delta": 0.481
+    },
+    {
+      "file": "009-02-f-web-1.json",
+      "key": 23,
+      "ms": {
+        "keyboard_to_packet": 0.0,
+        "packet_to_receive": 26.0,
+        "receive_to_marker": 2.1,
+        "total": 28.1
+      },
+      "probes": [
+        {
+          "bytes": 9,
+          "after_send_ms": 20.5,
+          "rtt_ms": 7.8,
+          "echo_before_image": false
+        }
+      ],
+      "packet_to_gtk_delta": 3.11,
+      "gtk_to_receive_delta": 4.55
+    }
+  ],
+  "failed": {}
+}

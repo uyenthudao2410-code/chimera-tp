@@ -1,0 +1,189 @@
+{
+  "configured_fps": 30,
+  "configured_kbps": 8000,
+  "encoder_sha256": "81c15d789aadff4070d6a1a852d025646370eb6c4756738181b496b4dd23fe9c",
+  "height": 768,
+  "library_sha256": "5331dc304a788428ab86c6f1130e8e61d23e65fb06c62fb7acf6ba2b3a540f8f",
+  "runs": [
+    {
+      "ack_messages": 5,
+      "acknowledged_through": 5,
+      "avc_hint": true,
+      "chrome": "159.0.8154.112",
+      "drawn": 5,
+      "errors": 0,
+      "ffmpeg_planes": [
+        "gbrp/full",
+        "yuv444p/limited/bt709"
+      ],
+      "first_acks": [
+        65535,
+        0,
+        1,
+        2,
+        3
+      ],
+      "first_pair_in_flight": false,
+      "fixture_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "idr_indices": [
+        0,
+        1
+      ],
+      "last_ack": 3,
+      "max_marker_error": 3,
+      "mean_mae": 0.60832,
+      "mean_mae_vs_ffmpeg": 0.008493,
+      "mean_violet_pct": 0.006558,
+      "peak_mae": 1.658736,
+      "peak_violet_pct": 0.020113,
+      "pending": 0,
+      "received": 5,
+      "scenario": "rapid",
+      "sent": 5,
+      "threads": 1
+    },
+    {
+      "ack_messages": 4,
+      "acknowledged_through": 5,
+      "avc_hint": true,
+      "chrome": "159.0.8154.112",
+      "drawn": 4,
+      "errors": 0,
+      "ffmpeg_planes": [
+        "gbrp/full",
+        "yuv444p/limited/bt709"
+      ],
+      "first_acks": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "first_pair_in_flight": true,
+      "fixture_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "idr_indices": [
+        0,
+        1
+      ],
+      "last_ack": 3,
+      "max_marker_error": 3,
+      "mean_mae": 0.7604,
+      "mean_mae_vs_ffmpeg": 0.010616,
+      "mean_violet_pct": 0.008198,
+      "peak_mae": 1.658736,
+      "peak_violet_pct": 0.020113,
+      "pending": 0,
+      "received": 5,
+      "scenario": "rapid",
+      "sent": 5,
+      "threads": 1
+    },
+    {
+      "ack_messages": 4,
+      "acknowledged_through": 5,
+      "avc_hint": false,
+      "chrome": "159.0.8154.112",
+      "drawn": 4,
+      "errors": 0,
+      "ffmpeg_planes": [
+        "gbrp/full",
+        "yuv444p/limited/bt709"
+      ],
+      "first_acks": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "first_pair_in_flight": true,
+      "fixture_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "idr_indices": [
+        0,
+        1
+      ],
+      "last_ack": 3,
+      "max_marker_error": 3,
+      "mean_mae": 0.790926,
+      "mean_mae_vs_ffmpeg": 0.010332,
+      "mean_violet_pct": 0.007888,
+      "peak_mae": 1.904938,
+      "peak_violet_pct": 0.018969,
+      "pending": 0,
+      "received": 5,
+      "scenario": "rapid",
+      "sent": 5,
+      "threads": 2
+    },
+    {
+      "ack_messages": 64,
+      "acknowledged_through": 64,
+      "avc_hint": true,
+      "chrome": "159.0.8154.112",
+      "drawn": 64,
+      "errors": 0,
+      "first_acks": [
+        65530,
+        65531,
+        65532,
+        65533,
+        65534
+      ],
+      "first_pair_in_flight": false,
+      "fixture_sha256": "b51dd2d16f1f4b96f4ec947963ec9fb619dd8026400f7c00327bfdc751179917",
+      "idr_indices": [
+        0,
+        16
+      ],
+      "last_ack": 57,
+      "mean_mae": 1.730376,
+      "mean_violet_pct": 0.002504,
+      "peak_mae": 3.452787,
+      "peak_violet_pct": 0.018397,
+      "pending": 0,
+      "received": 64,
+      "scenario": "mixed",
+      "segments_mae": [
+        0.149804,
+        2.960971,
+        0.849758
+      ],
+      "sent": 64,
+      "threads": 1
+    },
+    {
+      "ack_messages": 32,
+      "acknowledged_through": 32,
+      "avc_hint": true,
+      "chrome": "159.0.8154.112",
+      "drawn": 32,
+      "errors": 0,
+      "first_acks": [
+        65530,
+        65531,
+        65532,
+        65533,
+        65534
+      ],
+      "first_pair_in_flight": false,
+      "fixture_sha256": "9dc664ffe112ab64eb3333d4438c52f7b1d260df49878a7441c33aeed8782684",
+      "idr_indices": [
+        0
+      ],
+      "last_ack": 25,
+      "mean_mae": 2.960971,
+      "mean_violet_pct": 0.004867,
+      "peak_mae": 3.452787,
+      "peak_violet_pct": 0.018397,
+      "pending": 0,
+      "received": 32,
+      "scenario": "dense",
+      "sent": 32,
+      "threads": 1
+    }
+  ],
+  "schema": "chimera.av.chrome.local.1",
+  "scope": "Windows Chrome headless, actual local viewer and synthetic BGRX, WSL ABI 165. All displayed samples counted for dark violet, RGB MAE every sixteenth sample. Paired sends read the canvas after the cumulative second acknowledgement.",
+  "script_sha256": "90ed74e9c84b0524c6f3a3f1f740aa6e6117f6c478c3b15f4df5bec6daa78149",
+  "viewer_js_bytes": 462421,
+  "width": 1366
+}

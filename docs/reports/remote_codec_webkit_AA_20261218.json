@@ -1,0 +1,689 @@
+{
+  "schema": "chimera.mobile.codec.playback.v1",
+  "scope": "Up to two synthetic frames in flight, forced readback, no physical scanout",
+  "source_sha256": "253d00894bc2517b96768cf61d9348b8844a67cc95e3a5987a331d6e80cdadd4",
+  "viewer": "webkit-touch",
+  "results": [
+    {
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      "frames": 24,
+      "matching_markers": 24,
+      "avc_frames": 0,
+      "png_frames": 24,
+      "ordered_switches": 0,
+      "receive_to_ack_ms": {
+        "count": 24,
+        "median": 13.5,
+        "p95": 20,
+        "p99": 22,
+        "max": 22
+      },
+      "first_ms": 20,
+      "subsequent_ms": {
+        "count": 23,
+        "median": 13,
+        "p95": 17,
+        "p99": 22,
+        "max": 22
+      },
+      "layers": [
+        "tvCanvas"
+      ],
+      "observations": [
+        [
+          1,
+          43008,
+          1366,
+          768,
+          20,
+          "tvCanvas"
+        ],
+        [
+          2,
+          43010,
+          1366,
+          768,
+          15,
+          "tvCanvas"
+        ],
+        [
+          3,
+          43012,
+          1366,
+          768,
+          14,
+          "tvCanvas"
+        ],
+        [
+          4,
+          43014,
+          1366,
+          768,
+          14,
+          "tvCanvas"
+        ],
+        [
+          5,
+          43016,
+          1366,
+          768,
+          13,
+          "tvCanvas"
+        ],
+        [
+          6,
+          43018,
+          1366,
+          768,
+          22,
+          "tvCanvas"
+        ],
+        [
+          7,
+          43020,
+          1366,
+          768,
+          17,
+          "tvCanvas"
+        ],
+        [
+          8,
+          43022,
+          1366,
+          768,
+          13,
+          "tvCanvas"
+        ],
+        [
+          9,
+          43024,
+          1366,
+          768,
+          13,
+          "tvCanvas"
+        ],
+        [
+          10,
+          43026,
+          1366,
+          768,
+          13,
+          "tvCanvas"
+        ],
+        [
+          11,
+          43028,
+          1366,
+          768,
+          12,
+          "tvCanvas"
+        ],
+        [
+          12,
+          43030,
+          1366,
+          768,
+          13,
+          "tvCanvas"
+        ],
+        [
+          13,
+          43032,
+          1366,
+          768,
+          14,
+          "tvCanvas"
+        ],
+        [
+          14,
+          43034,
+          1366,
+          768,
+          15,
+          "tvCanvas"
+        ],
+        [
+          15,
+          43036,
+          1366,
+          768,
+          12,
+          "tvCanvas"
+        ],
+        [
+          16,
+          43038,
+          1366,
+          768,
+          11,
+          "tvCanvas"
+        ],
+        [
+          17,
+          43040,
+          1366,
+          768,
+          12,
+          "tvCanvas"
+        ],
+        [
+          18,
+          43042,
+          1366,
+          768,
+          12,
+          "tvCanvas"
+        ],
+        [
+          19,
+          43044,
+          1366,
+          768,
+          14,
+          "tvCanvas"
+        ],
+        [
+          20,
+          43046,
+          1366,
+          768,
+          13,
+          "tvCanvas"
+        ],
+        [
+          21,
+          43048,
+          1366,
+          768,
+          13,
+          "tvCanvas"
+        ],
+        [
+          22,
+          43050,
+          1366,
+          768,
+          14,
+          "tvCanvas"
+        ],
+        [
+          23,
+          43052,
+          1366,
+          768,
+          14,
+          "tvCanvas"
+        ],
+        [
+          24,
+          43054,
+          1366,
+          768,
+          16,
+          "tvCanvas"
+        ]
+      ],
+      "dropped": 0,
+      "errors": 0,
+      "pending": 0,
+      "arm": "direct",
+      "scene": "two-columns",
+      "sha256": "28925f648ba31f042af581134bd932fb6cbe6e32d65e28710f85a9762546d8d3",
+      "wide": false
+    },
+    {
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      "frames": 24,
+      "matching_markers": 24,
+      "avc_frames": 0,
+      "png_frames": 24,
+      "ordered_switches": 0,
+      "receive_to_ack_ms": {
+        "count": 24,
+        "median": 7.0,
+        "p95": 7.0,
+        "p99": 63.0,
+        "max": 63.0
+      },
+      "first_ms": 62.99999999999977,
+      "subsequent_ms": {
+        "count": 23,
+        "median": 7.0,
+        "p95": 7.0,
+        "p99": 7.0,
+        "max": 7.0
+      },
+      "layers": [
+        "tvCanvas"
+      ],
+      "observations": [
+        [
+          1,
+          44032,
+          1366,
+          768,
+          62.99999999999977,
+          "tvCanvas"
+        ],
+        [
+          2,
+          44034,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          3,
+          44036,
+          1366,
+          768,
+          6.999999999999773,
+          "tvCanvas"
+        ],
+        [
+          4,
+          44038,
+          1366,
+          768,
+          6.000000000000227,
+          "tvCanvas"
+        ],
+        [
+          5,
+          44040,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          6,
+          44042,
+          1366,
+          768,
+          6,
+          "tvCanvas"
+        ],
+        [
+          7,
+          44044,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          8,
+          44046,
+          1366,
+          768,
+          6,
+          "tvCanvas"
+        ],
+        [
+          9,
+          44048,
+          1366,
+          768,
+          5,
+          "tvCanvas"
+        ],
+        [
+          10,
+          44050,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          11,
+          44052,
+          1366,
+          768,
+          7.000000000000455,
+          "tvCanvas"
+        ],
+        [
+          12,
+          44054,
+          1366,
+          768,
+          5,
+          "tvCanvas"
+        ],
+        [
+          13,
+          44056,
+          1366,
+          768,
+          6,
+          "tvCanvas"
+        ],
+        [
+          14,
+          44058,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          15,
+          44060,
+          1366,
+          768,
+          6,
+          "tvCanvas"
+        ],
+        [
+          16,
+          44062,
+          1366,
+          768,
+          6.000000000000455,
+          "tvCanvas"
+        ],
+        [
+          17,
+          44064,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          18,
+          44066,
+          1366,
+          768,
+          6,
+          "tvCanvas"
+        ],
+        [
+          19,
+          44068,
+          1366,
+          768,
+          6,
+          "tvCanvas"
+        ],
+        [
+          20,
+          44070,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          21,
+          44072,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          22,
+          44074,
+          1366,
+          768,
+          5.999999999999545,
+          "tvCanvas"
+        ],
+        [
+          23,
+          44076,
+          1366,
+          768,
+          7.000000000000455,
+          "tvCanvas"
+        ],
+        [
+          24,
+          44078,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ]
+      ],
+      "dropped": 0,
+      "errors": 0,
+      "pending": 0,
+      "arm": "direct",
+      "scene": "pan",
+      "sha256": "d4991bdcceff4d7dcf6d43da563f7414d9e7a17fa595fae1b31634505e4702eb",
+      "wide": true
+    },
+    {
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      "frames": 24,
+      "matching_markers": 24,
+      "avc_frames": 0,
+      "png_frames": 24,
+      "ordered_switches": 0,
+      "receive_to_ack_ms": {
+        "count": 24,
+        "median": 7.0,
+        "p95": 15,
+        "p99": 16,
+        "max": 16
+      },
+      "first_ms": 14,
+      "subsequent_ms": {
+        "count": 23,
+        "median": 7,
+        "p95": 15,
+        "p99": 16,
+        "max": 16
+      },
+      "layers": [
+        "tvCanvas"
+      ],
+      "observations": [
+        [
+          1,
+          45056,
+          1366,
+          768,
+          14,
+          "tvCanvas"
+        ],
+        [
+          2,
+          45058,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          3,
+          45060,
+          1366,
+          768,
+          6.000000000000227,
+          "tvCanvas"
+        ],
+        [
+          4,
+          45062,
+          1366,
+          768,
+          7.000000000000227,
+          "tvCanvas"
+        ],
+        [
+          5,
+          45064,
+          1366,
+          768,
+          6.999999999999773,
+          "tvCanvas"
+        ],
+        [
+          6,
+          45066,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          7,
+          45068,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          8,
+          45070,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          9,
+          45072,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          10,
+          45074,
+          1366,
+          768,
+          6.999999999999773,
+          "tvCanvas"
+        ],
+        [
+          11,
+          45076,
+          1366,
+          768,
+          6.000000000000227,
+          "tvCanvas"
+        ],
+        [
+          12,
+          45078,
+          1366,
+          768,
+          8,
+          "tvCanvas"
+        ],
+        [
+          13,
+          45080,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          14,
+          45082,
+          1366,
+          768,
+          6,
+          "tvCanvas"
+        ],
+        [
+          15,
+          45084,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          16,
+          45086,
+          1366,
+          768,
+          7.000000000000455,
+          "tvCanvas"
+        ],
+        [
+          17,
+          45088,
+          1366,
+          768,
+          6,
+          "tvCanvas"
+        ],
+        [
+          18,
+          45090,
+          1366,
+          768,
+          7,
+          "tvCanvas"
+        ],
+        [
+          19,
+          45092,
+          1366,
+          768,
+          15,
+          "tvCanvas"
+        ],
+        [
+          20,
+          45094,
+          1366,
+          768,
+          8,
+          "tvCanvas"
+        ],
+        [
+          21,
+          45096,
+          1366,
+          768,
+          8,
+          "tvCanvas"
+        ],
+        [
+          22,
+          45098,
+          1366,
+          768,
+          16,
+          "tvCanvas"
+        ],
+        [
+          23,
+          45100,
+          1366,
+          768,
+          8,
+          "tvCanvas"
+        ],
+        [
+          24,
+          45102,
+          1366,
+          768,
+          8,
+          "tvCanvas"
+        ]
+      ],
+      "dropped": 0,
+      "errors": 0,
+      "pending": 0,
+      "arm": "direct",
+      "scene": "rotate",
+      "sha256": "df8301bbba42ce33f44144a59a1706b7d593f7eda31bdae435522a4af8e1107c",
+      "wide": false
+    }
+  ]
+}

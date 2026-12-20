@@ -1,0 +1,67 @@
+{
+  "schema": "chimera.live.display.v1",
+  "checked": "2026-12-18T12:44:24.564375+00:00",
+  "engine": "webkit",
+  "viewport": [
+    390,
+    844
+  ],
+  "seconds": 10,
+  "https": true,
+  "mobile": true,
+  "version": "18.0",
+  "wire": {
+    "opened": 1,
+    "closed": [],
+    "blocked": 0,
+    "disabled": 0,
+    "frames": 3,
+    "hints": 0,
+    "ack": 3,
+    "query": {
+      "codec": "tile",
+      "copyrect": "1",
+      "surface": "1",
+      "columns": "1",
+      "repeat": "1",
+      "atlas": "1",
+      "lossless": "1"
+    },
+    "last": 3,
+    "paintedAt": 3454,
+    "ping": 9
+  },
+  "only": true,
+  "stats": {
+    "drawn": 2,
+    "received": 3,
+    "errors": 0,
+    "queue": 0,
+    "dropped": 0,
+    "width": 1920,
+    "height": 1080,
+    "lastAck": 3,
+    "codec": "PNG 1:1",
+    "mode": "tile",
+    "avcInitAttempted": false,
+    "avcInitUsed": false,
+    "decoderFallbacks": 0
+  },
+  "http": 200,
+  "blocked_http": [],
+  "errors": [],
+  "credits": [
+    {
+      "packets": 3,
+      "acks": 3,
+      "covered": 3,
+      "cumulative_extra": 0,
+      "outstanding": 0,
+      "max_outstanding": 1,
+      "last_seq": 3,
+      "last_ack": 3,
+      "errors": []
+    }
+  ],
+  "ok": true
+}

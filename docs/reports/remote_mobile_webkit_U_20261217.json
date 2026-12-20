@@ -1,0 +1,324 @@
+{
+  "schema": "chimera.mobile-webkit.v1",
+  "browser": "18.0",
+  "scope": "Trusted WebKit touchend and WS dispatch to canvas marker. Private GTK, SSH TCP, native 1366x768, 4 ms polling. No physical device.",
+  "bundle_sha256": "b07a8d07b83dd9f1c4309f116e6ea3da29e05691e9b83fd3398b13475f60c6a8",
+  "peer": "svhome",
+  "sources": {
+    "benchmarks/run_display_matrix.py": "37d961a0756eb6b9f40a8d638259b088b5873fb5321719478c61477e4c7657d8",
+    "benchmarks/bench_display_pair.py": "63021698418c24d9ad0b4929ad83191f72520cc8607ab7e975f14984e90d90c5",
+    "benchmarks/display_analysis.py": "bab4ca0081f01d1eaacb5567a9fe07f435d60ca13459cceff35141f74f6473ed",
+    "benchmarks/display_clients.py": "add715af7d5e8839c205666d01b9cedb21981adc9a74cd0d08051dc41854cf1f",
+    "benchmarks/DisplayRdp.cs": "4cd46bde8b0d9f27f5a612aa2b23fff45da6501b03a4ccb635166a31e86659a3",
+    "benchmarks/display_transport.py": "8bd5d0b848369c1cdacafeaaeb257fe8683ab380266a031d8b38772589220fd0",
+    "benchmarks/display_session.py": "2b6fc3037b74d545256aab73589a1aa0dc455ed2bd39f0757bf1d306c2bedb6b",
+    "benchmarks/display_pattern.py": "e815acc85bc34fa63e2bb099f9d02b91fdc25e4b70dcda29394e9d13ad549f37",
+    "benchmarks/display_scene.py": "6d8796047e2d5b58609910e6118c3d95656fd693b3e5679ec851aeb5c64b54e8",
+    "benchmarks/display_trace.py": "b83516ee5150af13a0512e757579f9f64c3d682890e29bcccf46d5c5c48969c3",
+    "benchmarks/display_quality.py": "c72607d0c0b79ed37b18207e836711ffdcdb50a37a3b6421fa18722289b8e2b8",
+    "native/chimera_pipewire/capture.c": "d220d37de066bc030e93cf5eab97e54659c9f749ba2b328535084960903dd5e2",
+    "native/chimera_x264/encode.c": "9fccb9dcd78259a73f6d64636c2df724322394841ffcba8055226e1b170d6025",
+    "scripts/build_pipewire.py": "679d9281b6bf66c0c2d351e7fe1b48307f45c5dc543eb69d83ad248caf077752",
+    "chimera_tp/platform/remote_mobile_ui.py": "4e8f716ee283c531e95d9add9626121ed90d9c17e3f7e59aef1ea7893602aeb1",
+    "chimera_tp/platform/remote_touch_ui.py": "2bbe27ea0e0f6551d96ac2e40737342630878a62dedb9188e6a3fbbf5ced72b2",
+    "chimera_tp/platform/remote_video_ui.py": "d5b76af1ec1679dcd2205ae4d06baad06283727d351fd4cba4232b7d7c567d57",
+    "chimera_tp/platform/remote_ws.py": "ccb3fd4fbd127200bcd3aa37d10ace32ad70a582d70203d79feb9d9358730da5",
+    "chimera_tp/platform/linux_remote_worker.py": "be5c2794f2cc45ee59c3110839d4785cadb2dda46b9471a2c933ac47fdfd054f",
+    "chimera_tp/platform/linux_video_stream.py": "12b02ac351b2d85f18cf8010ec8ea36193f9f13381238a3387e1a0c86f4dd58d",
+    "chimera_tp/platform/linux_keyboard.py": "7b7d28ee83b2207054d3f6fb6cceeff8cc4af8e40df40624d4d87456c0c65a62",
+    "chimera_tp/platform/linux_pipewire.py": "1657cdac608c2851c65da65d9328795ef0c03809ff58e1cdd60c83caee75692d",
+    "chimera_tp/platform/linux_x264.py": "f425b14e361c24510c760ff367343e37bc4d05ee3ada3a074ebb2a977da30abb",
+    "chimera_tp/platform/remote_tiles.py": "f693f4f09da89d66bb7f621df5a4b9100a48e76bcefa9482da8aa16ed213762a",
+    "chimera_tp/platform/remote_scroll.py": "58146d0f2e61932a0666968f9a2322c384e2aecfa6c8f38e3e4bb7309903e9d8",
+    "chimera_tp/platform/remote_damage.py": "96eba78027ee94b02e4ea9c08c3f8d4afee7147ec49a297b312820c2d85c667e",
+    "chimera_tp/platform/remote_pan.py": "cb9ed243a1286909a434ee770f7c5b5a8bae21d82b83547d9303cda267150b00",
+    "chimera_tp/platform/remote_panes.py": "49d5b47af615208c60cbfda063aceb97ad6fdc4eafabbb942d961198f5731c3f",
+    "chimera_tp/platform/remote_video.py": "5f8b4e139c1154532f6c015d2202343a2ee5677d21bf27100bc8812f00d3366b",
+    "chimera_tp/platform/h264_stream.py": "c8187625e76eeb20977266b355452ec9c61ffcb2917bb92dc9a74fcc0c39b282",
+    "benchmarks/bench_display_touch.py": "32d00bbe6420781f947dfafaf86ce99558bb02b1b054d8bc33a96a04aaf54ac4",
+    "benchmarks/display_pointer.py": "b4d1d091e8ccd040997a7ae3d2b6d2ba1a502c9412ca64112baff443268c0257",
+    "benchmarks/display_swipe.py": "b35c517a6df8512854fa95b685622bb6d92bfb6bab1c7a38042c8ef2fc8bb11e",
+    "benchmarks/bench_display_webkit.py": "38a0b4a4cc9d1ac83d49cef6562c57772d7f3468ad66d5d68e9465977063be8d"
+  },
+  "rounds": 2,
+  "taps": 8,
+  "records": 4,
+  "summary": {
+    "release_ms": {
+      "n": 32,
+      "p50": 89.0,
+      "p95": 116,
+      "p99": 120.0,
+      "max": 120.0
+    },
+    "command_ms": {
+      "n": 32,
+      "p50": 88.5,
+      "p95": 116,
+      "p99": 120.0,
+      "max": 120.0
+    },
+    "to_packet_ms": {
+      "n": 32,
+      "p50": 70.5,
+      "p95": 99,
+      "p99": 102.0,
+      "max": 102.0
+    },
+    "decode_and_poll_ms": {
+      "n": 32,
+      "p50": 17.0,
+      "p95": 30.0,
+      "p99": 33.0,
+      "max": 33.0
+    }
+  },
+  "raw_sha256": {
+    "001-landscape.json": "ddbae6a83c5dba107ce789c4108ee94cc21788ed47820204e82b2a8ff231d6b3",
+    "001-portrait.json": "68bae6cca96279a644e53af838ce0348cb57bbab18040d35a8da460bd48bf547",
+    "002-landscape.json": "df8ef53dcda9f9a479fe23c85cf37a9d6df1d822f4e6e5ae384efbd96a97fb6c",
+    "002-portrait.json": "74851b227e6c9309b092e05727752578ea0da3eb12699ffdd03f60a17ccbd76a"
+  },
+  "trials": [
+    {
+      "at": "2026-12-17T20:01:57.664019+00:00",
+      "orientation": "portrait",
+      "turn": 1,
+      "rx": 87424,
+      "tx": 794,
+      "samples": [
+        {
+          "release_ms": 101.0,
+          "command_ms": 99,
+          "to_packet_ms": 73,
+          "decode_and_poll_ms": 26
+        },
+        {
+          "release_ms": 59.0,
+          "command_ms": 59.0,
+          "to_packet_ms": 45,
+          "decode_and_poll_ms": 14.0
+        },
+        {
+          "release_ms": 65,
+          "command_ms": 65,
+          "to_packet_ms": 50,
+          "decode_and_poll_ms": 15
+        },
+        {
+          "release_ms": 63.0,
+          "command_ms": 62,
+          "to_packet_ms": 61,
+          "decode_and_poll_ms": 1
+        },
+        {
+          "release_ms": 96.0,
+          "command_ms": 96.0,
+          "to_packet_ms": 66,
+          "decode_and_poll_ms": 30.0
+        },
+        {
+          "release_ms": 88,
+          "command_ms": 88,
+          "to_packet_ms": 64,
+          "decode_and_poll_ms": 24
+        },
+        {
+          "release_ms": 93,
+          "command_ms": 93,
+          "to_packet_ms": 79,
+          "decode_and_poll_ms": 14
+        },
+        {
+          "release_ms": 89,
+          "command_ms": 89,
+          "to_packet_ms": 74.0,
+          "decode_and_poll_ms": 15.0
+        }
+      ],
+      "rgb_patches": 5,
+      "cached_patches": 11,
+      "exact_rgb": true
+    },
+    {
+      "at": "2026-12-17T20:02:11.013669+00:00",
+      "orientation": "landscape",
+      "turn": 1,
+      "rx": 87424,
+      "tx": 794,
+      "samples": [
+        {
+          "release_ms": 78,
+          "command_ms": 77.0,
+          "to_packet_ms": 54.0,
+          "decode_and_poll_ms": 23
+        },
+        {
+          "release_ms": 80.0,
+          "command_ms": 80.0,
+          "to_packet_ms": 61,
+          "decode_and_poll_ms": 19.0
+        },
+        {
+          "release_ms": 120.0,
+          "command_ms": 120.0,
+          "to_packet_ms": 102.0,
+          "decode_and_poll_ms": 18
+        },
+        {
+          "release_ms": 99,
+          "command_ms": 99,
+          "to_packet_ms": 66.0,
+          "decode_and_poll_ms": 33.0
+        },
+        {
+          "release_ms": 108.0,
+          "command_ms": 108.0,
+          "to_packet_ms": 91.0,
+          "decode_and_poll_ms": 17
+        },
+        {
+          "release_ms": 75,
+          "command_ms": 75,
+          "to_packet_ms": 74.0,
+          "decode_and_poll_ms": 1.0
+        },
+        {
+          "release_ms": 101.0,
+          "command_ms": 101.0,
+          "to_packet_ms": 83.0,
+          "decode_and_poll_ms": 18
+        },
+        {
+          "release_ms": 78.0,
+          "command_ms": 78.0,
+          "to_packet_ms": 56,
+          "decode_and_poll_ms": 22.0
+        }
+      ],
+      "rgb_patches": 5,
+      "cached_patches": 11,
+      "exact_rgb": true
+    },
+    {
+      "at": "2026-12-17T20:02:34.864967+00:00",
+      "orientation": "landscape",
+      "turn": 2,
+      "rx": 87424,
+      "tx": 794,
+      "samples": [
+        {
+          "release_ms": 91,
+          "command_ms": 90,
+          "to_packet_ms": 68,
+          "decode_and_poll_ms": 22
+        },
+        {
+          "release_ms": 89.0,
+          "command_ms": 89.0,
+          "to_packet_ms": 72.0,
+          "decode_and_poll_ms": 17
+        },
+        {
+          "release_ms": 64,
+          "command_ms": 64,
+          "to_packet_ms": 64,
+          "decode_and_poll_ms": 0
+        },
+        {
+          "release_ms": 102,
+          "command_ms": 102,
+          "to_packet_ms": 73,
+          "decode_and_poll_ms": 29
+        },
+        {
+          "release_ms": 91,
+          "command_ms": 91,
+          "to_packet_ms": 79,
+          "decode_and_poll_ms": 12
+        },
+        {
+          "release_ms": 83,
+          "command_ms": 83,
+          "to_packet_ms": 66,
+          "decode_and_poll_ms": 17
+        },
+        {
+          "release_ms": 116,
+          "command_ms": 116,
+          "to_packet_ms": 99,
+          "decode_and_poll_ms": 17
+        },
+        {
+          "release_ms": 110,
+          "command_ms": 110,
+          "to_packet_ms": 92,
+          "decode_and_poll_ms": 18
+        }
+      ],
+      "rgb_patches": 5,
+      "cached_patches": 11,
+      "exact_rgb": true
+    },
+    {
+      "at": "2026-12-17T20:03:19.731123+00:00",
+      "orientation": "portrait",
+      "turn": 2,
+      "rx": 87424,
+      "tx": 794,
+      "samples": [
+        {
+          "release_ms": 89.0,
+          "command_ms": 88,
+          "to_packet_ms": 69,
+          "decode_and_poll_ms": 19
+        },
+        {
+          "release_ms": 83,
+          "command_ms": 83,
+          "to_packet_ms": 68.0,
+          "decode_and_poll_ms": 15.0
+        },
+        {
+          "release_ms": 89,
+          "command_ms": 89,
+          "to_packet_ms": 73,
+          "decode_and_poll_ms": 16
+        },
+        {
+          "release_ms": 75.0,
+          "command_ms": 74,
+          "to_packet_ms": 72,
+          "decode_and_poll_ms": 2
+        },
+        {
+          "release_ms": 54.0,
+          "command_ms": 53.0,
+          "to_packet_ms": 53.0,
+          "decode_and_poll_ms": 0.0
+        },
+        {
+          "release_ms": 81,
+          "command_ms": 81,
+          "to_packet_ms": 81,
+          "decode_and_poll_ms": 0
+        },
+        {
+          "release_ms": 61,
+          "command_ms": 60.0,
+          "to_packet_ms": 46.0,
+          "decode_and_poll_ms": 14
+        },
+        {
+          "release_ms": 91,
+          "command_ms": 91,
+          "to_packet_ms": 76,
+          "decode_and_poll_ms": 15
+        }
+      ],
+      "rgb_patches": 5,
+      "cached_patches": 11,
+      "exact_rgb": true
+    }
+  ]
+}
