@@ -1,0 +1,1115 @@
+{
+  "schema": 1,
+  "head": "57f67370fa19ccc70ee62736ed34d3a98e670b84",
+  "python": "3.11.7",
+  "version": "18.0.0",
+  "default": "legacy",
+  "generated_utc": "2026-12-21T09:38:02Z",
+  "tests": {
+    "groups": [
+      "tests/test_batch_dispatch.py tests/test_batch_integration.py tests/test_batch_reuse.py tests/test_verification_inputs.py tests/test_browser_grid_lifecycle.py tests/test_s11_autonomy_ladder.py tests/test_swarm_concurrency.py -rs",
+      "tests/test_agent_symbiont.py tests/test_agent_hyper_bus.py tests/test_xray_snapshot_refresh.py tests/test_omega_spine_csharp_akashic.py tests/test_source_queries.py tests/test_wave7a_read_dedup_json_digest_and_ram.py tests/test_transcendence_level3.py tests/test_mcp_catalog.py tests/test_omega_spine_mcp_hooks.py -rs",
+      "tests/test_build_placement.py tests/test_peer_guard.py tests/test_guarded_build.py tests/test_peer_egress_scope.py tests/test_agent_cycle.py tests/test_polyglot_cycle.py tests/test_browser_scope.py tests/test_win_agent_turbo.py tests/test_ssd_immortality.py -rs",
+      "tests/test_caged_deadline.py tests/test_dashboard_status_cache.py tests/test_cache_guard_policy.py tests/test_cache_watchdog.py tests/test_omega_spine_native_hook.py tests/test_host_upgrade_integration.py tests/test_native_buffer_lifetime.py tests/test_sentinel_tail_cache.py -rs",
+      "tests/test_source_facts.py tests/test_source_facts_mcp.py tests/test_syntax_worker.py tests/test_source_views.py tests/test_source_trials.py -rs"
+    ],
+    "runs": [
+      {
+        "label": "default",
+        "index": 0,
+        "rc": 0,
+        "result": "97 passed in 19.77s",
+        "elapsed_ms": 20590.97
+      },
+      {
+        "label": "default",
+        "index": 1,
+        "rc": 0,
+        "result": "142 passed, 7 subtests passed in 73.73s (0:01:13)",
+        "elapsed_ms": 74525.46
+      },
+      {
+        "label": "default",
+        "index": 2,
+        "rc": 0,
+        "result": "90 passed, 3 skipped, 60 subtests passed in 21.20s",
+        "elapsed_ms": 21994.73
+      },
+      {
+        "label": "default",
+        "index": 3,
+        "rc": 0,
+        "result": "133 passed, 53 subtests passed in 17.83s",
+        "elapsed_ms": 18464.73
+      },
+      {
+        "label": "default",
+        "index": 4,
+        "rc": 0,
+        "result": "113 passed in 2.77s",
+        "elapsed_ms": 3514.18
+      },
+      {
+        "label": "lab",
+        "index": 0,
+        "rc": 0,
+        "result": "97 passed in 19.08s",
+        "elapsed_ms": 19849.92
+      },
+      {
+        "label": "lab",
+        "index": 1,
+        "rc": 0,
+        "result": "142 passed, 7 subtests passed in 67.87s (0:01:07)",
+        "elapsed_ms": 68703.55
+      },
+      {
+        "label": "lab",
+        "index": 2,
+        "rc": 0,
+        "result": "90 passed, 3 skipped, 60 subtests passed in 20.15s",
+        "elapsed_ms": 20878.41
+      },
+      {
+        "label": "lab",
+        "index": 3,
+        "rc": 0,
+        "result": "133 passed, 53 subtests passed in 17.70s",
+        "elapsed_ms": 18345.87
+      },
+      {
+        "label": "lab",
+        "index": 4,
+        "rc": 0,
+        "result": "113 passed in 2.64s",
+        "elapsed_ms": 3310.96
+      },
+      {
+        "label": "shadow",
+        "index": 4,
+        "rc": 0,
+        "result": "113 passed in 2.59s",
+        "elapsed_ms": 3180.59
+      }
+    ],
+    "totals": {
+      "default": {
+        "passed": 575,
+        "skipped": 3,
+        "subtests": 120,
+        "files": 38
+      },
+      "lab": {
+        "passed": 575,
+        "skipped": 3,
+        "subtests": 120,
+        "files": 38
+      },
+      "shadow": {
+        "passed": 113,
+        "skipped": 0,
+        "subtests": 0,
+        "files": 5
+      }
+    },
+    "files_in_repository": 248
+  },
+  "tool_versions": {
+    "ruff": "0.15.22",
+    "pytest": "9.1.1",
+    "psutil": "7.2.2",
+    "uv": "0.10.12"
+  },
+  "build": {
+    "command": "uv build --wheel --out-dir <v4> --offline",
+    "rc": 0
+  },
+  "check_results": [
+    {
+      "task": "documentation, manifest and PowerShell launcher",
+      "rc": 0,
+      "elapsed_ms": 5474.76,
+      "log": "Python doc output: ['snapshot 0 1', 'delta 1 True', 'disk 2 False']\nmanifest ok, 3 files\nlauncher 4 [('live', 5), ('summary', 5), ('first', 5), ('refresh', 5)]\nlauncher 7 [('live', 5), (None, 0), ('only', 1), ('summary', 5), ('first', 5), ('update', 1), ('refresh', 5)]\nMCP doc example 2 0 {'def ': 23} {'def ': 9}"
+    },
+    {
+      "task": "ruff",
+      "rc": 0,
+      "elapsed_ms": 141.34,
+      "log": "All checks passed!"
+    },
+    {
+      "task": "git diff --check",
+      "rc": 0,
+      "elapsed_ms": 151.39,
+      "log": "--- STDERR ---\nwarning: in the working copy of 'tests/test_transcendence_level3.py', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'tests/test_verification_inputs.py', LF will be replaced by CRLF the next time Git touches it"
+    },
+    {
+      "task": "audit paired measurements",
+      "rc": 0,
+      "elapsed_ms": 1080.98,
+      "log": "34 valid 0 bad"
+    }
+  ],
+  "capacity_rc": 0,
+  "reference_rc": 0,
+  "wheels": {
+    "v3": {
+      "file": "dist/dispatch-20261221-v3/chimera_tp-18.0.0-py3-none-win_amd64.whl",
+      "bytes": 8281658,
+      "sha256": "5d16e9bb5788b12957eafeaf53c10aba772c56b21c29f0b003737167b035ce5c",
+      "record_count": 399
+    },
+    "v4": {
+      "file": "dist/dispatch-20261221-v4/chimera_tp-18.0.0-py3-none-win_amd64.whl",
+      "bytes": 8292889,
+      "sha256": "9022438e502bafcb396b42400e5b2a1bf8f7027f161be5bd32e27f7fb3175e64",
+      "record_count": 402
+    }
+  },
+  "measured": {
+    "source_20261221_v4_batch_4_edit.json": {
+      "mode": "edit",
+      "projects": 4,
+      "pairs": 30,
+      "matched": 120,
+      "v3_hits": 180,
+      "git_calls_per_variant": 0,
+      "checked_files": 30,
+      "analyzed_files": 30,
+      "paired_median_x": 65.05,
+      "interval_95_x": [
+        59.52,
+        67.52
+      ],
+      "at_least_100x": 0,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 601.7986,
+        "median_ms": 418.1714,
+        "p95_ms": 465.011,
+        "including_initial_ms": 12290.34
+      },
+      "v4": {
+        "initial_ms": 583.5957,
+        "median_ms": 6.3163,
+        "p95_ms": 54.5573,
+        "including_initial_ms": 902.152
+      },
+      "including_initial_x": 13.62,
+      "transport": "loopback_http_batch",
+      "peak_mib": 73.844,
+      "tool_calls": 248
+    },
+    "source_20261221_v4_batch_4_mini.json": {
+      "mode": "mini",
+      "projects": 4,
+      "pairs": 30,
+      "matched": 120,
+      "v3_hits": 0,
+      "git_calls_per_variant": 0,
+      "checked_files": 0,
+      "analyzed_files": 0,
+      "paired_median_x": 124.9,
+      "interval_95_x": [
+        119.48,
+        129.95
+      ],
+      "at_least_100x": 28,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 613.2383,
+        "median_ms": 180.1341,
+        "p95_ms": 206.9533,
+        "including_initial_ms": 6109.971
+      },
+      "v4": {
+        "initial_ms": 624.6519,
+        "median_ms": 1.4205,
+        "p95_ms": 1.9606,
+        "including_initial_ms": 669.512
+      },
+      "including_initial_x": 9.13,
+      "transport": "loopback_http_batch",
+      "peak_mib": 74.953,
+      "tool_calls": 248
+    },
+    "source_20261221_v4_batch_4_pinned.json": {
+      "mode": "pinned",
+      "projects": 4,
+      "pairs": 30,
+      "matched": 120,
+      "v3_hits": 240,
+      "git_calls_per_variant": 0,
+      "checked_files": 0,
+      "analyzed_files": 0,
+      "paired_median_x": 85.48,
+      "interval_95_x": [
+        83.83,
+        90.54
+      ],
+      "at_least_100x": 1,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 580.1144,
+        "median_ms": 111.2681,
+        "p95_ms": 125.3672,
+        "including_initial_ms": 3941.002
+      },
+      "v4": {
+        "initial_ms": 714.6929,
+        "median_ms": 1.3198,
+        "p95_ms": 1.4831,
+        "including_initial_ms": 753.987
+      },
+      "including_initial_x": 5.23,
+      "transport": "loopback_http_batch",
+      "peak_mib": 74.207,
+      "tool_calls": 248
+    },
+    "source_20261221_v4_batch_4_subset.json": {
+      "mode": "subset",
+      "projects": 4,
+      "pairs": 30,
+      "matched": 120,
+      "v3_hits": 0,
+      "git_calls_per_variant": 0,
+      "checked_files": 0,
+      "analyzed_files": 0,
+      "paired_median_x": 299.78,
+      "interval_95_x": [
+        287.16,
+        310.74
+      ],
+      "at_least_100x": 30,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 713.4684,
+        "median_ms": 506.7025,
+        "p95_ms": 736.4268,
+        "including_initial_ms": 16543.914
+      },
+      "v4": {
+        "initial_ms": 648.4817,
+        "median_ms": 1.7587,
+        "p95_ms": 2.4103,
+        "including_initial_ms": 702.483
+      },
+      "including_initial_x": 23.55,
+      "transport": "loopback_http_batch",
+      "peak_mib": 74.516,
+      "tool_calls": 248
+    },
+    "source_20261221_v4_batch_5_edit.json": {
+      "mode": "edit",
+      "projects": 5,
+      "pairs": 30,
+      "matched": 150,
+      "v3_hits": 240,
+      "git_calls_per_variant": 0,
+      "checked_files": 30,
+      "analyzed_files": 30,
+      "paired_median_x": 63.43,
+      "interval_95_x": [
+        53.36,
+        66.61
+      ],
+      "at_least_100x": 0,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 614.3603,
+        "median_ms": 380.8649,
+        "p95_ms": 498.9877,
+        "including_initial_ms": 12483.34
+      },
+      "v4": {
+        "initial_ms": 644.5841,
+        "median_ms": 6.6926,
+        "p95_ms": 15.4884,
+        "including_initial_ms": 922.263
+      },
+      "including_initial_x": 13.54,
+      "transport": "loopback_http_batch",
+      "peak_mib": 75.887,
+      "tool_calls": 310
+    },
+    "source_20261221_v4_batch_5_mini.json": {
+      "mode": "mini",
+      "projects": 5,
+      "pairs": 30,
+      "matched": 150,
+      "v3_hits": 0,
+      "git_calls_per_variant": 0,
+      "checked_files": 0,
+      "analyzed_files": 0,
+      "paired_median_x": 115.75,
+      "interval_95_x": [
+        105.62,
+        125.32
+      ],
+      "at_least_100x": 23,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 655.9952,
+        "median_ms": 206.8021,
+        "p95_ms": 279.7441,
+        "including_initial_ms": 7304.963
+      },
+      "v4": {
+        "initial_ms": 684.6803,
+        "median_ms": 1.8673,
+        "p95_ms": 2.5752,
+        "including_initial_ms": 742.309
+      },
+      "including_initial_x": 9.84,
+      "transport": "loopback_http_batch",
+      "peak_mib": 75.609,
+      "tool_calls": 310
+    },
+    "source_20261221_v4_batch_5_pinned.json": {
+      "mode": "pinned",
+      "projects": 5,
+      "pairs": 30,
+      "matched": 150,
+      "v3_hits": 300,
+      "git_calls_per_variant": 0,
+      "checked_files": 0,
+      "analyzed_files": 0,
+      "paired_median_x": 105.48,
+      "interval_95_x": [
+        101.39,
+        111.62
+      ],
+      "at_least_100x": 22,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 667.3179,
+        "median_ms": 143.8651,
+        "p95_ms": 148.1191,
+        "including_initial_ms": 5004.883
+      },
+      "v4": {
+        "initial_ms": 596.797,
+        "median_ms": 1.3596,
+        "p95_ms": 1.7849,
+        "including_initial_ms": 638.228
+      },
+      "including_initial_x": 7.84,
+      "transport": "loopback_http_batch",
+      "peak_mib": 75.262,
+      "tool_calls": 310
+    },
+    "source_20261221_v4_batch_5_subset.json": {
+      "mode": "subset",
+      "projects": 5,
+      "pairs": 30,
+      "matched": 150,
+      "v3_hits": 0,
+      "git_calls_per_variant": 0,
+      "checked_files": 0,
+      "analyzed_files": 0,
+      "paired_median_x": 295.3,
+      "interval_95_x": [
+        279.29,
+        318.91
+      ],
+      "at_least_100x": 30,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 820.146,
+        "median_ms": 622.9543,
+        "p95_ms": 789.884,
+        "including_initial_ms": 20090.283
+      },
+      "v4": {
+        "initial_ms": 860.6489,
+        "median_ms": 2.0465,
+        "p95_ms": 3.1073,
+        "including_initial_ms": 925.565
+      },
+      "including_initial_x": 21.71,
+      "transport": "loopback_http_batch",
+      "peak_mib": 74.137,
+      "tool_calls": 310
+    },
+    "source_20261221_v4_local_4_subset.json": {
+      "mode": "subset",
+      "projects": 4,
+      "pairs": 30,
+      "matched": 120,
+      "v3_hits": 0,
+      "git_calls_per_variant": 0,
+      "checked_files": 0,
+      "analyzed_files": 0,
+      "paired_median_x": 572.97,
+      "interval_95_x": [
+        546.6,
+        651.29
+      ],
+      "at_least_100x": 30,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 600.8308,
+        "median_ms": 737.0454,
+        "p95_ms": 1047.2142,
+        "including_initial_ms": 23553.136
+      },
+      "v4": {
+        "initial_ms": 519.1654,
+        "median_ms": 1.2039,
+        "p95_ms": 2.4871,
+        "including_initial_ms": 559.885
+      },
+      "including_initial_x": 42.07,
+      "transport": "mcp_dispatch",
+      "peak_mib": null,
+      "tool_calls": null
+    },
+    "source_20261221_v4_local_5_subset.json": {
+      "mode": "subset",
+      "projects": 5,
+      "pairs": 30,
+      "matched": 150,
+      "v3_hits": 0,
+      "git_calls_per_variant": 0,
+      "checked_files": 0,
+      "analyzed_files": 0,
+      "paired_median_x": 471.04,
+      "interval_95_x": [
+        414.12,
+        498.53
+      ],
+      "at_least_100x": 30,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 689.2268,
+        "median_ms": 568.9235,
+        "p95_ms": 741.3005,
+        "including_initial_ms": 18466.972
+      },
+      "v4": {
+        "initial_ms": 512.9216,
+        "median_ms": 1.2496,
+        "p95_ms": 1.5913,
+        "including_initial_ms": 551.654
+      },
+      "including_initial_x": 33.48,
+      "transport": "mcp_dispatch",
+      "peak_mib": null,
+      "tool_calls": null
+    },
+    "source_20261221_v4_rpc_4_git.json": {
+      "mode": "git",
+      "projects": 4,
+      "pairs": 30,
+      "matched": 120,
+      "v3_hits": 240,
+      "git_calls_per_variant": 360,
+      "checked_files": 0,
+      "analyzed_files": 0,
+      "paired_median_x": 2.05,
+      "interval_95_x": [
+        1.99,
+        2.08
+      ],
+      "at_least_100x": 0,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 775.1505,
+        "median_ms": 161.8885,
+        "p95_ms": 196.6518,
+        "including_initial_ms": 5786.547
+      },
+      "v4": {
+        "initial_ms": 581.1135,
+        "median_ms": 80.0594,
+        "p95_ms": 105.8791,
+        "including_initial_ms": 3076.383
+      },
+      "including_initial_x": 1.88,
+      "transport": "loopback_http_jsonrpc",
+      "peak_mib": 75.496,
+      "tool_calls": 372
+    },
+    "source_20261221_v4_rpc_4_refresh.json": {
+      "mode": "refresh",
+      "projects": 4,
+      "pairs": 30,
+      "matched": 120,
+      "v3_hits": 240,
+      "git_calls_per_variant": 0,
+      "checked_files": 6060,
+      "analyzed_files": 0,
+      "paired_median_x": 3.48,
+      "interval_95_x": [
+        3.45,
+        3.55
+      ],
+      "at_least_100x": 0,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 623.3557,
+        "median_ms": 111.1426,
+        "p95_ms": 124.4405,
+        "including_initial_ms": 4000.842
+      },
+      "v4": {
+        "initial_ms": 499.2703,
+        "median_ms": 32.1802,
+        "p95_ms": 35.5723,
+        "including_initial_ms": 1476.432
+      },
+      "including_initial_x": 2.71,
+      "transport": "loopback_http_jsonrpc",
+      "peak_mib": 75.555,
+      "tool_calls": 248
+    },
+    "source_20261221_v4_rpc_4_verified_edit.json": {
+      "mode": "verified_edit",
+      "projects": 4,
+      "pairs": 30,
+      "matched": 120,
+      "v3_hits": 180,
+      "git_calls_per_variant": 0,
+      "checked_files": 6060,
+      "analyzed_files": 30,
+      "paired_median_x": 9.58,
+      "interval_95_x": [
+        8.64,
+        10.45
+      ],
+      "at_least_100x": 0,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 592.7377,
+        "median_ms": 423.5702,
+        "p95_ms": 471.3206,
+        "including_initial_ms": 12428.125
+      },
+      "v4": {
+        "initial_ms": 474.8312,
+        "median_ms": 41.0969,
+        "p95_ms": 80.9781,
+        "including_initial_ms": 1782.619
+      },
+      "including_initial_x": 6.97,
+      "transport": "loopback_http_jsonrpc",
+      "peak_mib": 75.637,
+      "tool_calls": 248
+    },
+    "source_20261221_v4_rpc_5_git.json": {
+      "mode": "git",
+      "projects": 5,
+      "pairs": 30,
+      "matched": 150,
+      "v3_hits": 300,
+      "git_calls_per_variant": 450,
+      "checked_files": 0,
+      "analyzed_files": 0,
+      "paired_median_x": 1.88,
+      "interval_95_x": [
+        1.83,
+        1.92
+      ],
+      "at_least_100x": 0,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 844.677,
+        "median_ms": 227.8931,
+        "p95_ms": 282.5964,
+        "including_initial_ms": 7797.604
+      },
+      "v4": {
+        "initial_ms": 763.0639,
+        "median_ms": 120.3529,
+        "p95_ms": 149.1342,
+        "including_initial_ms": 4470.202
+      },
+      "including_initial_x": 1.74,
+      "transport": "loopback_http_jsonrpc",
+      "peak_mib": 75.293,
+      "tool_calls": 465
+    },
+    "source_20261221_v4_rpc_5_refresh.json": {
+      "mode": "refresh",
+      "projects": 5,
+      "pairs": 30,
+      "matched": 150,
+      "v3_hits": 300,
+      "git_calls_per_variant": 0,
+      "checked_files": 7980,
+      "analyzed_files": 0,
+      "paired_median_x": 3.78,
+      "interval_95_x": [
+        3.64,
+        3.91
+      ],
+      "at_least_100x": 0,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 628.9847,
+        "median_ms": 152.2242,
+        "p95_ms": 180.6769,
+        "including_initial_ms": 5280.569
+      },
+      "v4": {
+        "initial_ms": 558.1485,
+        "median_ms": 39.1425,
+        "p95_ms": 54.6372,
+        "including_initial_ms": 1835.882
+      },
+      "including_initial_x": 2.88,
+      "transport": "loopback_http_jsonrpc",
+      "peak_mib": 76.07,
+      "tool_calls": 310
+    },
+    "source_20261221_v4_rpc_5_verified_edit.json": {
+      "mode": "verified_edit",
+      "projects": 5,
+      "pairs": 30,
+      "matched": 150,
+      "v3_hits": 240,
+      "git_calls_per_variant": 0,
+      "checked_files": 7980,
+      "analyzed_files": 30,
+      "paired_median_x": 7.53,
+      "interval_95_x": [
+        6.35,
+        8.87
+      ],
+      "at_least_100x": 0,
+      "wins": 30,
+      "v3": {
+        "initial_ms": 753.0394,
+        "median_ms": 379.8929,
+        "p95_ms": 518.1589,
+        "including_initial_ms": 12678.7
+      },
+      "v4": {
+        "initial_ms": 489.5393,
+        "median_ms": 51.388,
+        "p95_ms": 58.7752,
+        "including_initial_ms": 2075.701
+      },
+      "including_initial_x": 6.11,
+      "transport": "loopback_http_jsonrpc",
+      "peak_mib": 75.023,
+      "tool_calls": 310
+    }
+  },
+  "corrected": {
+    "4": {
+      "projects": 4,
+      "queries": 300,
+      "matched_including_initial": 1204,
+      "wall_x": 112.19,
+      "cumulative_x": {
+        "0": 0.94,
+        "10": 5.91,
+        "30": 15.23,
+        "100": 45.28,
+        "200": 82.24,
+        "300": 112.19
+      },
+      "first_100x": 257,
+      "sustained_100x": 257,
+      "v3": {
+        "wall_ms": 168563.212,
+        "initial_ms": 531.129,
+        "median_ms": 537.758,
+        "posts": 1204,
+        "peak_mib": 65.027,
+        "outside_rpc_ms": 487.303
+      },
+      "v4": {
+        "wall_ms": 1502.46,
+        "initial_ms": 646.954,
+        "median_ms": 1.4345,
+        "posts": 301,
+        "peak_mib": 64.406,
+        "outside_rpc_ms": 410.983
+      }
+    },
+    "5": {
+      "projects": 5,
+      "queries": 300,
+      "matched_including_initial": 1505,
+      "wall_x": 103.37,
+      "cumulative_x": {
+        "0": 1.21,
+        "10": 5.77,
+        "30": 15.36,
+        "100": 44.57,
+        "200": 75.59,
+        "300": 103.37
+      },
+      "first_100x": 287,
+      "sustained_100x": 287,
+      "v3": {
+        "wall_ms": 181809.076,
+        "initial_ms": 841.722,
+        "median_ms": 585.8847,
+        "posts": 1505,
+        "peak_mib": 65.105,
+        "outside_rpc_ms": 645.358
+      },
+      "v4": {
+        "wall_ms": 1758.896,
+        "initial_ms": 697.554,
+        "median_ms": 1.7561,
+        "posts": 301,
+        "peak_mib": 64.824,
+        "outside_rpc_ms": 520.431
+      }
+    }
+  },
+  "paired_totals": {
+    "pairs": 480,
+    "matched": 2160,
+    "v3_hits": 2460,
+    "git_calls_per_variant": 810,
+    "checked_files": 28140,
+    "analyzed_files": 120,
+    "at_least_100x": 194,
+    "wins": 480
+  },
+  "http_totals": {
+    "pairs": 420,
+    "matched": 1890,
+    "v3_hits": 2460,
+    "git_calls_per_variant": 810,
+    "checked_files": 28140,
+    "analyzed_files": 120,
+    "at_least_100x": 134,
+    "wins": 420,
+    "tool_calls": 4185,
+    "process_peak_mib": 76.07
+  },
+  "reference": {
+    "project_comparisons": 9155,
+    "matched_source_outputs": 18310,
+    "series": [
+      {
+        "projects": 4,
+        "queries": 300,
+        "matched_including_initial": 1204,
+        "wall_x": 113.78,
+        "v3": {
+          "wall_ms": 181825.579,
+          "initial_ms": 626.273,
+          "median_ms": 492.7812,
+          "posts": 1204,
+          "peak_mib": 75.152,
+          "other_ms": 25923.129
+        },
+        "v4": {
+          "wall_ms": 1597.977,
+          "initial_ms": 697.739,
+          "median_ms": 1.4895,
+          "posts": 301,
+          "peak_mib": 75.203,
+          "other_ms": 424.533
+        },
+        "dataset": "source_20261221_series_4_300"
+      },
+      {
+        "projects": 5,
+        "queries": 300,
+        "matched_including_initial": 1505,
+        "wall_x": 132.72,
+        "v3": {
+          "wall_ms": 235699.283,
+          "initial_ms": 788.611,
+          "median_ms": 631.4667,
+          "posts": 1505,
+          "peak_mib": 75.32,
+          "other_ms": 35339.365
+        },
+        "v4": {
+          "wall_ms": 1775.879,
+          "initial_ms": 698.545,
+          "median_ms": 1.6633,
+          "posts": 301,
+          "peak_mib": 75.215,
+          "other_ms": 543.759
+        },
+        "dataset": "source_20261221_series_5_300"
+      },
+      {
+        "projects": 5,
+        "queries": 300,
+        "matched_including_initial": 1505,
+        "wall_x": 105.87,
+        "v3": {
+          "wall_ms": 214254.406,
+          "initial_ms": 590.823,
+          "median_ms": 583.8997,
+          "posts": 1505,
+          "peak_mib": 65.344,
+          "other_ms": 34573.107
+        },
+        "v4": {
+          "wall_ms": 2023.797,
+          "initial_ms": 749.661,
+          "median_ms": 2.1639,
+          "posts": 301,
+          "peak_mib": 64.848,
+          "other_ms": 557.716
+        },
+        "dataset": "source_20261221_wheel_5_300"
+      },
+      {
+        "projects": 4,
+        "queries": 300,
+        "matched_including_initial": 1204,
+        "wall_x": 112.19,
+        "cumulative_x": {
+          "0": 0.94,
+          "10": 5.91,
+          "30": 15.23,
+          "100": 45.28,
+          "200": 82.24,
+          "300": 112.19
+        },
+        "first_100x": 257,
+        "sustained_100x": 257,
+        "v3": {
+          "wall_ms": 168563.212,
+          "initial_ms": 531.129,
+          "median_ms": 537.758,
+          "posts": 1204,
+          "peak_mib": 65.027,
+          "other_ms": 487.303
+        },
+        "v4": {
+          "wall_ms": 1502.46,
+          "initial_ms": 646.954,
+          "median_ms": 1.4345,
+          "posts": 301,
+          "peak_mib": 64.406,
+          "other_ms": 410.983
+        },
+        "dataset": "source_20261221_clean_4_300"
+      },
+      {
+        "projects": 5,
+        "queries": 300,
+        "matched_including_initial": 1505,
+        "wall_x": 103.37,
+        "cumulative_x": {
+          "0": 1.21,
+          "10": 5.77,
+          "30": 15.36,
+          "100": 44.57,
+          "200": 75.59,
+          "300": 103.37
+        },
+        "first_100x": 287,
+        "sustained_100x": 287,
+        "v3": {
+          "wall_ms": 181809.076,
+          "initial_ms": 841.722,
+          "median_ms": 585.8847,
+          "posts": 1505,
+          "peak_mib": 65.105,
+          "other_ms": 645.358
+        },
+        "v4": {
+          "wall_ms": 1758.896,
+          "initial_ms": 697.554,
+          "median_ms": 1.7561,
+          "posts": 301,
+          "peak_mib": 64.824,
+          "other_ms": 520.431
+        },
+        "dataset": "source_20261221_clean_5_300"
+      }
+    ],
+    "projects": [
+      {
+        "name": "chimera-tp",
+        "bytes": 680157,
+        "manifest_sha256": "0cca2c82107c424a9039654bca3a4b324f5caa82f34664918c5b10a998c58ea9",
+        "content": "07c080c626802c13a76b78ae23c2d6db7184cc4b33a899d2fc6f8c1f8cc89a11",
+        "symbols": 583,
+        "lf": 15483,
+        "files": 64
+      },
+      {
+        "name": "T-ONE",
+        "bytes": 900103,
+        "manifest_sha256": "2e1eef54ba771d5369a69bc205c4a23e8177aaa84c094d3461c18803140baf0e",
+        "content": "3bb50372949f29b69364e65cd844bce202e4f3e950fe05fe3575daf1a2d1b1b1",
+        "symbols": 849,
+        "lf": 19070,
+        "files": 64
+      },
+      {
+        "name": "novel-hub",
+        "bytes": 1045655,
+        "manifest_sha256": "4c8c99e8d9d1cf5894d1e78c89db8175e8bee68981c0306d8b7c3cb8c51ffb4d",
+        "content": "6baf268e5ab10e65fde9c5edf0a558bb09e531c7bd57649ac0c3f0abcfb5140c",
+        "symbols": 839,
+        "lf": 21604,
+        "files": 15
+      },
+      {
+        "name": ".ch-relay",
+        "bytes": 1029087,
+        "manifest_sha256": "846cbfb24e808f81451bf12e0719bb570fc148f14eee8205a52155feaba14211",
+        "content": "2c2105a84cadd6235abc2213f45e6c97610131fccb2594202e4fb325f6f99888",
+        "symbols": 5646,
+        "lf": 26818,
+        "files": 59
+      },
+      {
+        "name": "HD",
+        "bytes": 1015937,
+        "manifest_sha256": "b60a1e28ff31a95a6156455b87ebc545237f307544d7d21d5adc199dba29c7b0",
+        "content": "b1c99e4c0997554766ad87382d94661a5af1a61842cc713bd8c761d11cb439e3",
+        "symbols": 3146,
+        "lf": 27029,
+        "files": 64
+      }
+    ]
+  },
+  "capacity": {
+    "loaded": 7,
+    "files_per_project": 256,
+    "bytes_per_project": 8388608,
+    "simultaneous_projects": 5,
+    "historical_queries": 500,
+    "frames": 6,
+    "file_rows": 1536,
+    "evicted": true,
+    "rejected": 4,
+    "checked_on_refresh": 256,
+    "analyzed_on_refresh": 1,
+    "tool_posts": 512,
+    "daemon_rss_samples_mib": [
+      42.48,
+      49.73,
+      51.633,
+      52.074,
+      51.754,
+      51.777,
+      51.656
+    ],
+    "process_peak_mib": 75.59,
+    "parser_sampled_peak_mib": 17.504,
+    "elapsed_s": 1.831
+  },
+  "exploratory_only": [
+    "source_20261221_4_edit.json",
+    "source_20261221_4_git.json",
+    "source_20261221_4_pinned.json",
+    "source_20261221_4_refresh.json",
+    "source_20261221_4_verified_edit.json",
+    "source_20261221_5_edit.json",
+    "source_20261221_5_git.json",
+    "source_20261221_5_pinned.json",
+    "source_20261221_5_refresh.json",
+    "source_20261221_5_verified_edit.json",
+    "source_20261221_http_5_pinned.json",
+    "source_20261221_rpc_4_pinned.json",
+    "source_20261221_rpc_4_subset.json",
+    "source_20261221_rpc_4_verified_edit.json",
+    "source_20261221_rpc_5_edit.json",
+    "source_20261221_rpc_5_pinned.json",
+    "source_20261221_rpc_5_subset.json",
+    "source_20261221_rpc_5_verified_edit.json"
+  ],
+  "sha256": {
+    "benchmarks/__init__.py": "2d5c7c8c9d0a41eb34c6ebf19e22032e9e2b8389ed945df58d0f61a89dafd6e3",
+    "benchmarks/batch_audit.py": "348650cd0f1722ebfbcafe957eb3154c998f0a6ccbbc04caf2caed67f9bfb177",
+    "benchmarks/batch_daemon.py": "a86b88bdf3ed63f5f9b8589089054774bc99ba431d66689f0df01fff4feab9c8",
+    "benchmarks/batch_dispatch.py": "84d4400f6ac45c5bc403351c676b891b6c3e93d38f4144b073b7bb2331e87947",
+    "benchmarks/source_audit.py": "487e4e362d4eca363b00276c973374da3ba52441e4d302164e7667a46005e4b6",
+    "benchmarks/source_capacity.py": "c6d55a8fa61993e155f0235858bc7f18be2f3ddda85b4358d5ee762ae948bf06",
+    "benchmarks/source_loopback.py": "cf543e4b31330a390faaf3ae0996c822c79c142bedeab67a8f9716ebbf759539",
+    "benchmarks/source_reference.py": "b0232ba5a6a435a7f9c58fc604d5dd20dcd096f6f2ebdc5f837b1014143e94ee",
+    "benchmarks/source_sequence.py": "7a4ede958a139e8524b2617c29b444cbccfc7b8297344b904cbfcf0549967c9a",
+    "benchmarks/source_trials.py": "de810711a84b43b6f179b047d38f7b031e9cc60637e8a7c89cb6fd31f4389109",
+    "benchmarks/source_wheel.py": "70bd5ece4cd05ed1549654bc22168b3e3dc902093b4d067defd55d15574e1a9e",
+    "benchmarks/source_workbench.py": "b4ebe87b1a16c3fa1537f3f027aef4ffb14dc255d2b8dcd1e826d2945a9754db",
+    "chimera_tp/omega_spine/csharp_xray.py": "18848f28375758cd6633afbdca5d0a28ad89a3458615308e2a12dba5516a3062",
+    "chimera_tp/omega_spine/source_facts.py": "71719f90c593c39fe20e59d8f905829eb0d3d4c996b1126123b9a4253a1ef5fc",
+    "chimera_tp/omega_spine/source_scan.py": "076f70852e15fad1e9ebc4f02d1107f472527e552bfd5fb74941bb3cee1ffde4",
+    "chimera_tp/omega_spine/streamable_mcp.py": "fb3c29ec110f6d23b5b02a1cab4d453def367775e37721055a3eece54713dab4",
+    "chimera_tp/omega_spine/transcendence.py": "55d4e332714b19bf83eec0e3c0b1fd1797b9b420f9a5310df930ab769062222c",
+    "chimera_tp/platform/agent_probe.py": "94e67b0a90be14da05c7b0bee21e748c11452d5b2b51427f47e5207b1b72ea59",
+    "chimera_tp/platform/agent_symbiont.py": "e54f72a6577909342f7c2936ee0b52536cc6c8299e9a33b73d15c466338b81dc",
+    "chimera_tp/platform/autonomy_ladder.py": "b14cf6c55478bb0e0dc94e3312261f7a125b92145dd2ba93accb7c59dd27c2c1",
+    "chimera_tp/platform/batch_dag.py": "e593db945b47da8850b72adef5fe9223075491c069ef6aca39d77e6fc773c32d",
+    "chimera_tp/platform/batch_policy.py": "5a644c99ccad378b6e053002f71b4d5c8d79796d3154e816c18f950845a71b51",
+    "chimera_tp/platform/batch_reuse.py": "f79593c52f95b0598fbbb1e5e0302ed569c75b28e077fcbb73d7ca83e7cd2c90",
+    "chimera_tp/platform/batch_scheduler.py": "475ef970299c6c440a543366926c6f9558b42bccd0f7a442db850f3782cdb08f",
+    "chimera_tp/platform/browser_grid.py": "1bbacfe307ebfa2de553a0c6b33ac795d65a006291cc00c5c6a28223eaf57445",
+    "chimera_tp/platform/build_placement.py": "32d4206a6eca6f75e62de49f2af4ad128465b582592a0da770f42b00e71a301c",
+    "chimera_tp/platform/client.py": "ca75fad94848cf595f84d1de164cb77e83b88a7487ddae2d1ef632c8167b482c",
+    "chimera_tp/platform/exec_batch.py": "f0fbe04463899dfb74ec2e3e6cb50eff15aa3d35b032c9dc8f3578f433cd5aa4",
+    "chimera_tp/platform/hyper_desk.py": "ec4def670865519a850273fa50f84109a7d11442fb9ddc638f3e48bd7ba625b5",
+    "chimera_tp/platform/source_views.py": "d40c76a6dc765dc272cc213163512b11d225fa310764755922abbe3f459273cd",
+    "chimera_tp/platform/ssd_immortality.py": "6dafa104ebb5eab4f6c6fb8287ea665ccd56f3a7e15f758a6107fdcb7d227b7a",
+    "chimera_tp/platform/substrate.py": "a81e5a362f044709e1eba092bcb43b076a577820b9426536bc3f4e0aa968199a",
+    "chimera_tp/platform/syntax_worker.py": "332947a4e020a1027bf4ddf5aece9fc02c32e5402ff782315c022c2cee78230a",
+    "chimera_tp/platform/verification_inputs.py": "3aedcf2f8a61917deca72dae887cc4e56337316e199d767227f1163705f24bf5",
+    "docs/reports/run_source_views.py": "965d5546c77cf10fa1557a99eefb1cb4309cb66a801489454702d043b4f332b8",
+    "docs/reports/source_20261221_4_edit.json": "235fb3917cf81c7d767d3bb34d2fe0dc123eaa4dd10a97a5d605b66428ff8ec6",
+    "docs/reports/source_20261221_4_git.json": "f5ee22bfdd879bc46e56fa63d850e78375aefde213ba9d29baacd2993fa71fba",
+    "docs/reports/source_20261221_4_pinned.json": "afcdb95d127434dd89d8deb75997f00d6b9cb2e6539a734de34f9495024feaf7",
+    "docs/reports/source_20261221_4_refresh.json": "0a54044620cf4724b37905c8ceb31c77abc04ea207cf063110997a213fb9aa71",
+    "docs/reports/source_20261221_4_verified_edit.json": "0e7fb58b2a232b397af1bd46e26217ee2a3fd0219d77db71f85c04cf0f7c039d",
+    "docs/reports/source_20261221_5_edit.json": "81f37b328e028080780b4cdda38325d54015fe786487a435ecd0e973bf51dfac",
+    "docs/reports/source_20261221_5_git.json": "1d517781d28870d7be7c7a8a85f78d43c756d22cd6294d7e1216a5fc03964843",
+    "docs/reports/source_20261221_5_pinned.json": "efe43a90ab357c17b3c7c8e66c5a6b2e4d60c5b55f76c6cd55884fd65f5712fa",
+    "docs/reports/source_20261221_5_refresh.json": "4a2fc06f98cb7eade225ddfc09fafa508d254c832851560c03cc2111b1c1d8dc",
+    "docs/reports/source_20261221_5_verified_edit.json": "a1994e75a1059120e605539177636c07e9d4ef7dd9339c361737aca06b8dff93",
+    "docs/reports/source_20261221_capacity.json": "efa38d9422616428ae88605984585dc71284ae17dd6ab622f5becd75fe35fb5b",
+    "docs/reports/source_20261221_clean_4_300_v3.json": "0e9f9908e629e0506ce22d2047030c4486829a18b59bfdf99ee202fe3f11d193",
+    "docs/reports/source_20261221_clean_4_300_v4.json": "600398905dafca3c603751006d43142b1dbedec67e49d8d8d61b095f29114b67",
+    "docs/reports/source_20261221_clean_5_300_v3.json": "d77e9a92afd581b1b2f7a2c686cdb3e97a6888b728f18df2d8dea0327403d7e9",
+    "docs/reports/source_20261221_clean_5_300_v4.json": "c7920dc94413326c8d4977ad75cffe5fb7c8dc3be2946ac8010be1536812702b",
+    "docs/reports/source_20261221_http_5_pinned.json": "125c832213cebb8a009c2b132ba9c3cafe227d39a9867dc5ad28f49567bf44ed",
+    "docs/reports/source_20261221_reference.json": "345de62b7e4391744a56b45c738090f0b75efb5ccb716c9219c50bf483b48dc1",
+    "docs/reports/source_20261221_rpc_4_pinned.json": "205094da644d660e87f7a9d6750924fae97b5b711ee5a0b00b29807642f400a1",
+    "docs/reports/source_20261221_rpc_4_subset.json": "c2eb710f198bd4c3a8838618b92921dc65060628667c9028476d5c644af64dad",
+    "docs/reports/source_20261221_rpc_4_verified_edit.json": "39e3ed5d0b42ac162bf9b10de05781928e7fb4b88b8a5e145b81e13d7094d9a8",
+    "docs/reports/source_20261221_rpc_5_edit.json": "1ddf8a176315874157f0a7c8699bd7ad85809cfb1e083ef70c4679a3701a7a72",
+    "docs/reports/source_20261221_rpc_5_pinned.json": "9426649488680c5b7ec7ecbaa86effeb3601868a85e197f87d75e9ebbce6fd4d",
+    "docs/reports/source_20261221_rpc_5_subset.json": "b28df3681586bf4509726b856a78a9048013a98396c770936581dd2c74844ebb",
+    "docs/reports/source_20261221_rpc_5_verified_edit.json": "ae18ae58e01e7b8299059d0352dde72fdb0401896c8d72947a534e681954775f",
+    "docs/reports/source_20261221_series_4_300_v3.json": "b93c44efa5a68737a053e4c2fa9027d5a6c24881bd217a9be5645a66885e29a0",
+    "docs/reports/source_20261221_series_4_300_v4.json": "dc01ea128c30d5adbe327b28b2d08148e43cbcbc1cf8187252271bb8c9a8e809",
+    "docs/reports/source_20261221_series_5_300_v3.json": "87927b094174c69b67c29404f904fd4eef31bbe8168be328120db77cc50036fe",
+    "docs/reports/source_20261221_series_5_300_v4.json": "a64fc8bca2742c81beea3bdce881e6b6134c418d034f0cc40f01f9ec698c9b72",
+    "docs/reports/source_20261221_v4_batch_4_edit.json": "73eb3ea63900b41647eb7fa7ccc9adf93bc737e91c45497fd1404bb9c36eea61",
+    "docs/reports/source_20261221_v4_batch_4_mini.json": "55aae1c1db2c583d57c28cffc2b5b863cabf68c61cce67c7fbf6c17b8940162a",
+    "docs/reports/source_20261221_v4_batch_4_pinned.json": "e3bd67aef3b6fe8b74839280736667599b87ebb8a2f143734efc37d0aff12766",
+    "docs/reports/source_20261221_v4_batch_4_subset.json": "ec3e7f5bfacd76499f2d42e6e6ced1c5fe269bde491c9ad66df0a24b2314a907",
+    "docs/reports/source_20261221_v4_batch_5_edit.json": "560d1f0783436725a8f3e393fa7c4090d48627cc3dade38420eba5318171105e",
+    "docs/reports/source_20261221_v4_batch_5_mini.json": "310b550610a327e79fc712ec93e3f0671a46ec59e329c67f595ec8cc450700fb",
+    "docs/reports/source_20261221_v4_batch_5_pinned.json": "3f5551ec3ae60fad0adac1a6ae580a1383f866c052c622a09f34c6754aad5d5c",
+    "docs/reports/source_20261221_v4_batch_5_subset.json": "27414de595642c154d606de71a81a99950040366c34988bd068c727b70e4dc02",
+    "docs/reports/source_20261221_v4_local_4_subset.json": "f8b241492baf4893e9527c2355752eab71d87313339d0520a5b10449691ac2cd",
+    "docs/reports/source_20261221_v4_local_5_subset.json": "f17407d8300b8981ea7d67235c83a08f91e1ddf51047b77f1f63c8770565f823",
+    "docs/reports/source_20261221_v4_rpc_4_git.json": "68c218ed818d26169c0257ec66f1e046d6f6e280d72d3829c813f1ca2714afa1",
+    "docs/reports/source_20261221_v4_rpc_4_refresh.json": "77d9699d3074a15c34bffdc1528282d5c2adf88c1d1e0e6ebc1e7d81c1c10abb",
+    "docs/reports/source_20261221_v4_rpc_4_verified_edit.json": "97dbfa19a4b47a652b86e91fe716f440a2341b8b3d09987acd67359877f0460b",
+    "docs/reports/source_20261221_v4_rpc_5_git.json": "1545d2bab7ca555e3e1b7fcab92b8e77563bfced7d181ff78393e299084a667d",
+    "docs/reports/source_20261221_v4_rpc_5_refresh.json": "6769fad26b47e1d95fa756855f20499bf0d8e567074b2f07cda46b850af314f6",
+    "docs/reports/source_20261221_v4_rpc_5_verified_edit.json": "0cd8d4426b3bb1eeadae0c0ac41bc7bbeb8926e63447652aa8b275b4cbdea343",
+    "docs/reports/source_20261221_wheel_5_300_v3.json": "15af8d58da1e8a3a185bec4608a57f0c5fb6708e6ef421537ba6b12d44bb0cad",
+    "docs/reports/source_20261221_wheel_5_300_v4.json": "b8a59892bb91ad3670cea2f61122efb010ee584dc1b89402f0826e5d13c7f2dc",
+    "docs/reports/Start-SourceViews.ps1": "981c4b2ae78cc9a94edd87593f083a4bd89597ec194ec1edbbaebdb66001957c",
+    "docs/SOURCE_FACTS.md": "44648c5d38e9c295edcbd78d571673d7309dbcce7fa1d1209db80d62e10e8f7d",
+    "tests/test_batch_dispatch.py": "eb91f44565fb8b32460e0994d461f3acb47df073f3885a1d48e535930c84f0f8",
+    "tests/test_batch_integration.py": "53efc396b6a0f3d9832709e8e2cac64167ae7697d8670798ec1a23b6bc91558a",
+    "tests/test_batch_reuse.py": "f220ee63c1a1a6ad8d32db030863a055a7bcb8f6a79b749294078eee1df146c4",
+    "tests/test_source_facts.py": "799cef1cefd7ad0741a006cb2b435388a174370c8a057380e12bb78ff6f45e4a",
+    "tests/test_source_facts_mcp.py": "85e4be648468b437b130f80cfcae47a8e380009c2c8c8c2ff87a23d953a7188d",
+    "tests/test_source_trials.py": "ad076b1b55a4334a5d59dd48c2b3192da1542a445eda9c3c54e21c27bf1fab3e",
+    "tests/test_source_views.py": "3b4f2c3a7fb0362f9a4036caf8bbe5699fb7a301b404c44bb9a78e3a0f7dbfa8",
+    "tests/test_transcendence_level3.py": "c2ff1cb3d744809213e17b85c88a0ef2288a3552b30f97a9bf3ecc7681c54800",
+    "tests/test_verification_inputs.py": "12b41d656e4895546e09fa281cb5927d091d6a8b853d72cf98bd565df4308712"
+  }
+}

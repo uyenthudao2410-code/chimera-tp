@@ -135,7 +135,9 @@ def _sample_process_io_win32() -> dict[str, dict[str, Any]]:
             ("OtherTransferCount", ctypes.c_uint64),
         ]
 
-    k32 = ctypes.windll.kernel32
+    # The pointer types below belong to this invocation. Setting argtypes
+    # on ctypes.windll would also change the ABI used by concurrent readers.
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.CreateToolhelp32Snapshot.restype = w.HANDLE
     k32.CreateToolhelp32Snapshot.argtypes = [w.DWORD, w.DWORD]
     k32.Process32FirstW.restype = w.BOOL

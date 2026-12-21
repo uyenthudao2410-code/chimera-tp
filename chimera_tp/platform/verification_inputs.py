@@ -225,6 +225,63 @@ def capture(
     return Inputs(os.urandom(32).hex(), files, size, reason)
 
 
+def capture_declared(root: Path, paths: list[str], *, executable: str, policy: Any) -> Inputs:
+    """Receipt for an explicitly complete, deterministic regular-file read set.
+
+    This deliberately has no discovery or glob semantics. Callers whose code
+    consults directories, mtimes, Git, caches or external state cannot opt in.
+    Missing, partial and linked sets never authorize reuse.
+    """
+    from types import SimpleNamespace
+
+    try:
+        if not 1 <= len(paths) <= 256:
+            raise _Incomplete("declared_count")
+        root = root.resolve(strict=True)
+        env = environment_id()
+        tools = _tools(root, (executable,))
+        digest = hashlib.sha256(_encode([
+            "chimera-declared-files-v1", str(root), env, tools, sys.version, sys.prefix, policy,
+        ]))
+        seen, plan = set(), []
+        size = 0
+        for item in paths:
+            if not isinstance(item, str) or not item or ":" in item or "\x00" in item:
+                raise _Incomplete("invalid_input")
+            rel = Path(item)
+            if rel.anchor or ".." in rel.parts or not rel.parts:
+                raise _Incomplete("external_input")
+            path = root
+            for part in rel.parts:
+                path /= part
+                info = path.lstat()
+                if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                    raise _Incomplete("linked_input")
+            if not stat.S_ISREG(info.st_mode) or not path.resolve(strict=True).is_relative_to(root):
+                raise _Incomplete("special_input")
+            if path in seen:
+                raise _Incomplete("duplicate_input")
+            seen.add(path)
+            size += info.st_size
+            if size > 16 * 1024 * 1024:
+                raise _Incomplete("byte_limit")
+            plan.append((path, info))
+        buffer = memoryview(bytearray(131072))
+        for path, info in plan:
+            content = _content(SimpleNamespace(path=path), info, buffer)
+            digest.update(_encode([str(path.relative_to(root)), info.st_mode, info.st_size, content]))
+        if any(_version(path.lstat()) != _version(info) for path, info in plan):
+            raise _Incomplete("unstable_read")
+        if env != environment_id() or tools != _tools(root, (executable,)):
+            raise _Incomplete("unstable_environment")
+        return Inputs(digest.hexdigest(), len(paths), size)
+    except _Incomplete as exc:
+        reason = str(exc)
+    except (OSError, ValueError, RuntimeError, TypeError, OverflowError):
+        reason = "unreadable_inputs"
+    return Inputs(os.urandom(32).hex(), 0, 0, reason)
+
+
 def literal_probe(argv: Any, root: Path | None = None) -> bool:
     """Implicit custom-command reuse is limited to literal Python output.
 

@@ -50,6 +50,7 @@ class ChronoPrecogEngine:
             "completed_red": 0,
             "time_travel_hits": 0,
             "last_speculative_ms": 0.0,
+            "deferred": 0,
         }
 
     def schedule_speculative_verify(
@@ -66,6 +67,15 @@ class ChronoPrecogEngine:
             return {"scheduled": False, "reason": "no_changed_files"}
         nrepo = str(Path(repo).resolve()).replace("\\", "/")
         from ..platform.verification_inputs import capture
+        from ..platform.batch_policy import configured_mode
+        scheduler = None
+        if configured_mode() == "lab":
+            from ..platform.batch_scheduler import shared_scheduler
+            scheduler = shared_scheduler()
+            if not scheduler.can_prewarm():
+                with self._lock:
+                    self._stats["deferred"] += 1
+                return {"scheduled": False, "reason": "host_busy"}
         inputs = capture(Path(nrepo), ["chrono", sorted(clean_files), offload])
         if not inputs.reusable:
             return {"scheduled": False, "reason": inputs.reason}
@@ -101,7 +111,29 @@ class ChronoPrecogEngine:
                 with self._lock:
                     self._inflight_keys.discard(dedup_key)
 
-        threading.Thread(target=_worker, daemon=True, name="chimera-chrono-precog").start()
+        if scheduler is None:
+            threading.Thread(target=_worker, daemon=True, name="chimera-chrono-precog").start()
+        else:
+            from ..platform.batch_policy import project_key
+            from ..platform.batch_scheduler import Group, Task
+
+            def idle_check() -> dict:
+                if capture(Path(nrepo), ["chrono", sorted(clean_files), offload]) != inputs:
+                    raise RuntimeError("prewarm_input_changed")
+                _worker()
+                return {"ok": True}
+
+            def release_deferred(future) -> None:
+                if future.cancelled() or future.exception() is not None:
+                    with self._lock:
+                        self._inflight_keys.discard(dedup_key)
+                        self._stats["deferred"] += 1
+
+            group = Group(project_key(Path(nrepo)), 1, background=True)
+            future = scheduler.submit(Task(group, bytes.fromhex(inputs.key), "heavy", idle_check))
+            future.add_done_callback(release_deferred)
+            if future.done() and future.exception() is not None:
+                return {"scheduled": False, "reason": "prewarm_yielded"}
         return {"scheduled": True, "repo": nrepo, "files": clean_files}
 
     def record_time_travel_hit(self) -> None:

@@ -85,6 +85,22 @@ class LocalGpuSlmClient:
         """Compress 50 KB traceback/log into <= 320 B root-cause digest (`0` cloud quota!)."""
         t0 = time.perf_counter()
         raw_b = len(raw_log.encode("utf-8", errors="replace"))
+        from .batch_policy import configured_mode
+
+        if configured_mode() == "lab":
+            from .batch_scheduler import shared_scheduler
+            scheduler = shared_scheduler()
+            if not scheduler.reserve_aux("slm"):
+                result = self._local_digest(raw_log, raw_b, max_bytes, t0)
+                result["admission"] = "host_busy"
+                return result
+            try:
+                return self._infer(raw_log, raw_b, max_bytes, t0)
+            finally:
+                scheduler.release_aux("slm")
+        return self._infer(raw_log, raw_b, max_bytes, t0)
+
+    def _infer(self, raw_log: str, raw_b: int, max_bytes: int, t0: float) -> dict[str, Any]:
         pr = self.probe(timeout_s=0.6)
         if pr["ok"] and pr["active_url"]:
             try:
@@ -106,7 +122,8 @@ class LocalGpuSlmClient:
                 op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
                 with op.open(req, timeout=8.0) as resp:
                     ans = json.loads(resp.read().decode("utf-8", errors="replace"))
-                txt = str((((ans.get("choices") or [{}])[0]).get("message") or {}).get("content") or "").strip()[:max_bytes]
+                txt = str((((ans.get("choices") or [{}])[0]).get("message") or {}).get("content") or "").strip()
+                txt = txt.encode("utf-8", "replace")[:max_bytes].decode("utf-8", "ignore")
                 if txt:
                     with self._lock:
                         self._stats["calls"] += 1
@@ -123,11 +140,14 @@ class LocalGpuSlmClient:
             except Exception:
                 pass
 
-        # Deterministic zero-cloud fallback via smart_digest when GTX 1650 llama-server is offline
+        return self._local_digest(raw_log, raw_b, max_bytes, t0)
+
+    def _local_digest(self, raw_log: str, raw_b: int, max_bytes: int, t0: float) -> dict[str, Any]:
         from .smart_digest import smart_digest
 
         sd_res = smart_digest(raw_log, budget_bytes=max_bytes)
-        dig = str(sd_res.get("text") or sd_res.get("digest") or raw_log[-max_bytes:]).strip()[:max_bytes]
+        text = str(sd_res.get("text") or raw_log[-max_bytes:]).strip()
+        dig = text.encode("utf-8", "replace")[:max_bytes].decode("utf-8", "ignore")
         with self._lock:
             self._stats["fallback_digests"] += 1
         return {

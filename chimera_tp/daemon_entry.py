@@ -17,6 +17,56 @@ def _configure_utf8() -> None:
                 pass
 
 
+def _load_batch_policy(ops_dir: Path, release: Path) -> None:
+    """Allow an operator to opt in one exact staged daemon on this host.
+
+    Keep the service command, default client behavior and explicit environment
+    overrides intact. A different release, including a rollback, must not inherit
+    the opt-in. The watcher independently verifies the staged tree at promotion.
+    """
+    if "CHIMERA_BATCH_MODE" in os.environ:
+        return
+    path = ops_dir / "daemon-batch.json"
+    try:
+        import hashlib
+        import json
+        import stat
+
+        def read_file(file: Path, limit: int) -> bytes:
+            info = file.lstat()
+            if (not stat.S_ISREG(info.st_mode)
+                    or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                    or not 0 < info.st_size <= limit):
+                raise ValueError("invalid policy input")
+            with file.open("rb") as stream:
+                raw = stream.read(limit + 1)
+            if len(raw) != info.st_size:
+                raise ValueError("unstable policy input")
+            return raw
+
+        def distinct(pairs):
+            values = dict(pairs)
+            if len(values) != len(pairs):
+                raise ValueError("ambiguous policy")
+            return values
+
+        config = json.loads(read_file(path, 2048), object_pairs_hook=distinct)
+        if (not isinstance(config, dict)
+                or config.keys() != {"epoch", "manifest_sha256", "mode"}
+                or config["mode"] not in ("lab", "shadow", "legacy")
+                or config["epoch"] != release.name):
+            return
+        raw = read_file(release / "RELEASE_MANIFEST.json", 128 * 1024)
+        if hashlib.sha256(raw).hexdigest() != config["manifest_sha256"]:
+            return
+        manifest = json.loads(raw, object_pairs_hook=distinct)
+        if isinstance(manifest, dict) and manifest.get("epoch") == release.name:
+            os.environ["CHIMERA_BATCH_MODE"] = config["mode"]
+    except (OSError, ValueError, TypeError, RecursionError, OverflowError):
+        # A missing or invalid local override leaves the default unchanged.
+        return
+
+
 def run_daemon(
     *,
     ops_dir: str = "",
@@ -27,13 +77,16 @@ def run_daemon(
 ) -> int:
     from . import __version__
     from .autopilot import OpsConfig, default_ops_dir
+
+    ops_dir = Path(ops_dir) if ops_dir else default_ops_dir()
+    _load_batch_policy(ops_dir, Path(__file__).resolve().parents[1])
+
     from .dashboard import ChimeraDaemon
 
     if os.name == "nt":
         from .platform.nvcuda_ptx import isolate_daemon_cuda
         isolate_daemon_cuda()
 
-    ops_dir = Path(ops_dir) if ops_dir else default_ops_dir()
     cfg = OpsConfig.load(ops_dir)
     if bind:
         cfg.dashboard_bind = bind

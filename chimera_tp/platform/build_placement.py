@@ -204,7 +204,30 @@ def use(profile_path, environment_id, *, execute=False, max_age_s=86400):
     route = comparison.get("ssh_route")
     if site == "svhome" and route is None:
         return {**refused, "error": "placement_ssh_route_unmeasured", "placement": comparison}
-    receipt = _submit(spec, site, data["snapshot"], calibration=False, ssh_route=route)
+    from .batch_policy import configured_mode
+
+    mode = configured_mode()
+    if site == "svhome" and mode == "lab":
+        # An idle slot reported at calibration time is not a current permit.
+        # The existing guarded submission must still reserve the receiver slot.
+        from .work_admission import peer_assessment
+        assessment = peer_assessment(peer=spec["peer"])
+        if assessment.get("accepted") is not True or assessment.get("transport_ok") is not True:
+            return {**refused, "error": "peer_admission_deferred",
+                    "reason": assessment.get("reason", "no_current_sample"), "placement": comparison}
+        if assessment.get("ssh_route") != route:
+            return {**refused, "error": "placement_ssh_route_changed", "placement": comparison}
+
+    def submit_checked():
+        return _submit(spec, site, data["snapshot"], calibration=False, ssh_route=route)
+
+    if mode != "legacy" and site == "local":
+        from .batch_scheduler import shared_scheduler
+        receipt = shared_scheduler().run_local(
+            Path(spec["repo"]), spec["windows_cmd"], submit_checked, shadow=mode == "shadow", heavy=True,
+        )
+    else:
+        receipt = submit_checked()
     expected_outputs = data["trials"][0]["artifacts"]
     if receipt.get("ok") and _artifacts(receipt, spec["artifacts"]) != expected_outputs:
         return {"ok": False, "state": "failed", "error": "build_differs_from_measured_artifacts",

@@ -10,6 +10,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -696,6 +697,12 @@ class ChimeraClient:
         return self._get_json(f"/v1/dna/rank?{urllib.parse.urlencode({'task_class': task_class})}")
 
     # --- CHIMERA-ONE Organ 3: Zero-Spawn Agent Hyper-Bus (auto local in-process fallback!) ---
+    def source_views(self, *, conversation_id: str | None = None):
+        """Bind once to a loopback MCP server or to an offline, process-local lab store."""
+        from .source_views import SourceViews
+
+        return SourceViews(self.anchor_url if self.available else None, conversation_id=conversation_id)
+
     def xray_batch(
         self,
         ops: list[dict[str, Any]],
@@ -786,8 +793,9 @@ class ChimeraClient:
                     },
                     timeout=max(30.0, float(timeout_s) + 15.0),
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                if uncertain := self._delivery_uncertain(exc):
+                    return uncertain
         from .agent_probe import get_default_agent_bus
 
         res = get_default_agent_bus().commit_verify(
@@ -1079,6 +1087,15 @@ class ChimeraClient:
         res["via"] = "in_process_fallback"
         return res
 
+    @staticmethod
+    def _delivery_uncertain(exc: Exception) -> dict | None:
+        # A timeout does not mean the daemon rejected the task. Replaying it
+        # in a local fallback worker could start the same build twice.
+        if isinstance(getattr(exc, "reason", exc), ConnectionRefusedError):
+            return None
+        return {"ok": False, "error": "batch_delivery_unknown", "state": "indeterminate",
+                "detail": type(exc).__name__}
+
     def agent_exec(
         self,
         argv: list[str],
@@ -1110,8 +1127,9 @@ class ChimeraClient:
         if self.available:
             try:
                 return self._post_json("/v1/agent/exec", payload, timeout=max(20.0, float(timeout_s) + 10.0))
-            except Exception:
-                pass
+            except Exception as exc:
+                if uncertain := self._delivery_uncertain(exc):
+                    return uncertain
         from .agent_probe import get_default_agent_bus
 
         res = get_default_agent_bus().symbiont.direct_exec.run(
@@ -1130,6 +1148,30 @@ class ChimeraClient:
         res["via"] = "in_process_fallback"
         return res
 
+    @contextmanager
+    def browser_context(self, playwright, *, zero_media: bool = True, ttl_s: float = 120, **options):
+        """Lease an isolated context on the local managed browser; always return it."""
+        from .browser_grid import isolated_context
+
+        if not self.available or urllib.parse.urlsplit(self.anchor_url).hostname not in {
+            "127.0.0.1", "localhost", "::1",
+        }:
+            raise RuntimeError("local_browser_grid_required")
+        session = self._post_json(
+            "/v1/browser/session", {"app": self.app, "zero_media": zero_media, "ttl_s": ttl_s},
+            timeout=20,
+        )
+        if not session.get("ok") or not session.get("session_id"):
+            raise RuntimeError(session.get("error") or "browser_session_unavailable")
+        try:
+            url = urllib.parse.urlsplit(session["cdp_http_url"])
+            if url.scheme != "http" or url.hostname != "127.0.0.1" or not url.port:
+                raise RuntimeError("invalid_local_browser_endpoint")
+            with isolated_context(playwright, session, **options) as context:
+                yield context
+        finally:
+            self._post_json("/v1/browser/close", {"session_id": session["session_id"]})
+
     def agent_exec_batch(
         self,
         jobs: list[dict[str, Any]],
@@ -1138,6 +1180,8 @@ class ChimeraClient:
         fail_fast: bool = False,
         max_concurrency: int = 4,
         digest_budget: int = 8800,
+        use_cache: bool = True,
+        force: bool = False,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "jobs": list(jobs),
@@ -1145,12 +1189,15 @@ class ChimeraClient:
             "fail_fast": fail_fast,
             "max_concurrency": max_concurrency,
             "digest_budget": digest_budget,
+            "use_cache": use_cache,
+            "force": force,
         }
         if self.available:
             try:
                 return self._post_json("/v1/agent/exec-batch", payload, timeout=90.0)
-            except Exception:
-                pass
+            except Exception as exc:
+                if uncertain := self._delivery_uncertain(exc):
+                    return uncertain
         from .agent_probe import get_default_agent_bus
 
         res = get_default_agent_bus().symbiont.exec_batch.run_batch(
@@ -1159,6 +1206,8 @@ class ChimeraClient:
             fail_fast=fail_fast,
             max_concurrency=max_concurrency,
             combined_budget_bytes=digest_budget,
+            use_cache=use_cache,
+            force=force,
         )
         res["via"] = "in_process_fallback"
         return res
@@ -1174,8 +1223,9 @@ class ChimeraClient:
         if self.available:
             try:
                 return self._post_json("/v1/agent/run-dag", payload, timeout=180.0)
-            except Exception:
-                pass
+            except Exception as exc:
+                if uncertain := self._delivery_uncertain(exc):
+                    return uncertain
         from .agent_probe import get_default_agent_bus
 
         res = get_default_agent_bus().symbiont.macro_dag.run_dag(steps, cwd=cwd, agent_id=agent_id)

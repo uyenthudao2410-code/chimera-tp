@@ -40,6 +40,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .batch_policy import managed_command
+
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 _WATCH_EXTS = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".rs", ".toml", ".json"}
 _SKIP_WATCH_PARTS = {".git", "__pycache__", "node_modules", ".venv", "venv", "target", "dist", "build", ".pytest_cache"}
@@ -2127,6 +2129,7 @@ class DirectExecEngine:
         cand.mkdir(parents=True, exist_ok=True)
         return cand
 
+    @managed_command
     def run(
         self,
         argv: list[str],
@@ -3335,9 +3338,10 @@ class AgentSymbiontCore:
             "tree": tree_entries,
             "git": self._cached_git_fast(repo),
             "active_leases": [
-                {"agent": l["agent_id"], "action": l["action"], "files": l["files"][:3], "ttl_s": l["ttl_left_s"]}
-                for l in hive_st.get("active_leases", [])[:3]
-                if l.get("agent_id") != agent_id
+                {"agent": lease["agent_id"], "action": lease["action"],
+                 "files": lease["files"][:3], "ttl_s": lease["ttl_left_s"]}
+                for lease in hive_st.get("active_leases", [])[:3]
+                if lease.get("agent_id") != agent_id
             ],
             "recent_mutations": [
                 {"agent": m["agent_id"], "kind": m["kind"], "files": m["files"][:3], "age_s": m["age_s"]}

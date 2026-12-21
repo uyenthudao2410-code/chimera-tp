@@ -1832,20 +1832,51 @@ def _outline_entry(
             [],
         )
 
+    # Only path-independent parser output may cross workspaces. Read access
+    # and content identity were established above for this caller. A stat-only
+    # snapshot cannot authorize reuse in another tree.
+    from ..platform.batch_policy import configured_mode
+    digest = version if isinstance(version, bytes) else version[3] if len(version) == 4 else None
+    shared = configured_mode() == "lab" and isinstance(digest, bytes) and len(digest) == 32
     cache_key = (str(p.absolute()), version)
+    flight_key = (f"<content>:{lang}", digest) if shared else cache_key
+
+    def for_caller(entry: _CachedOutline) -> _CachedOutline:
+        if not shared or entry.result["path"] == str(p):
+            return entry
+        # Retain the identity contract of each path's historical snapshot.
+        # Parsed data and packed text are private, read-only inside this module.
+        view = entry._replace(result={**entry.result, "path": str(p)})
+        return _remember_outline(cache_key, view)
+
     with _OUTLINE_CACHE_LOCK:
         cached = _OUTLINE_CACHE.get(cache_key)
         if cached is not None:
             _OUTLINE_CACHE.move_to_end(cache_key)
             return cached
-        loading = _OUTLINE_LOADING.get(cache_key)
-        owner = loading is None
-        if owner:
-            loading = Future()
-            _OUTLINE_LOADING[cache_key] = loading
+        if shared:
+            # This search costs at most _OUTLINE_CACHE_MAX comparisons. It
+            # shares the existing eviction policy and retains no reverse index.
+            for (_, previous), candidate in reversed(_OUTLINE_CACHE.items()):
+                if candidate.result["lang"] != lang:
+                    continue
+                previous_digest = previous if isinstance(previous, bytes) else (
+                    previous[3] if len(previous) == 4 else None
+                )
+                if previous_digest == digest:
+                    cached = candidate
+                    break
+        if cached is None:
+            loading = _OUTLINE_LOADING.get(flight_key)
+            owner = loading is None
+            if owner:
+                loading = Future()
+                _OUTLINE_LOADING[flight_key] = loading
 
+    if cached is not None:
+        return for_caller(cached)
     if not owner:
-        return loading.result()
+        return for_caller(loading.result())
     try:
         entry = _parse_outline(p, lang, raw_bytes, snapshot, cache_key, t0)
         loading.set_result(entry)
@@ -1855,8 +1886,7 @@ def _outline_entry(
         raise
     finally:
         with _OUTLINE_CACHE_LOCK:
-            del _OUTLINE_LOADING[cache_key]
-
+            del _OUTLINE_LOADING[flight_key]
 
 def _parse_outline(
     p: Path,
@@ -1921,6 +1951,10 @@ def _parse_outline(
         )
     else:
         entry = _CachedOutline(result, content, None if masked is content else masked, nl_offsets)
+    return _remember_outline(cache_key, entry)
+
+
+def _remember_outline(cache_key: _OutlineKey, entry: _CachedOutline) -> _CachedOutline:
     global _outline_text_bytes
     weight = entry.stored_text_bytes()
     if weight <= _OUTLINE_TEXT_BUDGET:
@@ -1941,17 +1975,24 @@ def _parse_outline(
     return entry
 
 
+def _public_outline(result: dict[str, Any], started: float) -> dict[str, Any]:
+    from copy import deepcopy
+
+    return {**result, "symbols": deepcopy(result["symbols"]),
+            "ms": round((time.perf_counter() - started) * 1000, 3)}
+
+
 def _outline_file_full(path: Path, raw_bytes: bytes | None = None) -> _Outline:
     started = time.perf_counter()
     result, source, masked, offsets = _outline_entry(path, raw_bytes).unpack()
-    return {**result, "ms": round((time.perf_counter() - started) * 1000, 3)}, source, masked, offsets
+    return _public_outline(result, started), source, masked, offsets.copy()
 
 
 def outline_file(path: str | Path) -> dict[str, Any]:
     """Fast zero-external-dep parser supporting .cs, .py, .js, .mjs, .ts, .tsx."""
     started = time.perf_counter()
     entry = _outline_entry(Path(path))
-    return {**entry.result, "ms": round((time.perf_counter() - started) * 1000, 3)}
+    return _public_outline(entry.result, started)
 
 
 def _iter_code_entries(repo: Path) -> Iterator[os.DirEntry[str]]:

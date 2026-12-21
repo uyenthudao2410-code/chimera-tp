@@ -35,7 +35,15 @@ def test_six_eager_mcp_super_tools_invariant_preserved() -> None:
     ]
 
 
-def test_leap_1_chrono_precog_sub_2ms_time_travel_hit(tmp_path: Path) -> None:
+def test_leap_1_chrono_precog_sub_2ms_time_travel_hit(tmp_path: Path, monkeypatch) -> None:
+    from chimera_tp.platform.batch_policy import Pressure, configured_mode
+
+    # This test requires an idle host to accept speculative verification.
+    # test_chrono_pressure_and_idle covers refusal on a busy host.
+    if configured_mode() == "lab":
+        from chimera_tp.platform.batch_scheduler import shared_scheduler
+
+        monkeypatch.setattr(shared_scheduler(), "_sample", lambda: Pressure(20, 50, 12))
     repo = tmp_path / "chrono_repo"
     (repo / "tests").mkdir(parents=True)
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)

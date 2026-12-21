@@ -1,0 +1,211 @@
+{
+  "base": "57f67370fa19ccc70ee62736ed34d3a98e670b84",
+  "trial": "dispatch-20261221-v3",
+  "platform": "win-desktop",
+  "package_version": "18.0.0",
+  "mode_scope": "CHIMERA_BATCH_MODE set per child process. Tests may choose their own explicit mode.",
+  "pytest": "python -B -m pytest -q -p no:cacheprovider --tb=short --disable-warnings <files> -rs",
+  "tests": {
+    "legacy": {
+      "passed": 462,
+      "skipped": 3,
+      "subtests": 120,
+      "groups": [
+        {
+          "files": [
+            "tests/test_batch_dispatch.py",
+            "tests/test_batch_integration.py",
+            "tests/test_batch_reuse.py",
+            "tests/test_verification_inputs.py",
+            "tests/test_browser_grid_lifecycle.py",
+            "tests/test_s11_autonomy_ladder.py",
+            "tests/test_swarm_concurrency.py"
+          ],
+          "rc": 0,
+          "result": "=== [check0] OK (21331.3ms · flat) ===\n........................................................................ [ 74%]\n.........................                                                [100%]\n97 passed in 20.42s"
+        },
+        {
+          "files": [
+            "tests/test_agent_symbiont.py",
+            "tests/test_agent_hyper_bus.py",
+            "tests/test_xray_snapshot_refresh.py",
+            "tests/test_omega_spine_csharp_akashic.py",
+            "tests/test_source_queries.py",
+            "tests/test_wave7a_read_dedup_json_digest_and_ram.py",
+            "tests/test_transcendence_level3.py",
+            "tests/test_mcp_catalog.py",
+            "tests/test_omega_spine_mcp_hooks.py"
+          ],
+          "rc": 0,
+          "result": "=== [check0] OK (77549.9ms · flat) ===\n................................................................. [ 45%]\n........................................................................ [ 96%]\n.....                                                                    [100%]\n142 passed, 7 subtests passed in 75.97s (0:01:15)"
+        },
+        {
+          "files": [
+            "tests/test_build_placement.py",
+            "tests/test_peer_guard.py",
+            "tests/test_guarded_build.py",
+            "tests/test_peer_egress_scope.py",
+            "tests/test_agent_cycle.py",
+            "tests/test_polyglot_cycle.py",
+            "tests/test_browser_scope.py",
+            "tests/test_win_agent_turbo.py",
+            "tests/test_ssd_immortality.py"
+          ],
+          "rc": 0,
+          "result": "=== [check0] OK (21802.2ms · flat) ===\n...........s...s.s....... [ 26%]\n........................................................... [ 90%]\n.........                                                                [100%]\n=========================== short test summary info ===========================\nSKIPPED [1] tests\\test_peer_guard.py:177: requires a Linux receiver\nSKIPPED [1] tests\\test_peer_guard.py:138: requires a Linux receiver\nSKIPPED [1] tests\\test_peer_guard.py:158: requires a Linux receiver\n90 passed, 3 skipped, 60 subtests passed in 21.04s"
+        },
+        {
+          "files": [
+            "tests/test_caged_deadline.py",
+            "tests/test_dashboard_status_cache.py",
+            "tests/test_cache_guard_policy.py",
+            "tests/test_cache_watchdog.py",
+            "tests/test_omega_spine_native_hook.py",
+            "tests/test_host_upgrade_integration.py",
+            "tests/test_native_buffer_lifetime.py",
+            "tests/test_sentinel_tail_cache.py"
+          ],
+          "rc": 0,
+          "result": "=== [check0] OK (19377.8ms · flat) ===\n........................................................................ [ 54%]\n............................................................. [100%]\n133 passed, 53 subtests passed in 18.61s"
+        }
+      ]
+    },
+    "lab": {
+      "passed": 462,
+      "skipped": 3,
+      "subtests": 120,
+      "groups": [
+        {
+          "files": [
+            "tests/test_batch_dispatch.py",
+            "tests/test_batch_integration.py",
+            "tests/test_batch_reuse.py",
+            "tests/test_verification_inputs.py",
+            "tests/test_browser_grid_lifecycle.py",
+            "tests/test_s11_autonomy_ladder.py",
+            "tests/test_swarm_concurrency.py"
+          ],
+          "rc": 0,
+          "result": "=== [check0] OK (20648.0ms · flat) ===\n........................................................................ [ 74%]\n.........................                                                [100%]\n97 passed in 19.84s"
+        },
+        {
+          "files": [
+            "tests/test_agent_symbiont.py",
+            "tests/test_agent_hyper_bus.py",
+            "tests/test_xray_snapshot_refresh.py",
+            "tests/test_omega_spine_csharp_akashic.py",
+            "tests/test_source_queries.py",
+            "tests/test_wave7a_read_dedup_json_digest_and_ram.py",
+            "tests/test_transcendence_level3.py",
+            "tests/test_mcp_catalog.py",
+            "tests/test_omega_spine_mcp_hooks.py"
+          ],
+          "rc": 0,
+          "result": "=== [check0] OK (77689.4ms · flat) ===\n................................................................. [ 45%]\n........................................................................ [ 96%]\n.....                                                                    [100%]\n142 passed, 7 subtests passed in 76.87s (0:01:16)"
+        },
+        {
+          "files": [
+            "tests/test_build_placement.py",
+            "tests/test_peer_guard.py",
+            "tests/test_guarded_build.py",
+            "tests/test_peer_egress_scope.py",
+            "tests/test_agent_cycle.py",
+            "tests/test_polyglot_cycle.py",
+            "tests/test_browser_scope.py",
+            "tests/test_win_agent_turbo.py",
+            "tests/test_ssd_immortality.py"
+          ],
+          "rc": 0,
+          "result": "=== [check0] OK (23426.7ms · flat) ===\n...........s...s.s....... [ 26%]\n........................................................... [ 90%]\n.........                                                                [100%]\n=========================== short test summary info ===========================\nSKIPPED [1] tests\\test_peer_guard.py:177: requires a Linux receiver\nSKIPPED [1] tests\\test_peer_guard.py:138: requires a Linux receiver\nSKIPPED [1] tests\\test_peer_guard.py:158: requires a Linux receiver\n90 passed, 3 skipped, 60 subtests passed in 22.02s"
+        },
+        {
+          "files": [
+            "tests/test_caged_deadline.py",
+            "tests/test_dashboard_status_cache.py",
+            "tests/test_cache_guard_policy.py",
+            "tests/test_cache_watchdog.py",
+            "tests/test_omega_spine_native_hook.py",
+            "tests/test_host_upgrade_integration.py",
+            "tests/test_native_buffer_lifetime.py",
+            "tests/test_sentinel_tail_cache.py"
+          ],
+          "rc": 0,
+          "result": "=== [check0] OK (20009.4ms · flat) ===\n........................................................................ [ 54%]\n............................................................. [100%]\n133 passed, 53 subtests passed in 19.27s"
+        }
+      ]
+    },
+    "shadow": {
+      "files": [
+        "tests/test_batch_dispatch.py",
+        "tests/test_batch_integration.py",
+        "tests/test_batch_reuse.py"
+      ],
+      "rc": 0,
+      "result": "=== [check0] OK (3626.8ms · flat) ===\n..............................................................           [100%]\n62 passed in 2.94s"
+    }
+  },
+  "pressure_check": "=== [check0] OK (186.5ms · table) ===\nidle (12, 7, 2) completed 25\nhot (12, 5, 1) completed 25\ncommit (5, 2, 1) completed 25\nram (5, 2, 1) completed 25\nbounded queue 513 513 1 512 0 0",
+  "build": "uv build --wheel --out-dir dist/dispatch-20261221-v3 --offline (isolated staging source)",
+  "build_result": 0,
+  "verification": [
+    {
+      "id": "check0",
+      "rc": 0,
+      "output": "working 18.0.0 legacy\nonline 200 [('version', '18.0.0'), ('package_version', '18.0.0'), ('node_name', 'win-desktop')]\nold_runtime True\nsha256 5d16e9bb5788b12957eafeaf53c10aba772c56b21c29f0b003737167b035ce5c\nwheel 399 records verified; 18 modules equal workspace\n"
+    },
+    {
+      "id": "check1",
+      "rc": 0,
+      "output": "All checks passed!"
+    },
+    {
+      "id": "check2",
+      "rc": 0,
+      "output": "--- STDERR ---\nwarning: in the working copy of 'tests/test_transcendence_level3.py', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'tests/test_verification_inputs.py', LF will be replaced by CRLF the next time Git touches it"
+    },
+    {
+      "id": "check3",
+      "rc": 0,
+      "output": "57f67370fa19ccc70ee62736ed34d3a98e670b84"
+    }
+  ],
+  "benchmark_check": 0,
+  "sha256": {
+    "chimera_tp/platform/batch_scheduler.py": "475ef970299c6c440a543366926c6f9558b42bccd0f7a442db850f3782cdb08f",
+    "chimera_tp/platform/batch_policy.py": "5a644c99ccad378b6e053002f71b4d5c8d79796d3154e816c18f950845a71b51",
+    "chimera_tp/platform/batch_reuse.py": "f79593c52f95b0598fbbb1e5e0302ed569c75b28e077fcbb73d7ca83e7cd2c90",
+    "chimera_tp/platform/batch_dag.py": "e593db945b47da8850b72adef5fe9223075491c069ef6aca39d77e6fc773c32d",
+    "chimera_tp/platform/browser_grid.py": "1bbacfe307ebfa2de553a0c6b33ac795d65a006291cc00c5c6a28223eaf57445",
+    "chimera_tp/platform/verification_inputs.py": "3aedcf2f8a61917deca72dae887cc4e56337316e199d767227f1163705f24bf5",
+    "chimera_tp/platform/exec_batch.py": "f0fbe04463899dfb74ec2e3e6cb50eff15aa3d35b032c9dc8f3578f433cd5aa4",
+    "chimera_tp/platform/autonomy_ladder.py": "b14cf6c55478bb0e0dc94e3312261f7a125b92145dd2ba93accb7c59dd27c2c1",
+    "chimera_tp/platform/client.py": "88bd74cbe8d86cef1e2bbe55edfa78a590594af19f0e3e485c400fc276884bca",
+    "chimera_tp/omega_spine/csharp_xray.py": "18848f28375758cd6633afbdca5d0a28ad89a3458615308e2a12dba5516a3062",
+    "chimera_tp/omega_spine/streamable_mcp.py": "ba543a4eea7d9f9d71a754cc6a3108c3489374ec095302301cc128426aba4e93",
+    "chimera_tp/omega_spine/transcendence.py": "55d4e332714b19bf83eec0e3c0b1fd1797b9b420f9a5310df930ab769062222c",
+    "benchmarks/batch_dispatch.py": "84d4400f6ac45c5bc403351c676b891b6c3e93d38f4144b073b7bb2331e87947",
+    "tests/test_batch_dispatch.py": "eb91f44565fb8b32460e0994d461f3acb47df073f3885a1d48e535930c84f0f8",
+    "tests/test_batch_integration.py": "53efc396b6a0f3d9832709e8e2cac64167ae7697d8670798ec1a23b6bc91558a",
+    "chimera_tp/platform/build_placement.py": "32d4206a6eca6f75e62de49f2af4ad128465b582592a0da770f42b00e71a301c",
+    "tests/test_batch_reuse.py": "f220ee63c1a1a6ad8d32db030863a055a7bcb8f6a79b749294078eee1df146c4",
+    "chimera_tp/platform/agent_symbiont.py": "e54f72a6577909342f7c2936ee0b52536cc6c8299e9a33b73d15c466338b81dc",
+    "chimera_tp/platform/agent_probe.py": "94e67b0a90be14da05c7b0bee21e748c11452d5b2b51427f47e5207b1b72ea59",
+    "chimera_tp/platform/hyper_desk.py": "ec4def670865519a850273fa50f84109a7d11442fb9ddc638f3e48bd7ba625b5",
+    "chimera_tp/platform/ssd_immortality.py": "6dafa104ebb5eab4f6c6fb8287ea665ccd56f3a7e15f758a6107fdcb7d227b7a",
+    "chimera_tp/platform/substrate.py": "a81e5a362f044709e1eba092bcb43b076a577820b9426536bc3f4e0aa968199a",
+    "benchmarks/batch_daemon.py": "a86b88bdf3ed63f5f9b8589089054774bc99ba431d66689f0df01fff4feab9c8",
+    "benchmarks/batch_audit.py": "348650cd0f1722ebfbcafe957eb3154c998f0a6ccbbc04caf2caed67f9bfb177",
+    "tests/test_verification_inputs.py": "12b41d656e4895546e09fa281cb5927d091d6a8b853d72cf98bd565df4308712",
+    "tests/test_transcendence_level3.py": "c2ff1cb3d744809213e17b85c88a0ef2288a3552b30f97a9bf3ecc7681c54800",
+    "docs/reports/dispatch_20261221_v3_uncached.json": "cb7c7d900a53da1d6eb6c25d24b5e28d218823f7f9757891c9aaff46d88b15d1",
+    "docs/reports/dispatch_20261221_v3_rotation.json": "401e115d5a6114f379ac907d149cc5bd665ac34fc60b48dd11a1a7c6ae72e439",
+    "docs/reports/dispatch_20261221_v3_repeat.json": "d092085817340fe1a3baec78366e0efee6a997ce7e99ac1ec23575da64f22525",
+    "docs/reports/dispatch_20261221_v3_barrier.json": "0e056f96d7dd9d60a49b8009229f20c3117c07520eda9faa72974f9a29c3f06c",
+    "docs/reports/dispatch_20261221_v3_four_rotation.json": "c7a702b379d576874c490acb480a223d0415616ba449fc183cda40ead0078e50",
+    "docs/reports/dispatch_20261221_v3_four_uncached.json": "12133edb8e5c88549e1af925375cdec1f1b95092e8aef988fdca9a6801841d5a",
+    "docs/reports/dispatch_20261221_v3_daemon.json": "b085f17a4522ec52f48bf37a9ab2c68d33e0d261ab1fdb22a421656df1f94751",
+    "docs/reports/dispatch_20261221_v3_wheel.json": "b0f462562fe090304c7429dd390d9d8d1cc9f1d10f1cd41294953cd6fdf5b371",
+    "docs/BATCH_SCHEDULER.md": "4076fdbebeb4da508089026c1a1920124fc71a6fbfb2816932368fbc961e1438",
+    "dist/dispatch-20261221-v3/chimera_tp-18.0.0-py3-none-win_amd64.whl": "5d16e9bb5788b12957eafeaf53c10aba772c56b21c29f0b003737167b035ce5c"
+  }
+}

@@ -1,0 +1,2832 @@
+{
+  "schema": 1,
+  "mode": "verified_edit",
+  "projects": [
+    {
+      "name": "chimera-tp",
+      "files": 64,
+      "bytes": 680157,
+      "edit_fixture": {
+        "suffix": ".py",
+        "bytes": 9072
+      }
+    },
+    {
+      "name": "T-ONE",
+      "files": 64,
+      "bytes": 900103,
+      "edit_fixture": {
+        "suffix": ".py",
+        "bytes": 9356
+      }
+    },
+    {
+      "name": "novel-hub",
+      "files": 15,
+      "bytes": 1045655,
+      "edit_fixture": {
+        "suffix": ".py",
+        "bytes": 46767
+      }
+    },
+    {
+      "name": ".ch-relay",
+      "files": 59,
+      "bytes": 1029087,
+      "edit_fixture": {
+        "suffix": ".mjs",
+        "bytes": 10429
+      }
+    }
+  ],
+  "pairs": 30,
+  "python": "3.11.7",
+  "trials": [
+    {
+      "index": 0,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 0,
+      "v3": {
+        "ns": 841687500,
+        "projects": [
+          {
+            "output": "f2668365dc1f8706cbbc255cf52596775fe64456ac373e783cf6b1640ebc2a0d",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "40705c2b9111c8d8b8c11059ee5ebe71f9518e628411753b424756a39a51dfd2",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "1f8087a6acb04f7091edaf8dba09e71d15235e632c5fa045d3a0daf4bd6d274b",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "2150945a97ada38f0500dc3a61bd431fb1e3b34f9b89e2ba905e4181be54aa1b",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 77.5,
+          "commit_pct": 78.4,
+          "free_gib": 9.15
+        }
+      },
+      "v4": {
+        "ns": 82810800,
+        "projects": [
+          {
+            "output": "f2668365dc1f8706cbbc255cf52596775fe64456ac373e783cf6b1640ebc2a0d",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "40705c2b9111c8d8b8c11059ee5ebe71f9518e628411753b424756a39a51dfd2",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "1f8087a6acb04f7091edaf8dba09e71d15235e632c5fa045d3a0daf4bd6d274b",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "2150945a97ada38f0500dc3a61bd431fb1e3b34f9b89e2ba905e4181be54aa1b",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 92.3,
+          "commit_pct": 78.4,
+          "free_gib": 9.16
+        }
+      }
+    },
+    {
+      "index": 1,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 1,
+      "v4": {
+        "ns": 97232200,
+        "projects": [
+          {
+            "output": "f2668365dc1f8706cbbc255cf52596775fe64456ac373e783cf6b1640ebc2a0d",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "fde96b2c359643548a4d9a2a6e9d3cffff601c4a11dad149b629a73efd2694b6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "1f8087a6acb04f7091edaf8dba09e71d15235e632c5fa045d3a0daf4bd6d274b",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "2150945a97ada38f0500dc3a61bd431fb1e3b34f9b89e2ba905e4181be54aa1b",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 92.3,
+          "commit_pct": 78.4,
+          "free_gib": 9.16
+        }
+      },
+      "v3": {
+        "ns": 816154600,
+        "projects": [
+          {
+            "output": "f2668365dc1f8706cbbc255cf52596775fe64456ac373e783cf6b1640ebc2a0d",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "fde96b2c359643548a4d9a2a6e9d3cffff601c4a11dad149b629a73efd2694b6",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "1f8087a6acb04f7091edaf8dba09e71d15235e632c5fa045d3a0daf4bd6d274b",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "2150945a97ada38f0500dc3a61bd431fb1e3b34f9b89e2ba905e4181be54aa1b",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 92.3,
+          "commit_pct": 78.4,
+          "free_gib": 9.16
+        }
+      }
+    },
+    {
+      "index": 2,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 2,
+      "v3": {
+        "ns": 524575600,
+        "projects": [
+          {
+            "output": "f2668365dc1f8706cbbc255cf52596775fe64456ac373e783cf6b1640ebc2a0d",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "fde96b2c359643548a4d9a2a6e9d3cffff601c4a11dad149b629a73efd2694b6",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "c19f0c69fefb443cc978cf009529ce0fdcddb61cfb48e245cd171b92f95f364d",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "2150945a97ada38f0500dc3a61bd431fb1e3b34f9b89e2ba905e4181be54aa1b",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 82.8,
+          "commit_pct": 78.4,
+          "free_gib": 9.17
+        }
+      },
+      "v4": {
+        "ns": 72966400,
+        "projects": [
+          {
+            "output": "f2668365dc1f8706cbbc255cf52596775fe64456ac373e783cf6b1640ebc2a0d",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "fde96b2c359643548a4d9a2a6e9d3cffff601c4a11dad149b629a73efd2694b6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "c19f0c69fefb443cc978cf009529ce0fdcddb61cfb48e245cd171b92f95f364d",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "2150945a97ada38f0500dc3a61bd431fb1e3b34f9b89e2ba905e4181be54aa1b",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 80.6,
+          "commit_pct": 78.4,
+          "free_gib": 9.17
+        }
+      }
+    },
+    {
+      "index": 3,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 3,
+      "v4": {
+        "ns": 92928000,
+        "projects": [
+          {
+            "output": "f2668365dc1f8706cbbc255cf52596775fe64456ac373e783cf6b1640ebc2a0d",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "fde96b2c359643548a4d9a2a6e9d3cffff601c4a11dad149b629a73efd2694b6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "c19f0c69fefb443cc978cf009529ce0fdcddb61cfb48e245cd171b92f95f364d",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "c35bdd31b5818f015e9f731d599056bdcc4e96f6dfc0405a0231cb9b3c87e7a8",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 80.6,
+          "commit_pct": 78.4,
+          "free_gib": 9.17
+        }
+      },
+      "v3": {
+        "ns": 393517700,
+        "projects": [
+          {
+            "output": "f2668365dc1f8706cbbc255cf52596775fe64456ac373e783cf6b1640ebc2a0d",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "fde96b2c359643548a4d9a2a6e9d3cffff601c4a11dad149b629a73efd2694b6",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "c19f0c69fefb443cc978cf009529ce0fdcddb61cfb48e245cd171b92f95f364d",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "c35bdd31b5818f015e9f731d599056bdcc4e96f6dfc0405a0231cb9b3c87e7a8",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 80.6,
+          "commit_pct": 78.4,
+          "free_gib": 9.17
+        }
+      }
+    },
+    {
+      "index": 4,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 0,
+      "v3": {
+        "ns": 632916200,
+        "projects": [
+          {
+            "output": "6de6fe069f2e585a53f8fc3e0c4487489b0d6d8adf87e75743af547eda45a06b",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "fde96b2c359643548a4d9a2a6e9d3cffff601c4a11dad149b629a73efd2694b6",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "c19f0c69fefb443cc978cf009529ce0fdcddb61cfb48e245cd171b92f95f364d",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "c35bdd31b5818f015e9f731d599056bdcc4e96f6dfc0405a0231cb9b3c87e7a8",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 71.2,
+          "commit_pct": 78.4,
+          "free_gib": 9.16
+        }
+      },
+      "v4": {
+        "ns": 68953900,
+        "projects": [
+          {
+            "output": "6de6fe069f2e585a53f8fc3e0c4487489b0d6d8adf87e75743af547eda45a06b",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "fde96b2c359643548a4d9a2a6e9d3cffff601c4a11dad149b629a73efd2694b6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "c19f0c69fefb443cc978cf009529ce0fdcddb61cfb48e245cd171b92f95f364d",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "c35bdd31b5818f015e9f731d599056bdcc4e96f6dfc0405a0231cb9b3c87e7a8",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 73.5,
+          "commit_pct": 78.4,
+          "free_gib": 9.17
+        }
+      }
+    },
+    {
+      "index": 5,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 1,
+      "v4": {
+        "ns": 77344700,
+        "projects": [
+          {
+            "output": "6de6fe069f2e585a53f8fc3e0c4487489b0d6d8adf87e75743af547eda45a06b",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "24cdf2b655f684a684f7120aaf8024a063ac3438efdef925cc65031bf58a636f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "c19f0c69fefb443cc978cf009529ce0fdcddb61cfb48e245cd171b92f95f364d",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "c35bdd31b5818f015e9f731d599056bdcc4e96f6dfc0405a0231cb9b3c87e7a8",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 73.5,
+          "commit_pct": 78.4,
+          "free_gib": 9.17
+        }
+      },
+      "v3": {
+        "ns": 705954700,
+        "projects": [
+          {
+            "output": "6de6fe069f2e585a53f8fc3e0c4487489b0d6d8adf87e75743af547eda45a06b",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "24cdf2b655f684a684f7120aaf8024a063ac3438efdef925cc65031bf58a636f",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "c19f0c69fefb443cc978cf009529ce0fdcddb61cfb48e245cd171b92f95f364d",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "c35bdd31b5818f015e9f731d599056bdcc4e96f6dfc0405a0231cb9b3c87e7a8",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 73.5,
+          "commit_pct": 78.4,
+          "free_gib": 9.17
+        }
+      }
+    },
+    {
+      "index": 6,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 2,
+      "v3": {
+        "ns": 638084800,
+        "projects": [
+          {
+            "output": "6de6fe069f2e585a53f8fc3e0c4487489b0d6d8adf87e75743af547eda45a06b",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "24cdf2b655f684a684f7120aaf8024a063ac3438efdef925cc65031bf58a636f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "f18a55d70e0a5b5542b3544bb3ef07ac051f3766b5a411a6fbb7604458f256c6",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "c35bdd31b5818f015e9f731d599056bdcc4e96f6dfc0405a0231cb9b3c87e7a8",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 73.9,
+          "commit_pct": 78.2,
+          "free_gib": 9.25
+        }
+      },
+      "v4": {
+        "ns": 144651700,
+        "projects": [
+          {
+            "output": "6de6fe069f2e585a53f8fc3e0c4487489b0d6d8adf87e75743af547eda45a06b",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "24cdf2b655f684a684f7120aaf8024a063ac3438efdef925cc65031bf58a636f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "f18a55d70e0a5b5542b3544bb3ef07ac051f3766b5a411a6fbb7604458f256c6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "c35bdd31b5818f015e9f731d599056bdcc4e96f6dfc0405a0231cb9b3c87e7a8",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 72.2,
+          "commit_pct": 78.2,
+          "free_gib": 9.25
+        }
+      }
+    },
+    {
+      "index": 7,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 3,
+      "v4": {
+        "ns": 71925700,
+        "projects": [
+          {
+            "output": "6de6fe069f2e585a53f8fc3e0c4487489b0d6d8adf87e75743af547eda45a06b",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "24cdf2b655f684a684f7120aaf8024a063ac3438efdef925cc65031bf58a636f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "f18a55d70e0a5b5542b3544bb3ef07ac051f3766b5a411a6fbb7604458f256c6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "b21147eb9479a4650ff6abbd2baf2c1dea31daf2b15c545e176ea94adefb4972",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 72.2,
+          "commit_pct": 78.2,
+          "free_gib": 9.25
+        }
+      },
+      "v3": {
+        "ns": 428098200,
+        "projects": [
+          {
+            "output": "6de6fe069f2e585a53f8fc3e0c4487489b0d6d8adf87e75743af547eda45a06b",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "24cdf2b655f684a684f7120aaf8024a063ac3438efdef925cc65031bf58a636f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "f18a55d70e0a5b5542b3544bb3ef07ac051f3766b5a411a6fbb7604458f256c6",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "b21147eb9479a4650ff6abbd2baf2c1dea31daf2b15c545e176ea94adefb4972",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 72.2,
+          "commit_pct": 78.2,
+          "free_gib": 9.25
+        }
+      }
+    },
+    {
+      "index": 8,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 0,
+      "v3": {
+        "ns": 774352000,
+        "projects": [
+          {
+            "output": "97cc9bb3646f8597a4d41a7f674dad981e1b41bb3bad603aa4c8d45609d9f0f2",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "24cdf2b655f684a684f7120aaf8024a063ac3438efdef925cc65031bf58a636f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "f18a55d70e0a5b5542b3544bb3ef07ac051f3766b5a411a6fbb7604458f256c6",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "b21147eb9479a4650ff6abbd2baf2c1dea31daf2b15c545e176ea94adefb4972",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 82.3,
+          "commit_pct": 78.2,
+          "free_gib": 9.22
+        }
+      },
+      "v4": {
+        "ns": 138557300,
+        "projects": [
+          {
+            "output": "97cc9bb3646f8597a4d41a7f674dad981e1b41bb3bad603aa4c8d45609d9f0f2",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "24cdf2b655f684a684f7120aaf8024a063ac3438efdef925cc65031bf58a636f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "f18a55d70e0a5b5542b3544bb3ef07ac051f3766b5a411a6fbb7604458f256c6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "b21147eb9479a4650ff6abbd2baf2c1dea31daf2b15c545e176ea94adefb4972",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 84.2,
+          "commit_pct": 78.0,
+          "free_gib": 9.23
+        }
+      }
+    },
+    {
+      "index": 9,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 1,
+      "v4": {
+        "ns": 89687900,
+        "projects": [
+          {
+            "output": "97cc9bb3646f8597a4d41a7f674dad981e1b41bb3bad603aa4c8d45609d9f0f2",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "9981e95f2d215d5e755ae01a32d714884408463709c00a023f503d8589b2912e",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "f18a55d70e0a5b5542b3544bb3ef07ac051f3766b5a411a6fbb7604458f256c6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "b21147eb9479a4650ff6abbd2baf2c1dea31daf2b15c545e176ea94adefb4972",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 84.2,
+          "commit_pct": 78.0,
+          "free_gib": 9.23
+        }
+      },
+      "v3": {
+        "ns": 766437900,
+        "projects": [
+          {
+            "output": "97cc9bb3646f8597a4d41a7f674dad981e1b41bb3bad603aa4c8d45609d9f0f2",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "9981e95f2d215d5e755ae01a32d714884408463709c00a023f503d8589b2912e",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "f18a55d70e0a5b5542b3544bb3ef07ac051f3766b5a411a6fbb7604458f256c6",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "b21147eb9479a4650ff6abbd2baf2c1dea31daf2b15c545e176ea94adefb4972",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 84.2,
+          "commit_pct": 78.0,
+          "free_gib": 9.23
+        }
+      }
+    },
+    {
+      "index": 10,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 2,
+      "v3": {
+        "ns": 734364200,
+        "projects": [
+          {
+            "output": "97cc9bb3646f8597a4d41a7f674dad981e1b41bb3bad603aa4c8d45609d9f0f2",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "9981e95f2d215d5e755ae01a32d714884408463709c00a023f503d8589b2912e",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "db8adf839dd0f06dcb8ea6623b6975312f1986279c21588c761c151af7eed5d3",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "b21147eb9479a4650ff6abbd2baf2c1dea31daf2b15c545e176ea94adefb4972",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 79.2,
+          "commit_pct": 77.9,
+          "free_gib": 9.23
+        }
+      },
+      "v4": {
+        "ns": 86252000,
+        "projects": [
+          {
+            "output": "97cc9bb3646f8597a4d41a7f674dad981e1b41bb3bad603aa4c8d45609d9f0f2",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "9981e95f2d215d5e755ae01a32d714884408463709c00a023f503d8589b2912e",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "db8adf839dd0f06dcb8ea6623b6975312f1986279c21588c761c151af7eed5d3",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "b21147eb9479a4650ff6abbd2baf2c1dea31daf2b15c545e176ea94adefb4972",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 85.6,
+          "commit_pct": 78.0,
+          "free_gib": 9.21
+        }
+      }
+    },
+    {
+      "index": 11,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 3,
+      "v4": {
+        "ns": 73438500,
+        "projects": [
+          {
+            "output": "97cc9bb3646f8597a4d41a7f674dad981e1b41bb3bad603aa4c8d45609d9f0f2",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "9981e95f2d215d5e755ae01a32d714884408463709c00a023f503d8589b2912e",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "db8adf839dd0f06dcb8ea6623b6975312f1986279c21588c761c151af7eed5d3",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "903091746b9da3787e5b70679dbdafb882c826ffe574fdadb3590de279a1ab92",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 85.6,
+          "commit_pct": 78.0,
+          "free_gib": 9.21
+        }
+      },
+      "v3": {
+        "ns": 466313700,
+        "projects": [
+          {
+            "output": "97cc9bb3646f8597a4d41a7f674dad981e1b41bb3bad603aa4c8d45609d9f0f2",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "9981e95f2d215d5e755ae01a32d714884408463709c00a023f503d8589b2912e",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "db8adf839dd0f06dcb8ea6623b6975312f1986279c21588c761c151af7eed5d3",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "903091746b9da3787e5b70679dbdafb882c826ffe574fdadb3590de279a1ab92",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 85.6,
+          "commit_pct": 78.0,
+          "free_gib": 9.21
+        }
+      }
+    },
+    {
+      "index": 12,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 0,
+      "v3": {
+        "ns": 675213900,
+        "projects": [
+          {
+            "output": "1238879d0a1519db000c9f6b730f25ef2f44c9afb35761ca319e138ec0589025",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "9981e95f2d215d5e755ae01a32d714884408463709c00a023f503d8589b2912e",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "db8adf839dd0f06dcb8ea6623b6975312f1986279c21588c761c151af7eed5d3",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "903091746b9da3787e5b70679dbdafb882c826ffe574fdadb3590de279a1ab92",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 77.7,
+          "commit_pct": 78.0,
+          "free_gib": 9.22
+        }
+      },
+      "v4": {
+        "ns": 82220600,
+        "projects": [
+          {
+            "output": "1238879d0a1519db000c9f6b730f25ef2f44c9afb35761ca319e138ec0589025",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "9981e95f2d215d5e755ae01a32d714884408463709c00a023f503d8589b2912e",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "db8adf839dd0f06dcb8ea6623b6975312f1986279c21588c761c151af7eed5d3",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "903091746b9da3787e5b70679dbdafb882c826ffe574fdadb3590de279a1ab92",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 74.8,
+          "commit_pct": 78.0,
+          "free_gib": 9.21
+        }
+      }
+    },
+    {
+      "index": 13,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 1,
+      "v4": {
+        "ns": 88966300,
+        "projects": [
+          {
+            "output": "1238879d0a1519db000c9f6b730f25ef2f44c9afb35761ca319e138ec0589025",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "a8d7f830b44aca89161fc1363263d8f7efca487835a2a23a7d1b9ddf518fc221",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "db8adf839dd0f06dcb8ea6623b6975312f1986279c21588c761c151af7eed5d3",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "903091746b9da3787e5b70679dbdafb882c826ffe574fdadb3590de279a1ab92",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 74.8,
+          "commit_pct": 78.0,
+          "free_gib": 9.21
+        }
+      },
+      "v3": {
+        "ns": 699641600,
+        "projects": [
+          {
+            "output": "1238879d0a1519db000c9f6b730f25ef2f44c9afb35761ca319e138ec0589025",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "a8d7f830b44aca89161fc1363263d8f7efca487835a2a23a7d1b9ddf518fc221",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "db8adf839dd0f06dcb8ea6623b6975312f1986279c21588c761c151af7eed5d3",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "903091746b9da3787e5b70679dbdafb882c826ffe574fdadb3590de279a1ab92",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 74.8,
+          "commit_pct": 78.0,
+          "free_gib": 9.21
+        }
+      }
+    },
+    {
+      "index": 14,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 2,
+      "v3": {
+        "ns": 575996000,
+        "projects": [
+          {
+            "output": "1238879d0a1519db000c9f6b730f25ef2f44c9afb35761ca319e138ec0589025",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "a8d7f830b44aca89161fc1363263d8f7efca487835a2a23a7d1b9ddf518fc221",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "ce6869f528fa174de85be91f3a492cd63f591565d142c843f699fff0e999c34a",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "903091746b9da3787e5b70679dbdafb882c826ffe574fdadb3590de279a1ab92",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 74.3,
+          "commit_pct": 78.0,
+          "free_gib": 9.21
+        }
+      },
+      "v4": {
+        "ns": 96532100,
+        "projects": [
+          {
+            "output": "1238879d0a1519db000c9f6b730f25ef2f44c9afb35761ca319e138ec0589025",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "a8d7f830b44aca89161fc1363263d8f7efca487835a2a23a7d1b9ddf518fc221",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "ce6869f528fa174de85be91f3a492cd63f591565d142c843f699fff0e999c34a",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "903091746b9da3787e5b70679dbdafb882c826ffe574fdadb3590de279a1ab92",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 74.3,
+          "commit_pct": 77.9,
+          "free_gib": 9.21
+        }
+      }
+    },
+    {
+      "index": 15,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 3,
+      "v4": {
+        "ns": 85127600,
+        "projects": [
+          {
+            "output": "1238879d0a1519db000c9f6b730f25ef2f44c9afb35761ca319e138ec0589025",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "a8d7f830b44aca89161fc1363263d8f7efca487835a2a23a7d1b9ddf518fc221",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "ce6869f528fa174de85be91f3a492cd63f591565d142c843f699fff0e999c34a",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "0520d6f792175ea023d0f712b6b225ff7574602c7dc873884135f065fd936a1f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 74.3,
+          "commit_pct": 77.9,
+          "free_gib": 9.21
+        }
+      },
+      "v3": {
+        "ns": 644866000,
+        "projects": [
+          {
+            "output": "1238879d0a1519db000c9f6b730f25ef2f44c9afb35761ca319e138ec0589025",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "a8d7f830b44aca89161fc1363263d8f7efca487835a2a23a7d1b9ddf518fc221",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "ce6869f528fa174de85be91f3a492cd63f591565d142c843f699fff0e999c34a",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "0520d6f792175ea023d0f712b6b225ff7574602c7dc873884135f065fd936a1f",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 74.3,
+          "commit_pct": 77.9,
+          "free_gib": 9.21
+        }
+      }
+    },
+    {
+      "index": 16,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 0,
+      "v3": {
+        "ns": 763487200,
+        "projects": [
+          {
+            "output": "1807ff7a63c94aa1b90c7a0f18fc72f07d61e45d6b54895f8b71da7964fa0478",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "a8d7f830b44aca89161fc1363263d8f7efca487835a2a23a7d1b9ddf518fc221",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "ce6869f528fa174de85be91f3a492cd63f591565d142c843f699fff0e999c34a",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "0520d6f792175ea023d0f712b6b225ff7574602c7dc873884135f065fd936a1f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 93.0,
+          "commit_pct": 78.0,
+          "free_gib": 9.18
+        }
+      },
+      "v4": {
+        "ns": 85485200,
+        "projects": [
+          {
+            "output": "1807ff7a63c94aa1b90c7a0f18fc72f07d61e45d6b54895f8b71da7964fa0478",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "a8d7f830b44aca89161fc1363263d8f7efca487835a2a23a7d1b9ddf518fc221",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "ce6869f528fa174de85be91f3a492cd63f591565d142c843f699fff0e999c34a",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "0520d6f792175ea023d0f712b6b225ff7574602c7dc873884135f065fd936a1f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 80.8,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      }
+    },
+    {
+      "index": 17,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 1,
+      "v4": {
+        "ns": 75154700,
+        "projects": [
+          {
+            "output": "1807ff7a63c94aa1b90c7a0f18fc72f07d61e45d6b54895f8b71da7964fa0478",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "5798fdbac079286ddcc14f8af8007439a42fc26c9cf9ab43e13a6cda99280258",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "ce6869f528fa174de85be91f3a492cd63f591565d142c843f699fff0e999c34a",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "0520d6f792175ea023d0f712b6b225ff7574602c7dc873884135f065fd936a1f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 80.8,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      },
+      "v3": {
+        "ns": 819777800,
+        "projects": [
+          {
+            "output": "1807ff7a63c94aa1b90c7a0f18fc72f07d61e45d6b54895f8b71da7964fa0478",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "5798fdbac079286ddcc14f8af8007439a42fc26c9cf9ab43e13a6cda99280258",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "ce6869f528fa174de85be91f3a492cd63f591565d142c843f699fff0e999c34a",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "0520d6f792175ea023d0f712b6b225ff7574602c7dc873884135f065fd936a1f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 80.8,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      }
+    },
+    {
+      "index": 18,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 2,
+      "v3": {
+        "ns": 676745200,
+        "projects": [
+          {
+            "output": "1807ff7a63c94aa1b90c7a0f18fc72f07d61e45d6b54895f8b71da7964fa0478",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "5798fdbac079286ddcc14f8af8007439a42fc26c9cf9ab43e13a6cda99280258",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "116543e36d9dd565906ad994b191db839385bd3b5b03c6090e1656d7b0871bb5",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "0520d6f792175ea023d0f712b6b225ff7574602c7dc873884135f065fd936a1f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 86.2,
+          "commit_pct": 78.0,
+          "free_gib": 9.19
+        }
+      },
+      "v4": {
+        "ns": 82192900,
+        "projects": [
+          {
+            "output": "1807ff7a63c94aa1b90c7a0f18fc72f07d61e45d6b54895f8b71da7964fa0478",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "5798fdbac079286ddcc14f8af8007439a42fc26c9cf9ab43e13a6cda99280258",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "116543e36d9dd565906ad994b191db839385bd3b5b03c6090e1656d7b0871bb5",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "0520d6f792175ea023d0f712b6b225ff7574602c7dc873884135f065fd936a1f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 78.1,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      }
+    },
+    {
+      "index": 19,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 3,
+      "v4": {
+        "ns": 85787200,
+        "projects": [
+          {
+            "output": "1807ff7a63c94aa1b90c7a0f18fc72f07d61e45d6b54895f8b71da7964fa0478",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "5798fdbac079286ddcc14f8af8007439a42fc26c9cf9ab43e13a6cda99280258",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "116543e36d9dd565906ad994b191db839385bd3b5b03c6090e1656d7b0871bb5",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "3132014bb3a0eaab235583dff77bf50ecf9a015250ae18f42d48f48e48f952d3",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 78.1,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      },
+      "v3": {
+        "ns": 496655700,
+        "projects": [
+          {
+            "output": "1807ff7a63c94aa1b90c7a0f18fc72f07d61e45d6b54895f8b71da7964fa0478",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "5798fdbac079286ddcc14f8af8007439a42fc26c9cf9ab43e13a6cda99280258",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "116543e36d9dd565906ad994b191db839385bd3b5b03c6090e1656d7b0871bb5",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "3132014bb3a0eaab235583dff77bf50ecf9a015250ae18f42d48f48e48f952d3",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 78.1,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      }
+    },
+    {
+      "index": 20,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 0,
+      "v3": {
+        "ns": 707749300,
+        "projects": [
+          {
+            "output": "bedbd090ea1f2f8f0fa6de5e9745eb7e60a646bc94e51207f0d4a8e78670dab6",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "5798fdbac079286ddcc14f8af8007439a42fc26c9cf9ab43e13a6cda99280258",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "116543e36d9dd565906ad994b191db839385bd3b5b03c6090e1656d7b0871bb5",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "3132014bb3a0eaab235583dff77bf50ecf9a015250ae18f42d48f48e48f952d3",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 79.3,
+          "commit_pct": 78.0,
+          "free_gib": 9.19
+        }
+      },
+      "v4": {
+        "ns": 86424900,
+        "projects": [
+          {
+            "output": "bedbd090ea1f2f8f0fa6de5e9745eb7e60a646bc94e51207f0d4a8e78670dab6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "5798fdbac079286ddcc14f8af8007439a42fc26c9cf9ab43e13a6cda99280258",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "116543e36d9dd565906ad994b191db839385bd3b5b03c6090e1656d7b0871bb5",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "3132014bb3a0eaab235583dff77bf50ecf9a015250ae18f42d48f48e48f952d3",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 74.7,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      }
+    },
+    {
+      "index": 21,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 1,
+      "v4": {
+        "ns": 100994400,
+        "projects": [
+          {
+            "output": "bedbd090ea1f2f8f0fa6de5e9745eb7e60a646bc94e51207f0d4a8e78670dab6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "280d5ed744f6cba4642c9f2527f62a99e2d382537f4620994108351ed8c5e59f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "116543e36d9dd565906ad994b191db839385bd3b5b03c6090e1656d7b0871bb5",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "3132014bb3a0eaab235583dff77bf50ecf9a015250ae18f42d48f48e48f952d3",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 74.7,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      },
+      "v3": {
+        "ns": 797783600,
+        "projects": [
+          {
+            "output": "bedbd090ea1f2f8f0fa6de5e9745eb7e60a646bc94e51207f0d4a8e78670dab6",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "280d5ed744f6cba4642c9f2527f62a99e2d382537f4620994108351ed8c5e59f",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "116543e36d9dd565906ad994b191db839385bd3b5b03c6090e1656d7b0871bb5",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "3132014bb3a0eaab235583dff77bf50ecf9a015250ae18f42d48f48e48f952d3",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 74.7,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      }
+    },
+    {
+      "index": 22,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 2,
+      "v3": {
+        "ns": 583156800,
+        "projects": [
+          {
+            "output": "bedbd090ea1f2f8f0fa6de5e9745eb7e60a646bc94e51207f0d4a8e78670dab6",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "280d5ed744f6cba4642c9f2527f62a99e2d382537f4620994108351ed8c5e59f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "27c0a1ebee3098e77966dc6085f0b194fbe35fa5c709222e70510971ea3fc7c8",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "3132014bb3a0eaab235583dff77bf50ecf9a015250ae18f42d48f48e48f952d3",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 82.4,
+          "commit_pct": 78.0,
+          "free_gib": 9.19
+        }
+      },
+      "v4": {
+        "ns": 134133900,
+        "projects": [
+          {
+            "output": "bedbd090ea1f2f8f0fa6de5e9745eb7e60a646bc94e51207f0d4a8e78670dab6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "280d5ed744f6cba4642c9f2527f62a99e2d382537f4620994108351ed8c5e59f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "27c0a1ebee3098e77966dc6085f0b194fbe35fa5c709222e70510971ea3fc7c8",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "3132014bb3a0eaab235583dff77bf50ecf9a015250ae18f42d48f48e48f952d3",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 81.5,
+          "commit_pct": 78.0,
+          "free_gib": 9.19
+        }
+      }
+    },
+    {
+      "index": 23,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 3,
+      "v4": {
+        "ns": 82289200,
+        "projects": [
+          {
+            "output": "bedbd090ea1f2f8f0fa6de5e9745eb7e60a646bc94e51207f0d4a8e78670dab6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "280d5ed744f6cba4642c9f2527f62a99e2d382537f4620994108351ed8c5e59f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "27c0a1ebee3098e77966dc6085f0b194fbe35fa5c709222e70510971ea3fc7c8",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "4fc2fb00ab0bb72db69fb58bfd477dcfd95fe0ee622413ca641abc115e93fc3e",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 81.5,
+          "commit_pct": 78.0,
+          "free_gib": 9.19
+        }
+      },
+      "v3": {
+        "ns": 514659500,
+        "projects": [
+          {
+            "output": "bedbd090ea1f2f8f0fa6de5e9745eb7e60a646bc94e51207f0d4a8e78670dab6",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "280d5ed744f6cba4642c9f2527f62a99e2d382537f4620994108351ed8c5e59f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "27c0a1ebee3098e77966dc6085f0b194fbe35fa5c709222e70510971ea3fc7c8",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "4fc2fb00ab0bb72db69fb58bfd477dcfd95fe0ee622413ca641abc115e93fc3e",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 81.5,
+          "commit_pct": 78.0,
+          "free_gib": 9.19
+        }
+      }
+    },
+    {
+      "index": 24,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 0,
+      "v3": {
+        "ns": 641922000,
+        "projects": [
+          {
+            "output": "94a891f9f76fdc95c82ee4a89d6a76ee168bdd7fea8fa77e722a13c627cff95f",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "280d5ed744f6cba4642c9f2527f62a99e2d382537f4620994108351ed8c5e59f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "27c0a1ebee3098e77966dc6085f0b194fbe35fa5c709222e70510971ea3fc7c8",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "4fc2fb00ab0bb72db69fb58bfd477dcfd95fe0ee622413ca641abc115e93fc3e",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 81.7,
+          "commit_pct": 78.1,
+          "free_gib": 9.18
+        }
+      },
+      "v4": {
+        "ns": 80112100,
+        "projects": [
+          {
+            "output": "94a891f9f76fdc95c82ee4a89d6a76ee168bdd7fea8fa77e722a13c627cff95f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "280d5ed744f6cba4642c9f2527f62a99e2d382537f4620994108351ed8c5e59f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "27c0a1ebee3098e77966dc6085f0b194fbe35fa5c709222e70510971ea3fc7c8",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "4fc2fb00ab0bb72db69fb58bfd477dcfd95fe0ee622413ca641abc115e93fc3e",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 78.0,
+          "commit_pct": 78.1,
+          "free_gib": 9.19
+        }
+      }
+    },
+    {
+      "index": 25,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 1,
+      "v4": {
+        "ns": 83742000,
+        "projects": [
+          {
+            "output": "94a891f9f76fdc95c82ee4a89d6a76ee168bdd7fea8fa77e722a13c627cff95f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "7edddbdcbf1b2edca4d29c3cb10bf8b67bb0196afb3f08bb7260932d71a92514",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "27c0a1ebee3098e77966dc6085f0b194fbe35fa5c709222e70510971ea3fc7c8",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "4fc2fb00ab0bb72db69fb58bfd477dcfd95fe0ee622413ca641abc115e93fc3e",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 78.0,
+          "commit_pct": 78.1,
+          "free_gib": 9.19
+        }
+      },
+      "v3": {
+        "ns": 689172600,
+        "projects": [
+          {
+            "output": "94a891f9f76fdc95c82ee4a89d6a76ee168bdd7fea8fa77e722a13c627cff95f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "7edddbdcbf1b2edca4d29c3cb10bf8b67bb0196afb3f08bb7260932d71a92514",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "27c0a1ebee3098e77966dc6085f0b194fbe35fa5c709222e70510971ea3fc7c8",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "4fc2fb00ab0bb72db69fb58bfd477dcfd95fe0ee622413ca641abc115e93fc3e",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 78.0,
+          "commit_pct": 78.1,
+          "free_gib": 9.19
+        }
+      }
+    },
+    {
+      "index": 26,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 2,
+      "v3": {
+        "ns": 813481000,
+        "projects": [
+          {
+            "output": "94a891f9f76fdc95c82ee4a89d6a76ee168bdd7fea8fa77e722a13c627cff95f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "7edddbdcbf1b2edca4d29c3cb10bf8b67bb0196afb3f08bb7260932d71a92514",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "79b88523fad5eba5e2f9ef659bd190df78a920054bcf4b166659527ac3343906",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "4fc2fb00ab0bb72db69fb58bfd477dcfd95fe0ee622413ca641abc115e93fc3e",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 73.6,
+          "commit_pct": 78.1,
+          "free_gib": 9.19
+        }
+      },
+      "v4": {
+        "ns": 85112400,
+        "projects": [
+          {
+            "output": "94a891f9f76fdc95c82ee4a89d6a76ee168bdd7fea8fa77e722a13c627cff95f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "7edddbdcbf1b2edca4d29c3cb10bf8b67bb0196afb3f08bb7260932d71a92514",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "79b88523fad5eba5e2f9ef659bd190df78a920054bcf4b166659527ac3343906",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "4fc2fb00ab0bb72db69fb58bfd477dcfd95fe0ee622413ca641abc115e93fc3e",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 85.4,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      }
+    },
+    {
+      "index": 27,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 3,
+      "v4": {
+        "ns": 76102800,
+        "projects": [
+          {
+            "output": "94a891f9f76fdc95c82ee4a89d6a76ee168bdd7fea8fa77e722a13c627cff95f",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "7edddbdcbf1b2edca4d29c3cb10bf8b67bb0196afb3f08bb7260932d71a92514",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "79b88523fad5eba5e2f9ef659bd190df78a920054bcf4b166659527ac3343906",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "7b92f2e2ba793c0ecaf3bcfb271d10a6005bd9b6eb427ac294e9298f7e0e8cc5",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 85.4,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      },
+      "v3": {
+        "ns": 439762000,
+        "projects": [
+          {
+            "output": "94a891f9f76fdc95c82ee4a89d6a76ee168bdd7fea8fa77e722a13c627cff95f",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "7edddbdcbf1b2edca4d29c3cb10bf8b67bb0196afb3f08bb7260932d71a92514",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "79b88523fad5eba5e2f9ef659bd190df78a920054bcf4b166659527ac3343906",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "7b92f2e2ba793c0ecaf3bcfb271d10a6005bd9b6eb427ac294e9298f7e0e8cc5",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 85.4,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      }
+    },
+    {
+      "index": 28,
+      "order": [
+        "v3",
+        "v4"
+      ],
+      "changed": 0,
+      "v3": {
+        "ns": 926031500,
+        "projects": [
+          {
+            "output": "313983dd290601992bd239967635ac027b03b212084c3b9794490e2b884737a6",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "7edddbdcbf1b2edca4d29c3cb10bf8b67bb0196afb3f08bb7260932d71a92514",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "79b88523fad5eba5e2f9ef659bd190df78a920054bcf4b166659527ac3343906",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "7b92f2e2ba793c0ecaf3bcfb271d10a6005bd9b6eb427ac294e9298f7e0e8cc5",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 78.9,
+          "commit_pct": 78.0,
+          "free_gib": 9.2
+        }
+      },
+      "v4": {
+        "ns": 175765000,
+        "projects": [
+          {
+            "output": "313983dd290601992bd239967635ac027b03b212084c3b9794490e2b884737a6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "7edddbdcbf1b2edca4d29c3cb10bf8b67bb0196afb3f08bb7260932d71a92514",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "79b88523fad5eba5e2f9ef659bd190df78a920054bcf4b166659527ac3343906",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "7b92f2e2ba793c0ecaf3bcfb271d10a6005bd9b6eb427ac294e9298f7e0e8cc5",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 87.7,
+          "commit_pct": 78.1,
+          "free_gib": 9.18
+        }
+      }
+    },
+    {
+      "index": 29,
+      "order": [
+        "v4",
+        "v3"
+      ],
+      "changed": 1,
+      "v4": {
+        "ns": 82349000,
+        "projects": [
+          {
+            "output": "313983dd290601992bd239967635ac027b03b212084c3b9794490e2b884737a6",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "aaab56b5cd62084e31c61723679870d518d25e96843beef66fead41671b361cb",
+            "action": "refresh",
+            "git": 0,
+            "checked": 64,
+            "analyzed": 1,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "79b88523fad5eba5e2f9ef659bd190df78a920054bcf4b166659527ac3343906",
+            "action": "refresh",
+            "git": 0,
+            "checked": 15,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          },
+          {
+            "output": "7b92f2e2ba793c0ecaf3bcfb271d10a6005bd9b6eb427ac294e9298f7e0e8cc5",
+            "action": "refresh",
+            "git": 0,
+            "checked": 59,
+            "analyzed": 0,
+            "derived": false,
+            "source": "disk"
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 87.7,
+          "commit_pct": 78.1,
+          "free_gib": 9.18
+        }
+      },
+      "v3": {
+        "ns": 664496400,
+        "projects": [
+          {
+            "output": "313983dd290601992bd239967635ac027b03b212084c3b9794490e2b884737a6",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "aaab56b5cd62084e31c61723679870d518d25e96843beef66fead41671b361cb",
+            "hits": 0,
+            "git": 0,
+            "executed": 2
+          },
+          {
+            "output": "79b88523fad5eba5e2f9ef659bd190df78a920054bcf4b166659527ac3343906",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          },
+          {
+            "output": "7b92f2e2ba793c0ecaf3bcfb271d10a6005bd9b6eb427ac294e9298f7e0e8cc5",
+            "hits": 2,
+            "git": 0,
+            "executed": 0
+          }
+        ],
+        "pressure": {
+          "cpu_pct": 83.3,
+          "commit_pct": 77.9,
+          "free_gib": 9.23
+        }
+      }
+    }
+  ],
+  "start_utc": "2026-12-21T08:29:58Z",
+  "initial": {
+    "index": -1,
+    "order": [
+      "v3",
+      "v4"
+    ],
+    "changed": null,
+    "v3": {
+      "ns": 1271931500,
+      "projects": [
+        {
+          "output": "1812590fffe4054a59f0b40601b6e7642bf099920eb5955a2d8a0e9421749f3b",
+          "hits": 0,
+          "git": 0,
+          "executed": 2
+        },
+        {
+          "output": "40705c2b9111c8d8b8c11059ee5ebe71f9518e628411753b424756a39a51dfd2",
+          "hits": 0,
+          "git": 0,
+          "executed": 2
+        },
+        {
+          "output": "1f8087a6acb04f7091edaf8dba09e71d15235e632c5fa045d3a0daf4bd6d274b",
+          "hits": 0,
+          "git": 0,
+          "executed": 2
+        },
+        {
+          "output": "2150945a97ada38f0500dc3a61bd431fb1e3b34f9b89e2ba905e4181be54aa1b",
+          "hits": 0,
+          "git": 0,
+          "executed": 2
+        }
+      ],
+      "pressure": {
+        "cpu_pct": null,
+        "commit_pct": 78.3,
+        "free_gib": 9.07
+      }
+    },
+    "v4": {
+      "ns": 1284694400,
+      "projects": [
+        {
+          "output": "1812590fffe4054a59f0b40601b6e7642bf099920eb5955a2d8a0e9421749f3b",
+          "action": "live",
+          "git": 0,
+          "checked": 64,
+          "analyzed": 64,
+          "derived": false,
+          "source": "disk"
+        },
+        {
+          "output": "40705c2b9111c8d8b8c11059ee5ebe71f9518e628411753b424756a39a51dfd2",
+          "action": "live",
+          "git": 0,
+          "checked": 64,
+          "analyzed": 64,
+          "derived": false,
+          "source": "disk"
+        },
+        {
+          "output": "1f8087a6acb04f7091edaf8dba09e71d15235e632c5fa045d3a0daf4bd6d274b",
+          "action": "live",
+          "git": 0,
+          "checked": 15,
+          "analyzed": 15,
+          "derived": false,
+          "source": "disk"
+        },
+        {
+          "output": "2150945a97ada38f0500dc3a61bd431fb1e3b34f9b89e2ba905e4181be54aa1b",
+          "action": "live",
+          "git": 0,
+          "checked": 59,
+          "analyzed": 59,
+          "derived": false,
+          "source": "disk"
+        }
+      ],
+      "pressure": {
+        "cpu_pct": 89.8,
+        "commit_pct": 78.6,
+        "free_gib": 9.07
+      }
+    }
+  },
+  "end_utc": "2026-12-21T08:30:23Z",
+  "scheduler": {
+    "scope": "daemon_process",
+    "capacity": 12,
+    "pressure": "busy",
+    "sample": {
+      "cpu_pct": 73.6,
+      "commit_pct": 77.9,
+      "free_gib": 9.23
+    },
+    "limits": {
+      "total": 12,
+      "compute": 6,
+      "heavy": 1,
+      "browser": 1
+    },
+    "active": 0,
+    "waiting": 0,
+    "projects_waiting": 0,
+    "aux": {},
+    "profiles": 16,
+    "submitted": 372,
+    "peak": 6,
+    "peak_compute": 6,
+    "finished": 372
+  },
+  "transport": "mcp_dispatch",
+  "summary": {
+    "mode": "verified_edit",
+    "projects": 4,
+    "pairs": 30,
+    "matched": 120,
+    "v3_hits": 180,
+    "git_calls_per_variant": 0,
+    "checked_files": 6060,
+    "analyzed_files": 30,
+    "paired_median_x": 7.96,
+    "interval_95_x": [
+      6.3,
+      8.23
+    ],
+    "at_least_100x": 0,
+    "wins": 30,
+    "v3": {
+      "initial_ms": 1271.9315,
+      "median_ms": 675.9796,
+      "p95_ms": 841.6875,
+      "including_initial_ms": 21124.987
+    },
+    "v4": {
+      "initial_ms": 1284.6944,
+      "median_ms": 85.12,
+      "p95_ms": 144.6517,
+      "including_initial_ms": 4049.936
+    },
+    "including_initial_x": 5.22
+  }
+}

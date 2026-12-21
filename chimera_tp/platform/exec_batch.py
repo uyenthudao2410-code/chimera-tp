@@ -2,7 +2,7 @@
 
 Collapses multi-step shell/build/test workflows into ONE MCP / HTTP call with:
   - Kahn topological sort + cycle detection + Windows case-insensitive duplicate-ID rejection
-  - Wave-level parallelism (`ThreadPoolExecutor`, bounded concurrency)
+  - Wave control plus an opt-in, daemon-wide ready queue with bounded concurrency
   - `after` (require upstream ok) and `after_any` (run regardless of upstream failure)
   - `OUT_<id>` and `FILE_<id>` environment propagation to downstream DAG jobs
   - Zero-stall `DirectExecEngine` execution (WarmWorkerPool + 50ms probe + 30s circuit + 150ms pipe-detach)
@@ -21,10 +21,11 @@ import re
 import shlex
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from .batch_dag import run_plan
+from .batch_policy import MODES, configured_mode, native_git_probe
 from .smart_digest import (
     get_smart_digest_stats,
     truncate_utf8_fence_safe,
@@ -35,7 +36,6 @@ from .verification_inputs import Inputs, capture, literal_probe
 _JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
 _MAX_JOBS = 16
 _MAX_CONCURRENCY = 4
-_MAX_OUT_ENV_CHARS = 4096
 _DEFAULT_COMBINED_BUDGET = 8800
 _BATCH_CACHE_MAX = 32
 _BATCH_CACHE_TTL_S = 60.0
@@ -44,10 +44,6 @@ _MUTATING_BINS = frozenset({
     "rm", "rmdir", "del", "erase", "mv", "move", "cp", "copy", "xcopy", "robocopy",
     "mkdir", "md", "touch", "chmod", "chown", "kill", "taskkill", "pkill",
     "dd", "mkfs", "format", "tee", "truncate", "patch", "apply",
-})
-_MUTATING_GIT_SUBCMDS = frozenset({
-    "add", "commit", "push", "pull", "merge", "rebase", "reset", "checkout",
-    "switch", "clean", "stash", "cherry-pick", "revert", "am", "apply", "rm", "mv",
 })
 _MUTATING_CODE_RE = re.compile(
     r"\b(?:writeFile|writeFileSync|appendFile|unlink|rmSync|mkdirSync|renameSync|"
@@ -77,16 +73,17 @@ def _is_job_cacheable(spec: dict[str, Any]) -> bool:
     if not argv:
         return False
     exe = Path(argv[0]).stem.lower()
-    if exe in _MUTATING_BINS:
-        return False
-    if exe == "git" and len(argv) >= 2 and argv[1].lower() in _MUTATING_GIT_SUBCMDS:
+    # Even a read-only Git command depends on refs, the index, configuration
+    # and possibly another worktree. Neither receipt proves those inputs.
+    if exe in _MUTATING_BINS or exe == "git" or exe.startswith("git-"):
         return False
     if exe in ("npm", "pnpm", "yarn", "pip", "pip3") and len(argv) >= 2:
         if argv[1].lower() in ("install", "i", "add", "remove", "uninstall", "publish", "update", "upgrade"):
             return False
-    if exe in ("node", "python", "python3") and len(argv) >= 3 and argv[1] in ("-e", "--eval", "-c"):
-        if _MUTATING_CODE_RE.search(argv[2]):
-            return False
+    if exe in ("node", "python", "python3", "py") or exe.startswith("python3."):
+        for flag, code in zip(argv[1:], argv[2:]):
+            if flag in ("-e", "--eval", "-c") and _MUTATING_CODE_RE.search(code):
+                return False
     # Shell redirection / inline shell mutation markers
     joined = " ".join(argv)
     if any(tok in joined for tok in (" > ", " >> ", "Remove-Item", "Set-Content", "Out-File")):
@@ -148,6 +145,8 @@ def validate_exec_dag(jobs: list[dict[str, Any]]) -> dict[str, Any]:
             after_raw = [after_raw]
         if isinstance(after_any_raw, str):
             after_any_raw = [after_any_raw]
+        if not isinstance(after_raw, (list, tuple)) or not isinstance(after_any_raw, (list, tuple)):
+            return {"ok": False, "error": f"invalid_dependencies:{jid}"}
         after = [str(x).strip() for x in after_raw if str(x).strip()]
         after_any = [str(x).strip() for x in after_any_raw if str(x).strip()]
 
@@ -165,9 +164,18 @@ def validate_exec_dag(jobs: list[dict[str, Any]]) -> dict[str, Any]:
             "query": (str(raw["query"]).strip() if raw.get("query") else None),
             "find": (str(raw["find"]).strip() if raw.get("find") else None),
             "hint_kind": (str(raw["hint_kind"]).strip().lower() if raw.get("hint_kind") else None),
-            "cacheable": (bool(raw["cacheable"]) if "cacheable" in raw else None),
+            "cacheable": (raw["cacheable"] is True if "cacheable" in raw else None),
+            "native_git": raw.get("native_git") is True,
             "use_warm_pool": bool(raw.get("use_warm_pool", True)),
         }
+        if "complete_inputs" in raw:
+            files = raw["complete_inputs"]
+            if (not isinstance(files, list) or not 1 <= len(files) <= 256
+                    or not all(isinstance(f, str) and f for f in files)
+                    or raw.get("cacheable") is not True or not _is_job_cacheable(spec)):
+                return {"ok": False, "error": f"invalid_complete_inputs:{jid}"}
+            spec["complete_inputs"] = files.copy()
+            spec["toolchain_id"] = str(raw.get("toolchain_id") or "")
         normalized.append(spec)
         by_id[jid] = spec
 
@@ -209,11 +217,26 @@ def validate_exec_dag(jobs: list[dict[str, Any]]) -> dict[str, Any]:
 class ExecBatchEngine:
     """Executes validated topological DAG batches with WarmWorkerPool & Time-Travel Precog."""
 
-    def __init__(self, direct_exec: Any) -> None:
+    def __init__(self, direct_exec: Any, *, mode: str | None = None, scheduler=None) -> None:
         self.direct_exec = direct_exec
+        self.mode = configured_mode() if mode is None else mode
+        if self.mode not in MODES:
+            raise ValueError("unknown batch mode")
+        self.scheduler = None
+        if self.mode != "legacy":
+            from .batch_scheduler import shared_scheduler
+            self.scheduler = scheduler if scheduler is not None else shared_scheduler()
         self._lock = threading.Lock()
         self._batch_cache: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._inflight_prewarms: set[str] = set()
+        self._cache_epoch = 0
+        self._flights = None
+        self._declared = None
+        if self.mode == "lab":
+            from ..omega_spine.iron_cage import SingleflightCommandCache
+            from .batch_reuse import DeclaredResults
+            self._flights = SingleflightCommandCache(max_entries=4)
+            self._declared = DeclaredResults()
         self._stats: dict[str, Any] = {
             "batches": 0,
             "jobs_total": 0,
@@ -228,6 +251,8 @@ class ExecBatchEngine:
             "time_travel_hits": 0,
             "prewarms_started": 0,
             "prewarms_completed": 0,
+            "prewarms_aborted": 0,
+            "coalesced": 0,
             "bytes_before": 0,
             "bytes_after": 0,
             "bytes_saved": 0,
@@ -269,8 +294,10 @@ class ExecBatchEngine:
                 "prewarmed": bool(entry.get("prewarmed", False)),
             }
 
-    def _store_cache(self, key: str, result: dict[str, Any], *, prewarmed: bool = False) -> None:
+    def _store_cache(self, key: str, result: dict[str, Any], *, epoch: int, prewarmed: bool = False) -> None:
         with self._lock:
+            if epoch != self._cache_epoch:
+                return
             self._batch_cache[key] = {
                 "stored_at": time.monotonic(),
                 "prewarmed": prewarmed,
@@ -282,7 +309,10 @@ class ExecBatchEngine:
 
     def clear_cache(self) -> None:
         with self._lock:
+            self._cache_epoch += 1
             self._batch_cache.clear()
+        if self._declared is not None:
+            self._declared.clear()
 
     def prewarm_batch(
         self,
@@ -295,6 +325,7 @@ class ExecBatchEngine:
         confine_root: str | Path | None = None,
     ) -> dict[str, Any]:
         """Speculatively pre-execute a cacheable DAG in a background daemon thread."""
+        jobs = copy.deepcopy(jobs)
         base_cwd = Path(cwd).resolve()
         if not base_cwd.is_dir():
             return {"ok": False, "scheduled": False, "error": "cwd_not_found"}
@@ -303,8 +334,12 @@ class ExecBatchEngine:
             return {"ok": False, "scheduled": False, "error": plan.get("error")}
         if not all(_is_job_cacheable(j) for j in plan["jobs"]):
             return {"ok": True, "scheduled": False, "reason": "non_cacheable_mutating_job"}
+        if self.mode == "lab" and not self.scheduler.can_prewarm():
+            return {"ok": True, "scheduled": False, "reason": "host_busy"}
 
         cap_total = max(512, min(32768, int(combined_budget_bytes or _DEFAULT_COMBINED_BUDGET)))
+        if confine_root is not None and not base_cwd.is_relative_to(Path(confine_root).resolve()):
+            return {"ok": False, "scheduled": False, "error": "cwd_outside_repo"}
         inputs = _batch_inputs(base_cwd, plan["jobs"], confine_root)
         if not inputs.reusable:
             return {"ok": True, "scheduled": False, "reason": inputs.reason}
@@ -317,12 +352,14 @@ class ExecBatchEngine:
         with self._lock:
             if cache_key in self._inflight_prewarms:
                 return {"ok": True, "scheduled": False, "reason": "already_inflight", "cache_key": cache_key}
+            if self.mode == "lab" and self._inflight_prewarms:
+                return {"ok": True, "scheduled": False, "reason": "prewarm_busy"}
             self._inflight_prewarms.add(cache_key)
             self._stats["prewarms_started"] += 1
 
         def _bg() -> None:
             try:
-                self.run_batch(
+                result = self.run_batch(
                     jobs,
                     cwd=base_cwd,
                     fail_fast=fail_fast,
@@ -330,18 +367,27 @@ class ExecBatchEngine:
                     combined_budget_bytes=cap_total,
                     confine_root=confine_root,
                     use_cache=True,
-                    force=True,
+                    force=False,
                     _is_prewarm=True,
+                    _expected_key=cache_key,
                 )
                 with self._lock:
-                    self._stats["prewarms_completed"] += 1
+                    stat = "prewarms_completed" if result.get("ok") else "prewarms_aborted"
+                    self._stats[stat] += 1
             except Exception:
-                pass
+                with self._lock:
+                    self._stats["prewarms_aborted"] += 1
             finally:
                 with self._lock:
                     self._inflight_prewarms.discard(cache_key)
 
-        threading.Thread(target=_bg, name=f"chimera-precog-{cache_key[:8]}", daemon=True).start()
+        try:
+            threading.Thread(target=_bg, name=f"chimera-precog-{cache_key[:8]}", daemon=True).start()
+        except RuntimeError:
+            with self._lock:
+                self._inflight_prewarms.discard(cache_key)
+                self._stats["prewarms_aborted"] += 1
+            return {"ok": False, "scheduled": False, "reason": "thread_unavailable"}
         return {"ok": True, "scheduled": True, "cache_key": cache_key, "workspace_fp": fp}
 
     def run_batch(
@@ -356,6 +402,7 @@ class ExecBatchEngine:
         use_cache: bool = True,
         force: bool = False,
         _is_prewarm: bool = False,
+        _expected_key: str | None = None,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         base_cwd = Path(cwd).resolve()
@@ -367,22 +414,33 @@ class ExecBatchEngine:
         if not plan.get("ok"):
             return plan
 
-        by_id: dict[str, dict[str, Any]] = plan["by_id"]
-        waves: list[list[str]] = plan["waves"]
-        ordered_ids = [j["id"] for j in plan["jobs"]]
+        if confine is not None and not base_cwd.is_relative_to(confine):
+            return {"ok": False, "error": "cwd_outside_repo"}
         workers = max(1, min(_MAX_CONCURRENCY, int(max_concurrency or _MAX_CONCURRENCY)))
+        if _is_prewarm and self.mode == "lab":
+            workers = 1
         cap_total = max(512, min(32768, int(combined_budget_bytes or _DEFAULT_COMBINED_BUDGET)))
 
-        batch_cacheable = use_cache and all(_is_job_cacheable(j) for j in plan["jobs"])
+        declared = self._declared if use_cache else None
+        has_read_sets = any("complete_inputs" in j for j in plan["jobs"])
+        if has_read_sets and force and self._declared is not None:
+            self.clear_cache()
+        batch_cacheable = use_cache and not (has_read_sets and not _is_prewarm) and all(
+            _is_job_cacheable(j) for j in plan["jobs"]
+        )
         workspace_fp: str | None = None
         cache_key: str | None = None
         inputs = (_batch_inputs(base_cwd, plan["jobs"], confine_root) if batch_cacheable
                   else capture(base_cwd, None, disabled="dynamic_job" if use_cache else "disabled"))
+        with self._lock:
+            epoch = self._cache_epoch
         if inputs.reusable:
             workspace_fp = inputs.key
             cache_key = self._make_cache_key(workspace_fp, plan["jobs"], base_cwd, fail_fast, cap_total)
             if force:
                 with self._lock:
+                    self._cache_epoch += 1
+                    epoch = self._cache_epoch
                     self._batch_cache.pop(cache_key, None)
             else:
                 hit = self._lookup_cache(cache_key)
@@ -399,9 +457,45 @@ class ExecBatchEngine:
                             self._stats["time_travel_hits"] += 1
                     return cached
 
-        completed: dict[str, dict[str, Any]] = {}
-        failed_any = False
-        parallel_waves = 0
+        if _expected_key is not None and _expected_key != cache_key:
+            return {"ok": False, "error": "prewarm_input_changed"}
+        def execute():
+            return self._execute_plan(
+                plan, base_cwd, confine, inputs, cache_key, epoch, cap_total,
+                workers, fail_fast, force, _is_prewarm, t0, declared,
+            )
+
+        if self._flights is None or not cache_key or force:
+            return execute()
+        # Receipts bind the working directory, confinement, environment, tools,
+        # file contents, full normalized command and failure policy. Never join
+        # uncacheable jobs or cross a forced refresh.
+        result, source = self._flights.run_or_join(
+            f"{epoch}:{cache_key}", execute, retain_result=False,
+        )
+        if source == "coalesced":
+            if not _is_prewarm and any(
+                item.get("error") == "prewarm_yielded" for item in result.get("results", ())
+            ):
+                return execute()
+            if result.get("ok") and _batch_inputs(base_cwd, plan["jobs"], confine) != inputs:
+                result.update(ok=False, error="inputs_changed", retryable=True,
+                              receipt=inputs.receipt(reason="inputs_changed"))
+            result["coalesced"] = True
+            result["elapsed_ms"] = round((time.perf_counter() - t0) * 1000, 2)
+            with self._lock:
+                self._stats["coalesced"] += 1
+        return result
+
+    def _execute_plan(
+        self, plan: dict, base_cwd: Path, confine: Path | None, inputs: Inputs,
+        cache_key: str | None, epoch: int, cap_total: int, workers: int,
+        fail_fast: bool, force: bool, _is_prewarm: bool, t0: float, declared,
+    ) -> dict:
+        by_id = plan["by_id"]
+        waves = plan["waves"]
+        ordered_ids = [j["id"] for j in plan["jobs"]]
+        workspace_fp = inputs.key if inputs.reusable else None
 
         def resolve_job_cwd(raw_cwd: Any) -> Path | None:
             if not raw_cwd:
@@ -439,19 +533,29 @@ class ExecBatchEngine:
                 if isinstance(k, str) and k and v is not None:
                     env_overrides[k] = str(v)
 
-            raw_res = self.direct_exec.run(
-                spec["argv"],
-                cwd=job_cwd,
-                stdin_text=spec["stdin_text"],
-                env_overrides=(env_overrides if env_overrides else None),
-                timeout_s=spec["timeout_s"],
-                max_preview_chars=spec["digest_budget"],
-                pipe_detach_ms=spec["pipe_detach_ms"],
-                query=spec["query"],
-                find=spec["find"],
-                hint_kind=spec["hint_kind"],
-                use_warm_pool=spec["use_warm_pool"] and not force and spec["cacheable"] is not True,
-            )
+            argv = spec["argv"]
+            if self.mode == "lab" and spec["native_git"] and not env_overrides and spec["stdin_text"] is None:
+                argv = native_git_probe(argv)
+
+            def invoke():
+                return self.direct_exec.run(
+                    argv,
+                    cwd=job_cwd,
+                    stdin_text=spec["stdin_text"],
+                    env_overrides=(env_overrides if env_overrides else None),
+                    timeout_s=spec["timeout_s"],
+                    max_preview_chars=spec["digest_budget"],
+                    pipe_detach_ms=spec["pipe_detach_ms"],
+                    query=spec["query"],
+                    find=spec["find"],
+                    hint_kind=spec["hint_kind"],
+                    use_warm_pool=spec["use_warm_pool"] and not force and spec["cacheable"] is not True,
+                )
+
+            if declared and "complete_inputs" in spec and job_cwd.is_relative_to(base_cwd):
+                raw_res = declared.run(spec, job_cwd, env_overrides, invoke, force=force)
+            else:
+                raw_res = invoke()
             return {
                 "id": jid,
                 "ok": bool(raw_res.get("ok")),
@@ -461,6 +565,7 @@ class ExecBatchEngine:
                 "pipe_detached": bool(raw_res.get("pipe_detached", False)),
                 "warm_pool_hit": bool(raw_res.get("warm_pool_hit", False)),
                 "engine": str(raw_res.get("engine") or "direct-exec"),
+                **({"native_git": argv != spec["argv"]} if spec["native_git"] else {}),
                 "digest_kind": str(raw_res.get("digest_kind") or "flat"),
                 "digest_mode": str(raw_res.get("digest_mode") or "smart_digest"),
                 "bytes_before": int(raw_res.get("bytes_before") or 0),
@@ -471,69 +576,14 @@ class ExecBatchEngine:
                 "log_path": raw_res.get("log_path"),
                 "preview": str(raw_res.get("preview") or ""),
                 "error": raw_res.get("error"),
+                **{k: raw_res[k] for k in ("reuse", "job_receipt") if k in raw_res},
                 "elapsed_ms": float(raw_res.get("elapsed_ms") or 0.0),
             }
 
-        for wave in waves:
-            runnable: list[tuple[str, dict[str, str]]] = []
-            for jid in wave:
-                spec = by_id[jid]
-                skip_reason: str | None = None
-                if fail_fast and failed_any and not spec["after_any"]:
-                    skip_reason = "fail_fast"
-                else:
-                    for dep in spec["after"]:
-                        dep_res = completed.get(dep)
-                        if not dep_res or not dep_res.get("ok") or dep_res.get("skipped"):
-                            skip_reason = f"upstream_failed:{dep}"
-                            break
-                if skip_reason is not None:
-                    completed[jid] = {
-                        "id": jid,
-                        "ok": False,
-                        "rc": -1,
-                        "skipped": True,
-                        "skip_reason": skip_reason,
-                        "timed_out": False,
-                        "pipe_detached": False,
-                        "warm_pool_hit": False,
-                        "digest_kind": "flat",
-                        "bytes_before": 0,
-                        "bytes_after": 0,
-                        "bytes_saved": 0,
-                        "preview": f"[skipped: {skip_reason}]",
-                        "elapsed_ms": 0.0,
-                    }
-                    continue
-
-                inherited_env: dict[str, str] = {}
-                for dep in dict.fromkeys(spec["after"] + spec["after_any"]):
-                    dep_res = completed.get(dep)
-                    if not dep_res:
-                        continue
-                    safe_out = str(dep_res.get("preview") or "").replace("\x00", "")[:_MAX_OUT_ENV_CHARS]
-                    inherited_env[f"OUT_{dep}"] = safe_out
-                    if dep_res.get("log_path"):
-                        inherited_env[f"FILE_{dep}"] = str(dep_res["log_path"])
-                runnable.append((jid, inherited_env))
-
-            if not runnable:
-                continue
-            if len(runnable) > 1 and workers > 1:
-                parallel_waves += 1
-                with ThreadPoolExecutor(max_workers=min(workers, len(runnable))) as pool:
-                    futs = [(jid, pool.submit(execute_one, jid, env_map)) for jid, env_map in runnable]
-                    for jid, fut in futs:
-                        res = fut.result()
-                        completed[jid] = res
-                        if not res.get("ok"):
-                            failed_any = True
-            else:
-                jid, env_map = runnable[0]
-                res = execute_one(jid, env_map)
-                completed[jid] = res
-                if not res.get("ok"):
-                    failed_any = True
+        completed, parallel_waves = run_plan(
+            plan, execute_one, workers=workers, fail_fast=fail_fast, mode=self.mode,
+            scheduler=self.scheduler, root=base_cwd, background=_is_prewarm,
+        )
 
         ordered_results = [completed[jid] for jid in ordered_ids]
         n_ok = sum(1 for r in ordered_results if r.get("ok"))
@@ -582,6 +632,7 @@ class ExecBatchEngine:
             "jobs_failed": n_failed,
             "jobs_skipped": n_skipped,
             "waves": waves,
+            "batch_mode": self.mode,
             "parallel_waves": parallel_waves,
             "llm_turns_collapsed": turns_saved,
             "pipe_detaches": n_detached,
@@ -597,16 +648,17 @@ class ExecBatchEngine:
         reason = ""
         if not out["ok"] or n_detached or any(r.get("timed_out") for r in ordered_results):
             reason = "incomplete_execution"
-        elif inputs.reusable and _batch_inputs(base_cwd, plan["jobs"], confine_root) != inputs:
+        elif inputs.reusable and _batch_inputs(base_cwd, plan["jobs"], confine) != inputs:
             reason = "inputs_changed"
             out.update(ok=False, error=reason, retryable=True)
         out["receipt"] = inputs.receipt(reason=reason)
         out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
         if cache_key and not reason:
-            self._store_cache(cache_key, out, prewarmed=_is_prewarm)
+            self._store_cache(cache_key, out, epoch=epoch, prewarmed=_is_prewarm)
         elif cache_key:
             with self._lock:
-                self._batch_cache.pop(cache_key, None)
+                if epoch == self._cache_epoch:
+                    self._batch_cache.pop(cache_key, None)
 
         return out
 
@@ -615,6 +667,11 @@ class ExecBatchEngine:
             st = dict(self._stats)
             st["cache_entries"] = len(self._batch_cache)
             st["inflight_prewarms"] = len(self._inflight_prewarms)
+        st["batch_mode"] = self.mode
+        if self._declared is not None:
+            st["declared"] = self._declared.stats()
+        if self.scheduler is not None:
+            st["scheduler"] = self.scheduler.stats()
         st["smart_digest"] = get_smart_digest_stats()
         st["spine_circuit"] = spine_circuit_status()
         try:

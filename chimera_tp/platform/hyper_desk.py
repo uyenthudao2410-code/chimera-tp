@@ -472,6 +472,10 @@ if _HD_K32 is not None:
     _HD_K32.GetCurrentProcess.restype = wintypes.HANDLE
     _HD_K32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
     _HD_K32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    for _name in ("Process32FirstW", "Process32NextW"):
+        _fn = getattr(_HD_K32, _name)
+        _fn.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
+        _fn.restype = wintypes.BOOL
 if _HD_PSAPI is not None:
     _HD_PSAPI.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
     _HD_PSAPI.GetProcessMemoryInfo.restype = wintypes.BOOL
@@ -579,7 +583,7 @@ def _win_set_default_cpusets(pid: int, cpu_set_ids: tuple[int, ...] | None) -> b
     """Apply (or clear when None/empty) Law-2-safe soft CpuSets via kernel32!SetProcessDefaultCpuSets."""
     if os.name != "nt" or _HD_K32 is None or int(pid) <= 4:
         return False
-    h = _win_open_proc(int(pid), _PROCESS_SET_LIMITED_INFORMATION if "_PROCESS_SET_LIMITED_INFORMATION" in globals() else 0x2000)
+    h = _win_open_proc(int(pid), globals().get("_PROCESS_SET_LIMITED_INFORMATION", 0x2000))
     if not h:
         h = _win_open_proc(int(pid), _PROCESS_SET_INFORMATION)
     if not h:
@@ -682,7 +686,7 @@ def _snapshot_processes() -> list[dict[str, Any]]:
         try:
             pe = _PROCESSENTRY32W()
             pe.dwSize = ctypes.sizeof(_PROCESSENTRY32W)
-            ok = ctypes.windll.kernel32.Process32FirstW(ctypes.c_void_p(snap), ctypes.byref(pe))
+            ok = _HD_K32.Process32FirstW(snap, ctypes.byref(pe))
             while ok:
                 pid = int(pe.th32ProcessID)
                 ppid = int(pe.th32ParentProcessID)
@@ -697,7 +701,7 @@ def _snapshot_processes() -> list[dict[str, Any]]:
                     "ws_mb": ws_mb,
                     "priv_mb": priv_mb,
                 })
-                ok = ctypes.windll.kernel32.Process32NextW(ctypes.c_void_p(snap), ctypes.byref(pe))
+                ok = _HD_K32.Process32NextW(snap, ctypes.byref(pe))
         finally:
             _win_close_handle(snap)
         return procs
@@ -1254,7 +1258,6 @@ class VramCompressedSwap:
                 comp = out.raw
             else:
                 comp = meta["blob"] or b""
-            raw_len = int(meta["raw_len"])
             expected_sha = str(meta["sha256"])
             self._gets += 1
 

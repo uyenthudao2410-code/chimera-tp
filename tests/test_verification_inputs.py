@@ -262,10 +262,16 @@ def test_caller_cannot_mutate_saved_success_or_cross_policy(workspace):
     assert not verify(workspace, cmd=cmd, cacheable=True, strict_svg_gate=True)["cache_hit"]
 
 
-def test_prewarmer_joins_only_matching_workspace(workspace):
+def test_prewarmer_joins_only_matching_workspace(workspace, monkeypatch):
     import time
+    from chimera_tp.platform.batch_policy import Pressure
+
     root, rt = workspace
     engine = rt.mcp._get_exec_batch()
+    # Exercise workspace invalidation on an idle host. The first Windows CPU
+    # sample is unknown and a busy host intentionally defers speculative work.
+    if engine.mode == "lab":
+        monkeypatch.setattr(engine.scheduler, "_sample", lambda: Pressure(20, 50, 12))
     jobs = [dict(id="warm", argv=[sys.executable, "-c", "print('x')"])]
     assert engine.prewarm_batch(jobs, cwd=root, confine_root=root)["scheduled"]
     end = time.monotonic() + 10

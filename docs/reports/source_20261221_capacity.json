@@ -1,0 +1,26 @@
+{
+  "loaded": 7,
+  "files_per_project": 256,
+  "bytes_per_project": 8388608,
+  "simultaneous_projects": 5,
+  "historical_queries": 500,
+  "frames": 6,
+  "file_rows": 1536,
+  "evicted": true,
+  "rejected": 4,
+  "checked_on_refresh": 256,
+  "analyzed_on_refresh": 1,
+  "tool_posts": 512,
+  "daemon_rss_samples_mib": [
+    42.48,
+    49.73,
+    51.633,
+    52.074,
+    51.754,
+    51.777,
+    51.656
+  ],
+  "process_peak_mib": 75.59,
+  "parser_sampled_peak_mib": 17.504,
+  "elapsed_s": 1.831
+}

@@ -3137,6 +3137,8 @@ class StreamableMcpServer:
         self.sessions = sessions or OmegaSessionRegistry()
         self.read_dedup = read_dedup if read_dedup is not None else SessionReadDedupCache()
         self._lock = threading.Lock()
+        self._exec_batch_lock = threading.Lock()
+        self._source_facts = None
         self._mcp_sessions: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._verify_cache: collections.OrderedDict[str, tuple[float, dict[str, Any]]] = collections.OrderedDict()
         self._patch_drafts: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
@@ -3721,7 +3723,6 @@ class StreamableMcpServer:
 
     def _tool_xray_batch(self, args: dict[str, Any]) -> dict[str, Any]:
         t0 = time.perf_counter()
-        repo = self._resolve_repo_for_call(args)
         ops = args.get("ops")
         if not isinstance(ops, list) or not ops:
             raise ValueError("`ops` must be a non-empty array of probe objects")
@@ -3729,9 +3730,26 @@ class StreamableMcpServer:
             raise ValueError("`ops` exceeds maximum batch size of 40")
 
         bypass = bool(args.get("bypass_cache", False))
+        # Source snapshots have explicit scope and lifetime. Never memoize the
+        # operation (especially its token) in an outer request cache.
+        if any(isinstance(op, dict) and str(op.get("op", "")).strip().lower() == "source_facts"
+               for op in ops):
+            bypass = True
         # Resolve verified session binding for Wave 7A bidirectional Read-Dedup
         explicit_cid = str(args.get("conversation_id") or "").strip()
-        if explicit_cid and explicit_cid not in ("default", "mcp", "mcp-client"):
+        identified = explicit_cid and explicit_cid not in ("default", "mcp", "mcp-client")
+        repo = None
+        # The exact canonical name of an immutable snapshot is a label. No
+        # other operation may rely on it as an authorization to read files.
+        store = getattr(self, "_source_facts", None)
+        if identified and store is not None and len(ops) == 1 and isinstance(ops[0], dict):
+            frozen = dict(ops[0])
+            if frozen.get("op") == "source_facts" and frozen.get("action") == "pinned":
+                ops = [frozen]
+                repo = store.pinned_root(args.get("repo"), explicit_cid, frozen.get("snapshot_id"))
+        if repo is None:
+            repo = self._resolve_repo_for_call(args)
+        if identified:
             dedup_cid: str | None = explicit_cid
         else:
             dedup_cid = self.sessions.resolve_unambiguous_session_for_repo(repo)
@@ -4001,6 +4019,18 @@ class StreamableMcpServer:
         read_proofs: dict[int, str] | None = None,
         pending_deltas: dict[int, tuple[Path, str, int]] | None = None,
     ) -> dict[str, Any]:
+        if op_name == "source_facts":
+            from ..platform.batch_policy import configured_mode
+            if configured_mode() != "lab":
+                return dict(index=idx, op=op_name, ok=False, error="source_facts_requires_lab")
+            with self._lock:
+                if self._source_facts is None:
+                    from .source_facts import SourceFacts
+                    self._source_facts = SourceFacts()
+                store = self._source_facts
+            result = store.query(repo, spec, scope=dedup_cid or "")
+            return {"index": idx, "op": op_name, **result}
+
         if op_name == "quick_bootstrap":
             result = self._tool_bootstrap(dict(repo=str(repo), quick=True, max_entries=spec.get("max_entries")))
             return {"index": idx, "op": op_name, **result}
@@ -5659,11 +5689,14 @@ class StreamableMcpServer:
     def _get_exec_batch(self) -> Any:
         eb = getattr(self, "_exec_batch_engine", None)
         if eb is None:
-            from ..platform.agent_symbiont import DirectExecEngine
-            from ..platform.exec_batch import ExecBatchEngine
+            with self._exec_batch_lock:
+                eb = getattr(self, "_exec_batch_engine", None)
+                if eb is None:
+                    from ..platform.agent_symbiont import DirectExecEngine
+                    from ..platform.exec_batch import ExecBatchEngine
 
-            eb = ExecBatchEngine(DirectExecEngine())
-            self._exec_batch_engine = eb
+                    eb = ExecBatchEngine(DirectExecEngine())
+                    self._exec_batch_engine = eb
         return eb
 
     def _tool_commit_verify(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -5671,11 +5704,18 @@ class StreamableMcpServer:
         repo = self._resolve_repo_for_call(args)
         nrepo = str(repo).replace("\\", "/")
         cid = str(args.get("conversation_id") or "mcp-verify")
+        from ..platform.batch_policy import configured_mode
+
+        admission_mode = configured_mode()
+        if admission_mode == "lab" and str(args.get("offload", "")).strip().lower() == "svhome":
+            from ..platform.peer_guard import guarded_build_required
+            return {**guarded_build_required(), "repo": nrepo, "cache_hit": False}
         raw_jobs = args.get("jobs")
         if isinstance(raw_jobs, list) and raw_jobs:
             res = self._get_exec_batch().run_batch(
                 raw_jobs,
                 cwd=repo,
+                max_concurrency=int(args.get("max_concurrency") or 4),
                 fail_fast=bool(args.get("fail_fast", False)),
                 combined_budget_bytes=int(args.get("digest_budget") or 8800),
                 confine_root=repo,
@@ -5727,7 +5767,15 @@ class StreamableMcpServer:
                 from .polyglot_impact import language
                 if any(language(path) in ("node", "dotnet") for path in changed_files):
                     from .polyglot_verify import verify
-                    result = verify(self, repo, changed_files, args, timeout_s)
+                    if admission_mode == "legacy":
+                        result = verify(self, repo, changed_files, args, timeout_s)
+                    else:
+                        from ..platform.batch_scheduler import shared_scheduler
+                        result = shared_scheduler().run_local(
+                            repo, ["polyglot-verify", *changed_files],
+                            lambda: verify(self, repo, changed_files, args, timeout_s),
+                            shadow=admission_mode == "shadow", heavy=True,
+                        )
                     self.cortex.record_tool_outcome(
                         cid, nrepo, "chimera_commit_verify", {"changed_files": changed_files},
                         bool(result.get("ok")), error=result.get("error"),
@@ -5775,7 +5823,10 @@ class StreamableMcpServer:
                                         and runner in ("pytest", "unittest", "node_test"))))
         # Pressure alone cannot move a job without a matching mirror.
         # Resolve the target once for both proof eligibility and dispatch.
-        mirror_dir = _resolve_svhome_mirror(repo, remote_repo_arg) if may_exile else None
+        # An overlay alone is neither a measured placement nor a receiver
+        # reservation. The trial uses only the guarded build-placement path.
+        mirror_dir = (_resolve_svhome_mirror(repo, remote_repo_arg)
+                      if may_exile and admission_mode != "lab" else None)
         disabled = ""
         if not args.get("use_cache", True) or args.get("cacheable") is False:
             disabled = "disabled"
@@ -5905,16 +5956,22 @@ class StreamableMcpServer:
                             prefix = resources.enter_context(TemporaryDirectory(prefix="chimera-pyc-"))
                             flags.extend(["-X", "pycache_prefix=" + prefix])
                         local_cmd = [exec_cmd[0], *flags, *exec_cmd[1:]]
-                    run_res = self.iron_cage.spawn_caged(
-                        local_cmd,
-                        cwd=repo,
-                        timeout_s=timeout_s,
+                    def local_verify():
                         # Coalesce in-flight work only. The outer receipt owns reuse.
-                        use_singleflight=before.reusable and not force,
-                        fingerprint=digest,
-                        bypass_cache=True,
-                        retain_result=False,
-                    )
+                        return self.iron_cage.spawn_caged(
+                            local_cmd, cwd=repo, timeout_s=timeout_s,
+                            use_singleflight=before.reusable and not force,
+                            fingerprint=digest, bypass_cache=True, retain_result=False,
+                        )
+
+                    if admission_mode == "legacy":
+                        run_res = local_verify()
+                    else:
+                        from ..platform.batch_scheduler import shared_scheduler
+                        run_res = shared_scheduler().run_local(
+                            repo, exec_cmd, local_verify, shadow=admission_mode == "shadow",
+                            heavy=runner in ("pytest", "unittest", "node_test"),
+                        )
             raw_out = str(run_res.get("stdout") or "")
             raw_err = str(run_res.get("stderr") or "")
             out = {
@@ -5936,6 +5993,7 @@ class StreamableMcpServer:
                 "offload_reason": offload_reason,
                 "win_commit_pct": win_commit_pct,
                 "speculative_chrono": bool(args.get("_speculative_chrono", False)),
+                **{k: run_res[k] for k in ("queue_ms", "workload") if k in run_res},
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
             # Auto-Traceback Slicer: parse failing frames inside `repo` & bundle +-15L snippets in SAME response
@@ -7688,6 +7746,7 @@ class StreamableMcpServer:
             res = self._get_exec_batch().run_batch(
                 list(raw_jobs or []),
                 cwd=repo,
+                max_concurrency=int(args.get("max_concurrency") or 4),
                 fail_fast=bool(args.get("fail_fast", False)),
                 combined_budget_bytes=int(args.get("digest_budget") or args.get("max_result_bytes") or 8800),
                 confine_root=repo,
@@ -7704,6 +7763,7 @@ class StreamableMcpServer:
             res = self._get_exec_batch().prewarm_batch(
                 list(raw_jobs or []),
                 cwd=repo,
+                max_concurrency=int(args.get("max_concurrency") or 2),
                 fail_fast=bool(args.get("fail_fast", False)),
                 combined_budget_bytes=int(args.get("digest_budget") or args.get("max_result_bytes") or 8800),
                 confine_root=repo,

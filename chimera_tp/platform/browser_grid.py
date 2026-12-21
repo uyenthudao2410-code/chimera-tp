@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.request
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -61,13 +62,38 @@ def find_browser_binary() -> str | None:
     return None
 
 
+@contextmanager
+def isolated_context(playwright, session: dict, **options):
+    """Create a private context on a trusted, managed CDP browser.
+
+    The session belongs to the caller. This opens no personal profile and
+    disconnects only this client. CDP itself is not a hostile-tenant boundary.
+    """
+    browser = playwright.chromium.connect_over_cdp(session["cdp_http_url"])
+    try:
+        context = browser.new_context(**options)
+        try:
+            if session.get("zero_media"):
+                blocked = frozenset(session.get("block_resource_types", ()))
+                context.route("**/*", lambda route: (
+                    route.abort() if route.request.resource_type in blocked else route.continue_()
+                ))
+            yield context
+        finally:
+            context.close()
+    finally:
+        browser.close()
+
+
 class SharedBrowserGrid:
     """Maintains ONE lazy headless Chromium process (0 MB RAM when idle) shared across all apps via CDP."""
 
     ZERO_MEDIA_BLOCK_TYPES = ["image", "media", "font"]
     ZERO_MEDIA_BLOCK_URLS = ["*google-analytics*", "*doubleclick*", "*facebook.net*", "*.woff2", "*.mp4"]
 
-    def __init__(self, cdp_port: int = 9785, idle_shutdown_s: float = 120.0) -> None:
+    def __init__(self, cdp_port: int = 9785, idle_shutdown_s: float = 120.0, *, scheduler=None) -> None:
+        self._scheduler = scheduler
+        self._permits: set[str] = set()
         self.requested_port = int(cdp_port)
         self.cdp_port = int(cdp_port)
         self.idle_shutdown_s = float(idle_shutdown_s)
@@ -111,7 +137,7 @@ class SharedBrowserGrid:
                 raise RuntimeError("Shared Chromium is temporarily unavailable")
         if self._proc is not None or self._profile_dir is not None:
             self._stop_browser_locked()
-            self._sessions.clear()
+            self._clear_sessions_locked()
         self._binary = find_browser_binary()
         if not self._binary:
             raise RuntimeError("No Chromium/Chrome/Edge binary found on host")
@@ -193,7 +219,23 @@ class SharedBrowserGrid:
             raise ValueError("Browser session lifetime must be finite")
         t0 = time.perf_counter()
         with self._lock:
-            ver = self._ensure_browser_locked()
+            if self._scheduler is None:
+                from .batch_policy import configured_mode
+                if configured_mode() == "lab":
+                    from .batch_scheduler import shared_scheduler
+                    self._scheduler = shared_scheduler()
+            if self._scheduler is not None:
+                self._reap_locked(time.monotonic())
+                if self._proc is not None and not self._is_running_locked():
+                    self._clear_sessions_locked()
+                if not self._scheduler.reserve_aux("browser"):
+                    raise RuntimeError("browser_grid_busy")
+            try:
+                ver = self._ensure_browser_locked()
+            except BaseException:
+                if self._scheduler is not None:
+                    self._scheduler.release_aux("browser")
+                raise
             sid = f"cdp-{uuid.uuid4().hex[:10]}"
             now = time.monotonic()
             self._last_activity = now
@@ -210,12 +252,39 @@ class SharedBrowserGrid:
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
             self._sessions[sid] = sess
-            self._schedule_reaper_locked(now)
+            if self._scheduler is not None:
+                self._permits.add(sid)
+            try:
+                self._schedule_reaper_locked(now)
+            except BaseException:
+                self._remove_session_locked(sid)
+                if not self._sessions:
+                    self._stop_browser_locked()
+                raise
             return {"ok": True, **sess}
+
+    def _remove_session_locked(self, sid: str) -> bool:
+        if sid in self._permits:
+            self._permits.remove(sid)
+            self._scheduler.release_aux("browser")
+        return self._sessions.pop(sid, None) is not None
+
+    def _clear_sessions_locked(self) -> None:
+        for sid in tuple(self._sessions):
+            self._remove_session_locked(sid)
+
+    @contextmanager
+    def context(self, playwright, *, app="external", zero_media=True, ttl_s=120.0, **options):
+        session = self.acquire_session(app, zero_media, ttl_s)
+        try:
+            with isolated_context(playwright, session, **options) as context:
+                yield context
+        finally:
+            self.release_session(session["session_id"])
 
     def release_session(self, session_id: str, shutdown_if_empty: bool = False) -> dict[str, Any]:
         with self._lock:
-            existed = self._sessions.pop(str(session_id), None) is not None
+            existed = self._remove_session_locked(str(session_id))
             rem = len(self._sessions)
             if shutdown_if_empty and rem == 0:
                 self._stop_browser_locked()
@@ -247,7 +316,7 @@ class SharedBrowserGrid:
     def _reap_locked(self, now: float) -> int:
         expired = [sid for sid, session in self._sessions.items() if now >= session["expires_at"]]
         for sid in expired:
-            del self._sessions[sid]
+            self._remove_session_locked(sid)
         if self._proc is not None:
             if not self._sessions and now >= self._last_activity + self.idle_shutdown_s:
                 self._stop_browser_locked()
@@ -298,5 +367,5 @@ class SharedBrowserGrid:
 
     def close(self) -> None:
         with self._lock:
-            self._sessions.clear()
+            self._clear_sessions_locked()
             self._stop_browser_locked()

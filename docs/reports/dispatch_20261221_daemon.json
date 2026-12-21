@@ -1,0 +1,42 @@
+{
+  "calls": {
+    "http": 50,
+    "mcp": 50
+  },
+  "seconds": 5.344,
+  "samples": 161,
+  "initial_mib": 45.543,
+  "sampled_peak_mib": 53.387,
+  "end_mib": 25.984,
+  "scheduler": {
+    "scope": "daemon_process",
+    "capacity": 12,
+    "pressure": "busy",
+    "sample": {
+      "cpu_pct": 69.3,
+      "commit_pct": 80.6,
+      "free_gib": 9.42
+    },
+    "limits": {
+      "total": 12,
+      "compute": 6,
+      "heavy": 1,
+      "browser": 1
+    },
+    "active": 0,
+    "waiting": 0,
+    "projects_waiting": 0,
+    "aux": {},
+    "profiles": 15,
+    "submitted": 300,
+    "peak": 6,
+    "peak_compute": 6,
+    "finished": 300
+  },
+  "browser": {
+    "check": "passed",
+    "launches": 1,
+    "remaining": 0,
+    "simultaneous": true
+  }
+}

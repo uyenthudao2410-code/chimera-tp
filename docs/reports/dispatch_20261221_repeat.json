@@ -1,0 +1,1370 @@
+{
+  "projects": [
+    {
+      "name": "chimera-tp",
+      "files": 64,
+      "bytes": 680157
+    },
+    {
+      "name": "T-ONE",
+      "files": 64,
+      "bytes": 900103
+    },
+    {
+      "name": "novel-hub",
+      "files": 15,
+      "bytes": 1045457
+    },
+    {
+      "name": ".ch-relay",
+      "files": 59,
+      "bytes": 1029087
+    },
+    {
+      "name": "HD",
+      "files": 64,
+      "bytes": 1015937
+    }
+  ],
+  "shape": "mixed",
+  "capacity": 12,
+  "reuse": true,
+  "python": "3.11.7",
+  "logical_cpu": 12,
+  "trials": [
+    {
+      "order": [
+        "legacy",
+        "lab"
+      ],
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 4.25,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 554.95,
+        "wall_ms": 731.55,
+        "peak": 20,
+        "git_ms": [
+          131.1,
+          136.41,
+          139.67,
+          144.92,
+          159.87,
+          167.49,
+          197.37,
+          199.78,
+          200.11,
+          204.71,
+          206.7,
+          207.76,
+          218.23,
+          222.42,
+          239.27
+        ],
+        "project_ms": [
+          662.64,
+          731.27,
+          655.69,
+          495.99,
+          379.09
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 83.3,
+          "commit_pct": 81.9,
+          "free_gib": 10.16
+        }
+      },
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 5.09,
+        "queue_p95_ms": 141.0,
+        "exec_p95_ms": 140.13,
+        "wall_ms": 272.59,
+        "peak": 12,
+        "git_ms": [
+          112.16,
+          119.57,
+          121.86,
+          128.31,
+          130.52,
+          134.67,
+          140.31,
+          142.52,
+          143.19,
+          195.58,
+          197.88,
+          202.53,
+          205.51,
+          206.15,
+          213.45
+        ],
+        "project_ms": [
+          249.97,
+          252.07,
+          237.76,
+          264.6,
+          272.27
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 73.4,
+          "commit_pct": 81.9,
+          "free_gib": 10.15
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "lab",
+        "legacy"
+      ],
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 4.94,
+        "queue_p95_ms": 94.0,
+        "exec_p95_ms": 137.82,
+        "wall_ms": 252.37,
+        "peak": 10,
+        "git_ms": [
+          84.39,
+          88.43,
+          94.2,
+          94.84,
+          95.34,
+          96.22,
+          96.41,
+          102.97,
+          106.44,
+          158.42,
+          163.59,
+          163.74,
+          174.33,
+          175.52,
+          176.21
+        ],
+        "project_ms": [
+          212.38,
+          226.55,
+          235.94,
+          245.17,
+          251.98
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 81.5,
+          "commit_pct": 81.9,
+          "free_gib": 10.16
+        }
+      },
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 5.07,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 663.46,
+        "wall_ms": 811.64,
+        "peak": 20,
+        "git_ms": [
+          139.43,
+          183.13,
+          188.44,
+          201.31,
+          244.79,
+          250.18,
+          253.14,
+          254.05,
+          255.64,
+          257.47,
+          262.07,
+          284.07,
+          291.59,
+          306.64,
+          310.49
+        ],
+        "project_ms": [
+          767.61,
+          811.36,
+          742.33,
+          570.64,
+          477.34
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 74.5,
+          "commit_pct": 82.4,
+          "free_gib": 10.01
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "legacy",
+        "lab"
+      ],
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 4.73,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 616.77,
+        "wall_ms": 753.06,
+        "peak": 20,
+        "git_ms": [
+          166.21,
+          172.95,
+          191.42,
+          193.17,
+          198.17,
+          202.56,
+          206.52,
+          217.41,
+          217.66,
+          222.9,
+          230.03,
+          231.7,
+          232.64,
+          238.09,
+          253.97
+        ],
+        "project_ms": [
+          752.96,
+          713.79,
+          720.78,
+          486.63,
+          475.33
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 82.1,
+          "commit_pct": 82.8,
+          "free_gib": 9.86
+        }
+      },
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 4.21,
+        "queue_p95_ms": 125.0,
+        "exec_p95_ms": 173.59,
+        "wall_ms": 290.53,
+        "peak": 11,
+        "git_ms": [
+          90.15,
+          91.28,
+          94.49,
+          96.65,
+          107.97,
+          110.68,
+          113.7,
+          115.04,
+          120.39,
+          142.5,
+          178.03,
+          179.88,
+          180.84,
+          183.37,
+          187.81
+        ],
+        "project_ms": [
+          290.45,
+          284.56,
+          160.15,
+          268.87,
+          276.8
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 78.7,
+          "commit_pct": 82.9,
+          "free_gib": 9.81
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "lab",
+        "legacy"
+      ],
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 5.25,
+        "queue_p95_ms": 156.0,
+        "exec_p95_ms": 165.68,
+        "wall_ms": 340.71,
+        "peak": 11,
+        "git_ms": [
+          135.95,
+          150.52,
+          151.25,
+          153.45,
+          154.25,
+          156.89,
+          160.04,
+          166.29,
+          167.05,
+          178.47,
+          230.49,
+          234.53,
+          237.83,
+          241.48,
+          244.7
+        ],
+        "project_ms": [
+          291.6,
+          340.56,
+          208.5,
+          320.73,
+          321.33
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 85.7,
+          "commit_pct": 86.9,
+          "free_gib": 9.67
+        }
+      },
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 5.57,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 779.25,
+        "wall_ms": 992.12,
+        "peak": 20,
+        "git_ms": [
+          159.59,
+          227.02,
+          241.6,
+          258.75,
+          264.45,
+          287.68,
+          292.41,
+          295.06,
+          330.38,
+          331.45,
+          341.34,
+          353.7,
+          362.14,
+          366.98,
+          384.11
+        ],
+        "project_ms": [
+          983.16,
+          991.75,
+          871.92,
+          578.14,
+          585.56
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 89.0,
+          "commit_pct": 87.0,
+          "free_gib": 9.19
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "legacy",
+        "lab"
+      ],
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 4.51,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 886.72,
+        "wall_ms": 1058.17,
+        "peak": 20,
+        "git_ms": [
+          175.55,
+          235.34,
+          261.99,
+          282.72,
+          286.21,
+          314.34,
+          318.88,
+          321.95,
+          335.23,
+          343.88,
+          349.26,
+          360.53,
+          367.46,
+          389.1,
+          410.2
+        ],
+        "project_ms": [
+          1038.66,
+          1058.02,
+          998.45,
+          741.78,
+          580.19
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 88.6,
+          "commit_pct": 88.4,
+          "free_gib": 7.37
+        }
+      },
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 6.12,
+        "queue_p95_ms": 234.0,
+        "exec_p95_ms": 254.3,
+        "wall_ms": 401.43,
+        "peak": 11,
+        "git_ms": [
+          147.6,
+          178.83,
+          219.56,
+          227.8,
+          229.97,
+          246.03,
+          249.63,
+          259.54,
+          259.86,
+          287.89,
+          292.39,
+          296.52,
+          305.45,
+          321.34,
+          322.4
+        ],
+        "project_ms": [
+          369.01,
+          378.5,
+          343.4,
+          401.22,
+          356.43
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 98.5,
+          "commit_pct": 88.7,
+          "free_gib": 6.98
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "lab",
+        "legacy"
+      ],
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 4.79,
+        "queue_p95_ms": 109.0,
+        "exec_p95_ms": 142.37,
+        "wall_ms": 269.44,
+        "peak": 10,
+        "git_ms": [
+          87.92,
+          89.52,
+          94.6,
+          95.58,
+          100.22,
+          103.14,
+          103.78,
+          106.39,
+          113.38,
+          136.88,
+          164.16,
+          165.74,
+          168.05,
+          173.22,
+          176.29
+        ],
+        "project_ms": [
+          250.75,
+          226.06,
+          186.97,
+          238.4,
+          269.35
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 100.0,
+          "commit_pct": 88.9,
+          "free_gib": 6.98
+        }
+      },
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 4.67,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 828.38,
+        "wall_ms": 1087.08,
+        "peak": 20,
+        "git_ms": [
+          139.25,
+          150.99,
+          171.3,
+          184.36,
+          194.26,
+          204.4,
+          205.48,
+          205.57,
+          210.15,
+          210.54,
+          215.59,
+          232.37,
+          233.3,
+          237.0,
+          243.68
+        ],
+        "project_ms": [
+          1053.01,
+          1086.76,
+          960.34,
+          577.49,
+          508.36
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 82.8,
+          "commit_pct": 89.2,
+          "free_gib": 6.96
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "legacy",
+        "lab"
+      ],
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 4.31,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 560.25,
+        "wall_ms": 708.24,
+        "peak": 20,
+        "git_ms": [
+          167.16,
+          169.71,
+          179.84,
+          190.42,
+          191.68,
+          204.12,
+          206.86,
+          221.31,
+          221.46,
+          223.26,
+          233.48,
+          245.28,
+          253.67,
+          254.51,
+          254.81
+        ],
+        "project_ms": [
+          670.5,
+          707.85,
+          672.59,
+          468.7,
+          413.75
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 95.3,
+          "commit_pct": 88.9,
+          "free_gib": 7.01
+        }
+      },
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 4.71,
+        "queue_p95_ms": 125.0,
+        "exec_p95_ms": 151.03,
+        "wall_ms": 310.16,
+        "peak": 11,
+        "git_ms": [
+          108.12,
+          111.28,
+          121.0,
+          125.73,
+          133.06,
+          133.34,
+          143.52,
+          148.9,
+          149.84,
+          188.04,
+          203.96,
+          230.17,
+          235.05,
+          238.19,
+          251.63
+        ],
+        "project_ms": [
+          287.27,
+          308.67,
+          209.21,
+          294.89,
+          310.04
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 71.6,
+          "commit_pct": 88.9,
+          "free_gib": 7.02
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "lab",
+        "legacy"
+      ],
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 4.84,
+        "queue_p95_ms": 156.0,
+        "exec_p95_ms": 223.55,
+        "wall_ms": 358.46,
+        "peak": 12,
+        "git_ms": [
+          143.59,
+          148.44,
+          152.39,
+          157.34,
+          182.03,
+          195.86,
+          227.41,
+          228.1,
+          228.32,
+          254.66,
+          267.71,
+          295.76,
+          297.97,
+          299.29,
+          310.83
+        ],
+        "project_ms": [
+          308.1,
+          354.31,
+          245.01,
+          358.32,
+          344.8
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 97.9,
+          "commit_pct": 88.9,
+          "free_gib": 6.97
+        }
+      },
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 4.77,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 749.38,
+        "wall_ms": 853.91,
+        "peak": 20,
+        "git_ms": [
+          124.07,
+          233.72,
+          234.99,
+          254.21,
+          265.12,
+          268.05,
+          272.62,
+          283.0,
+          289.0,
+          292.65,
+          301.97,
+          315.99,
+          318.87,
+          321.94,
+          330.73
+        ],
+        "project_ms": [
+          853.81,
+          845.14,
+          774.41,
+          621.45,
+          543.84
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 100.0,
+          "commit_pct": 88.9,
+          "free_gib": 6.95
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "legacy",
+        "lab"
+      ],
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 4.4,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 652.16,
+        "wall_ms": 859.91,
+        "peak": 20,
+        "git_ms": [
+          115.2,
+          119.13,
+          171.45,
+          207.72,
+          207.81,
+          211.14,
+          230.09,
+          231.7,
+          252.83,
+          253.24,
+          259.89,
+          269.83,
+          291.59,
+          299.53,
+          307.51
+        ],
+        "project_ms": [
+          818.49,
+          859.77,
+          778.62,
+          556.84,
+          468.96
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 85.6,
+          "commit_pct": 89.0,
+          "free_gib": 6.96
+        }
+      },
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 7.65,
+        "queue_p95_ms": 203.0,
+        "exec_p95_ms": 338.81,
+        "wall_ms": 571.16,
+        "peak": 12,
+        "git_ms": [
+          183.88,
+          200.49,
+          204.89,
+          211.97,
+          221.7,
+          235.0,
+          235.43,
+          258.37,
+          272.87,
+          326.38,
+          457.3,
+          500.97,
+          510.95,
+          540.03,
+          541.83
+        ],
+        "project_ms": [
+          540.96,
+          535.83,
+          254.28,
+          553.04,
+          570.36
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 88.2,
+          "commit_pct": 88.7,
+          "free_gib": 7.02
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "lab",
+        "legacy"
+      ],
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 7.14,
+        "queue_p95_ms": 282.0,
+        "exec_p95_ms": 299.3,
+        "wall_ms": 498.54,
+        "peak": 12,
+        "git_ms": [
+          256.38,
+          261.3,
+          274.17,
+          280.99,
+          285.9,
+          287.68,
+          299.69,
+          305.37,
+          331.78,
+          342.72,
+          356.22,
+          370.12,
+          415.74,
+          417.4,
+          428.8
+        ],
+        "project_ms": [
+          498.15,
+          489.1,
+          395.5,
+          439.91,
+          468.73
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 99.6,
+          "commit_pct": 88.8,
+          "free_gib": 7.03
+        }
+      },
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 5.65,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 1229.97,
+        "wall_ms": 1531.63,
+        "peak": 20,
+        "git_ms": [
+          295.72,
+          321.98,
+          334.09,
+          342.52,
+          361.91,
+          365.29,
+          365.78,
+          367.47,
+          397.58,
+          416.91,
+          450.22,
+          469.2,
+          492.1,
+          505.79,
+          525.38
+        ],
+        "project_ms": [
+          1483.82,
+          1531.11,
+          1433.5,
+          978.53,
+          868.03
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 100.0,
+          "commit_pct": 89.2,
+          "free_gib": 6.99
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "legacy",
+        "lab"
+      ],
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 6.39,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 1142.12,
+        "wall_ms": 1365.18,
+        "peak": 20,
+        "git_ms": [
+          362.72,
+          373.44,
+          388.49,
+          443.81,
+          460.22,
+          461.48,
+          467.12,
+          479.34,
+          485.42,
+          491.42,
+          494.42,
+          495.69,
+          499.38,
+          506.16,
+          531.03
+        ],
+        "project_ms": [
+          1338.14,
+          1364.58,
+          1255.5,
+          899.87,
+          855.35
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 99.0,
+          "commit_pct": 88.6,
+          "free_gib": 7.04
+        }
+      },
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 6.34,
+        "queue_p95_ms": 281.0,
+        "exec_p95_ms": 305.08,
+        "wall_ms": 637.68,
+        "peak": 11,
+        "git_ms": [
+          188.6,
+          209.41,
+          212.34,
+          221.03,
+          242.87,
+          245.95,
+          279.22,
+          293.64,
+          313.74,
+          321.93,
+          353.33,
+          418.71,
+          437.53,
+          439.82,
+          448.28
+        ],
+        "project_ms": [
+          454.99,
+          560.56,
+          400.58,
+          447.31,
+          637.27
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 97.6,
+          "commit_pct": 88.5,
+          "free_gib": 7.02
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "lab",
+        "legacy"
+      ],
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 9.28,
+        "queue_p95_ms": 328.0,
+        "exec_p95_ms": 380.82,
+        "wall_ms": 621.72,
+        "peak": 11,
+        "git_ms": [
+          243.56,
+          250.59,
+          284.61,
+          299.32,
+          353.5,
+          380.01,
+          382.4,
+          385.74,
+          419.25,
+          470.85,
+          483.58,
+          490.01,
+          494.31,
+          515.43,
+          533.51
+        ],
+        "project_ms": [
+          619.78,
+          607.62,
+          613.03,
+          590.49,
+          599.17
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 100.0,
+          "commit_pct": 88.7,
+          "free_gib": 6.94
+        }
+      },
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 9.8,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 1511.37,
+        "wall_ms": 2041.43,
+        "peak": 20,
+        "git_ms": [
+          263.25,
+          267.03,
+          272.59,
+          280.06,
+          310.75,
+          319.83,
+          418.66,
+          419.93,
+          453.58,
+          488.55,
+          506.43,
+          508.28,
+          537.56,
+          545.6,
+          576.48
+        ],
+        "project_ms": [
+          2017.67,
+          2041.29,
+          1645.9,
+          1014.21,
+          1008.18
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 100.0,
+          "commit_pct": 88.8,
+          "free_gib": 6.91
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "legacy",
+        "lab"
+      ],
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 6.03,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 2501.34,
+        "wall_ms": 2716.67,
+        "peak": 20,
+        "git_ms": [
+          273.05,
+          295.83,
+          339.03,
+          350.3,
+          394.51,
+          398.14,
+          404.02,
+          409.21,
+          409.74,
+          411.21,
+          412.71,
+          415.0,
+          424.0,
+          429.69,
+          436.94
+        ],
+        "project_ms": [
+          2716.57,
+          2608.53,
+          1466.4,
+          2537.67,
+          2525.49
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 91.1,
+          "commit_pct": 88.6,
+          "free_gib": 6.75
+        }
+      },
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 4.55,
+        "queue_p95_ms": 110.0,
+        "exec_p95_ms": 159.0,
+        "wall_ms": 253.01,
+        "peak": 9,
+        "git_ms": [
+          82.65,
+          83.77,
+          84.27,
+          84.58,
+          86.47,
+          86.91,
+          87.58,
+          89.83,
+          108.02,
+          163.27,
+          163.55,
+          166.87,
+          167.31,
+          171.03,
+          195.82
+        ],
+        "project_ms": [
+          252.68,
+          226.71,
+          223.81,
+          246.18,
+          244.66
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 66.0,
+          "commit_pct": 80.0,
+          "free_gib": 10.43
+        }
+      },
+      "match": true
+    },
+    {
+      "order": [
+        "lab",
+        "legacy"
+      ],
+      "lab": {
+        "spawns": 15,
+        "job_hits": 10,
+        "spawn_median_ms": 4.9,
+        "queue_p95_ms": 125.0,
+        "exec_p95_ms": 135.18,
+        "wall_ms": 273.42,
+        "peak": 11,
+        "git_ms": [
+          95.62,
+          100.03,
+          101.52,
+          104.53,
+          112.48,
+          113.81,
+          117.52,
+          118.12,
+          118.97,
+          158.55,
+          168.26,
+          175.93,
+          184.9,
+          188.07,
+          191.52
+        ],
+        "project_ms": [
+          244.64,
+          273.17,
+          142.21,
+          253.25,
+          267.31
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 82.8,
+          "commit_pct": 80.0,
+          "free_gib": 10.44
+        }
+      },
+      "legacy": {
+        "spawns": 25,
+        "job_hits": 0,
+        "spawn_median_ms": 4.73,
+        "queue_p95_ms": null,
+        "exec_p95_ms": 623.91,
+        "wall_ms": 757.4,
+        "peak": 20,
+        "git_ms": [
+          129.4,
+          150.83,
+          157.77,
+          160.91,
+          172.29,
+          174.12,
+          176.4,
+          176.94,
+          178.1,
+          185.64,
+          189.87,
+          190.92,
+          194.99,
+          196.18,
+          200.15
+        ],
+        "project_ms": [
+          757.14,
+          741.14,
+          751.24,
+          479.26,
+          439.43
+        ],
+        "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+        "pressure": {
+          "cpu_pct": 78.2,
+          "commit_pct": 80.0,
+          "free_gib": 10.44
+        }
+      },
+      "match": true
+    }
+  ],
+  "rotate": false,
+  "kib_limit": 1024,
+  "start_utc": "2026-12-21T07:27:14Z",
+  "warmup": {
+    "order": [
+      "lab",
+      "legacy"
+    ],
+    "lab": {
+      "spawns": 25,
+      "job_hits": 0,
+      "spawn_median_ms": 3.95,
+      "queue_p95_ms": 422.0,
+      "exec_p95_ms": 658.06,
+      "wall_ms": 864.36,
+      "peak": 12,
+      "git_ms": [
+        140.65,
+        144.03,
+        145.45,
+        147.59,
+        149.52,
+        156.91,
+        157.66,
+        158.78,
+        168.65,
+        171.76,
+        172.41,
+        221.77,
+        228.24,
+        229.5,
+        233.48
+      ],
+      "project_ms": [
+        811.74,
+        854.3,
+        768.92,
+        864.13,
+        824.7
+      ],
+      "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+      "pressure": {
+        "cpu_pct": null,
+        "commit_pct": 81.7,
+        "free_gib": 10.21
+      }
+    },
+    "legacy": {
+      "spawns": 25,
+      "job_hits": 0,
+      "spawn_median_ms": 3.89,
+      "queue_p95_ms": null,
+      "exec_p95_ms": 660.27,
+      "wall_ms": 780.16,
+      "peak": 20,
+      "git_ms": [
+        112.8,
+        197.79,
+        210.65,
+        213.01,
+        213.48,
+        214.56,
+        219.77,
+        220.49,
+        224.36,
+        225.99,
+        228.55,
+        242.69,
+        246.59,
+        247.47,
+        255.44
+      ],
+      "project_ms": [
+        777.45,
+        779.84,
+        709.05,
+        513.41,
+        458.33
+      ],
+      "output_sha256": "656ff161986f9c81db2bf7f30da6a4a761eb90938719cf0e027d1dea7a620a89",
+      "pressure": {
+        "cpu_pct": 59.5,
+        "commit_pct": 81.7,
+        "free_gib": 10.21
+      }
+    },
+    "match": true
+  },
+  "summary": {
+    "valid_pairs": 14,
+    "excluded": 0,
+    "legacy": {
+      "median_ms": 926.01,
+      "p95_ms": 2716.67,
+      "git_p95_ms": 495.69,
+      "peak_max": 20,
+      "project_p95_ms": 2525.49,
+      "spawns": 25.0,
+      "job_hits": 0.0,
+      "spawn_median_ms": 4.75,
+      "exec_p95_ms": 764.32
+    },
+    "lab": {
+      "median_ms": 325.44,
+      "p95_ms": 637.68,
+      "git_p95_ms": 457.3,
+      "peak_max": 12,
+      "project_p95_ms": 607.62,
+      "spawns": 15.0,
+      "job_hits": 10.0,
+      "spawn_median_ms": 5.02,
+      "queue_p95_ms": 148.5,
+      "exec_p95_ms": 169.63
+    },
+    "paired_reduction_pct": 63.32,
+    "lab_faster": 14
+  },
+  "scheduler": {
+    "scope": "daemon_process",
+    "capacity": 12,
+    "pressure": "busy",
+    "sample": {
+      "cpu_pct": 76.0,
+      "commit_pct": 80.0,
+      "free_gib": 10.44
+    },
+    "limits": {
+      "total": 12,
+      "compute": 6,
+      "heavy": 1,
+      "browser": 1
+    },
+    "active": 0,
+    "waiting": 0,
+    "projects_waiting": 0,
+    "aux": {},
+    "profiles": 25,
+    "submitted": 375,
+    "peak": 12,
+    "peak_light": 12,
+    "peak_compute": 6,
+    "finished": 375
+  },
+  "end_utc": "2026-12-21T07:27:37Z"
+}

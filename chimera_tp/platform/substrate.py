@@ -4126,6 +4126,8 @@ class PlatformSubstrate:
                     fail_fast=bool(body.get("fail_fast", False)),
                     max_concurrency=int(body.get("max_concurrency") or 4),
                     combined_budget_bytes=int(body.get("digest_budget") or body.get("combined_budget_bytes") or 8800),
+                    use_cache=bool(body.get("use_cache", True)),
+                    force=bool(body.get("force", False)),
                 )
                 try:
                     self.daemon.record_flow(

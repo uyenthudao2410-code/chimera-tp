@@ -2328,17 +2328,24 @@ class AgentHyperBus:
         compact: bool = True,
     ) -> dict[str, Any]:
         waiter = self._symbiont.precog.wait_inflight if self._symbiont is not None else None
-        res = self.verifier.verify(
-            repo,
-            files=files,
-            run_tests=run_tests,
-            explicit_tests=explicit_tests,
-            max_tests=max_tests,
-            timeout_s=timeout_s,
-            use_cache=use_cache,
-            compact=compact,
-            precog_waiter=waiter,
-        )
+        from .batch_policy import configured_mode
+
+        def verify():
+            return self.verifier.verify(
+                repo, files=files, run_tests=run_tests, explicit_tests=explicit_tests,
+                max_tests=max_tests, timeout_s=timeout_s, use_cache=use_cache,
+                compact=compact, precog_waiter=waiter,
+            )
+
+        mode = configured_mode()
+        if mode == "legacy" or not run_tests:
+            res = verify()
+        else:
+            from .batch_scheduler import shared_scheduler
+            res = shared_scheduler().run_local(
+                Path(repo).resolve(), ["agent-verify", *(files or []), *(explicit_tests or [])],
+                verify, shadow=mode == "shadow", heavy=True,
+            )
         if res.get("precog_hit") and self._symbiont is not None:
             self._symbiont.precog.note_precomputed_hit()
         return res

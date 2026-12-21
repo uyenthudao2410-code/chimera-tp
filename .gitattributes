@@ -88,3 +88,25 @@ tests/test_sentinel_tail_cache.py text eol=lf
 tests/test_cuda_worker.py text eol=lf
 tests/test_vsa_disk_budget.py text eol=lf
 tests/test_v15_trinity_cortex.py text eol=lf
+
+# Reproduce the source-view audit bytes in Windows and Linux checkouts.
+benchmarks/batch_*.py text eol=lf
+benchmarks/source_*.py text eol=lf
+tests/test_batch_*.py text eol=lf
+tests/test_source_facts*.py text eol=lf
+tests/test_source_service.py text eol=lf
+tests/test_source_trials.py text eol=lf
+tests/test_source_views.py text eol=lf
+tests/test_daemon_batch_policy.py text eol=lf
+tests/test_transcendence_level3.py text eol=lf
+tests/test_verification_inputs.py text eol=lf
+docs/BATCH_SCHEDULER.md text eol=lf
+docs/SOURCE_FACTS.md text eol=lf
+docs/SOURCE_VIEWS_ACTIVATION.md text eol=lf
+docs/reports/Start-SourceViews.ps1 text eol=lf
+docs/reports/run_source_views.py text eol=lf
+docs/reports/dispatch_20261221.md text eol=lf
+docs/reports/source_20261221.md text eol=lf
+docs/reports/dispatch_20261221_*.json text eol=crlf
+docs/reports/dispatch_20261221_checks.json text eol=lf
+docs/reports/source_20261221_*.json text eol=crlf

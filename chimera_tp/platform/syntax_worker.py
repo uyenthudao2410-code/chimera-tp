@@ -23,6 +23,55 @@ def check_source(source: str, path: str) -> dict:
                     warnings=[], error_count=1, warning_count=0)
 
 
+def _statement_definitions(tree) -> int:
+    """Only statement suites can contain def, async def or class statements."""
+    import ast
+
+    definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    count = 0
+    queue = [tree.body]
+    while queue:
+        for node in queue.pop():
+            if isinstance(node, definitions):
+                count += 1
+            body = getattr(node, "body", None)
+            if body:
+                queue.append(body)
+            other = getattr(node, "orelse", None)
+            if other:
+                queue.append(other)
+            if isinstance(node, (ast.Try, ast.TryStar)):
+                queue.extend(handler.body for handler in node.handlers)
+                if node.finalbody:
+                    queue.append(node.finalbody)
+            elif isinstance(node, ast.Match):
+                queue.extend(case.body for case in node.cases)
+    return count
+
+
+def _count_definitions(payload: list[str]) -> dict:
+    """Parse data only. Isolate the AST allocator and failures from the daemon."""
+    import ast
+    import base64
+    import warnings
+
+    if not 1 <= len(payload) <= 256 or sum(map(len, payload)) > 512 * 1024:
+        return {"ok": False, "error": "facts_packet_too_large"}
+    counts = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for encoded in payload:
+            blob = base64.b64decode(encoded, validate=True)
+            try:
+                tree = ast.parse(blob)
+            except (SyntaxError, ValueError, UnicodeError):
+                counts.append(-1)
+            else:
+                counts.append(_statement_definitions(tree))
+                del tree
+    return {"ok": True, "counts": counts}
+
+
 def _serve() -> None:
     # The program runs by absolute filename under -I -S. Import only
     # the sibling stdlib memory reader, without loading the application.
@@ -34,7 +83,19 @@ def _serve() -> None:
         start = time.perf_counter()
         cpu = time.process_time()
         serial, path, source = json.loads(frame)
-        result = check_source(source, path)
+        if isinstance(source, list) and path == "<source-facts>":
+            # Each AST is an acyclic tree released before the next file.
+            # Suspend cyclic GC only inside this bounded, isolated worker.
+            import gc
+            active = gc.isenabled()
+            try:
+                gc.disable()
+                result = _count_definitions(source)
+            finally:
+                if active:
+                    gc.enable()
+        else:
+            result = check_source(source, path)
         del frame, source
         rss, peak, private = memory_sample()
         result["worker"] = dict(
@@ -53,11 +114,12 @@ if __name__ == "__main__":
 
 
 # Parent only. Keep these imports off the worker startup path.
-import atexit
-import os
-import subprocess
-import threading
-from pathlib import Path
+if __name__ != "__main__":
+    import atexit
+    import os
+    import subprocess
+    import threading
+    from pathlib import Path
 
 
 class SyntaxWorker:
@@ -113,7 +175,7 @@ class SyntaxWorker:
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
 
-    def request(self, source: str, path: str) -> dict:
+    def request(self, source: str | list[str], path: str) -> dict:
         start = time.perf_counter()
         with self._lock:
             if self._owner != os.getpid() or self._proc is None or self._proc.poll() is not None:
@@ -191,6 +253,21 @@ def release_compiler() -> None:
                 compiler.close()
                 return
     shutdown()
+
+
+def definition_counts(sources: list[str]) -> list[int]:
+    """Count a bounded batch of base64-encoded Python files on the syntax pipe."""
+    if sys.platform.startswith("linux"):
+        from .peer_guard import slot_resource
+        with slot_resource(SyntaxWorker) as compiler:
+            reply = (compiler or _worker).request(sources, "<source-facts>")
+    else:
+        reply = _worker.request(sources, "<source-facts>")
+    counts = reply.get("counts")
+    if (not reply.get("ok") or not isinstance(counts, list) or len(counts) != len(sources)
+            or any(type(n) is not int or n < -1 for n in counts)):
+        raise ValueError("invalid definition counts")
+    return counts
 
 
 def large_syntax(source: str, path: str) -> dict:
