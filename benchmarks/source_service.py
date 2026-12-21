@@ -61,4 +61,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # Redirected Windows streams can default to a legacy code page even when
+    # the console is Unicode. Only configure streams for the standalone CLI.
+    from chimera_tp.daemon_entry import _configure_utf8
+
+    _configure_utf8()
     raise SystemExit(main())

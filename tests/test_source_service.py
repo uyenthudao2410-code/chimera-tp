@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -76,3 +79,19 @@ def test_service_client_unavailable(inputs, monkeypatch, capsys):
     assert calls == [9999]
     with pytest.raises(SystemExit):
         source_service.main([*inputs, "--port", "0"])
+
+
+@pytest.mark.parametrize(("option", "rc", "expected"), [
+    (["--help"], 0, "Mở một phiên đọc mã"),
+    (["--port", "0"], 2, "Cổng phải nằm trong khoảng"),
+])
+def test_vietnamese_cli_with_redirected_legacy_streams(option, rc, expected):
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "benchmarks.source_service", *option],
+        cwd=Path(__file__).resolve().parents[1],
+        env=dict(os.environ, PYTHONIOENCODING="cp1252:strict"),
+        capture_output=True, timeout=15,
+    )
+    assert result.returncode == rc
+    assert expected in (result.stdout if rc == 0 else result.stderr).decode("utf-8")
+    assert b"Traceback" not in result.stderr
