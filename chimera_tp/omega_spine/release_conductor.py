@@ -984,7 +984,11 @@ class ReleaseConductor:
             "manifest_sha256": manifest_digest,
             "py_files": py_count,
             "requested_at": round(time.time(), 3),
-            "health_endpoints": ["/.well-known/chimera.json", "/mcp"],
+            # Windows restart verification also probes the remote UI and RTC.
+            # Record the actual protocol so a reboot can revalidate this epoch.
+            "health_endpoints": ["/.well-known/chimera.json", "/mcp"] + (
+                ["/remote", "/remote/rtc/status"] if os.name == "nt" else []
+            ),
         }
         _atomic_write_json(self.desired_manifest_path, manifest)
         with self._lock:

@@ -7,13 +7,14 @@ import hashlib
 import http.server
 import io
 import json
+import os
 import tarfile
 import tempfile
 import threading
 import unittest
 from pathlib import Path
 
-from chimera_tp.omega_spine.hook_router import HookRouter, OmegaSpineRuntime
+from chimera_tp.omega_spine.hook_router import OmegaSpineRuntime
 from chimera_tp.omega_spine.release_conductor import ReleaseConductor, context_hygiene_audit
 
 
@@ -54,6 +55,12 @@ class TestReleaseConductorAndDeadMan(unittest.TestCase):
             self.assertEqual(bad_res["error"], "py_compile_failed")
             desired = json.loads(rc.desired_manifest_path.read_text(encoding="utf-8"))
             self.assertEqual(desired["epoch"], "bios_test_001")
+            expected = ["/.well-known/chimera.json", "/mcp"]
+            if os.name == "nt":
+                from scripts.chimera_restart_proof import _ENDPOINTS
+
+                expected = _ENDPOINTS
+            self.assertEqual(desired["health_endpoints"], expected)
 
     def test_02_push_over_http_replication_and_tamper_traversal_guards(self) -> None:
         with tempfile.TemporaryDirectory() as td:
