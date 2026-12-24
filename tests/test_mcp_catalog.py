@@ -39,9 +39,19 @@ def test_catalog_schema_is_the_original_byte_contract():
 
     assert EAGER_SUPER_TOOLS is mcp_catalog.EAGER_SUPER_TOOLS
     assert len(EAGER_SUPER_TOOLS) == len({t["name"] for t in EAGER_SUPER_TOOLS}) == 6
-    canonical = json.dumps(EAGER_SUPER_TOOLS, sort_keys=True, separators=(",", ":")).encode()
+    # Nano extends documentation only. Pin the complete new representation
+    # and prove that stripping the exact addition restores the original contract.
+    current = json.dumps(EAGER_SUPER_TOOLS, sort_keys=True, separators=(",", ":")).encode()
+    assert hashlib.sha256(current).hexdigest() == "2a5b4a4368ae0ed6223179587aba5458b1c76a79032fc2732d7e8ad0c5c4fa75"
+    assert len(json.dumps(EAGER_SUPER_TOOLS).encode()) == 10795
+    previous = json.loads(current)
+    field = previous[1]["inputSchema"]["properties"]["ops"]
+    addition = "|nano_projection(path,detail:summary,query?|focus?)"
+    assert field["description"].count(addition) == 1
+    field["description"] = field["description"].replace(addition, "")
+    canonical = json.dumps(previous, sort_keys=True, separators=(",", ":")).encode()
     assert hashlib.sha256(canonical).hexdigest() == EXPECTED_SHA
-    assert len(json.dumps(EAGER_SUPER_TOOLS).encode()) == 10744
+    assert len(json.dumps(previous).encode()) == 10744
 
 
 @pytest.mark.parametrize("request_id", [0, None, -1, 2**62 + 1, "query-λ"])
@@ -183,6 +193,14 @@ def test_nano_projection_http_is_opt_in_scoped_and_read_only(daemon, tmp_path):
     assert result["ok"] and result["content"] == "1-2 def compute(value):"
     detail = project(focus="compute", sha256=result["sha256"])
     assert detail["cache_hit"] and "value + 1" in detail["content"]
+    summary = project(detail="summary", query="COMPUTE", sha256=result["sha256"])
+    assert summary["kind"] == "summary" and summary["content"] == "1 compute"
+    assert summary["matched"] == summary["shown"] == 1
+    assert summary["next_offset"] is None and summary["omitted"] == 0
+    assert project(query="absent")["matched"] == 0
+    assert not project(detail="invalid")["ok"]
+    assert not project(detail="summary", focus="compute")["ok"]
+    assert not project(query="x" * 129)["ok"]
     assert not project(path="../outside.py")["ok"]
     with restricted_session("projection-test", "author"):
         assert project()["error"] == "nano_role_isolation"

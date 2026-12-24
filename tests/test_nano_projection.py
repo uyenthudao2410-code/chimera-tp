@@ -155,3 +155,134 @@ def test_python_overlay_counts_only_collected_tests_loading_the_target(tmp_path)
         evaluate(tmp_path, "chimera_tp.sample", "incr", [name], jobs=5)
     with pytest.raises(ValueError):
         plan(code, "incr", 49)
+
+
+def test_summary_is_one_page_searches_complete_index_and_keeps_routes(tmp_path):
+    target = tmp_path / "large.py"
+    code = ["LABEL = 'hidden'", "class View:", "    def show(self): return '/api/ping'"]
+    code.extend(f"def count_{n}(value): return value + {n}" for n in range(600))
+    target.write_text("\n".join(code), encoding="utf-8")
+    import json
+
+    default = project_file(target, detail="summary")
+    assert default["complete"] and default["omitted"]
+    assert len(json.dumps(default, ensure_ascii=False).encode()) <= 4500
+    summary = project_file(target, detail="summary", limit=256)
+    assert summary["complete"] and summary["next_offset"] is None
+    assert len(summary["content"].encode()) <= 256
+    assert summary["categories"] == {"class": 1, "function": 601, "route": 1}
+    assert summary["shown"] + summary["omitted"] == 603
+    assert summary["bindings_skipped"] == 1 and summary["omitted"] > 0
+    assert "LABEL" not in summary["content"]
+    assert "2 View" in summary["content"] and "3 /api/ping" in summary["content"]
+    assert "603 count_599" in summary["content"]
+    missing = next(f"count_{n}" for n in range(500, 599) if f"count_{n}" not in summary["content"])
+    matched = project_file(target, query=missing.upper(), detail="summary")
+    assert matched["matched"] == matched["shown"] == 1 and missing in matched["content"]
+    assert missing in project_file(target, focus=missing, expected=summary["sha256"])["content"]
+    assert project_file(target, query=".*")["matched"] == 0
+    assert project_file(target, query="LABEL")["matched"] == 1
+    for kwargs in ({"query": 23}, {"query": "a\nb"}, {"focus": "LABEL", "query": "label"},
+                   {"offset": 1, "detail": "summary"}, {"detail": "headers"}):
+        with pytest.raises(ValueError):
+            project_file(target, **kwargs)
+    chunks = []
+    offset = 0
+    while offset is not None:
+        page = project_file(target, query="count_4", offset=offset, limit=512,
+                            expected=summary["sha256"])
+        chunks.append(page["content"])
+        offset = page["next_offset"]
+    assert len(chunks) > 1
+    assert "".join(chunks) == project_file(target, query="COUNT_4", full=True)["content"]
+
+
+def test_five_default_roots_separate_dispatcher_hooks_and_cli(tmp_path):
+    src = tmp_path / "chimera_tp"
+    spine = src / "omega_spine"
+    spine.mkdir(parents=True)
+    for f in ("__init__", "cli", "__main__"):
+        (src / f"{f}.py").write_text("")
+    (src / "daemon_entry.py").write_text("from . import server_only")
+    (src / "server_only.py").write_text("raise RuntimeError('do not run')")
+    (spine / "__init__.py").write_text("")
+    (spine / "streamable_mcp.py").write_text("from . import hook_router")
+    (spine / "hook_router.py").write_text("")
+    report = scan(tmp_path)
+    assert len(report["entries"]) == 5 and not report["missing"]
+    rows = {row["file"]: row for row in report["modules"]}
+    assert rows["chimera_tp/server_only.py"]["roots"] == ["chimera_tp.daemon_entry"]
+    assert len(rows["chimera_tp/omega_spine/hook_router.py"]["roots"]) == 2
+    assert report["counts"] == {"production": 8}
+    (src / "daemon_entry.py").write_text("def bad(:")
+    assert scan(tmp_path)["missing"] == ["chimera_tp.daemon_entry"]
+
+
+def test_reachability_distinguishes_script_launch_lazy_api_and_static_dispatch(tmp_path):
+    package = tmp_path / "chimera_tp"
+    for folder in [package, tmp_path / "tests", tmp_path / "scripts"]:
+        folder.mkdir()
+    (package / "__init__.py").write_text(
+        "_MODULE_EXPORTS = {'api': ('load',), 'public': ('call',)}\n"
+    )
+    for module in ("api", "renderer", "worker", "sidecar", "helper", "public", "orphan"):
+        (package / f"{module}.py").write_text("raise RuntimeError('never import')")
+    (package / "cli.py").write_text(
+        "from chimera_tp import load\n"
+        "name = __package__ + '.renderer'\n"
+        "spec = importlib.util.find_spec(name)\n"
+        "args = [sys.executable, '-m', 'chimera_tp.worker']\n"
+    )
+    (tmp_path / "chimera_genesis.py").write_text("import chimera_tp.sidecar\n")
+    (tmp_path / "scripts" / "local.py").write_text("import chimera_tp.helper\n")
+    (tmp_path / "tests" / "test_all.py").write_text(
+        "from chimera_tp import helper, sidecar, public, orphan\n"
+    )
+    report = scan(tmp_path, entries=("chimera_tp.cli",))
+    rows = {Path(row["file"]).stem: row for row in report["modules"]}
+    for key in ("api", "renderer", "worker"):
+        assert rows[key]["group"] == "production"
+    assert rows["helper"]["script_callers"] == ["scripts/local.py"]
+    assert rows["sidecar"]["script_callers"] == ["chimera_genesis.py"]
+    assert rows["public"]["lazy_public"]
+    assert report["tests_without_known_script_or_public_export"] == ["chimera_tp/orphan.py"]
+
+
+def test_read_hints_never_override_a_guard_or_read_arbitrary_paths(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine.hook_router import _nano_read_hint
+    from chimera_tp.omega_spine.nano_guard import restricted_session
+    from chimera_tp.omega_spine.runtime import OmegaSpineRuntime
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = root / "client.mjs"
+    data = b" " * (30 * 1024)
+    target.write_bytes(data)
+    assert not _nano_read_hint("view_file", {"Path": str(target)}, str(root))
+    target.write_bytes(data + b"x")
+    (tmp_path / "outside.py").write_bytes(data + b"x")
+    for args in ({"path": "../outside.py"}, {"path": "missing.py"},
+                 {"path": target.name, "StartLine": 5}, {"path": target.name, "limit": 4}):
+        assert not _nano_read_hint("read_file", args, str(root))
+    codex = dict(tool_name="read_file", tool_input={"path": target.name},
+                 session_id="test-session", cwd=str(root))
+    runtime = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True, enable_dotnet_build=False)
+    try:
+        hooks = runtime.hooks
+        response = hooks.handle_event("codex_pre_tool_use", codex)["hookSpecificOutput"]
+        assert "permissionDecision" not in response and "nano_projection" in response["additionalContext"]
+        assert '"detail":"summary"' in response["additionalContext"]
+        agy = dict(toolCall={"name": "view_file", "arguments": {"Path": str(target)}},
+                   conversationId="other", cwd=str(root))
+        advised = hooks.handle_event("pre_tool_use", agy, strict_wire=False)
+        assert advised["decision"] == "allow" and "nano_projection" in advised["advisory"]
+        wire = hooks.handle_event("pre_tool_use", agy, strict_wire=True)
+        assert wire == {"decision": "allow"}
+        assert any("nano_projection" in hint for hint in hooks._pop_tail_whispers("other"))
+        with restricted_session("test-session", "author"):
+            limited = hooks.handle_event("codex_pre_tool_use", codex)["hookSpecificOutput"]
+            assert limited["permissionDecision"] == "deny" and "additionalContext" not in limited
+        monkeypatch.setenv("CHIMERA_NANO_HINTS", "0")
+        assert not _nano_read_hint("read", {"path": target.name}, str(root))
+    finally:
+        runtime.close()

@@ -233,7 +233,8 @@ def _build_cache_hit_overwrite(args: dict[str, Any], age_s: float, preview: str)
 _CHIMERA_MCP_INLINE_SIG = (
     "CHIMERA MCP (call_mcp_tool ServerName='chimera', NO schema read): "
     "chimera_surgical_bundle({repo,symbol,hops:2}) | "
-    "chimera_xray_batch({repo,ops:[{op:'outline|regex_search|file_slice|list_files',path,pattern,start_line,end_line}]}) | "
+    "chimera_xray_batch({repo,ops:[{op:'outline|regex_search|file_slice|list_files|nano_projection',path}]}) | "
+    "For JS/Python >30 KiB: nano_projection detail=summary, query for names, focus for source. "
     "chimera_atomic_patch({repo,edits:[{path,old,new}],auto_verify:true}) | "
     "chimera_commit_verify({repo,changed_files|jobs:[{id,argv,after,query}]})"
 )
@@ -1577,6 +1578,43 @@ def _extract_target_paths(args: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(paths))
 
 
+def _nano_read_hint(tool: str, args: dict[str, Any], workspace: str) -> str:
+    """Advise on broad reads only. Do not open source or change permissions."""
+    if tool.lower() not in ("read", "read_file", "view_file") or not workspace:
+        return ""
+    if os.environ.get("CHIMERA_NANO_HINTS", "1") == "0":
+        return ""
+    if any(args.get(k) is not None for k in (
+        "limit", "offset", "line_count", "start_line", "end_line", "StartLine", "EndLine",
+        "startLine", "endLine", "range", "view_range", "length",
+    )):
+        return ""
+    raw = _extract_target_paths(args)
+    if len(raw) != 1 or len(raw[0]) > 512 or any(ord(c) < 32 for c in raw[0]):
+        return ""
+    if any(p.startswith(("\\\\", "//")) for p in (raw[0], workspace)):
+        return ""
+    try:
+        root = Path(workspace)
+        if not root.is_absolute():
+            return ""
+        root = root.resolve(strict=True)
+        target = (root / raw[0]).resolve(strict=True)
+        rel = target.relative_to(root)
+        if target.suffix.lower() not in (".py", ".js", ".cjs", ".mjs") or len(str(rel)) > 200:
+            return ""
+        if any(name.lower() in _BIG_FILE_SKIP_DIRS or name.startswith(".") for name in rel.parts):
+            return ""
+        if not target.is_file() or not 30 * 1024 < target.stat().st_size <= 2_500_000:
+            return ""
+    except (OSError, ValueError, RuntimeError):
+        return ""
+    op = json.dumps({"op": "nano_projection", "path": rel.as_posix(), "detail": "summary"},
+                    ensure_ascii=False, separators=(",", ":"))
+    return (f"Large source (>30 KiB). Use chimera_xray_batch with repo=workspace and ops=[{op}]. "
+            "Use query to find symbols, then focus with the exact name or line to read code.")
+
+
 def _to_rel_path(workspace: str, file_path: str, *, _post_read: _PostReadPaths | None = None) -> str:
     if not file_path:
         return ""
@@ -2902,6 +2940,11 @@ class HookRouter:
                     }
             elif ev == "post_tool_use":
                 codex_od_post = od_eng.evaluate_post_tool(body)
+            if ev == "pre_tool_use" and tool.lower() in ("read", "read_file", "view_file"):
+                cid = _extract_conversation_id(body)
+                hint = _nano_read_hint(tool, tool_args, _extract_workspace(body, self.sessions, cid))
+                if hint:
+                    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": hint}}
             probe_body = _codex_probe_body(ev, body)
             if probe_body is None:
                 if ev == "post_tool_use" and codex_od_post.get("additionalContext"):
@@ -2930,6 +2973,17 @@ class HookRouter:
 
         if ev == "pre_tool_use":
             res = self._on_pre_tool_use(body, strict_wire=bool(strict_wire and not codex))
+            if not codex and res.get("decision") == "allow" and tool.lower() in ("read", "read_file", "view_file"):
+                cid = _extract_conversation_id(body)
+                hint = _nano_read_hint(tool, tool_args, _extract_workspace(body, self.sessions, cid))
+                if hint:
+                    if strict_wire:
+                        # An allow response accepts no advisory on strict clients.
+                        # The next invocation has a supported injectSteps field.
+                        if _extract_explicit_conversation_id(body):
+                            self._queue_tail_whisper(cid, hint)
+                    else:
+                        res["advisory"] = " | ".join(filter(None, (res.get("advisory"), hint)))
         elif ev in ("session_start", "pre_invocation", "post_invocation") and (
             os.environ.get("CHIMERA_CACHE_WATCHDOG", "").strip().lower() in ("shadow", "capsule", "guard")
         ):

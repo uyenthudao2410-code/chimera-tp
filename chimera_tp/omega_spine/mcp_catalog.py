@@ -33,7 +33,11 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                 "repo": {"type": "string", "description": "Repo or session root."},
                 "ops": {
                     "type": "array",
-                    "description": "{id?, op: outline|ui_map|list_files|regex_search|file_slice|slice_hits|related_tests|outline_from|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|raw_recall|doc_page|cas_query, from?, ...}.",
+                    "description": (
+                        "{id?, op: outline|ui_map|list_files|regex_search|file_slice|slice_hits|related_tests|"
+                        "outline_from|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|"
+                        "raw_recall|doc_page|cas_query|nano_projection(path,detail:summary,query?|focus?), from?, ...}."
+                    ),
                     "items": {"type": "object"},
                 },
                 "conversation_id": {"type": "string"},

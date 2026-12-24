@@ -4074,9 +4074,13 @@ class StreamableMcpServer:
             from .nano_projection import project_file
 
             target, rel = _confine_path(repo, str(spec.get("path") or ""))
+            # MCP carries the same view in text and structuredContent. A compact
+            # default keeps both copies plus metadata within one small response.
+            default_limit = 1250 if spec.get("detail") == "summary" else 4800
             view = project_file(
-                target, focus=spec.get("focus", ""), limit=spec.get("limit", 4800),
+                target, focus=spec.get("focus", ""), limit=spec.get("limit", default_limit),
                 offset=spec.get("offset", 0), expected=spec.get("sha256", ""),
+                detail=spec.get("detail", "outline"), query=spec.get("query", ""),
             )
             return {"index": idx, "op": op_name, "path": rel, "ok": True, **view}
 

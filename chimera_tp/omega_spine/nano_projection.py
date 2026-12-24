@@ -49,7 +49,8 @@ def _python(source):
                 label = prefix + node.name
                 first = node.decorator_list[0].lineno if node.decorator_list else node.lineno
                 header = signature(node).replace(node.name + "(", label + "(", 1) if prefix else signature(node)
-                records.append([first, node.end_lineno, label, header])
+                kind = "class" if isinstance(node, ast.ClassDef) else "function"
+                records.append([first, node.end_lineno, label, header, kind])
                 if isinstance(node, ast.ClassDef):
                     visit(node.body, label + ".")
             elif isinstance(node, (ast.Assign, ast.AnnAssign)):
@@ -58,7 +59,7 @@ def _python(source):
                     for part in ast.walk(target):
                         if isinstance(part, ast.Name) and isinstance(part.ctx, ast.Store):
                             name = prefix + part.id
-                            records.append([node.lineno, node.end_lineno, name, name + " = …"])
+                            records.append([node.lineno, node.end_lineno, name, name + " = …", "binding"])
             elif isinstance(node, ast.If):
                 visit(node.body, prefix)
                 visit(node.orelse, prefix)
@@ -69,7 +70,7 @@ def _python(source):
             match = re.match(r"/(?:api|v[0-9]+|remote|mcp|healthz|\.well-known)\b[\w./:{}%-]*", node.value)
             if match:
                 routes.setdefault(match[0], node.lineno)
-    records.extend([n, n, route, "route " + route] for route, n in routes.items())
+    records.extend([n, n, route, "route " + route, "route"] for route, n in routes.items())
     return records
 
 
@@ -124,7 +125,20 @@ def _index(data, suffix, digest):
         else:
             mode = "embedded" if suffix == ".py" else suffix[1:]
             result = _worker([node, str(adapter), mode], data)
-            records.extend(result["records"])
+            for row in result["records"]:
+                if len(row) == 4:  # Compatibility with the v4 JavaScript adapter.
+                    header = row[3].split(" | ", 1)[-1]
+                    tag = "function"
+                    if header.startswith("route "):
+                        tag = "route"
+                    elif header.startswith("class "):
+                        tag = "class"
+                    elif header.startswith("export "):
+                        tag = "export"
+                    elif header.startswith(("const ", "let ", "var ")) and "=" not in header:
+                        tag = "binding"
+                    row.append(tag)
+                records.append(row)
             warnings.extend(result["warnings"])
     if len(records) > 20_000:
         raise ValueError("too many projection records")
@@ -173,8 +187,68 @@ def _page(text, offset, cap, *, wire=True):
             "next_offset": end if end < len(raw) else None, "complete": end == len(raw) and not offset}
 
 
-def project_file(target: Path, *, focus="", offset=0, limit=4800, expected="", full=False):
+def _summarize(records, budget):
+    """Return one page of whole names with source line numbers.
+
+    Keep API boundaries first. When many functions share a file, spread the
+    selection across the source, including the final declarations. Searching
+    always starts from the complete index, not the visible sample.
+    """
+    from collections import Counter
+
+    rows = [row for row in records if row[4] != "binding"]
+    counts = Counter(r[4] for r in rows)
+    groups = {name: [] for name in ("class", "export", "route", "function")}
+    for i, (start, _, label, _, kind) in enumerate(rows):
+        # Names can include computed property syntax, line breaks and escapes.
+        value = " ".join(label.split())
+        line = f"{start} {value}"
+        cost = len(json.dumps(line, ensure_ascii=False).encode())  # include separator \n
+        groups[kind].append((i, line, cost))
+
+    # Visit endpoints and midpoints before filling gaps. This keeps the
+    # sample deterministic under small changes to the page budget.
+    selected = []
+    for entries in groups.values():
+        if not entries:
+            continue
+        width = len(entries)
+        order = [0]
+        if width > 1:
+            order.append(width - 1)
+        spans = [(0, width - 1)]
+        for left, right in spans:
+            if right - left > 1:
+                mid = (left + right) // 2
+                order.append(mid)
+                spans.extend(((left, mid), (mid, right)))
+        for index in order:
+            position, line, cost = entries[index]
+            if cost <= budget:
+                selected.append((position, line))
+                budget -= cost
+    return "\n".join(line for _, line in sorted(selected)), {
+        "categories": dict(counts),
+        "shown": len(selected),
+        "omitted": len(rows) - len(selected),
+        "bindings_skipped": len(records) - len(rows),
+    }
+
+
+def project_file(target: Path, *, focus="", offset=0, limit=4800, expected="", full=False,
+                 detail="outline", query=""):
     """Offsets are UTF-8 bytes of the view. Line ranges are inclusive, one-based."""
+    if detail not in ("outline", "summary"):
+        raise ValueError("detail must be outline or summary")
+    if not isinstance(query, str) or len(query) > 128 or any(ord(c) < 32 for c in query):
+        raise ValueError("query must be plain text of at most 128 characters")
+    needle = query.strip().casefold()
+    if type(offset) is not int or offset < 0:
+        raise ValueError("invalid projection offset")
+    if detail == "summary" and offset:
+        raise ValueError("summary is a single page, use query or detail=outline")
+    if focus and (needle or detail == "summary"):
+        raise ValueError("use focus separately from summary or query")
     suffix = target.suffix.lower()
     if suffix not in _JS | {".py"} or not target.is_file():
         raise ValueError("unsupported projection file")
@@ -189,16 +263,23 @@ def project_file(target: Path, *, focus="", offset=0, limit=4800, expected="", f
         raise ValueError("continuation requires sha256")
     if expected and expected != digest:
         raise ValueError("source changed")
-    source = data.decode("utf-8-sig").replace("\r\n", "\n")
-    index, hit = _index(source.encode(), suffix, digest)
-    records = index["records"]
     if isinstance(focus, bool) or not isinstance(focus, (str, int)) or isinstance(focus, int) and focus < 1:
         raise ValueError("focus must be a symbol or positive source line")
+    source = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    index, hit = _index(source.encode(), suffix, digest)
+    records = index["records"]
     result = {"sha256": digest, "cache_hit": hit, "source_bytes": len(data),
               "total_lines": source.count("\n") + int(not source.endswith("\n") and bool(source)),
               "records": len(records), "warnings": index["warnings"][:5],
               "warning_count": len(index["warnings"]), "kind": "outline"}
-    if focus:
+    if needle:
+        records = [r for r in records if needle in r[2].casefold() or needle in r[3].casefold()]
+        result["matched"] = len(records)
+    if detail == "summary":
+        # Leave room for the operation metadata under the 4.5 kB L0 budget.
+        text, stats = _summarize(records, min(limit, 3600))
+        result.update(kind="summary", **stats)
+    elif focus:
         matches = [r for r in records if r[2] == focus or
                    (isinstance(focus, int) and r[0] <= focus <= r[1])]
         if not matches:
@@ -207,11 +288,11 @@ def project_file(target: Path, *, focus="", offset=0, limit=4800, expected="", f
             matches.sort(key=lambda r: r[1] - r[0])
         elif len(matches) != 1:
             raise ValueError("ambiguous projection focus, use a line number")
-        start, end, label, _ = matches[0]
+        start, end, label = matches[0][:3]
         text = "\n".join(source.split("\n")[start - 1:end])
         result.update(kind="source_lines", symbol=label, start_line=start, end_line=end)
     else:
-        text = "\n".join(f"{a}-{b} {header}" for a, b, _, header in records)
+        text = "\n".join(f"{r[0]}-{r[1]} {r[3]}" for r in records)
     result.update(_page(text, offset, len(text.encode()) + 1 if full else limit, wire=not full))
     result["truncated"] = not result["complete"]
     return result
@@ -228,9 +309,16 @@ if __name__ == "__main__":
         group = cli.add_mutually_exclusive_group()
         group.add_argument("--focus", default="")
         group.add_argument("--line", type=int)
+        cli.add_argument("--query", default="")
+        cli.add_argument("--detail", choices=["outline", "summary"], default="outline")
+        cli.add_argument("--limit", default=4800, type=int)
         cli.add_argument("--json", action="store_true")
         args = cli.parse_args()
         focus = args.line if args.line is not None else args.focus
-        view = project_file(args.file, focus=focus, full=True)
+        view = project_file(args.file, focus=focus, full=True, detail=args.detail,
+                            query=args.query, limit=args.limit)
         sys.stdout.reconfigure(encoding="utf-8")
+        if not args.json and view.get("omitted"):
+            print(f"Showing {view['shown']} symbols, {view['omitted']} omitted. Use --query to refine.",
+                  file=sys.stderr)
         print(json.dumps(view, ensure_ascii=False) if args.json else view["content"])
