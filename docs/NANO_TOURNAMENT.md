@@ -63,6 +63,61 @@ node $log -- python -m pytest -q tests/test_nano_tournament.py tests/test_mcp_ca
 
 Khi một vai trò đang hoạt động, yêu cầu MCP ẩn danh hoặc không rõ phiên bị chặn. Máy chủ tự cấp mã phiên khi khởi tạo. Phiên mới trong thời gian cách ly giữ giới hạn sau khi vai trò kết thúc. Phiên thông thường được cấp trước đó vẫn dùng được trừ khi được gán vai trò. Giữ riêng mã phiên của bộ điều phối. Ràng buộc vai trò nằm trong bộ nhớ từng tiến trình. Để xử lý `edit_file` của Antigravity, hook nhận thêm `AbsolutePath`, `Edits`, `Target` và `Replacement`, chỉ đưa gợi ý khi dựng lại được nội dung của một tệp duy nhất.
 
+## Kiểm tra v4 trên hai kho cục bộ
+
+Từ gốc Chimera, chạy PowerShell với Node 24 và Python 3.11. Các lệnh dưới đây tạo tên tệp mới cho mỗi lần đo. Chỉ dùng mã và bài thử đã tin cậy. Hồ sơ tạm tách dữ liệu kiểm thử khỏi trạng thái mặc định của người dùng.
+
+```powershell
+$relay = 'E:\DEV\Chung\.ch-relay\local-relay'
+$id = [guid]::NewGuid()
+$out = Join-Path $env:TEMP "nano-v4-$id"
+New-Item -ItemType Directory -Path $out | Out-Null
+$env:CHIMERA_NANO_JS_ADAPTER = Join-Path $relay 'scripts\nano-ast.mjs'
+python -m chimera_tp.omega_spine.nano_projection "$relay\src\server.js" --json
+python -m chimera_tp.omega_spine.nano_projection chimera_tp/omega_spine/nano_tournament.py --focus mutation_gate
+python -m chimera_tp.omega_spine.py_nano_oracle --days 30 --output "$out\scan.json"
+python -m chimera_tp.omega_spine.py_nano_mutations chimera_tp.omega_spine.nano_tournament mutation_gate tests/test_nano_tournament.py::test_mutation_threshold tests/test_nano_tournament.py::test_mutation_threshold_boundaries --jobs 2 --limit 48 --output "$out\py.json"
+node "$relay\scripts\nano\rank.mjs" --from-git-churn 30 "$out\priority.json"
+node "$relay\scripts\nano\probe.mjs" "$out\loaded.json" test/clock-cache-contract.test.js test/fastsh-algorithms-inheritance-20261210.test.js test/nano-replay.test.js test/image-retry-regression.test.js
+```
+
+Thay `--focus` bằng `--line N` để tìm khai báo ngắn nhất chứa dòng N. Đầu vào hỗ trợ Python, JS, MJS, CJS dạng UTF-8, tối đa 2.500.000 byte. Trình phân tích đọc văn bản, không chạy mã đích. Khi thiếu trình phân tích JS, Python vẫn hiện được khai báo Python và có cảnh báo nếu gặp script nhúng. Chỉ mục ghi nhận các khai báo và một số tuyến HTTP có tiền tố nhận biết được. Tên ghép động hoặc mã tạo lúc chạy có thể thiếu. Khi cần chỉnh sửa, đọc lại nội dung tại `focus` và đối chiếu SHA-256.
+
+Khi daemon đã nạp mã v4, gửi thao tác tường minh cho `chimera_xray_batch`. Các thao tác đọc cũ vẫn giữ giao diện cũ. Phiên vai trò bị giới hạn vẫn bị chặn.
+
+```json
+{
+  "repo": "E:/DEV/chimera-tp",
+  "ops": [
+    {
+      "op": "nano_projection",
+      "path": "chimera_tp/omega_spine/nano_tournament.py",
+      "focus": "mutation_gate",
+      "limit": 4800
+    }
+  ]
+}
+```
+
+Bỏ `focus` để xem danh mục. Nếu `next_offset` khác `null`, đặt `offset` bằng giá trị đó và chuyển tiếp trường `sha256` của phản hồi đầu. Giữ nguyên tệp và vùng chọn. Ghép các trường `content` theo thứ tự, không chèn dấu xuống dòng. Giới hạn trang là 256–6.000 byte UTF-8, có thể ngắn hơn vì chi phí mã hóa JSON. Trường `view_bytes` tính cho toàn nội dung trước đóng gói. Cache lưu chỉ mục, tối đa 16 bản và tổng 512 KiB dữ liệu đã tuần tự hóa. Giới hạn này chỉ áp dụng cho cache.
+
+### Đánh giá ứng viên cục bộ
+
+Dùng báo cáo có chữ ký mới của lệnh `nano_tournament` ở phần đầu. `forge.mjs` kiểm tra chữ ký và mã nguồn, sau đó đo khả năng phát hiện lỗi của các bộ thử nhập trực tiếp module gốc. Mục tiêu là 90% cho cả hai phạm vi, từng phạm vi có ít nhất 10 đột biến khác nhau. Đối chứng phải ổn định. Báo cáo liệt kê các vị trí chưa bị phát hiện. Vị trí tính tương đối theo phạm vi, nên so sánh mã băm biến thể trước khi cộng số lượng. `--compare` còn so kết quả từng đột biến của khai báo giữa một và nhiều tiến trình.
+
+```powershell
+$receipt = Join-Path $relay '..\docs\reports\261224_NANO_CLOCK_V4.json'
+node "$relay\scripts\nano\forge.mjs" $receipt "$out\forge.json" 4 --compare
+node "$relay\scripts\nano\verify-clock.mjs" $receipt "$out\comparison.json"
+node "$relay\scripts\nano\oracle.mjs" src/clock-cache.js '*' 48 "$out\module.json" 4 --fail-fast
+```
+
+`verify-clock.mjs` so sánh một triệu thao tác trên năm mức giới hạn với hạt giống cố định 48121, kiểm tra kết quả trả về và dung lượng từng bước, so giá trị từng khóa và thống kê định kỳ. Phép kiểm này dành riêng cho ứng viên CLOCK. `oracle.mjs` dùng 1–4 tiến trình và ngưỡng cơ sở 85%. Khi dùng `--fail-fast`, công cụ ngừng giao việc mới nếu đã không thể đạt ngưỡng hoặc thiếu bằng chứng. Nó đợi kết quả TAP trọn vẹn của việc đã giao. Nếu bỏ dở, tỷ lệ để trống.
+
+`rank.mjs --from-git-churn` chạy ngoại tuyến, bỏ qua nhật ký đọc và trả 20 mục. Sau tên tệp đầu ra có thể truyền hồ sơ hotspot hoặc `-`, tiếp theo là các tệp gốc thay cho `src/server.js`. Chỉ cộng thời gian cho đường dẫn và SHA-256 khớp. `probe.mjs` dùng V8 trong các tiến trình thử, chỉ lưu số đếm tổng hợp của module nguồn đã quan sát vào báo cáo. Chỉ số `loaded` và `called` đếm module đã nạp và module có hàm được gọi trong đúng tập thử đó. Không dùng chúng để suy ra số lượt đọc, mức tiết kiệm tháng hay quyết định xóa tệp.
+
+Kết quả Python và phép đo số token được ghi ở [báo cáo kiểm chứng v4](reports/261224_NANO_VALIDATION_V4.md).
+
 ## Phạm vi và bằng chứng
 
 - Đổi thư mục bài thử thành `test\fixtures\nano` để chạy lại hàm phân bổ ngân sách. `nano-clock` dùng lớp có nhiều phương thức cùng trạng thái và giữ nguyên phần còn lại của tệp. Bộ nạp kiểm tra một khai báo xuất, tên, danh sách phương thức công khai, hàm truy cập thuộc tính và số tham số. Các hằng số bên ngoài cần được khai báo trong đặc tả.

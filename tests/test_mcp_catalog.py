@@ -157,6 +157,40 @@ def test_real_http_role_scope_uses_server_transport_not_arguments(daemon, tmp_pa
     assert not request(read(), normal)[0]["result"]["isError"]
 
 
+def test_nano_projection_http_is_opt_in_scoped_and_read_only(daemon, tmp_path):
+    from chimera_tp.omega_spine.nano_guard import restricted_session
+
+    target = tmp_path / "sample.py"
+    target.write_bytes(b"def compute(value):\n    return value + 1\n")
+    daemon.start()
+
+    def project(**fields):
+        args = {"repo": str(tmp_path), "include_psychic_trailer": False,
+                "ops": [{"op": "nano_projection", "path": "sample.py", **fields}]}
+        message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                   "params": {"name": "chimera_xray_batch", "arguments": args}}
+        conn = http.client.HTTPConnection("127.0.0.1", daemon.http_addr[1], timeout=12)
+        try:
+            conn.request("POST", "/mcp", json.dumps(message).encode(), {"Content-Type": "application/json"})
+            with conn.getresponse() as response:
+                assert response.status == 200
+                payload = json.loads(response.read())["result"]["structuredContent"]
+                return payload["results"][0] if payload.get("results") else payload
+        finally:
+            conn.close()
+
+    result = project()
+    assert result["ok"] and result["content"] == "1-2 def compute(value):"
+    detail = project(focus="compute", sha256=result["sha256"])
+    assert detail["cache_hit"] and "value + 1" in detail["content"]
+    assert not project(path="../outside.py")["ok"]
+    with restricted_session("projection-test", "author"):
+        assert project()["error"] == "nano_role_isolation"
+    target.write_bytes(target.read_bytes().replace(b"1", b"2"))
+    assert not project(sha256=result["sha256"])["ok"]
+    assert "value + 2" in project(focus="compute")["content"]
+
+
 def test_real_http_keep_alive_then_initialize_and_notify(daemon):
     daemon.start()
     conn = http.client.HTTPConnection("127.0.0.1", daemon.http_addr[1], timeout=8)

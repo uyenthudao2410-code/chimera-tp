@@ -1,0 +1,68 @@
+{
+  "encoding": "o200k_base",
+  "tokenizer": "0.14.0",
+  "source_tokens": 598629,
+  "view_tokens": 24017,
+  "ratio": 24.925,
+  "reduction_pct": 95.988,
+  "partial": false,
+  "files": [
+    {
+      "file": "E:/DEV/Chung/.ch-relay/local-relay/src/admin-ui.js",
+      "source_tokens": 211264,
+      "view_tokens": 6106,
+      "ratio": 34.6,
+      "cold_ms": 284.19,
+      "cached_ms": 15.11,
+      "pages": 6,
+      "records": 332,
+      "warnings": [],
+      "source_bytes": 768902,
+      "view_bytes": 24027,
+      "sha256": "03f16b027b05aec889d7fe8fbb2b1bda156504c49952be51c41f6ef1f7de9b11"
+    },
+    {
+      "file": "E:/DEV/Chung/.ch-relay/local-relay/src/server.js",
+      "source_tokens": 172959,
+      "view_tokens": 3253,
+      "ratio": 53.17,
+      "cold_ms": 317.35,
+      "cached_ms": 16.04,
+      "pages": 3,
+      "records": 222,
+      "warnings": [],
+      "source_bytes": 741237,
+      "view_bytes": 11748,
+      "sha256": "ddf9e0a93e234b7c61a30b6e52d7beac36ba701b0fa287cc9bf4f13a8edd2b15"
+    },
+    {
+      "file": "chimera_tp/platform/remote_mobile_ui.py",
+      "source_tokens": 149533,
+      "view_tokens": 9130,
+      "ratio": 16.38,
+      "cold_ms": 336.42,
+      "cached_ms": 11.81,
+      "pages": 7,
+      "records": 541,
+      "warnings": [],
+      "source_bytes": 504390,
+      "view_bytes": 31300,
+      "sha256": "7bf0c76a16fd3e2077126ca7bce0113d3ac148f85dd6b16b3bf03e441275ad7d"
+    },
+    {
+      "file": "chimera_tp/dashboard.py",
+      "source_tokens": 64873,
+      "view_tokens": 5528,
+      "ratio": 11.74,
+      "cold_ms": 218.85,
+      "cached_ms": 3.13,
+      "pages": 4,
+      "records": 336,
+      "warnings": [],
+      "source_bytes": 334064,
+      "view_bytes": 16205,
+      "sha256": "d7e821025d530e19565c58d9c24f9e19f822ac1b4fa7e21eaf0522cd3a04bf70"
+    }
+  ],
+  "checked": "concatenated pages, cache equality, content tokens only. One timed cold and warm call per file."
+}

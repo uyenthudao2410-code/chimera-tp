@@ -1262,12 +1262,32 @@ def _sha256_file(path: Path) -> str:
             return ""
 
 
+def _replace_stamp(path: Path):
+    try:
+        stat = path.lstat()
+    except FileNotFoundError:
+        return None
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
 def _atomic_write_bytes(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.chimera.{os.getpid()}.{threading.get_ident()}.tmp")
+    original = _replace_stamp(path)
     try:
         tmp.write_bytes(data)
-        os.replace(tmp, path)
+        # A Windows reader can briefly hold either name without share-delete.
+        # Never retry permanent errors or overwrite an intervening edit.
+        for attempt in range(6):
+            try:
+                os.replace(tmp, path)
+                break
+            except OSError as exc:
+                if getattr(exc, "winerror", None) not in (32, 33) or attempt == 5:
+                    raise
+                time.sleep(0.005 * (2 ** attempt))
+                if _replace_stamp(path) != original:
+                    raise OSError("Target changed while waiting to replace file") from exc
         try:
             from .native_xray import bloom_invalidate
             bloom_invalidate(path)
@@ -3751,8 +3771,8 @@ class StreamableMcpServer:
         bypass = bool(args.get("bypass_cache", False))
         # Source snapshots have explicit scope and lifetime. Never memoize the
         # operation (especially its token) in an outer request cache.
-        if any(isinstance(op, dict) and str(op.get("op", "")).strip().lower() == "source_facts"
-               for op in ops):
+        if any(isinstance(op, dict) and str(op.get("op", "")).strip().lower() in
+               {"source_facts", "nano_projection"} for op in ops):
             bypass = True
         # Resolve verified session binding for Wave 7A bidirectional Read-Dedup
         explicit_cid = str(args.get("conversation_id") or "").strip()
@@ -4049,6 +4069,16 @@ class StreamableMcpServer:
                 store = self._source_facts
             result = store.query(repo, spec, scope=dedup_cid or "")
             return {"index": idx, "op": op_name, **result}
+
+        if op_name == "nano_projection":
+            from .nano_projection import project_file
+
+            target, rel = _confine_path(repo, str(spec.get("path") or ""))
+            view = project_file(
+                target, focus=spec.get("focus", ""), limit=spec.get("limit", 4800),
+                offset=spec.get("offset", 0), expected=spec.get("sha256", ""),
+            )
+            return {"index": idx, "op": op_name, "path": rel, "ok": True, **view}
 
         if op_name == "quick_bootstrap":
             result = self._tool_bootstrap(dict(repo=str(repo), quick=True, max_entries=spec.get("max_entries")))

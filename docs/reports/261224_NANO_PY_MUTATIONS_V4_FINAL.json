@@ -1,0 +1,173 @@
+{
+  "module": "chimera_tp.omega_spine.nano_tournament",
+  "symbol": "mutation_gate",
+  "file": "chimera_tp/omega_spine/nano_tournament.py",
+  "tests": [
+    "tests/test_nano_tournament.py::test_mutation_threshold",
+    "tests/test_nano_tournament.py::test_mutation_threshold_boundaries"
+  ],
+  "sha256": "ccc409cb3278eff684821be844a961a6c4806abdd54b93020cac8f97d2e5a190",
+  "hashes": {
+    "chimera_tp/omega_spine/nano_tournament.py": "ccc409cb3278eff684821be844a961a6c4806abdd54b93020cac8f97d2e5a190",
+    "tests/test_nano_tournament.py": "d0b90e9ba1b8c8cb509b0657a7b187eb3203f2298a69ce144b67a8e45090c2e0"
+  },
+  "jobs": 2,
+  "review_only": true,
+  "status": "ready_for_review",
+  "baseline": {
+    "site": null,
+    "loaded": 1,
+    "status": 0,
+    "outcome": "pass",
+    "tests": 5,
+    "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+    "failed": []
+  },
+  "killed": 12,
+  "tested": 12,
+  "mutations": [
+    {
+      "site": "42.4.negate",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold[0-0-False]"
+      ]
+    },
+    {
+      "site": "46.4.return",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold[0-0-False]"
+      ]
+    },
+    {
+      "site": "42.7.operator",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold_boundaries"
+      ]
+    },
+    {
+      "site": "44.12.operator",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold[16-4-False]"
+      ]
+    },
+    {
+      "site": "45.11.negate",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold[0-0-False]"
+      ]
+    },
+    {
+      "site": "42.7.compare0",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold[0-0-False]"
+      ]
+    },
+    {
+      "site": "42.34.compare0",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold[0-0-False]"
+      ]
+    },
+    {
+      "site": "49.14.operator",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold[0-0-False]"
+      ]
+    },
+    {
+      "site": "42.43.constant",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold[0-0-False]"
+      ]
+    },
+    {
+      "site": "47.54.constant",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold_boundaries"
+      ]
+    },
+    {
+      "site": "49.14.compare0",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold[9-0-False]"
+      ]
+    },
+    {
+      "site": "49.40.compare0",
+      "loaded": 1,
+      "status": 1,
+      "outcome": "detected",
+      "tests": 5,
+      "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+      "failed": [
+        "tests/test_nano_tournament.py::test_mutation_threshold[16-4-False]"
+      ]
+    }
+  ],
+  "control": {
+    "site": null,
+    "loaded": 1,
+    "status": 0,
+    "outcome": "pass",
+    "tests": 5,
+    "suite_hash": "8220f3e60f9ede60b658fac189a6a4e5b20d81333dfe4f11514102c961c0e3f4",
+    "failed": []
+  },
+  "stable": true,
+  "elapsed_ms": 4954
+}

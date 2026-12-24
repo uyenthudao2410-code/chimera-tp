@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "scope": "local workspace including pre-existing edits, no activation",
+  "versions": {
+    "node": "v24.19.0",
+    "acorn": "8.19.0",
+    "tiktoken": "0.14.0",
+    "python": "3.11.7"
+  },
+  "chimera": {
+    "base": "d22fa88c8062",
+    "sha256": {
+      "chimera_tp/omega_spine/nano_projection.py": "c9c8c1b98952572525792c2130b48ee2f83432afb546f79699ddfa01fa7b2178",
+      "chimera_tp/omega_spine/py_nano_oracle.py": "d11471921d08eb249b200e7c8eb2ed88e9f17908dd1f7fa77b906308993ce09f",
+      "chimera_tp/omega_spine/py_nano_mutations.py": "2318d4794b79ce1cfb9ab04d08fd16fab1214f6578efaff81bc83a94da81eb83",
+      "chimera_tp/omega_spine/streamable_mcp.py": "ad9ec3cce06a322166845d8dc7126e94cadb43017904d898d3eae8efc3e4c893",
+      "tests/test_mcp_catalog.py": "685d85b095fde456bbd3527ea35af6e8ef580c9afea201683c2c7eb9eab7fcd8",
+      "tests/test_nano_projection.py": "5f3f9ca47450780dc39e7383d4f865e6d7a3549cf0000fb00d36c5c4ebc34bd3",
+      "tests/test_nano_tournament.py": "d0b90e9ba1b8c8cb509b0657a7b187eb3203f2298a69ce144b67a8e45090c2e0",
+      "tests/test_source_queries.py": "4097c8eab54dcb5759c3b97ae95ccaad5dfeabe0ac8885f818b5a886a62bec40",
+      "docs/NANO_TOURNAMENT.md": "7e4117c0116b2a3e629a62e7ef11657007b9629eed16bef8c3b908a03d56148e"
+    }
+  },
+  "relay": {
+    "base": "99b1d250902e",
+    "sha256": {
+      "scripts/nano/inventory.mjs": "e52d427ea2048b2a46e6349eb9327b87cf446994a0ebc75b4cc424ccc043f4ba",
+      "scripts/nano/oracle.mjs": "1e5ede64d44150cfea09a04bbf5329ee3c2be5c4e893c85807f2ae7d37583ff1",
+      "scripts/nano/rank.mjs": "3e1286ef5ddfba5105ddb404704df62db23be1ef98575707fd8c85c3a9a6cd0a",
+      "scripts/nano/project.mjs": "da27102a7dcb103813a7dae9845dec9bd427207e62efd7359eeda354e37ab274",
+      "scripts/nano/overlay.mjs": "e59b927fef062bca654a4880880557f163e29fa91bf4c14cd7ed65e5707a4109",
+      "scripts/nano/forge.mjs": "074454b15bc263c04a15faf6e690f1b26d8bc098599a5a23e9865337124b9ee0",
+      "scripts/nano/probe.mjs": "f02c82aea210957df0caa85120444fbc050c63439939572b7b93bfcaf7fac6d6",
+      "scripts/nano/verify-clock.mjs": "39f4093e2b8b6fe32197a1b9fcbe9017184114af4f850eea454eb632a54ce48e",
+      "src/nano-islands.js": "a84f412f60fcfb87d95a5147b4dd371685a3114a3e56231ae61c8b195cd6fe9b",
+      "src/nano-savings.js": "57ef58c04e9ff868ea1d5069b8ef3ebf94211dc8cb734d36a0c8ea0778e3013c",
+      "src/state-maintenance.js": "aea195abb4449a87b8668bdea21b74132402acba5a7a573b2dfc5935a65c6612",
+      "src/server.js": "ddf9e0a93e234b7c61a30b6e52d7beac36ba701b0fa287cc9bf4f13a8edd2b15",
+      "test/tier12-proc-cas-secrets.test.js": "ede2924cc7232f812f8ede4bb8adc2a581edb0a697f949199ce01e1dbf21995c",
+      "test/clock-cache-contract.test.js": "581bdfe606a8995d2857f818e1251bddf5af51008b58b55d9dea91586202c16b",
+      "test/nano-audit.test.js": "ec444514224d93379c44fae9f65fc857577598d50ffb5f663ead9603567726ad",
+      "test/nano-replay.test.js": "0e11d9b988828d7eef30af27d6bc0e82538194a6aebd4b11e32e5dfc3331e570",
+      "test/hyper-synapse.test.js": "135d59b59b77f5eed4f3bc90c8b3493648fbdd6d76197191b12b7703dd481c19",
+      "test/hyperion-zero.test.js": "de0246d1f0628ab5e67813b60c26c380a7746b2e20088dd533ce8a3831f5e272",
+      "test/image-retry-regression.test.js": "c93df92dea4b4c9ae2579d91df4e93943dabdf7e0bcf5b265524265795c2a07f",
+      "test/overdrive-bc.test.js": "3115569b1de7922cde3ab7e0dad15d2ef069c2839d08d4dd82527240ab6f49d4",
+      "test/provider-valuation.test.js": "f044bcdcff7b9806d7ff78b6da3622de4a75bd69eaf4277bd27ca95214a5d8e8",
+      "test/singularity-pha1.test.js": "2b39222276dceda9826dc7bf98c29d7d0ae0ee7ee842678a4bb3b9e5099de372"
+    },
+    "beforeServerSha256": "582c4445d6e061abff6ea3ddf246556748c81498efb09b2c345bd9d597a3a3ac",
+    "serverChangeOnlyImageBranch": true
+  },
+  "pytest": {
+    "exit": 0,
+    "tests": 241,
+    "subtests": 11,
+    "command": [
+      "python",
+      "-m",
+      "pytest",
+      "-q",
+      "--disable-warnings",
+      "--tb=short",
+      "tests/test_nano_tournament.py",
+      "tests/test_mcp_catalog.py",
+      "tests/test_nano_projection.py",
+      "tests/test_source_service.py",
+      "tests/test_source_views.py",
+      "tests/test_source_facts.py",
+      "tests/test_source_facts_mcp.py",
+      "tests/test_source_queries.py",
+      "tests/test_source_recall.py",
+      "tests/test_source_trials.py",
+      "tests/test_exocortex_hooks_wire.py",
+      "tests/test_hook_zero_scan_accel.py",
+      "tests/test_omega_spine_mcp_hooks.py",
+      "tests/test_wave6_atomic_patch_and_8kb_antispill.py"
+    ],
+    "stdout": "dYAdIG"
+  },
+  "node": {
+    "command": [
+      "node",
+      "--test",
+      "--test-reporter=spec",
+      "--test-timeout=120000",
+      "--test-concurrency=2"
+    ],
+    "tempHomePerRun": true,
+    "reads": "test children only",
+    "files": 473,
+    "original": {
+      "exit": 0,
+      "passed": 4903,
+      "skipped": 6,
+      "failed": 0,
+      "stdout": "atABVv"
+    },
+    "overlay": {
+      "exit": 0,
+      "passed": 4903,
+      "skipped": 6,
+      "failed": 0,
+      "stdout": "r7oDT2",
+      "receipt": "261224_NANO_CLOCK_V2.json"
+    },
+    "followup": {
+      "suites": [
+        "nano-audit",
+        "nano-tournament",
+        "nano-replay",
+        "clock-cache-contract",
+        "fastsh-algorithms-inheritance-20261210",
+        "chrelay1213-state-key-rotation",
+        "tier12-proc-cas-secrets",
+        "hyper-synapse",
+        "hyperion-zero",
+        "image-retry-regression",
+        "overdrive-bc",
+        "provider-valuation",
+        "singularity-pha1"
+      ],
+      "original": {
+        "exit": 0,
+        "passed": 176,
+        "failed": 0,
+        "skipped": 0,
+        "stdout": "FUPjez"
+      },
+      "overlay": {
+        "exit": 0,
+        "passed": 176,
+        "failed": 0,
+        "skipped": 0,
+        "stdout": "9GA0lM",
+        "receipt": "261224_NANO_CLOCK_V4.json"
+      }
+    }
+  },
+  "loopback": {
+    "files": [
+      [
+        "admin-ui.js",
+        6,
+        24027,
+        "1623cd510fda"
+      ],
+      [
+        "server.js",
+        3,
+        11748,
+        "f06d534e6b87"
+      ],
+      [
+        "remote_mobile_ui.py",
+        7,
+        31300,
+        "d8b1317be767"
+      ],
+      [
+        "dashboard.py",
+        4,
+        16205,
+        "909b80c71abc"
+      ]
+    ],
+    "before": 40.89,
+    "max_post_response": 44.7,
+    "after": 43.7,
+    "process_peak_mib": 50.98
+  },
+  "logsBase": "%TEMP%/tool-log-{id}/stdout.log",
+  "logs": {
+    "atABVv": {
+      "sha256": "843a057888ed483da7928cde8bab4f2c8e3734eab58d05f693b07a13615b1bc8",
+      "bytes": 515679
+    },
+    "r7oDT2": {
+      "sha256": "7b57e2459a48f7cb1edf031d67ffa192081476a9034065707a3d6874e675cb42",
+      "bytes": 515944
+    },
+    "FUPjez": {
+      "sha256": "55070f6f57f9cdaec496ca2b2562981e95360f6d25005ea9ef702357a53ea977",
+      "bytes": 17598
+    },
+    "9GA0lM": {
+      "sha256": "7b1d1b249e04c372e9dbb515d79a19423d07de41496eabb3c5c2e8a84044081a",
+      "bytes": 18039
+    },
+    "nUx2Lb": {
+      "sha256": "bff4c0e4bcb3474b10763ef3237b5493737d4f47708968b69b46a75cdffde7b0",
+      "bytes": 4475
+    },
+    "dYAdIG": {
+      "sha256": "8097a4d7da791ca43428f9bcbfddaff29b01fbc4072d3fe0768491876bcbb85c",
+      "bytes": 355
+    },
+    "Y9Pri8": {
+      "sha256": "bdeb9b3677e2752f2c30d704b889bf1ec7192f912ba5feb6b2fc4f347933223c",
+      "bytes": 516255
+    },
+    "FcLOzV": {
+      "sha256": "3693dbb612feb76568868285f3a0a79b095f9c229af09cc0127b51fca3816fd5",
+      "bytes": 826
+    }
+  },
+  "priorFailures": [
+    "Y9Pri8",
+    "FcLOzV"
+  ],
+  "reportHashes": {
+    "chimera": {
+      "docs/reports/261224_NANO_PROJECTION_V4.json": "1b920c3f909ecd09adda082bbc903993ed7a24f189ec9cc99329f94133da7105",
+      "docs/reports/261224_NANO_PY_MUTATIONS_V4_FINAL.json": "94f43519a13bd950037c149fb62c59f7fa8e6f8e7ceff6931f3103c186056f72",
+      "docs/reports/261224_NANO_PY_SCAN_V4_FINAL.json": "52ba318c655901b803fe48fa059ccec63e1fd36f0ef0ed2eb80c6832d8d42b75"
+    },
+    "relay": {
+      "docs/reports/261224_NANO_CLOCK_V4.json": "ccfb3285709a4d74de104d33c050fcc780c75a510a524a971614adffc6be5413",
+      "docs/reports/261224_NANO_COMPARISON_V4.json": "673d633211bb313ec204273fe2c09cb23ba063451eefdad06fead009e041158b",
+      "docs/reports/261224_NANO_COVERAGE_V4_FINAL.json": "b28db4ca632896398b1501464f3a28375dd930a9963813cdab84402f72418315",
+      "docs/reports/261224_NANO_FORGE_V4.json": "e62e224bc067f492a790ea8f1f63ff53b284ed601e9d16d6ed665baadf587819",
+      "docs/reports/261224_NANO_RANK_V4_FINAL.json": "1b957d9233f486f27796016787d689b3e5ce825172b518785e8404dbc3cd0209",
+      "docs/reports/261224_NANO_CHURN_V4.json": "1ab6647e262e4a52a85fc7641ce41163bf15223636b991b47245a4bdf5988c8f"
+    }
+  }
+}

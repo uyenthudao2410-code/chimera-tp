@@ -71,8 +71,24 @@ def test_runtime_pre_write_and_atomic_rejection(tmp_path, monkeypatch):
 @pytest.mark.parametrize("hits,miss,ok", [(0, 0, False), (9, 0, False), (16, 4, False), (17, 3, True)])
 def test_mutation_threshold(hits, miss, ok):
     deck = dict(killed=hits, survived=["x"] * miss, invalid=[], timeouts=[])
-    assert mutation_gate(deck)["ok"] is ok
+    measured = mutation_gate(deck)
+    assert measured["ok"] is ok
+    assert measured["total"] == hits + miss
+    assert measured["rate"] == (hits / (hits + miss) if hits + miss else 0)
+    assert measured["threshold"] == 0.85
     assert not mutation_gate({**deck, "timeouts": ["loop"]})["ok"]
+
+
+def test_mutation_threshold_boundaries():
+    deck = dict(killed=10, survived=[], invalid=[], timeouts=[])
+    assert mutation_gate(deck)["ok"]
+    assert mutation_gate({**deck, "killed": 0})["total"] == 0
+    assert not mutation_gate({**deck, "invalid": ["a", "b"]})["ok"]
+    assert not mutation_gate({**deck, "killed": 100, "timeouts": ["a"]})["ok"]
+    assert mutation_gate({**deck, "killed": 18, "survived": ["a"]})["rate"] == 0.94737
+    for invalid in (-1, True, 0.5, "5", None):
+        with pytest.raises(ValueError, match="invalid kill count"):
+            mutation_gate({**deck, "killed": invalid})
 
 
 def test_eligibility_rejects_faster_broken_or_unmeasured_code():

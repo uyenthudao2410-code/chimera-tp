@@ -620,6 +620,56 @@ def test_spill_budget_counts_every_stub_and_utf8_byte(tmp_path, monkeypatch, lim
     assert all(row["content"].count("nội dung") == 160 for row in restored["results"])
 
 
+@pytest.mark.parametrize(("code", "blocked", "calls"), [(32, 2, 3), (33, 1, 2), (32, 9, 6), (5, 1, 1)])
+def test_atomic_replace_retries_only_transient_sharing_errors(tmp_path, monkeypatch, code, blocked, calls):
+    from chimera_tp.omega_spine import streamable_mcp as mcp
+
+    path = tmp_path / "locked.txt"
+    path.write_bytes(b"old")
+    seen = []
+    replace = os.replace
+
+    def sharing(source, target):
+        seen.append((source, target))
+        if len(seen) <= blocked:
+            error = PermissionError("locked by reader")
+            error.winerror = code
+            raise error
+        return replace(source, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mcp.os, "replace", sharing)
+        if calls <= blocked:
+            with pytest.raises(PermissionError):
+                mcp._atomic_write_bytes(path, b"new")
+            assert path.read_bytes() == b"old"
+        else:
+            mcp._atomic_write_bytes(path, b"new")
+            assert path.read_bytes() == b"new"
+    assert len(seen) == calls
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_atomic_replace_preserves_intervening_writer(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine import streamable_mcp as mcp
+
+    path = tmp_path / "file.txt"
+    path.write_bytes(b"old")
+
+    def changed(source, target):
+        target.write_bytes(b"external edit")
+        error = PermissionError("locked by reader")
+        error.winerror = 32
+        raise error
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mcp.os, "replace", changed)
+        with pytest.raises(OSError, match="Target changed"):
+            mcp._atomic_write_bytes(path, b"new")
+    assert path.read_bytes() == b"external edit"
+    assert not list(tmp_path.glob("*.tmp"))
+
+
 def test_anchor_edit_preserves_single_final_cr(tmp_path):
     from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
 
