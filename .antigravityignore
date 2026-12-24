@@ -46,3 +46,6 @@ native/*/target/
 target/
 *.pyc
 .tmp/
+
+# Nano verification artifacts. Use explicit paths for full evidence.
+/docs/reports/*_NANO_PY_SCAN_*.json

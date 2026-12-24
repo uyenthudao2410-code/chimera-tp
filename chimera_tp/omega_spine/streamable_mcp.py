@@ -3772,7 +3772,7 @@ class StreamableMcpServer:
         # Source snapshots have explicit scope and lifetime. Never memoize the
         # operation (especially its token) in an outer request cache.
         if any(isinstance(op, dict) and str(op.get("op", "")).strip().lower() in
-               {"source_facts", "nano_projection"} for op in ops):
+               {"source_facts", "nano_projection", "nano_zoom"} for op in ops):
             bypass = True
         # Resolve verified session binding for Wave 7A bidirectional Read-Dedup
         explicit_cid = str(args.get("conversation_id") or "").strip()
@@ -4070,17 +4070,25 @@ class StreamableMcpServer:
             result = store.query(repo, spec, scope=dedup_cid or "")
             return {"index": idx, "op": op_name, **result}
 
-        if op_name == "nano_projection":
+        if op_name in ("nano_projection", "nano_zoom"):
             from .nano_projection import project_file
 
             target, rel = _confine_path(repo, str(spec.get("path") or ""))
             # MCP carries the same view in text and structuredContent. A compact
             # default keeps both copies plus metadata within one small response.
             default_limit = 1250 if spec.get("detail") == "summary" else 4800
+            focus = spec.get("focus", "")
+            outline = spec.get("focus_outline", False)
+            if type(outline) in (str, int):
+                if focus != "":
+                    raise ValueError("supply focus_outline as a name or use focus with true")
+                focus, outline = outline, True
             view = project_file(
-                target, focus=spec.get("focus", ""), limit=spec.get("limit", default_limit),
+                target, focus=focus, limit=spec.get("limit", default_limit),
                 offset=spec.get("offset", 0), expected=spec.get("sha256", ""),
                 detail=spec.get("detail", "outline"), query=spec.get("query", ""),
+                zoom=op_name == "nano_zoom", focus_outline=outline,
+                section=spec.get("section"), where=spec.get("where", ""),
             )
             return {"index": idx, "op": op_name, "path": rel, "ok": True, **view}
 
@@ -5663,7 +5671,19 @@ class StreamableMcpServer:
                     hooks_patch.record_stigmergic_coedit(nrepo, touched_rels, cid=cid)
                 except Exception:
                     pass
+        # Drop obsolete Nano indexes only when the optional module has been used.
+        # Never parse a file synchronously on the write path.
+        nano = sys.modules.get(f"{__package__}.nano_projection")
+        hot = []
         for target_inv in staged.keys():
+            if nano is not None and target_inv.suffix.lower() in {
+                ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".cts", ".mts",
+            }:
+                try:
+                    if nano.invalidate_content(orig_map.get(target_inv)):
+                        hot.append(target_inv)
+                except Exception:
+                    pass  # index refresh must never change write semantics
             try:
                 self.read_dedup.invalidate_path(canonical_file_key(target_inv))
             except Exception:
@@ -5734,6 +5754,8 @@ class StreamableMcpServer:
             if not verify_res.get("ok") and verify_res.get("traceback_slices"):
                 out_patch["traceback_slices"] = verify_res["traceback_slices"]
             out_patch["ok"] = bool(verify_res.get("ok"))
+            if out_patch["ok"] and nano is not None and hot:
+                nano.warm_after_patch(nrepo, staged, hot)
             out_patch["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
             if use_antispill:
                 out_patch = _enforce_atomic_patch_verify_cap(
@@ -5754,6 +5776,8 @@ class StreamableMcpServer:
                 conversation_id=cid,
             )
 
+        if nano is not None and hot:
+            nano.warm_after_patch(nrepo, staged, hot)
         out_patch["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
         return out_patch
 

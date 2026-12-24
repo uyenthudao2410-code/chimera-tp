@@ -58,8 +58,10 @@ def test_folded_does_not_execute(tmp_path):
     target = tmp_path / "bad.py"
     marker = tmp_path / "marker"
     target.write_text(f"open({str(marker)!r}, 'w')\ndef a(): pass\ndef a(): return 2\n")
-    with pytest.raises(ValueError, match="ambiguous"):
-        project_file(target, focus="a")
+    found = project_file(target, focus="a")
+    assert found["kind"] == "candidates" and found["matched"] == 2 and found["ambiguous"]
+    assert found["content"] == "2-2 a\n3-3 a"
+    assert "pass" not in found["content"] and "return 2" not in found["content"]
     assert not marker.exists()
     assert project_file(target, focus=3)["content"] == "def a(): return 2"
     target.write_bytes(b"def broken(\n")
@@ -68,6 +70,307 @@ def test_folded_does_not_execute(tmp_path):
     target.write_bytes(b" " * 2_500_001)
     with pytest.raises(ValueError, match="exceeds"):
         project_file(target)
+
+
+def test_zoom_outlines_long_functions_and_requires_stable_sections(tmp_path):
+    file = tmp_path / "matrix.py"
+    code = ["def select(x):"] + ["    x += 2"] * 149
+    code += ["    if enabled:", "        return sanitize(x)", "    return x"]
+    source = "\n".join(code)
+    file.write_text(source)
+    view = project_file(file, zoom=True, query="select")
+    assert view["kind"] == "focus_outline" and view["complete"]
+    assert view["end_line"] == len(code) and "151-152 if enabled" in view["content"]
+    assert len(view["content"].encode()) <= 1200 and "x +=" not in view["content"]
+    assert project_file(file, focus="select", focus_outline=True)["content"] == view["content"]
+    assert project_file(file, focus="select", detail="focus_outline")["content"] == view["content"]
+    filtered = project_file(file, zoom=True, query="SELECT", where="sanitize")
+    assert filtered["landmarks"] == 1 and "152 return sanitize" in filtered["content"]
+    assert project_file(file, focus="select", full=True)["content"] == source
+    selected = project_file(file, zoom=True, query="select", section=151, expected=view["sha256"])
+    assert selected["kind"] == "source_lines" and selected["end_line"] == 152
+    assert selected["content"] == "\n".join(code[150:152])
+    for fields in ({"section": True}, {"section": 1000}, {"section": 0}, {"where": "\x00"},
+                   {"section": 23, "where": "x"}, {"focus_outline": 2}):
+        with pytest.raises(ValueError):
+            project_file(file, zoom=True, query="select", expected=view["sha256"], **fields)
+    with pytest.raises(ValueError, match="sha256"):
+        project_file(file, zoom=True, query="select", section=151)
+    file.write_text(source.replace("enabled", "blocked"))
+    with pytest.raises(ValueError, match="source changed"):
+        project_file(file, zoom=True, query="select", section=151, expected=view["sha256"])
+
+
+def test_zoom_boundary_exact_and_ambiguous_prefix(tmp_path):
+    f = tmp_path / "symbols.py"
+    f.write_text("def do():\n" + "    pass\n" * 149 + "def done(): return 0\n")
+    short = project_file(f, zoom=True, query="do")
+    assert short["kind"] == "source_lines" and short["end_line"] == 150
+    both = project_file(f, zoom=True, query="D")
+    assert both["kind"] == "candidates" and both["matched"] == 2 and both["ambiguous"]
+    fallback = project_file(f, zoom=True, query="unknown")
+    assert fallback["kind"] == "summary" and fallback["fallback"] and fallback["matched"] == 0
+    assert fallback["shown"] == 2 and "done" in fallback["content"] and "return" not in fallback["content"]
+    assert fallback["complete"] and len(fallback["content"].encode()) <= 1200
+    f.write_text("def do():\n" + "    pass\n" * 150)
+    long = project_file(f, zoom=True, query="do")
+    assert long["kind"] == "focus_outline" and "1-60 lines" in long["content"]
+    assert project_file(f, zoom=True, query="do", where="absent")["landmarks"] == 0
+    for fields in ({"query": ""}, {"query": " "}, {"focus": False},
+                   {"query": "ok", "focus": 1}, {"focus": "bad\n"}):
+        with pytest.raises(ValueError):
+            project_file(f, zoom=True, **fields)
+
+
+def test_page_receipts_only_certify_delivered_lines(tmp_path):
+    f = tmp_path / "utf8.py"
+    source = "def code():\n    a = '" + "💡" * 220 + "'\n    return a"
+    f.write_bytes(source.replace("\n", "\r\n").encode())
+    offset, digest, chunks, covered = 0, "", [], []
+    while offset is not None:
+        page = project_file(f, focus="code", offset=offset, expected=digest, limit=256)
+        digest = page["sha256"]
+        assert page["truncated"] and not page["complete"] and page["content"]
+        if page["next_offset"] is None:
+            assert offset > 0 and offset + len(page["content"].encode()) == page["view_bytes"]
+        span = page["page"]
+        assert span["end"] - span["start"] == page["content"].count("\n")
+        assert span["start"] == 1 + "".join(chunks).count("\n")
+        covered.extend(range(span["start"] + span["left_cut"], span["end"] + 1 - span["right_cut"]))
+        chunks.append(page["content"])
+        offset = page["next_offset"]
+    assert "".join(chunks) == source
+    assert covered == [1, 3]  # The long second line was never delivered in a single page.
+
+
+def test_simultaneous_cold_reads_share_parse_and_edits_reclaim_index(tmp_path, monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from chimera_tp.omega_spine import nano_projection as module
+
+    file = tmp_path / "one.py"
+    content = b"def unique_six(): return 711"
+    file.write_bytes(content)
+    module.invalidate_content(content)
+    calls = []
+    real = module._worker
+    gate = threading.Barrier(6)
+
+    def worker(*args):
+        calls.append(1)
+        return real(*args)
+
+    def read(_):
+        gate.wait(timeout=6)
+        return project_file(file, zoom=True, query="unique_six")
+
+    monkeypatch.setattr(module, "_worker", worker)
+    with ThreadPoolExecutor(6) as pool:
+        rows = list(pool.map(read, range(6)))
+    assert len(calls) == 1 and sum(r["cache_hit"] for r in rows) == 5
+    assert all(r["content"].encode() == content for r in rows)
+    module.invalidate_content(content)
+    assert not project_file(file)["cache_hit"] and not module._PENDING
+    assert sum(map(len, module._CACHE.values())) <= module._CACHE_LIMIT
+
+
+def test_operator_opt_in_is_local_scoped_and_independently_reversible(tmp_path, monkeypatch):
+    import json
+    from chimera_tp.omega_spine.nano_projection import enabled_for_workspace
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    for key in ("CHIMERA_NANO_INTERCEPT", "CHIMERA_NANO_PREWARM"):
+        monkeypatch.delenv(key, raising=False)
+    root = tmp_path / "approved"
+    root.mkdir()
+    marker = tmp_path / ".chimera" / "nano-intercept.json"
+    marker.parent.mkdir()
+    assert not enabled_for_workspace(root, "intercept")
+    for raw in ('{}', '0', '{', 'x' * 5000, '{"roots":[true]}', '{"roots":["approved"]}'):
+        marker.write_text(raw)
+        assert not enabled_for_workspace(root, "intercept")
+    marker.write_text(json.dumps({"roots": [str(root)]}))
+    assert enabled_for_workspace(root, "intercept")
+    assert not enabled_for_workspace(root, "prewarm")
+    assert not enabled_for_workspace(tmp_path, "intercept")
+    marker.write_text(json.dumps({"roots": [str(root)], "prewarm": True}))
+    monkeypatch.setenv("CHIMERA_NANO_INTERCEPT", "0")
+    assert not enabled_for_workspace(root, "intercept")
+    assert enabled_for_workspace(root, "prewarm")
+    assert not enabled_for_workspace(root, "other")
+
+
+def test_verified_atomic_write_refreshes_only_previously_requested_files(tmp_path, monkeypatch):
+    import threading
+    from chimera_tp.omega_spine import nano_projection as module
+    from chimera_tp.omega_spine.runtime import OmegaSpineRuntime
+    from chimera_tp.platform import process_memory
+
+    monkeypatch.setenv("CHIMERA_NANO_PREWARM", "1")
+    monkeypatch.setattr(process_memory, "current_rss_mib", lambda: 40.0)
+    entered, done = threading.Event(), threading.Event()
+    release = threading.Event()
+    original = module._worker
+
+    def observe(*args):
+        if threading.current_thread().name == "nano-prewarm":
+            entered.set()
+            assert release.wait(10)
+        return original(*args)
+
+    original_warm = module._prewarm
+
+    def finish(*args):
+        try:
+            original_warm(*args)
+        finally:
+            done.set()
+
+    monkeypatch.setattr(module, "_worker", observe)
+    monkeypatch.setattr(module, "_prewarm", finish)
+    root = tmp_path / "repo"
+    root.mkdir()
+    file = root / "client.py"
+    file.write_bytes(b"def sample():\r\n    return 1101\r\n#" + b"q" * 34000)
+    runtime = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True, enable_dotnet_build=False)
+
+    def patch(a, b):
+        return runtime.mcp.call_tool("chimera_atomic_patch", {
+            "repo": str(root), "conversation_id": "warm-test", "auto_verify": True,
+            "verify_cmd": "python -m py_compile client.py",
+            "edits": [{"path": "client.py", "old": str(a), "new": str(b)}],
+        })
+
+    try:
+        assert patch(1101, 1102)["ok"]
+        assert not entered.is_set()
+        old = project_file(file)
+        assert patch(1102, 1103)["ok"]
+        assert entered.wait(5) and not done.is_set()
+        assert not module.warm_after_patch(root, {file: file.read_bytes()}, [file])
+        release.set()
+        assert done.wait(10)
+        new = project_file(file, zoom=True, query="sample")
+        assert new["cache_hit"] and "return 1103" in new["content"]
+        assert old["sha256"] != new["sha256"]
+        assert not any(key[1] == old["sha256"] for key in module._CACHE)
+        assert not module._PENDING
+        assert not module.warm_after_patch(root, {file: None}, [file])
+        assert not module.warm_after_patch(root, {file: b"x" * 2048}, [file])
+        assert not module.warm_after_patch(root, {file: b"x" * 1048577}, [file])
+        done.clear()
+        entered.clear()
+        monkeypatch.setattr(process_memory, "current_rss_mib", lambda: 65)
+        assert patch(1103, 1104)["ok"]
+        assert done.wait(5) and not entered.is_set()
+        assert not project_file(file)["cache_hit"]
+    finally:
+        release.set()
+        runtime.close()
+
+
+def test_mcp_zoom_wire_summary_source_and_sections(tmp_path):
+    import json
+    from chimera_tp.omega_spine.runtime import OmegaSpineRuntime
+    from chimera_tp.omega_spine import nano_projection as module
+
+    file = tmp_path / "zoom.py"
+    code = "def lengthy(n):\n" + "    n += 1\n" * 155 + "    return processor(n)\n"
+    file.write_bytes((code + "def tiny(): return 1").encode())
+    runtime = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True, enable_dotnet_build=False)
+
+    def query(**overrides):
+        op = {"path": "zoom.py", "op": "nano_zoom", "query": "lengthy", **overrides}
+        args = {"repo": str(tmp_path), "ops": [op], "conversation_id": "test-wire"}
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": "chimera_xray_batch", "arguments": args}}
+        status, reply, _ = runtime.mcp.handle_post(json.dumps(body).encode(), headers={"Accept": "application/json"})
+        assert status == 200
+        batch = json.loads(reply["result"]["content"][0]["text"])
+        return batch["results"][0]
+
+    try:
+        first = query(where="processor")
+        assert first["kind"] == "focus_outline" and "157 return processor" in first["content"]
+        outline = query(query="", op="nano_projection", focus_outline="lengthy")
+        assert outline["kind"] == "focus_outline"
+        assert query(section=157, sha256=first["sha256"])["content"] == "    return processor(n)"
+        assert not query(section=157)["ok"]
+        assert not query(section=158, sha256=first["sha256"])["ok"]
+        assert query(query="tiny")["content"] == "def tiny(): return 1"
+        assert query(query="missing")["fallback"]
+        assert len(module._CACHE) <= module._CACHE_ITEMS
+        assert sum(map(len, module._CACHE.values())) <= module._CACHE_LIMIT
+    finally:
+        runtime.close()
+
+
+def test_soft_intercept_has_one_scoped_retry_and_safe_fallback(tmp_path, monkeypatch):
+    from chimera_tp.omega_spine import hook_router, nano_projection
+    from chimera_tp.omega_spine.nano_guard import restricted_session
+    from chimera_tp.omega_spine.runtime import OmegaSpineRuntime
+
+    monkeypatch.setenv("CHIMERA_NANO_INTERCEPT", "1")
+    monkeypatch.setenv("CHIMERA_NANO_HINTS", "1")
+    f = tmp_path / "large.py"
+    f.write_text("def large(): return 3\n#" + "sample" * 7200)
+    runtime = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True, enable_dotnet_build=False)
+    hooks = runtime.hooks
+
+    def pre(session="sample", tool="read_file", name="large.py", **extra):
+        request = {"cwd": str(tmp_path), "tool_name": tool,
+                   "tool_input": {"path": name, **extra}, "session_id": session}
+        return hooks.handle_event("codex_pre_tool_use", request).get("hookSpecificOutput", {})
+
+    try:
+        result = pre()
+        assert result["permissionDecision"] == "deny"
+        reason = result["permissionDecisionReason"]
+        assert "1 large" in reason and "nano_zoom" in reason and "30s" in reason and "return 3" not in reason
+        assert pre("other")["permissionDecision"] == "deny"
+        assert not pre(start_line=1, end_line=10).get("permissionDecision")
+        assert not pre().get("permissionDecision")
+        assert pre()["permissionDecision"] == "deny"
+        with hooks._lock:
+            for key in hooks._nano_retry:
+                hooks._nano_retry[key] = 0
+        assert pre()["permissionDecision"] == "deny"
+        f.write_text(f.read_text().replace("large()", "large_updated()"))
+        assert "large_updated" in pre()["permissionDecisionReason"]
+        assert not pre(session="").get("permissionDecision")
+        assert not pre(session="default").get("permissionDecision")
+        assert not pre(name="../hidden.py").get("permissionDecision")
+        assert not pre(paths=["second.py"]).get("permissionDecision")
+        assert not pre(ranges=[1, 10]).get("permissionDecision")
+        for arg in ("end_line", "viewRange", "line", "range", "maxBytes", "StartLine", "offset"):
+            assert not pre(**{arg: 0}).get("permissionDecision")
+        agy = dict(toolCall={"name": "view_file", "arguments": {"Path": str(f)}},
+                   conversationId="strict-client", cwd=str(tmp_path))
+        strict = hooks.handle_event("pre_tool_use", agy, strict_wire=True)
+        assert strict["decision"] == "deny" and "large_updated" in strict["reason"]
+        assert hooks.handle_event("pre_tool_use", agy, strict_wire=True) == {"decision": "allow"}
+        with restricted_session("author-session", "author"):
+            block = pre(session="author-session")
+            assert "role isolation" in block["permissionDecisionReason"]
+            assert "large_updated" not in str(block)
+        for ext in ("ts", "tsx", "mts", "cts"):
+            target = tmp_path / ("typed." + ext)
+            target.write_text("export const x = 1\n//" + "a" * 31_000)
+            assert "nano_projection" in hook_router._nano_read_hint("read", {"path": target.name}, str(tmp_path))
+
+        def timeout(*args, **options):
+            raise TimeoutError("must not disclose parse details")
+
+        monkeypatch.setattr(nano_projection, "project_file", timeout)
+        fallback = pre("fresh")
+        assert "permissionDecision" not in fallback and "nano_projection" in fallback["additionalContext"]
+        assert "disclose" not in str(fallback)
+        monkeypatch.setenv("CHIMERA_NANO_INTERCEPT", "0")
+        assert "nano_projection" in pre("disabled")["additionalContext"]
+        monkeypatch.setenv("CHIMERA_NANO_HINTS", "0")
+        assert not pre("off")
+    finally:
+        runtime.close()
 
 
 def test_import_graph_handles_tests_cycles_aliases_and_unknowns(tmp_path):

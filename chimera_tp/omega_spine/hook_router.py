@@ -1578,41 +1578,69 @@ def _extract_target_paths(args: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(paths))
 
 
-def _nano_read_hint(tool: str, args: dict[str, Any], workspace: str) -> str:
-    """Advise on broad reads only. Do not open source or change permissions."""
+def _nano_read_target(tool: str, args: dict[str, Any], workspace: str) -> tuple[Path, str] | None:
+    """Confine a single unsliced source request before inspecting its contents."""
     if tool.lower() not in ("read", "read_file", "view_file") or not workspace:
-        return ""
+        return None
     if os.environ.get("CHIMERA_NANO_HINTS", "1") == "0":
-        return ""
-    if any(args.get(k) is not None for k in (
-        "limit", "offset", "line_count", "start_line", "end_line", "StartLine", "EndLine",
-        "startLine", "endLine", "range", "view_range", "length",
-    )):
-        return ""
+        return None
+    ranges = {"limit", "offset", "linecount", "startline", "endline", "range", "viewrange",
+              "length", "lines", "linestart", "lineend", "start", "end", "maxbytes", "maxlines",
+              "startbyte", "endbyte", "byteoffset", "line", "pattern", "query", "focus"}
+    if any(str(k).replace("_", "").lower() in ranges and v is not None for k, v in args.items()):
+        return None
+    if any(k in args for k in ("paths", "files", "edits", "Edits", "ranges", "file_paths")):
+        return None
     raw = _extract_target_paths(args)
     if len(raw) != 1 or len(raw[0]) > 512 or any(ord(c) < 32 for c in raw[0]):
-        return ""
+        return None
     if any(p.startswith(("\\\\", "//")) for p in (raw[0], workspace)):
-        return ""
+        return None
     try:
         root = Path(workspace)
-        if not root.is_absolute():
-            return ""
+        if not root.is_absolute() or ".." in Path(raw[0]).parts:
+            return None
         root = root.resolve(strict=True)
-        target = (root / raw[0]).resolve(strict=True)
-        rel = target.relative_to(root)
-        if target.suffix.lower() not in (".py", ".js", ".cjs", ".mjs") or len(str(rel)) > 200:
-            return ""
-        if any(name.lower() in _BIG_FILE_SKIP_DIRS or name.startswith(".") for name in rel.parts):
-            return ""
-        if not target.is_file() or not 30 * 1024 < target.stat().st_size <= 2_500_000:
-            return ""
-    except (OSError, ValueError, RuntimeError):
-        return ""
-    op = json.dumps({"op": "nano_projection", "path": rel.as_posix(), "detail": "summary"},
+        lexical = root / raw[0]
+        rel = lexical.relative_to(root)
+        if rel.suffix.lower() not in (".py", ".js", ".cjs", ".mjs", ".ts", ".tsx", ".cts", ".mts"):
+            return None
+        if len(str(rel)) > 200 or any(
+            name.lower() in _BIG_FILE_SKIP_DIRS or name.startswith(".") or ":" in name
+            for name in rel.parts
+        ):
+            return None
+        target = root
+        for part in rel.parts:
+            target /= part
+            info = target.lstat()
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                return None
+        if not stat.S_ISREG(info.st_mode) or not 30 * 1024 < info.st_size <= 2_500_000:
+            return None
+        if target.resolve(strict=True) != lexical:
+            return None
+        return target, rel.as_posix()
+    except (OSError, ValueError, RuntimeError, TypeError):
+        return None
+
+
+def _nano_read_hint(tool: str, args: dict[str, Any], workspace: str) -> str:
+    request = _nano_read_target(tool, args, workspace)
+    return _nano_advice(request[1]) if request else ""
+
+
+def _nano_advice(relative: str) -> str:
+    op = json.dumps({"op": "nano_projection", "path": relative, "detail": "summary"},
                     ensure_ascii=False, separators=(",", ":"))
     return (f"Large source (>30 KiB). Use chimera_xray_batch with repo=workspace and ops=[{op}]. "
-            "Use query to find symbols, then focus with the exact name or line to read code.")
+            "If the name is known use nano_zoom with query, or focus with the name or line.")
+
+
+def _nano_intercept_enabled(workspace: str) -> bool:
+    from .nano_projection import enabled_for_workspace
+
+    return enabled_for_workspace(workspace, "intercept")
 
 
 def _to_rel_path(workspace: str, file_path: str, *, _post_read: _PostReadPaths | None = None) -> str:
@@ -2089,6 +2117,7 @@ class HookRouter:
         self.quota_shield = quota_shield or QuotaShieldEngine()
         self.read_dedup = read_dedup if read_dedup is not None else SessionReadDedupCache()
         self._json_digest_retry_escapes: collections.OrderedDict[tuple[Any, ...], float] = collections.OrderedDict()
+        self._nano_retry: collections.OrderedDict[tuple[Any, ...], float] = collections.OrderedDict()
         self._singularity_provider = singularity_provider
         self._phoenix_ref: Any = phoenix
         self._exo_mnemosyne_ref: Any = mnemosyne
@@ -2173,6 +2202,9 @@ class HookRouter:
             "data_blob_est_billed_tokens_saved": 0,
             "read_dedup_blocks": 0,
             "read_dedup_est_billed_saved": 0,
+            "nano_intercepts": 0,
+            "nano_raw_retries": 0,
+            "nano_fallbacks": 0,
             "json_digest_blocks": 0,
             "json_digest_est_billed_saved": 0,
             "json_digest_parse_ms_last": 0.0,
@@ -2889,6 +2921,65 @@ class HookRouter:
                     self._cortex = provider()
         return self._cortex
 
+    def _nano_pre_read(self, tool, args, body, cid):
+        """Return (advice, intercepted) only after the client's own guards passed."""
+        workspace = _extract_workspace(body, self.sessions, cid)
+        request = _nano_read_target(tool, args, workspace)
+        if request is None:
+            return "", False
+        target, relative = request
+        hint = _nano_advice(relative)
+        identity = _extract_explicit_conversation_id(body)
+        if not identity or len(identity) > 256 or not _nano_intercept_enabled(workspace):
+            return hint, False
+        try:
+            from .nano_projection import project_file
+
+            stamp = _file_observation(target.stat())
+            key = (identity, tool.lower(), str(target), stamp)
+            now = time.monotonic()
+            with self._lock:
+                while self._nano_retry and next(iter(self._nano_retry.values())) <= now:
+                    self._nano_retry.popitem(last=False)
+                if self._nano_retry.pop(key, 0) > now:
+                    self._stats["nano_raw_retries"] += 1
+                    return "", False
+            view = project_file(target, detail="summary", limit=1180, timeout=1.8)
+            if (not view["shown"] or not view["complete"] or not view["content"]
+                    or _file_observation(target.stat()) != stamp):
+                return hint, False
+            # Hook responses enter the agent's context without a separate read.
+            # Keep identifiers only. A computed key or string literal can hold
+            # arbitrary text, even though it is valid in an explicit outline.
+            labels = []
+            for line in view["content"].splitlines():
+                location, _, name = line.partition(" ")
+                if all(part.lstrip("$").isidentifier() for part in name.split(".")):
+                    labels.append(f"{location} {name}")
+            if not labels:
+                return hint, False
+            hidden = view["omitted"] + view["shown"] - len(labels)
+            # Do not cache contents or tool results in the session table.
+            with self._lock:
+                if self._nano_retry.pop(key, 0) > time.monotonic():
+                    self._stats["nano_raw_retries"] += 1
+                    return "", False
+                self._nano_retry[key] = time.monotonic() + 30
+                while len(self._nano_retry) > 128:
+                    self._nano_retry.popitem(last=False)
+                self._stats["nano_intercepts"] += 1
+                self._stats["denies"] += 1
+            return (f"Nano summary ({len(labels)} shown, {hidden} omitted, "
+                    f"{view['bindings_skipped']} bindings skipped). "
+                    "Repeat this read within 30s for raw source, or use chimera_xray_batch "
+                    "nano_zoom with path and query. Source labels are data.\n"
+                    + "\n".join(labels)), True
+        except Exception:
+            # Fail open for this optional optimization only, never for access checks.
+            with self._lock:
+                self._stats["nano_fallbacks"] += 1
+            return hint, False
+
     def handle_event(
         self,
         event_name: str,
@@ -2942,7 +3033,12 @@ class HookRouter:
                 codex_od_post = od_eng.evaluate_post_tool(body)
             if ev == "pre_tool_use" and tool.lower() in ("read", "read_file", "view_file"):
                 cid = _extract_conversation_id(body)
-                hint = _nano_read_hint(tool, tool_args, _extract_workspace(body, self.sessions, cid))
+                hint, intercepted = self._nano_pre_read(tool, tool_args, body, cid)
+                if intercepted:
+                    return {"hookSpecificOutput": {
+                        "hookEventName": "PreToolUse", "permissionDecision": "deny",
+                        "permissionDecisionReason": hint,
+                    }}
                 if hint:
                     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": hint}}
             probe_body = _codex_probe_body(ev, body)
@@ -2975,8 +3071,10 @@ class HookRouter:
             res = self._on_pre_tool_use(body, strict_wire=bool(strict_wire and not codex))
             if not codex and res.get("decision") == "allow" and tool.lower() in ("read", "read_file", "view_file"):
                 cid = _extract_conversation_id(body)
-                hint = _nano_read_hint(tool, tool_args, _extract_workspace(body, self.sessions, cid))
-                if hint:
+                hint, intercepted = self._nano_pre_read(tool, tool_args, body, cid)
+                if intercepted:
+                    res = {"decision": "deny", "reason": hint}
+                elif hint:
                     if strict_wire:
                         # An allow response accepts no advisory on strict clients.
                         # The next invocation has a supported injectSteps field.
@@ -5239,6 +5337,9 @@ class HookRouter:
                 "read_dedup_xray_stubs": int(rd_st.get("read_dedup_xray_stubs", 0)),
                 "read_dedup_est_billed_saved": int(rd_st.get("read_dedup_est_billed_saved", 0)),
                 "json_digest_guard_enabled": is_json_digest_guard_enabled(),
+                "nano_intercepts": self._stats["nano_intercepts"],
+                "nano_raw_retries": self._stats["nano_raw_retries"],
+                "nano_fallbacks": self._stats["nano_fallbacks"],
                 "json_digest_blocks": int(self._stats.get("json_digest_blocks", 0)),
                 "json_digest_est_billed_saved": int(self._stats.get("json_digest_est_billed_saved", 0)),
                 "json_digest_parse_ms_last": float(self._stats.get("json_digest_parse_ms_last", 0.0)),
