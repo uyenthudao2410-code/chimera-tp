@@ -194,7 +194,7 @@ def test_nano_projection_http_is_opt_in_scoped_and_read_only(daemon, tmp_path):
     detail = project(focus="compute", sha256=result["sha256"])
     assert detail["cache_hit"] and "value + 1" in detail["content"]
     summary = project(detail="summary", query="COMPUTE", sha256=result["sha256"])
-    assert summary["kind"] == "summary" and summary["content"] == "1 compute"
+    assert summary["kind"] == "summary" and summary["content"] == "1-2 compute"
     assert summary["matched"] == summary["shown"] == 1
     assert summary["next_offset"] is None and summary["omitted"] == 0
     assert project(query="absent")["matched"] == 0

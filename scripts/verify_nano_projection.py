@@ -2,7 +2,7 @@
 
 Run from this checkout. Pass one or more source files, and --port for a
 running local node. Without --port the daemon lives in a temporary directory.
-Only measurements, basenames and digests are written to the evidence file.
+Only measurements, source identifiers and digests are written to the evidence file.
 """
 from __future__ import annotations
 
@@ -93,22 +93,31 @@ def measure(port, file, encoding=None):
     check(second["rpc_bytes"] <= 4500, "Warm L0 budget: " + file.name)
     labels = [row.split(" ", 1) for row in summary["content"].split("\n")]
     check(len(labels) == summary["shown"], "Broken summary records")
-    # Prefer an ordinary function over a route, which represents just one line.
-    selected = next((pair for pair in reversed(labels)
-                     if 4 <= len(pair[1]) <= 80 and pair[1].isidentifier()), labels[-1])
-    line, label = selected
+    # Exercise discovery of a member inside a large container, if available.
+    # Prefer qualified methods over a route or a module-wide HTML wrapper.
+    names = []
+    for location, name in labels:
+        first_line, _, last_line = location.partition("-")
+        start, end = int(first_line), int(last_line or first_line)
+        if len(name) <= 80 and all(part.isidentifier() for part in name.split(".")):
+            names.append((start, end, name))
+    check(names, "No addressable symbol for " + file.name)
+    line, last, label = min(names, key=lambda item: (
+        item[1] - item[0] >= 40, "." not in item[2], abs(item[1] - item[0] - 12), item[0]))
     filtered, query = call(port, file, digest, detail="summary", query=label.swapcase())
     check(filtered["matched"] and label in filtered["content"], "Search failed for " + file.name)
     code, focus = call(port, file, digest, focus=int(line))
     check(code["kind"] == "source_lines", "Wrong focus kind")
     start, end = code["start_line"], code["end_line"]
-    check(start <= int(line) <= end, "Focus does not include the selected line")
+    check(start == line and end == last, "Focus range does not match " + file.name)
     expected = "\n".join(source.split("\n")[start - 1:end])
     pieces = [code["content"]]
+    focus_bytes = focus["rpc_bytes"]
     while code["next_offset"] is not None:
         position = code["next_offset"]
         check(len(pieces) <= 600 and position > code["offset"], "No progress")
-        code, _ = call(port, file, digest, focus=int(line), offset=position)
+        code, more = call(port, file, digest, focus=int(line), offset=position)
+        focus_bytes += more["rpc_bytes"]
         pieces.append(code["content"])
     check("".join(pieces) == expected, "Source mismatch: " + file.name)
     report = {
@@ -117,11 +126,14 @@ def measure(port, file, encoding=None):
         "records": summary["records"], "shown": summary["shown"], "omitted": summary["omitted"],
         "bindings_skipped": summary["bindings_skipped"], "first": first, "warm": second,
         "initial_cache_hit": summary["cache_hit"], "query": query, "focus": focus,
-        "focus_lines": [start, end], "focus_pages": len(pieces), "source_match": True,
+        "focus_symbol": label, "focus_lines": [start, end], "focus_pages": len(pieces), "source_match": True,
+        "total_rpc_bytes": first["rpc_bytes"] + query["rpc_bytes"] + focus_bytes,
     }
     if encoding:
         report["source_tokens"] = len(encoding.encode_ordinary(source))
         report["summary_tokens"] = len(encoding.encode_ordinary(summary["content"]))
+        report["query_tokens"] = len(encoding.encode_ordinary(filtered["content"]))
+        report["focus_tokens"] = len(encoding.encode_ordinary(expected))
     return report
 
 

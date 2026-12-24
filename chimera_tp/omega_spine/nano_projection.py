@@ -187,46 +187,59 @@ def _page(text, offset, cap, *, wire=True):
             "next_offset": end if end < len(raw) else None, "complete": end == len(raw) and not offset}
 
 
-def _summarize(records, budget):
+def _summarize(records, budget, needle=""):
     """Return one page of whole names with source line numbers.
 
-    Keep API boundaries first. When many functions share a file, spread the
-    selection across the source, including the final declarations. Searching
+    Share the budget across classes, exports, routes and functions. Within
+    each category sample endpoints and midpoints around the file. Searching
     always starts from the complete index, not the visible sample.
     """
-    from collections import Counter
+    from collections import Counter, deque
+    from itertools import zip_longest
 
     rows = [row for row in records if row[4] != "binding"]
     counts = Counter(r[4] for r in rows)
     groups = {name: [] for name in ("class", "export", "route", "function")}
-    for i, (start, _, label, _, kind) in enumerate(rows):
+    exact = []
+    for i, (start, end, label, _, kind) in enumerate(rows):
         # Names can include computed property syntax, line breaks and escapes.
         value = " ".join(label.split())
-        line = f"{start} {value}"
+        # Make the cost of opening a large container visible before focus.
+        location = str(start) if start == end else f"{start}-{end}"
+        line = f"{location} {value}"
         cost = len(json.dumps(line, ensure_ascii=False).encode())  # include separator \n
-        groups[kind].append((i, line, cost))
+        bucket = exact if needle and label.casefold() == needle else groups[kind]
+        bucket.append((i, line, cost))
 
-    # Visit endpoints and midpoints before filling gaps. This keeps the
-    # sample deterministic under small changes to the page budget.
-    selected = []
-    for entries in groups.values():
+    def spread(entries):
         if not entries:
-            continue
-        width = len(entries)
-        order = [0]
-        if width > 1:
-            order.append(width - 1)
-        spans = [(0, width - 1)]
-        for left, right in spans:
+            return
+        yield entries[0]
+        if len(entries) == 1:
+            return
+        yield entries[-1]
+        spans = deque([(0, len(entries) - 1)])
+        while spans:
+            left, right = spans.popleft()
             if right - left > 1:
                 mid = (left + right) // 2
-                order.append(mid)
+                yield entries[mid]
                 spans.extend(((left, mid), (mid, right)))
-        for index in order:
-            position, line, cost = entries[index]
-            if cost <= budget:
-                selected.append((position, line))
-                budget -= cost
+
+    selected = []
+
+    def take(entries):
+        nonlocal budget
+        for entry in entries:
+            if entry and entry[2] <= budget:
+                selected.append(entry[:2])
+                budget -= entry[2]
+
+    take(exact)
+    for batch in zip_longest(*(spread(entries) for entries in groups.values())):
+        if budget < 4:
+            break
+        take(batch)
     return "\n".join(line for _, line in sorted(selected)), {
         "categories": dict(counts),
         "shown": len(selected),
@@ -277,7 +290,7 @@ def project_file(target: Path, *, focus="", offset=0, limit=4800, expected="", f
         result["matched"] = len(records)
     if detail == "summary":
         # Leave room for the operation metadata under the 4.5 kB L0 budget.
-        text, stats = _summarize(records, min(limit, 3600))
+        text, stats = _summarize(records, min(limit, 3600), needle)
         result.update(kind="summary", **stats)
     elif focus:
         matches = [r for r in records if r[2] == focus or

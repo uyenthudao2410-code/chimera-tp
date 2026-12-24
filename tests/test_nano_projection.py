@@ -174,7 +174,7 @@ def test_summary_is_one_page_searches_complete_index_and_keeps_routes(tmp_path):
     assert summary["shown"] + summary["omitted"] == 603
     assert summary["bindings_skipped"] == 1 and summary["omitted"] > 0
     assert "LABEL" not in summary["content"]
-    assert "2 View" in summary["content"] and "3 /api/ping" in summary["content"]
+    assert "2-3 View" in summary["content"] and "3 /api/ping" in summary["content"]
     assert "603 count_599" in summary["content"]
     missing = next(f"count_{n}" for n in range(500, 599) if f"count_{n}" not in summary["content"])
     matched = project_file(target, query=missing.upper(), detail="summary")
@@ -195,6 +195,23 @@ def test_summary_is_one_page_searches_complete_index_and_keeps_routes(tmp_path):
         offset = page["next_offset"]
     assert len(chunks) > 1
     assert "".join(chunks) == project_file(target, query="COUNT_4", full=True)["content"]
+
+
+def test_summary_shares_space_and_keeps_exact_search_hit(tmp_path):
+    source = tmp_path / "many_routes.py"
+    routes = [f"ROUTE_{i} = '/api/find/{i}'" for i in range(500)]
+    methods = [f"    def find_{i}(self): return {i}" for i in range(300)]
+    source.write_text("\n".join(["class Api:", *methods, "def find(): pass", *routes]))
+    summary = project_file(source, detail="summary", limit=256)
+    assert summary["omitted"] > 500
+    assert "1-301 Api" in summary["content"].splitlines()
+    assert " Api.find_0" in summary["content"]
+    assert " /api/find/0" in summary["content"]
+    hit = project_file(source, detail="summary", query="FIND", limit=256)
+    assert "302 find" in hit["content"].splitlines()
+    assert hit["matched"] == 801
+    assert len(hit["content"].encode()) <= 256
+    assert hit["shown"] + hit["omitted"] + hit["bindings_skipped"] == hit["matched"]
 
 
 def test_five_default_roots_separate_dispatcher_hooks_and_cli(tmp_path):
