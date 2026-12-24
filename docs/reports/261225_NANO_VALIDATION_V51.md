@@ -30,7 +30,11 @@ Trước đây hook chỉ gợi ý, tên trùng có thể gây lỗi, và hàm d
 
 Đã thử `.ts`, `.tsx`, `.mts` và `.cts` trên daemon thật với mẫu tạm chứa ba khai báo trùng tên. Cả bốn trả đủ ba ứng viên, định vị đúng dòng số 4 và trả đúng khai báo `Card` ở dòng 6. Việc phân tích TypeScript dựa vào Babel Parser 7.28.5 cài riêng ở relay để giữ thông tin kiểu và hỗ trợ JSX.
 
-Cache tăng từ 512 KiB với 16 tệp lên tối đa 2 MiB với 48 tệp. Làm nóng chỉ áp dụng sau bản vá đã xác minh trên tệp đủ điều kiện từng được đọc. Không có cam kết mọi lần đọc sau chỉnh sửa đều trúng cache. Cơ chế này và cờ chuyển hướng được bật riêng cho hai gốc trong hồ sơ máy. [Hướng dẫn vận hành và tắt từng tính năng](../NANO_TOURNAMENT.md) mô tả giới hạn.
+Cache tăng từ 512 KiB với 16 tệp lên tối đa 2 MiB với 48 tệp. Sau khi ghi thành công qua `chimera_atomic_patch`, daemon có thể lập chỉ mục nền cho một tệp đủ điều kiện từng được đọc. Khi yêu cầu xác minh tự động, daemon chờ kết quả đạt trước khi lập chỉ mục. Không có cam kết mọi lần đọc sau chỉnh sửa đều trúng cache. Cơ chế này và cờ chuyển hướng được bật riêng cho hai gốc trong hồ sơ máy. [Hướng dẫn vận hành và tắt từng tính năng](../NANO_TOURNAMENT.md) mô tả giới hạn.
+
+Đã kiểm tra thêm trên r131 bằng dữ liệu Python tổng hợp có Unicode, 43.724 byte. Lần đọc đầu trả `cache_hit=false`. Bản vá thay một giá trị qua `chimera_atomic_patch` với `auto_verify=true`, lệnh `python -m py_compile` thoát 0. Ở lần đọc đầu sau đó, daemon trả `cache_hit=true` và đúng giá trị mới. Yêu cầu kèm SHA-256 cũ trả `source changed`. Biên nhận lưu tại `prewarm-live.json`. Đây là một lần xác minh hành vi, chưa chứng minh được độ trễ bình quân sau mọi bản vá.
+
+Báo cáo quét Python cũ vẫn còn trong Git. Đã bổ sung mẫu loại trừ trong `docs/reports/.ignore` và `.antigravityignore`. Kiểm tra tệp theo tên rõ ràng khi cần. Công cụ không tuân theo các tệp cấu hình này vẫn có thể đọc toàn văn.
 
 ## Phát hành và kiểm thử
 

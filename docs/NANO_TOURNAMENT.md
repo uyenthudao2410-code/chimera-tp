@@ -70,7 +70,9 @@ Với hàm dài hơn 150 dòng, `nano_zoom` trả `focus_outline`. Thêm `where`
 
 Chọn dòng bắt đầu từ kết quả. Ở thao tác tiếp theo, giữ `op`, `path`, `query`, bỏ `where`, đặt `section` bằng dòng đó và `sha256` bằng giá trị đã trả. Đoạn này có tối đa 60 dòng trong phạm vi hàm. Nếu `next_offset` khác null, tiếp tục với cùng tham số và `offset=next_offset` tính bằng byte UTF-8. Khi SHA thay đổi, lấy lại chỉ mục. Muốn đọc hết hàm từ đầu, dùng `nano_projection` với `focus` và SHA. Không dùng `complete` để kết luận trang cuối của một nội dung nhiều trang là toàn bộ nội dung.
 
-Trên Desktop, trả trọn đối tượng JSON kết quả của `chimera_xray_batch` trong lời gọi `exec` có tên công cụ rõ ràng. Bộ đo chỉ xét cặp yêu cầu và kết quả hoàn tất có thể đối chiếu. Bản tóm tắt, tìm tên và bản đồ nhánh là điều hướng. Các trang mã có biên nhận được tính byte đã nhận, chỉ các dòng nguyên vẹn mới đóng góp vào độ phủ. Một lời gọi chứa nhiều thao tác có thể vừa điều hướng vừa lấy nguồn.
+Trên Desktop, trả trọn đối tượng JSON kết quả của `chimera_xray_batch` trong lời gọi `exec` có tên công cụ rõ ràng. Bộ đo chỉ xét cặp yêu cầu và kết quả hoàn tất có thể đối chiếu. Bản tóm tắt, tìm tên và bản đồ nhánh là điều hướng. Các trang mã có biên nhận được tính byte đã nhận, chỉ các dòng nguyên vẹn mới đóng góp vào độ phủ. Một lời gọi chứa nhiều thao tác có thể vừa điều hướng vừa lấy nguồn. Các trang `outline` có truy vấn được tính là điều hướng nếu biên byte và con trỏ khớp. Chỉ các trang mã có biên nhận dòng xác thực mới được tính là mã nguồn.
+
+Trong một lần gửi lịch sử, bộ đo chỉ xét tối đa 96 lượt gần nhất, 96 phần cuối của mỗi lượt và tối đa 96 cặp đã hoàn tất gần nhất sau ranh giới yêu cầu của người dùng. Nhật ký mỗi lần giữ tối đa 32 sự kiện, ưu tiên lời gọi mới. Nếu cả lệnh gộp không vừa thì dừng trước lệnh đó. Khi chuyển qua 63 trang, bộ đo có thể ghi đủ qua 63 lần gửi liên tiếp, sau đó khử trùng theo mã lời gọi. Nếu chỉ nhận một lịch sử gộp cuối cùng thì không thể khôi phục toàn bộ các trang cũ. Nên đọc theo đích và gộp các thao tác ngắn vừa giới hạn trả kết quả.
 
 ### Bật có giới hạn và quay lui
 
@@ -86,7 +88,7 @@ Mặc định chỉ gợi ý. Cấu hình ở hồ sơ người dùng của daem
 
 Hook chỉ xét lệnh đọc một tệp hỗ trợ lớn hơn 30 KiB, tối đa 2.500.000 byte, không giới hạn phạm vi, với phiên xác định và thư mục làm việc khớp đúng một gốc đã bật. Khi tóm tắt được tạo an toàn, lần đầu trả `deny` kèm tên và dòng. Lặp lại cùng lệnh trong 30 giây ở cùng phiên trên cùng tệp chưa thay đổi cho phép một lần đọc nguyên tệp. Đọc theo dòng không tiêu lượt này. Nếu thiếu chỉ mục hoặc thiếu định danh phiên, giữ nguyên các kiểm soát hiện hành. Cơ chế này phụ thuộc vào client gửi hook. Lệnh shell và yêu cầu MCP trực tiếp không tự chuyển hướng.
 
-Bộ nhớ đệm giữ tối đa 48 chỉ mục nén, tổng tối đa 2 MiB. Sau bản vá qua `chimera_atomic_patch` đã xác minh, có thể làm nóng một tệp đã từng được lập chỉ mục, lớn hơn 30 KiB và không quá 1 MiB. Tác vụ nền chỉ chạy khi có số đo RSS dương dưới 58 MiB và không có lượt làm nóng khác. Thay đổi tệp bằng công cụ khác sẽ lập lại chỉ mục khi đọc.
+Bộ nhớ đệm giữ tối đa 48 chỉ mục nén, tổng tối đa 2 MiB. Sau khi `chimera_atomic_patch` ghi thành công, có thể làm nóng một tệp đã từng được lập chỉ mục, lớn hơn 30 KiB và không quá 1 MiB. Nếu đặt `auto_verify=true`, phải xác minh thành công mới làm nóng. Tác vụ nền chỉ chạy khi có số đo RSS dương dưới 58 MiB và không có lượt làm nóng khác. Thay đổi tệp bằng công cụ khác sẽ lập lại chỉ mục khi đọc.
 
 Để quay lui từng tính năng, đặt `intercept` hoặc `prewarm` thành `false` trong tệp trên. Biến môi trường của daemon `CHIMERA_NANO_INTERCEPT` và `CHIMERA_NANO_PREWARM` có ưu tiên cao hơn cấu hình theo kho. Tránh đặt `1` trên toàn tiến trình nếu cần giới hạn gốc. `CHIMERA_NANO_HINTS=0` tắt cả gợi ý lẫn chuyển hướng.
 
