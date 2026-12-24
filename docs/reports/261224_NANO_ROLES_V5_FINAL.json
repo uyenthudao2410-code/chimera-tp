@@ -1,0 +1,31 @@
+{
+  "scope": "local_preflight",
+  "provider_requests": 0,
+  "candidate_execution": false,
+  "seed": 134859,
+  "symbol": "extractLastPromptText",
+  "contract_sha256": "839b3021436b0e2bed8ba6ae8bde3bbc4febd0fa6e1ea813453011c36b2e8d72",
+  "source_sha256": "6288424d9490a12d5af6100f0168edb545cc30c24e7b17afc3123496a3837947",
+  "oracle_sha256": "5849cd6a0420e828428957ee3796c1445311d1bbc4ee6ff80d912382496e1f55",
+  "corpus_sha256": "a6fcce4f1265986c13621dc2d1ab605c99c1079e810ee4a6403b4af2ffc5c337",
+  "holdout_sha256": "9572aa23c5db2077709d6e88e08cff00dd5bc563e55ad3fbb1a63a6c30067884",
+  "visible": 256,
+  "hidden": 64,
+  "edges": 16,
+  "baseline": {
+    "count": 336,
+    "mismatches": 0
+  },
+  "mutation": {
+    "killed": 29,
+    "survived": [],
+    "invalid": [],
+    "timeouts": [],
+    "total": 29,
+    "rate": 1.0,
+    "threshold": 0.85,
+    "ok": true
+  },
+  "role_scopes": 3,
+  "blocked_probes": 12
+}
