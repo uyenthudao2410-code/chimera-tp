@@ -18,6 +18,7 @@ from __future__ import annotations
 import ast
 import difflib
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -401,6 +402,96 @@ def _method_returns_self(fn: ast.FunctionDef | ast.AsyncFunctionDef, cls_name: s
     return False
 
 
+def nano_mode() -> str:
+    """Advisories never affect the cross-file contract verdict by default."""
+    mode = os.environ.get("CHIMERA_NANO_GATE", "advisory").strip().lower()
+    return mode if mode in {"strict", "advisory"} else "off"
+
+
+def nano_diagnostics(tree: ast.Module, rel: str) -> list[dict[str, Any]]:
+    """Review private, module-level, direct-call-only indirection.
+
+    A single reference is insufficient evidence if it escapes (e.g. a callback),
+    is a recursive call, or the definition has lifecycle hooks.
+    """
+    candidates = {}
+    for node in tree.body:
+        if not isinstance(node, (ast.FunctionDef, ast.ClassDef)) or node.decorator_list:
+            continue
+        if not node.name.startswith("_") or node.name.startswith("__"):
+            continue
+        if isinstance(node, ast.ClassDef):
+            if node.bases or node.keywords or not node.name.endswith(
+                ("Base", "Factory", "Manager", "Adapter", "DTO")
+            ):
+                continue
+            kind = "NANO_ABSTRACTION"
+        else:
+            if len(node.body) != 1 or not isinstance(node.body[0], ast.Return):
+                continue
+            expr = node.body[0].value
+            if not isinstance(expr, ast.Call) or not isinstance(expr.func, ast.Name):
+                continue
+            args = node.args
+            if (args.defaults or args.kwonlyargs or args.kwarg or args.vararg or expr.keywords
+                    or any(not isinstance(a, ast.Name) for a in expr.args)
+                    or [a.id for a in expr.args] != [a.arg for a in (*args.posonlyargs, *args.args)]):
+                continue
+            kind = "NANO_FORWARDER"
+        candidates[node.name] = (node, kind)
+    if not candidates:
+        return []
+
+    calls: dict[str, list[ast.Call]] = {}
+    uses: dict[str, int] = {}
+    for part in ast.walk(tree):
+        if isinstance(part, ast.Call) and isinstance(part.func, ast.Name) and part.func.id in candidates:
+            calls.setdefault(part.func.id, []).append(part)
+        elif isinstance(part, ast.Name) and part.id in candidates:
+            uses[part.id] = uses.get(part.id, 0) + 1
+        elif isinstance(part, ast.Constant) and isinstance(part.value, str):
+            candidates.pop(part.value, None)  # __all__, getattr or registry
+    result = []
+    for name, (node, code) in candidates.items():
+        refs = calls.get(name, [])
+        if len(refs) != 1 or uses.get(name) != 1:
+            continue
+        if node.lineno <= refs[0].lineno <= (node.end_lineno or node.lineno):
+            continue
+        result.append({
+            "file": rel, "line": node.lineno, "col": node.col_offset,
+            "severity": "warning", "code": code, "symbol": name,
+            "message": f"{name} has one direct call at L{refs[0].lineno}. "
+                       "Consider inline logic or an existing primitive if the boundary is unnecessary.",
+        })
+    return result
+
+
+def _previous_nano_symbols(repo: Path, file: Path, rel: str) -> set[tuple[str, str]] | None:
+    if not file.is_relative_to(repo):
+        return None
+    try:
+        with file.open("rb") as stream:
+            raw = stream.read(96_001)
+        if len(raw) <= 96_000:
+            return {(d["code"], d["symbol"]) for d in nano_diagnostics(ast.parse(raw), rel)}
+    except FileNotFoundError:
+        return set()
+    except (SyntaxError, OSError, ValueError, RecursionError):
+        pass
+    return None
+
+
+def nano_write_hints(rel: str, source: str) -> list[dict[str, Any]]:
+    """Only full-file hook payloads can establish module-local reference counts."""
+    if not rel.lower().endswith(".py") or len(source) > 96_000 or nano_mode() == "off":
+        return []
+    try:
+        return nano_diagnostics(ast.parse(source), rel)[:3]
+    except (SyntaxError, ValueError, RecursionError):
+        return []  # the syntax gate owns parse failures
+
+
 def check_python_contracts(
     repo: str | Path,
     staged_files: dict[str, str],
@@ -428,6 +519,8 @@ def _check_contracts(repo, staged_files, max_diagnostics, *, isolated):
     ast_cache = _ParseBudget(isolated)
     contracts: dict[tuple[Path, str], dict[str, Any] | None] = {}
     diagnostics: list[dict[str, Any]] = []
+    nano: list[dict[str, Any]] = []
+    review_mode = nano_mode()
 
     for rel, content in staged_files.items():
         if not str(rel).lower().endswith(".py"):
@@ -437,6 +530,21 @@ def _check_contracts(repo, staged_files, max_diagnostics, *, isolated):
         tree = _parse_module_source(abs_p, staged_by_abs, ast_cache)
         if tree is None:
             continue
+
+        if review_mode != "off" and (review_mode == "strict" or len(nano) < 8):
+            findings = nano_diagnostics(tree, rel)
+            if findings and review_mode == "strict":
+                # A large or unreadable baseline cannot establish that the
+                # construct is new. Keep its findings advisory in that case.
+                previous = _previous_nano_symbols(repo_p, abs_p, rel)
+                if previous is not None:
+                    for item in findings:
+                        if (item["code"], item["symbol"]) not in previous:
+                            item["severity"] = "error"
+            nano.extend(findings)
+            if review_mode == "strict":
+                nano.sort(key=lambda d: d["severity"] != "error")
+            del nano[8:]
 
         # 1) Collect imports in this file
         imported_submodules: dict[str, set[str]] = {}
@@ -690,6 +798,10 @@ def _check_contracts(repo, staged_files, max_diagnostics, *, isolated):
 
             _scan_stmts(body_stmts, var_types, var_dict_keys)
 
+    # Keep correctness findings ahead of size advice under a diagnostic cap.
+    diagnostics.extend(nano)
+    if review_mode == "strict":
+        diagnostics.sort(key=lambda d: d["severity"] != "error")
     # Deduplicate diagnostics by (file, line, code, message)
     deduped: list[dict[str, Any]] = []
     seen_sig: set[tuple[str, int, str, str]] = set()

@@ -55,6 +55,8 @@ from .streamable_mcp import (
 
 _EDIT_TOOLS = frozenset({
     "edit_file",
+    "edit",
+    "write",
     "write_file",
     "write_to_file",
     "replace_file_content",
@@ -2861,6 +2863,20 @@ class HookRouter:
 
         codex = ev in ("codex_pre_tool_use", "codex_post_tool_use")
         codex_od_post: dict[str, Any] = {}
+        # Check restricted sessions before the Codex fast path drops non-shell calls.
+        if ev in ("pre_tool_use", "codex_pre_tool_use"):
+            from .nano_guard import tool_denied
+
+            tool, tool_args = _extract_tool_call(body)
+            if tool_denied(_extract_conversation_id(body), tool, tool_args, body.get("nanoRole")):
+                reason = "Nano role isolation: only the assigned role packet is readable."
+                if codex:
+                    return {"hookSpecificOutput": {
+                        "hookEventName": "PreToolUse", "permissionDecision": "deny",
+                        "permissionDecisionReason": reason,
+                    }}
+                denied = {"decision": "deny", "reason": reason}
+                return project_antigravity_wire(ev, denied)[0] if strict_wire else denied
         if codex:
             ev = ev.removeprefix("codex_")
             from .codex_overdrive import get_codex_overdrive
@@ -3399,6 +3415,15 @@ class HookRouter:
                     self._queue_tail_whisper(cid, w_msg)
                     resp["win1224_advisory"] = w_msg
             adv_parts = []
+            if tlow != "chimera_atomic_patch" and len(rel_paths) == 1:
+                from .nano_guard import edit_hints
+
+                hints = edit_hints(ws, rel_paths[0], tlow, args)
+                if hints:
+                    resp["nano_hints"] = hints
+                    note = f"[CHIMERA NANO] {hints[0]['message']}"
+                    adv_parts.append(note)
+                    self._queue_tail_whisper(cid, note)
             if veto_advisory_msg:
                 adv_parts.append(veto_advisory_msg)
                 resp["veto_matches"] = veto_matches[:3]

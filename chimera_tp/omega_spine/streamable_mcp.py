@@ -3578,6 +3578,11 @@ class StreamableMcpServer:
     # --- Tool Implementations ---
 
     def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        from .nano_guard import tool_denied
+
+        session = str((args or {}).get("conversation_id") or "").strip()
+        if tool_denied(session, name, args or {}):
+            return {"ok": False, "error": "nano_role_isolation", "written": []}
         dispatch: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "chimera_bootstrap": self._tool_bootstrap,
             "chimera_xray_batch": self._tool_xray_batch,
@@ -5442,6 +5447,24 @@ class StreamableMcpServer:
                         return {"ok": False, "stage": "contract_gate", "written": [],
                                 "error": f"Contract check unavailable ({type(exc).__name__})"}
                     contract_res = {"ok": False, "error": "contract_check_unavailable"}
+
+            from .contract_gate import nano_mode
+            from .nano_guard import JS_SUFFIXES, javascript_findings
+
+            js_staged = {rel_map[t]: b.decode("utf-8", errors="replace") for t, b in staged.items()
+                         if b is not None and rel_map[t].lower().endswith(JS_SUFFIXES)}
+            if js_staged:
+                findings = javascript_findings(
+                    repo, js_staged, strict=contract_mode == "strict" and nano_mode() == "strict",
+                )
+                errors = [d for d in findings if d["severity"] == "error"]
+                if errors:
+                    return {"ok": False, "stage": "contract_gate", "written": [], "rolled_back": False,
+                            "error": "Pre-write JS/TS nano gate rejected patch",
+                            "contract_diagnostics": findings, "errors": errors}
+                if findings:
+                    contract_res = dict(contract_res or {})
+                    contract_res["diagnostics"] = contract_res.get("diagnostics", []) + findings
 
         # Phase 1c: Pre-Edit Pain-Reflex Veto (Constitutional Invariants + Kioxia Negative VSA Repellers)
         pain_advisory: dict[str, Any] | None = None

@@ -978,6 +978,16 @@ class ShadowTournament:
         self._tournaments: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._total = 0
 
+    def run_nano(
+        self, root: str | Path, recipe: str | Path, *, seed: int = 48121,
+        model_tokens: bool = False, mode: str = "nano", cold: bool = False,
+    ) -> dict[str, Any]:
+        """Run a local function tournament without registering a promotable patch."""
+        from .nano_tournament import run_nano_tournament
+
+        return run_nano_tournament(self, root, recipe, seed=seed, model_tokens=model_tokens,
+                                   mode=mode, cold=cold)
+
     def _prepare_sandbox(self, repo_path: Path, sandbox_dir: Path, isolation: str) -> str:
         use_wt = isolation == "worktree" or (isolation == "auto" and (repo_path / ".git").exists())
         if use_wt and shutil.which("git"):
