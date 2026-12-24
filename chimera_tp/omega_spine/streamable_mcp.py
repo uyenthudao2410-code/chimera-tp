@@ -3484,11 +3484,17 @@ class StreamableMcpServer:
         params = req.get("params") if isinstance(req.get("params"), dict) else {}
 
         if method == "initialize":
-            sid = session_id or f"mcp_{uuid.uuid4().hex}"
+            from .nano_guard import isolation_active
+
+            # Never adopt a client-supplied session identifier. A role-created
+            # transport remains restricted even after expiry or LRU eviction.
+            restricted = isolation_active() or session_id.startswith("nano-")
+            sid = ("nano-" if restricted else "mcp_") + uuid.uuid4().hex
             client_info = params.get("clientInfo") if isinstance(params.get("clientInfo"), dict) else {}
             with self._lock:
                 self._mcp_sessions[sid] = {
                     "session_id": sid,
+                    "nano_restricted": restricted,
                     "created_at": round(time.time(), 3),
                     "client_info": client_info,
                     "protocol_version": str(params.get("protocolVersion") or MCP_PROTOCOL_VERSION),
@@ -3544,8 +3550,13 @@ class StreamableMcpServer:
 
             with self._lock:
                 self._stats["tool_calls"] += 1
+                transport = self._mcp_sessions.get(session_id)
+                issued = session_id if transport and transport.get("nano_restricted") is False else ""
             try:
-                out = self.call_tool(tool_name, tool_args)
+                if session_id.startswith("nano-"):
+                    out = {"ok": False, "error": "nano_role_isolation", "written": []}
+                else:
+                    out = self._call_guarded(tool_name, tool_args, issued_session=issued)
                 is_err = not bool(out.get("ok", True))
                 if is_err:
                     with self._lock:
@@ -3578,10 +3589,13 @@ class StreamableMcpServer:
     # --- Tool Implementations ---
 
     def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        return self._call_guarded(name, args, issued_session="")
+
+    def _call_guarded(self, name: str, args: dict[str, Any], *, issued_session: str) -> dict[str, Any]:
         from .nano_guard import tool_denied
 
         session = str((args or {}).get("conversation_id") or "").strip()
-        if tool_denied(session, name, args or {}):
+        if tool_denied(session, name, args or {}, issued_session=issued_session):
             return {"ok": False, "error": "nano_role_isolation", "written": []}
         dispatch: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "chimera_bootstrap": self._tool_bootstrap,

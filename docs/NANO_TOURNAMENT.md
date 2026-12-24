@@ -1,4 +1,4 @@
-# Đánh giá phương án rút gọn hàm và lớp bằng ShadowTournament v2
+# Đánh giá phương án rút gọn hàm và lớp bằng ShadowTournament
 
 Chức năng chạy cục bộ trên mã và bộ thử do người vận hành tin cậy. Mọi kết quả là đề xuất. Lệnh không gọi nhà cung cấp mô hình, ghi đè mã nguồn, đăng ký bản vá để tự áp dụng hoặc khởi động lại daemon.
 
@@ -30,11 +30,38 @@ node "$relay\scripts\nano-proposal.mjs" $report
 $prior = $env:TQUOTA_NANO_REPORT
 try {
     $env:TQUOTA_NANO_REPORT = $report
-    node --import "$relay\scripts\nano-proposal.mjs" --test --test-concurrency=1 "$relay\test\fastsh-algorithms-inheritance-20261210.test.js" "$relay\test\nano-tournament.test.js"
+    node --import "$relay\scripts\nano-proposal.mjs" --test --test-concurrency=1 "$relay\test\fastsh-algorithms-inheritance-20261210.test.js" "$relay\test\clock-cache-contract.test.js"
 } finally {
     $env:TQUOTA_NANO_REPORT = $prior
 }
 ```
+
+## Kiểm thử độc lập và rà soát mã trong v3
+
+Lệnh dưới đây chạy từ thư mục gốc Chimera trên Windows. Báo cáo mới được ghi vào thư mục tạm. Các công cụ này cần Node 24 và Acorn trong thư mục Tquota. Hai báo cáo v3 hỗ trợ đánh giá thủ công, tách riêng với biên nhận có chữ ký v2.
+
+```powershell
+$relay = 'E:\DEV\Chung\.ch-relay\local-relay'
+$log = Join-Path $relay 'scripts\tool-log.mjs'
+$id = [guid]::NewGuid()
+$review = Join-Path $env:TEMP "nano-review-$id.json"
+$oracle = Join-Path $env:TEMP "nano-oracle-$id.json"
+
+node "$relay\scripts\nano\rank.mjs" 30 $review
+node "$relay\scripts\nano\oracle.mjs" src/clock-cache.js SaturatingClockCache 48 $oracle
+Get-Content -LiteralPath $oracle -Raw | ConvertFrom-Json |
+    Select-Object status, killed, rate, stable, independent
+node $log -- node --test --test-concurrency=1 "$relay\test\nano-audit.test.js" "$relay\test\nano-tournament.test.js" "$relay\test\clock-cache-contract.test.js" "$relay\test\fastsh-algorithms-inheritance-20261210.test.js"
+node $log -- python -m pytest -q tests/test_nano_tournament.py tests/test_mcp_catalog.py tests/test_source_service.py tests/test_source_views.py tests/test_exocortex_hooks_wire.py tests/test_hook_zero_scan_accel.py tests/test_omega_spine_mcp_hooks.py
+```
+
+`inventory.mjs` phân tích cú pháp JS, MJS và CJS trong `src`, `scripts` và `test`. Nó theo dõi đường dẫn nhập tĩnh, tái xuất, một số lời gọi `require`, `import()` và URL có giá trị cố định. Các tệp không phân tích được và điểm nhập động được báo riêng. Tệp chạy độc lập, API công khai, nơi gọi ngoài kho và đường dẫn tạo lúc chạy có thể không xuất hiện trong đồ thị. Vì vậy, mỗi mục trong `findings` chỉ là một đề nghị kiểm tra. Công cụ không sửa hoặc xóa tệp.
+
+`rank.mjs` đọc cửa sổ 1–90 ngày từ nhật ký SQLite và các bản lưu trữ đã kiểm tra. Mỗi lần đọc có mã định danh, nên việc gửi lại lịch sử hoặc đọc các khoảng chồng nhau trong một lần gọi không nhân đôi số liệu. Khi thiếu bằng chứng, kết quả là `insufficient_data`. Thứ hạng phản ánh token cú pháp Acorn ước lượng từ phạm vi mã đã đọc. Muốn dự báo phần giảm theo `o200k_base`, dùng lệnh `nano-proposal.mjs` với biên nhận v2. Cờ `TQUOTA_NANO_READS` chỉ có tác dụng trong tiến trình relay được khởi chạy cùng cờ đó.
+
+`oracle.mjs` chọn bộ thử nhập trực tiếp tệp đích, loại bộ thử Nano và chạy các bộ được chọn trong tiến trình con với hồ sơ tạm. Chỉ dùng với mã và bộ thử tin cậy vì tiến trình vẫn có quyền của tài khoản hiện tại. Công cụ kiểm tra bản gốc trước và sau, đối chiếu tên ca, số lượng, mã băm nguồn, mã băm tệp kiểm thử và dấu nạp module. Các ca bị bỏ qua, thiếu bằng chứng nạp, quá hạn hoặc không khớp không được tính là phát hiện đột biến. Mỗi biến thể thay một vị trí trong bộ nhớ. Việc lấy mẫu trải từ đầu đến cuối khai báo, tối đa 48 biến thể. Mã thoát 0 yêu cầu ít nhất 10 biến thể khác nhau, phát hiện từ 85%, hai lượt đối chứng ổn định và không có kết quả chưa xác minh. `ready_for_review` vẫn cần người vận hành quyết định.
+
+Khi một vai trò đang hoạt động, yêu cầu MCP ẩn danh hoặc không rõ phiên bị chặn. Máy chủ tự cấp mã phiên khi khởi tạo. Phiên mới trong thời gian cách ly giữ giới hạn sau khi vai trò kết thúc. Phiên thông thường được cấp trước đó vẫn dùng được trừ khi được gán vai trò. Giữ riêng mã phiên của bộ điều phối. Ràng buộc vai trò nằm trong bộ nhớ từng tiến trình. Để xử lý `edit_file` của Antigravity, hook nhận thêm `AbsolutePath`, `Edits`, `Target` và `Replacement`, chỉ đưa gợi ý khi dựng lại được nội dung của một tệp duy nhất.
 
 ## Phạm vi và bằng chứng
 
@@ -52,3 +79,5 @@ try {
 Trong `261224_NANO_BUDGETS_V2.json`, ba ứng viên đều qua 531 ca chức năng, bộ thử phát hiện 33/33 đột biến. Cả ba chậm hơn trên đầu vào thường nên hệ thống giữ nguyên hàm. Phiên bản quét lặp cũ đã được thay trong fixture bằng một lượt sau sắp xếp. Biến thể mới vẫn không qua tải lớn. Báo cáo v1 phản ánh mã thử cũ, không dùng để duyệt thay đổi mới.
 
 Trong `261224_NANO_CLOCK_V2.json`, lớp cache giảm từ 1.362 xuống 959 token. Toàn tệp giảm từ 1.818 xuống 1.415 token khi nạp phương án vào bộ nhớ. 120 mẫu công khai, 30 mẫu giữ riêng và 11 ca biên đều khớp mô hình tham chiếu. Bộ thử bắt 48/48 đột biến. Trung vị 5.686,67 và 5.481,33 ns mỗi chuỗi nằm trong biên nhiễu. Bài tải 1.000 thao tác đo 74.600 và 74.266,67 ns. Hai tệp nguồn thật vẫn nguyên vẹn. Không suy ra mức tiết kiệm hàng tháng từ phép đo riêng lẻ.
+
+Trong `261224_NANO_CLOCK_ORACLE_V3.json`, các bộ thử nhập trực tiếp lớp gốc phát hiện 43/48 biến thể trải trên cả lớp. Hai lượt đối chứng đều qua 14/14 ca. Kết quả 48/48 của v2 dùng một bộ thử và tập đột biến khác. Báo cáo `261224_NANO_REVIEW_V3.json` ghi nhận 6 mục cần duyệt trên 380 module nguồn, chưa có quan sát phù hợp trong 30 ngày. Xem `docs/reports/261224_NANO_VALIDATION_V3.md` trong kho Tquota để đối chiếu kết quả hai bản chạy riêng.

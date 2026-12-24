@@ -21,7 +21,8 @@ _ROLES: dict[str, tuple[str, Path | None]] = {}
 @contextmanager
 def restricted_session(session_id: str, role: str, packet: Path | None = None):
     """Bind a broker-owned session ID. Tool arguments cannot relax its role."""
-    if not session_id or session_id == "default" or role not in {"author", "tester", "auditor", "miner"}:
+    if (not isinstance(session_id, str) or session_id != session_id.strip()
+            or session_id in ("", "default") or role not in {"author", "tester", "auditor", "miner"}):
         raise ValueError("a dedicated session and known role are required")
     allowed = packet.resolve(strict=True) if packet else None
     if allowed is not None and not allowed.is_file():
@@ -39,17 +40,28 @@ def restricted_session(session_id: str, role: str, packet: Path | None = None):
             _ROLES.pop(session_id, None)
 
 
-def tool_denied(session_id, name, args, claimed_role=None):
+def isolation_active() -> bool:
+    """Workers handling an anonymous request cannot infer its role from ContextVar."""
+    with _LOCK:
+        return bool(_ROLES) or _ACTIVE.get() is not None
+
+
+def tool_denied(session_id, name, args, claimed_role=None, *, issued_session: str = ""):
     active = _ACTIVE.get()
     if not active and not _ROLES and not claimed_role:
         return False
     with _LOCK:
+        # A broker can bind an already-issued transport while the request
+        # thread has no ContextVar. Tool arguments cannot override that binding.
+        if issued_session and issued_session in _ROLES:
+            return True
         binding = _ROLES.get(active or session_id)
+        isolated = bool(_ROLES)
     if not binding:
-        if claimed_role not in ("miner", "author", "tester", "auditor"):
-            return False
-        # A packet-only caller cannot supply its own allowlist in the request.
-        return True
+        # Only a pre-existing server-issued HTTP session can carry ordinary
+        # calls across a concurrent role scope. Never take trust from tool args.
+        return bool(active or (isolated and not issued_session) or
+                    claimed_role in ("miner", "author", "tester", "auditor"))
     _, packet = binding
     if packet is None or name.lower() not in {"read", "read_file", "view_file"}:
         return True
@@ -138,14 +150,14 @@ def edit_hints(repo, file, tool, args):
         source = args.get("content", args.get("CodeContent"))
     else:
         source = _baseline(Path(repo).resolve(), file)
-        chunks = args.get("ReplacementChunks", args.get("edits", [args]))
+        chunks = args.get("ReplacementChunks", args.get("Edits", args.get("edits", [args])))
         if not source or not isinstance(chunks, list) or len(chunks) > 32:
             return []
         for part in chunks:
             if not isinstance(part, dict):
                 return []
-            old = part.get("old_string", part.get("old", part.get("TargetContent")))
-            new = part.get("new_string", part.get("new", part.get("ReplacementContent")))
+            old = part.get("old_string", part.get("old", part.get("TargetContent", part.get("Target"))))
+            new = part.get("new_string", part.get("new", part.get("ReplacementContent", part.get("Replacement"))))
             if not isinstance(old, str) or not old or not isinstance(new, str) or source.count(old) != 1:
                 return []
             if len(source) - len(old) + len(new) > _MAX_FILE:

@@ -1564,15 +1564,16 @@ def _extract_tool_call(payload: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 
 def _extract_target_paths(args: dict[str, Any]) -> list[str]:
     paths: list[str] = []
-    for k in ("Path", "path", "TargetFile", "target_file", "file_path", "filePath"):
-        v = args.get(k)
-        if v and isinstance(v, str):
-            paths.append(v.strip())
-    edits = args.get("edits")
+    keys = ("Path", "path", "TargetFile", "target_file", "file_path", "filePath", "AbsolutePath")
+    edits = args.get("Edits", args.get("edits"))
+    targets = [args]
     if isinstance(edits, list):
-        for ed in edits:
-            if isinstance(ed, dict) and ed.get("path"):
-                paths.append(str(ed["path"]).strip())
+        targets.extend(ed for ed in edits if isinstance(ed, dict))
+    for target in targets:
+        for k in keys:
+            value = target.get(k)
+            if isinstance(value, str) and value.strip():
+                paths.append(value.strip())
     return list(dict.fromkeys(paths))
 
 

@@ -99,6 +99,64 @@ def test_concurrent_discovery_and_first_session_count_once(daemon):
     assert report["stats"]["requests"] == count + 1 and report["stats"]["tool_calls"] == 0
 
 
+def test_real_http_role_scope_uses_server_transport_not_arguments(daemon, tmp_path):
+    from chimera_tp.omega_spine.nano_guard import restricted_session
+
+    daemon.start()
+
+    def request(message, sid=None):
+        conn = http.client.HTTPConnection("127.0.0.1", daemon.http_addr[1], timeout=8)
+        headers = {"Content-Type": "application/json"}
+        if sid:
+            headers["Mcp-Session-Id"] = sid
+        try:
+            conn.request("POST", "/mcp", json.dumps(message).encode(), headers)
+            with conn.getresponse() as res:
+                assert res.status == 200
+                return json.loads(res.read()), res.getheader("Mcp-Session-Id")
+        finally:
+            conn.close()
+
+    def read(**fields):
+        args = {"repo": str(tmp_path), "ops": [{"op": "list_files", "path": "."}], **fields}
+        return dict(jsonrpc="2.0", id=7, method="tools/call",
+                    params={"name": "chimera_xray_batch", "arguments": args})
+
+    def blocked(response):
+        assert response["result"]["isError"]
+        assert response["result"]["structuredContent"]["error"] == "nano_role_isolation"
+
+    init = json.loads(body(1, "initialize"))
+    _, normal = request(init, "untrusted")
+    assert normal.startswith("mcp_") and normal != "untrusted"
+    with restricted_session("author-only", "author"):
+        blocked(request(read())[0])
+        blocked(request(read(conversation_id="ordinary"), "unknown")[0])
+        blocked(request(read(conversation_id="author-only"), normal)[0])
+        blocked(request(read(conversation_id=normal, trusted_mcp=True))[0])
+        replies, limited = request([init, read(), read(conversation_id="new")])
+        assert limited.startswith("nano-")
+        for item in replies[1:]:
+            blocked(item)
+        blocked(request(read(), limited)[0])
+        assert not request(read(), normal)[0]["result"]["isError"]
+    blocked(request(read(), limited)[0])
+    assert not request(read())[0]["result"]["isError"]
+
+    # A broker can bind a role after initializing an HTTP transport.
+    _, other = request(init)
+    with restricted_session(normal, "tester"):
+        blocked(request(read(), normal)[0])
+        blocked(request(read(conversation_id=other), normal)[0])
+        blocked(request(read(conversation_id=normal), other)[0])
+        assert not request(read(), other)[0]["result"]["isError"]
+        batch, _ = request([read(), read(conversation_id=other)], normal)
+        assert len(batch) == 2
+        for result in batch:
+            blocked(result)
+    assert not request(read(), normal)[0]["result"]["isError"]
+
+
 def test_real_http_keep_alive_then_initialize_and_notify(daemon):
     daemon.start()
     conn = http.client.HTTPConnection("127.0.0.1", daemon.http_addr[1], timeout=8)

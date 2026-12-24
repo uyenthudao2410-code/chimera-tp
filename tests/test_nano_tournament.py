@@ -201,6 +201,25 @@ def test_js_ts_hooks_and_staged_patch(tmp_path, monkeypatch):
         }}
         response = runtime.hooks.handle_event("pre_tool_use", event)
         assert response["nano_hints"][0]["symbol"] == "forward"
+        for name, arguments in [
+            ("write_to_file", {"AbsolutePath": str(root / "app.js"), "CodeContent": js}),
+            ("edit_file", {"AbsolutePath": str(root / "app.js"), "Target": old, "Replacement": js}),
+            ("edit_file", {"Edits": [{"TargetFile": str(root / "app.js"),
+                                      "Target": old, "Replacement": js}]}),
+            ("multi_replace_file_content", {"TargetFile": str(root / "app.js"),
+                                            "Edits": [{"Target": old, "Replacement": js}]}),
+            ("multi_replace_file_content", {"Edits": [{"AbsolutePath": str(root / "app.js"),
+                                                       "TargetContent": old, "ReplacementContent": js}]}),
+        ]:
+            msg = {**event, "toolCall": {"name": name, "arguments": arguments}}
+            result = runtime.hooks.handle_event("pre_tool_use", msg)
+            assert result["nano_hints"][0]["symbol"] == "forward"
+        bad = {"AbsolutePath": str(root / "app.js"), "Edits": [
+            {"Target": old, "Replacement": js}, {"Target": "missing", "Replacement": "bad()"},
+        ]}
+        msg = {**event, "toolCall": {"name": "edit_file", "arguments": bad}}
+        assert not runtime.hooks.handle_event("pre_tool_use", msg).get("nano_hints")
+        assert (root / "app.js").read_text(encoding="utf-8") == old
         monkeypatch.setenv("CHIMERA_NANO_GATE", "strict")
         result = runtime.mcp.call_tool("chimera_atomic_patch", {
             "repo": str(root), "contract_gate": "strict", "auto_verify": False,
