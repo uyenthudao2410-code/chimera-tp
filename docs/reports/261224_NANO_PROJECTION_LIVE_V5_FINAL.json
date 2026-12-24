@@ -1,0 +1,315 @@
+{
+  "transport": "http-loopback",
+  "live": true,
+  "files": [
+    {
+      "file": "admin-ui.js",
+      "sha256": "03f16b027b05aec889d7fe8fbb2b1bda156504c49952be51c41f6ef1f7de9b11",
+      "bytes": 768902,
+      "summary_bytes": 1207,
+      "summary_pages": 1,
+      "records": 332,
+      "shown": 40,
+      "omitted": 239,
+      "bindings_skipped": 53,
+      "first": {
+        "row_bytes": 1704,
+        "rpc_bytes": 4086,
+        "ms": 312.0
+      },
+      "warm": {
+        "row_bytes": 1703,
+        "rpc_bytes": 4082,
+        "ms": 16.0
+      },
+      "initial_cache_hit": false,
+      "query": {
+        "row_bytes": 471,
+        "rpc_bytes": 1571,
+        "ms": 47.0
+      },
+      "focus": {
+        "row_bytes": 951,
+        "rpc_bytes": 2531,
+        "ms": 31.0
+      },
+      "focus_symbol": "inline.lockAdminAccess",
+      "focus_lines": [
+        7488,
+        7500
+      ],
+      "focus_pages": 1,
+      "source_match": true,
+      "total_rpc_bytes": 8188,
+      "source_tokens": 210721,
+      "summary_tokens": 370,
+      "query_tokens": 9,
+      "focus_tokens": 125
+    },
+    {
+      "file": "server.js",
+      "sha256": "bba3d5208b40d668ee3ae0ecd63903575772c288b790f03bee8be2431724a055",
+      "bytes": 741382,
+      "summary_bytes": 1200,
+      "summary_pages": 1,
+      "records": 222,
+      "shown": 40,
+      "omitted": 95,
+      "bindings_skipped": 87,
+      "first": {
+        "row_bytes": 1694,
+        "rpc_bytes": 4066,
+        "ms": 344.0
+      },
+      "warm": {
+        "row_bytes": 1693,
+        "rpc_bytes": 4062,
+        "ms": 31.0
+      },
+      "initial_cache_hit": false,
+      "query": {
+        "row_bytes": 465,
+        "rpc_bytes": 1561,
+        "ms": 32.0
+      },
+      "focus": {
+        "row_bytes": 831,
+        "rpc_bytes": 2290,
+        "ms": 31.0
+      },
+      "focus_symbol": "getCachedRuntimeSync",
+      "focus_lines": [
+        661,
+        672
+      ],
+      "focus_pages": 1,
+      "source_match": true,
+      "total_rpc_bytes": 7917,
+      "source_tokens": 172353,
+      "summary_tokens": 365,
+      "query_tokens": 7,
+      "focus_tokens": 102
+    },
+    {
+      "file": "gemini-context-optimizer.js",
+      "sha256": "fd7e41fb6b844ce0ea0a149f8a9c682cde7e1671a211d29c4cc4449934c229a6",
+      "bytes": 171344,
+      "summary_bytes": 1208,
+      "summary_pages": 1,
+      "records": 137,
+      "shown": 31,
+      "omitted": 86,
+      "bindings_skipped": 20,
+      "first": {
+        "row_bytes": 1709,
+        "rpc_bytes": 4087,
+        "ms": 203.0
+      },
+      "warm": {
+        "row_bytes": 1708,
+        "rpc_bytes": 4083,
+        "ms": 15.0
+      },
+      "initial_cache_hit": false,
+      "query": {
+        "row_bytes": 502,
+        "rpc_bytes": 1635,
+        "ms": 32.0
+      },
+      "focus": {
+        "row_bytes": 1183,
+        "rpc_bytes": 2994,
+        "ms": 31.0
+      },
+      "focus_symbol": "GeminiContextJournal.registerTurnAlias",
+      "focus_lines": [
+        1682,
+        1693
+      ],
+      "focus_pages": 1,
+      "source_match": true,
+      "total_rpc_bytes": 8716,
+      "source_tokens": 44557,
+      "summary_tokens": 321,
+      "query_tokens": 11,
+      "focus_tokens": 171
+    },
+    {
+      "file": "store.js",
+      "sha256": "36b21ccab7fdd85c6fd3ffa89564ff08a37671916a6d3a0b58d9c85505a94a90",
+      "bytes": 162848,
+      "summary_bytes": 1207,
+      "summary_pages": 1,
+      "records": 155,
+      "shown": 40,
+      "omitted": 64,
+      "bindings_skipped": 51,
+      "first": {
+        "row_bytes": 1688,
+        "rpc_bytes": 4048,
+        "ms": 172.0
+      },
+      "warm": {
+        "row_bytes": 1687,
+        "rpc_bytes": 4044,
+        "ms": 16.0
+      },
+      "initial_cache_hit": false,
+      "query": {
+        "row_bytes": 460,
+        "rpc_bytes": 1549,
+        "ms": 31.0
+      },
+      "focus": {
+        "row_bytes": 1030,
+        "rpc_bytes": 2688,
+        "ms": 32.0
+      },
+      "focus_symbol": "runStateOperation",
+      "focus_lines": [
+        181,
+        192
+      ],
+      "focus_pages": 1,
+      "source_match": true,
+      "total_rpc_bytes": 8285,
+      "source_tokens": 39225,
+      "summary_tokens": 337,
+      "query_tokens": 6,
+      "focus_tokens": 121
+    },
+    {
+      "file": "optimizer.js",
+      "sha256": "6288424d9490a12d5af6100f0168edb545cc30c24e7b17afc3123496a3837947",
+      "bytes": 174670,
+      "summary_bytes": 1208,
+      "summary_pages": 1,
+      "records": 137,
+      "shown": 33,
+      "omitted": 56,
+      "bindings_skipped": 48,
+      "first": {
+        "row_bytes": 1696,
+        "rpc_bytes": 4061,
+        "ms": 172.0
+      },
+      "warm": {
+        "row_bytes": 1695,
+        "rpc_bytes": 4059,
+        "ms": 31.0
+      },
+      "initial_cache_hit": false,
+      "query": {
+        "row_bytes": 479,
+        "rpc_bytes": 1589,
+        "ms": 32.0
+      },
+      "focus": {
+        "row_bytes": 831,
+        "rpc_bytes": 2298,
+        "ms": 15.0
+      },
+      "focus_symbol": "PostCompactionPadLockStore.get",
+      "focus_lines": [
+        2223,
+        2234
+      ],
+      "focus_pages": 1,
+      "source_match": true,
+      "total_rpc_bytes": 7948,
+      "source_tokens": 43095,
+      "summary_tokens": 351,
+      "query_tokens": 12,
+      "focus_tokens": 105
+    },
+    {
+      "file": "remote_mobile_ui.py",
+      "sha256": "7bf0c76a16fd3e2077126ca7bce0113d3ac148f85dd6b16b3bf03e441275ad7d",
+      "bytes": 504390,
+      "summary_bytes": 1206,
+      "summary_pages": 1,
+      "records": 541,
+      "shown": 42,
+      "omitted": 198,
+      "bindings_skipped": 301,
+      "first": {
+        "row_bytes": 1703,
+        "rpc_bytes": 4078,
+        "ms": 312.0
+      },
+      "warm": {
+        "row_bytes": 1702,
+        "rpc_bytes": 4072,
+        "ms": 32.0
+      },
+      "initial_cache_hit": false,
+      "query": {
+        "row_bytes": 482,
+        "rpc_bytes": 1593,
+        "ms": 15.0
+      },
+      "focus": {
+        "row_bytes": 950,
+        "rpc_bytes": 2527,
+        "ms": 31.0
+      },
+      "focus_symbol": "inline.openNativeComposer",
+      "focus_lines": [
+        5937,
+        5949
+      ],
+      "focus_pages": 1,
+      "source_match": true,
+      "total_rpc_bytes": 8198,
+      "source_tokens": 149533,
+      "summary_tokens": 396,
+      "query_tokens": 9,
+      "focus_tokens": 127
+    },
+    {
+      "file": "dashboard.py",
+      "sha256": "d7e821025d530e19565c58d9c24f9e19f822ac1b4fa7e21eaf0522cd3a04bf70",
+      "bytes": 334064,
+      "summary_bytes": 1202,
+      "summary_pages": 1,
+      "records": 336,
+      "shown": 40,
+      "omitted": 288,
+      "bindings_skipped": 8,
+      "first": {
+        "row_bytes": 1697,
+        "rpc_bytes": 4052,
+        "ms": 218.0
+      },
+      "warm": {
+        "row_bytes": 1696,
+        "rpc_bytes": 4046,
+        "ms": 32.0
+      },
+      "initial_cache_hit": false,
+      "query": {
+        "row_bytes": 470,
+        "rpc_bytes": 1549,
+        "ms": 15.0
+      },
+      "focus": {
+        "row_bytes": 1176,
+        "rpc_bytes": 2999,
+        "ms": 16.0
+      },
+      "focus_symbol": "ChimeraDaemon.synergy",
+      "focus_lines": [
+        1006,
+        1018
+      ],
+      "focus_pages": 1,
+      "source_match": true,
+      "total_rpc_bytes": 8600,
+      "source_tokens": 64873,
+      "summary_tokens": 403,
+      "query_tokens": 10,
+      "focus_tokens": 184
+    }
+  ],
+  "encoding": "o200k_base"
+}

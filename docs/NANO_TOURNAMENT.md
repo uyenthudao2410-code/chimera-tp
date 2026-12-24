@@ -2,7 +2,64 @@
 
 Chức năng chạy cục bộ trên mã và bộ thử do người vận hành tin cậy. Mọi kết quả là đề xuất. Lệnh không gọi nhà cung cấp mô hình, ghi đè mã nguồn, đăng ký bản vá để tự áp dụng hoặc khởi động lại daemon.
 
-## Chạy lại trên máy Windows
+## Vận hành Nano v5 trên máy Windows
+
+Dùng các lệnh sau từ gốc Chimera để xác nhận trạng thái hiện tại. Các lệnh kiểm chứng tạo báo cáo mới, không khởi động lại dịch vụ. Để lưu số liệu riêng trên máy, đặt tệp kết quả bên ngoài kho Git.
+
+```powershell
+$relay = 'E:\DEV\Chung\.ch-relay\local-relay'
+$id = [guid]::NewGuid()
+$out = Join-Path $env:LOCALAPPDATA "Tquota\nano-check-$id"
+New-Item -ItemType Directory -Path $out | Out-Null
+$beacon = Invoke-RestMethod 'http://127.0.0.1:9780/.well-known/chimera.json'
+$health = Invoke-RestMethod 'http://127.0.0.1:12500/healthz?lite=1'
+$beacon | Format-List version, pid, runtime_source_dir
+$health | Format-List pid, startedAt, nanoReadsEnabled
+node "$relay\scripts\nano\rank.mjs" --observed-only 3 "$out\reads-3d.json"
+node "$relay\scripts\nano\rank.mjs" --observed-only 7 "$out\reads-7d.json"
+node "$relay\scripts\nano\verify-clock.mjs" --production "$out\clock.json"
+python -m scripts.verify_nano_projection "$relay\src\optimizer.js" chimera_tp/dashboard.py --port 9780 --output "$out\projection.json"
+python -m scripts.verify_nano_roles $relay "$relay\test\fixtures\nano-prompt" --output "$out\roles.json"
+```
+
+### Đọc số liệu
+
+`--observed-only` xếp theo phần mã thực sự được đọc trong các module `src/` của Tquota. Cửa sổ 1–90 ngày là giới hạn truy vấn, có thể dài hơn thời gian đã bật ghi. Đối chiếu `windowEnd` với thời điểm bắt đầu ghi và các lần gián đoạn. Lệnh chỉ trả số quan sát và ước lượng độ phủ, không dự báo theo tháng. Không kết hợp với `--from-git-churn`, hồ sơ CPU hay danh sách điểm vào.
+
+- `matchedObservations` đếm các mục khớp trước khi gộp. Gửi lại lịch sử có thể làm số này tăng.
+- `distinctCalls` đếm mỗi lời gọi một lần trên mọi tệp khớp, trước khi giới hạn danh sách. Mỗi tệp có `requests` riêng nên tổng các tệp có thể lớn hơn `distinctCalls`.
+- `equivalentReads` cộng phần tệp đã đọc sau khi gộp các khoảng chồng nhau trong cùng lời gọi. `unmeasured` là số lượt thiếu phạm vi. `insufficient_data` có nghĩa là chưa đủ bằng chứng về độ phủ.
+- `coveredSymbols` đối chiếu vùng dòng với mã nguồn tại thời điểm chạy báo cáo. Sau khi tệp đổi, xác nhận lại vị trí trước khi kết luận. Thống kê chưa đo tiền, token đã tính phí, chi phí cache hoặc chi phí viết lại.
+
+Relay đọc `TQUOTA_NANO_READS` khi tiến trình khởi động. Giá trị đặt tường minh được ưu tiên, chỉ `1` bật đo. Khi biến vắng mặt, tiến trình `start` dùng tệp thường `nano-reads.enabled` trong thư mục dữ liệu của chính nó, chứa `1` ASCII, có thể kèm LF hoặc CRLF. Mặc định tắt. Để tắt, đặt biến thành `0` trong môi trường tiến trình hoặc đặt nội dung cờ thành `0` khi không có biến ghi đè, rồi khởi động lại an toàn. Xác nhận qua `nanoReadsEnabled` trên loopback. Không đưa tệp cờ hay nhật ký vào Git.
+
+### Đọc mã qua MCP
+
+Khi đọc rộng Python hoặc JavaScript lớn hơn 30 KiB, hook trả gợi ý và giữ nguyên quyền. Gợi ý không thay thế lệnh đọc. Với tệp trên 800 dòng, vẫn lấy `chimera_surgical_bundle` trước theo hướng dẫn của kho. Để tắt riêng gợi ý, đặt `CHIMERA_NANO_HINTS=0` cho daemon.
+
+```json
+{
+  "repo": "E:/DEV/Chung/.ch-relay",
+  "ops": [
+    {
+      "op": "nano_projection",
+      "path": "local-relay/src/optimizer.js",
+      "detail": "summary",
+      "query": "extractLastPromptText"
+    }
+  ]
+}
+```
+
+Bỏ `query` để xem tổng quan. `summary` chỉ chọn một số khai báo và bỏ qua phép gán. `query` tìm trên toàn chỉ mục. Lượt tiếp dùng cùng đường dẫn, gửi riêng `focus` theo tên hoặc dòng kèm `sha256` vừa nhận. Khi còn trang, giữ tham số và đặt `offset` bằng `next_offset`. Nếu mã băm lệch, đọc lại chỉ mục. Trong Desktop, trả cả batch JSON từ `chimera_xray_batch` để bộ đo xác minh được kết quả. Chỉ phần mã đủ dòng, đúng số byte, hoàn chỉnh từ offset 0 mới được tính cho `nano_projection`. Bản tóm tắt, kết quả tìm tên và trang bị cắt không được tính là đã đọc nguồn.
+
+### Phạm vi các bài kiểm chứng
+
+Lớp CLOCK trong nguồn đã dùng phương án được duyệt. Dùng `verify-clock.mjs --production` cho trạng thái hiện tại. Các ví dụ bên dưới với biên nhận cũ và lớp ứng viên là quy trình tái lập trên đúng phiên bản nguồn trước khi áp dụng. Biên nhận lịch sử sẽ bị từ chối khi mã băm đã đổi.
+
+`verify_nano_roles` chạy thử cục bộ với hàm `extractLastPromptText`. Chương trình kiểm tra hợp đồng, quyền từng vai trò, bộ thử độc lập và các đột biến. Nó không gọi mô hình hoặc sinh ứng viên. Phiên thật yêu cầu xác nhận đúng Astra và Neon khả dụng. Chỉ chuyển chữ ký, hành vi và ràng buộc đã duyệt. Không gửi mã, lịch sử, phương án khác hoặc bộ thử. Không dùng hai mức suy luận của Astra làm hai mô hình.
+
+## Chạy lại trên máy Windows với nguồn phù hợp
 
 Từ thư mục gốc Chimera, dùng Python 3.11 và Node 24 cùng Acorn trong dự án đích. Phiên kiểm chứng dùng Python 3.11.7, Node 24.19.0, Acorn 8.19.0 và tiktoken 0.14.0. Nếu bỏ `--model-tokens`, bảng xếp hạng dùng token cú pháp Acorn. Dự báo chỉ nhận kết quả `o200k_base`.
 
@@ -57,7 +114,7 @@ node $log -- python -m pytest -q tests/test_nano_tournament.py tests/test_mcp_ca
 
 `inventory.mjs` phân tích cú pháp JS, MJS và CJS trong `src`, `scripts` và `test`. Nó theo dõi đường dẫn nhập tĩnh, tái xuất, một số lời gọi `require`, `import()` và URL có giá trị cố định. Các tệp không phân tích được và điểm nhập động được báo riêng. Tệp chạy độc lập, API công khai, nơi gọi ngoài kho và đường dẫn tạo lúc chạy có thể không xuất hiện trong đồ thị. Vì vậy, mỗi mục trong `findings` chỉ là một đề nghị kiểm tra. Công cụ không sửa hoặc xóa tệp.
 
-`rank.mjs` đọc cửa sổ 1–90 ngày từ nhật ký SQLite và các bản lưu trữ đã kiểm tra. Mỗi lần đọc có mã định danh, nên việc gửi lại lịch sử hoặc đọc các khoảng chồng nhau trong một lần gọi không nhân đôi số liệu. Khi thiếu bằng chứng, kết quả là `insufficient_data`. Thứ hạng phản ánh token cú pháp Acorn ước lượng từ phạm vi mã đã đọc. Muốn dự báo phần giảm theo `o200k_base`, dùng lệnh `nano-proposal.mjs` với biên nhận v2. Cờ `TQUOTA_NANO_READS` chỉ có tác dụng trong tiến trình relay được khởi chạy cùng cờ đó.
+`rank.mjs` đọc cửa sổ 1–90 ngày từ nhật ký SQLite và các bản lưu trữ đã kiểm tra. Mỗi lần đọc có mã định danh, nên việc gửi lại lịch sử hoặc đọc các khoảng chồng nhau trong một lần gọi không nhân đôi số liệu. Khi thiếu bằng chứng, kết quả là `insufficient_data`. Thứ hạng phản ánh token cú pháp Acorn ước lượng từ phạm vi mã đã đọc. Muốn dự báo phần giảm theo `o200k_base`, dùng lệnh `nano-proposal.mjs` với biên nhận v2. Phần vận hành v5 giải thích cách bật và kiểm tra số liệu tại máy.
 
 `oracle.mjs` chọn bộ thử nhập trực tiếp tệp đích, loại bộ thử Nano và chạy các bộ được chọn trong tiến trình con với hồ sơ tạm. Chỉ dùng với mã và bộ thử tin cậy vì tiến trình vẫn có quyền của tài khoản hiện tại. Công cụ kiểm tra bản gốc trước và sau, đối chiếu tên ca, số lượng, mã băm nguồn, mã băm tệp kiểm thử và dấu nạp module. Các ca bị bỏ qua, thiếu bằng chứng nạp, quá hạn hoặc không khớp không được tính là phát hiện đột biến. Mỗi biến thể thay một vị trí trong bộ nhớ. Việc lấy mẫu trải từ đầu đến cuối khai báo, tối đa 48 biến thể. Mã thoát 0 yêu cầu ít nhất 10 biến thể khác nhau, phát hiện từ 85%, hai lượt đối chứng ổn định và không có kết quả chưa xác minh. `ready_for_review` vẫn cần người vận hành quyết định.
 
