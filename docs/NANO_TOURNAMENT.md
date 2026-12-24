@@ -2,7 +2,7 @@
 
 Chức năng chạy cục bộ trên mã và bộ thử do người vận hành tin cậy. Mọi kết quả là đề xuất. Lệnh không gọi nhà cung cấp mô hình, ghi đè mã nguồn, đăng ký bản vá để tự áp dụng hoặc khởi động lại daemon.
 
-## Vận hành Nano v5 trên máy Windows
+## Vận hành Nano v5.1 trên máy Windows
 
 Dùng các lệnh sau từ gốc Chimera để xác nhận trạng thái hiện tại. Các lệnh kiểm chứng tạo báo cáo mới, không khởi động lại dịch vụ. Để lưu số liệu riêng trên máy, đặt tệp kết quả bên ngoài kho Git.
 
@@ -35,23 +35,73 @@ Relay đọc `TQUOTA_NANO_READS` khi tiến trình khởi động. Giá trị đ
 
 ### Đọc mã qua MCP
 
-Khi đọc rộng Python hoặc JavaScript lớn hơn 30 KiB, hook trả gợi ý và giữ nguyên quyền. Gợi ý không thay thế lệnh đọc. Với tệp trên 800 dòng, vẫn lấy `chimera_surgical_bundle` trước theo hướng dẫn của kho. Để tắt riêng gợi ý, đặt `CHIMERA_NANO_HINTS=0` cho daemon.
+Với tệp trên 800 dòng, vẫn dùng `chimera_surgical_bundle` trước theo hướng dẫn của kho. Sau đó có thể chuyển thẳng tới tên đã biết bằng một thao tác trong `chimera_xray_batch`.
 
 ```json
 {
   "repo": "E:/DEV/Chung/.ch-relay",
   "ops": [
     {
-      "op": "nano_projection",
+      "op": "nano_zoom",
       "path": "local-relay/src/optimizer.js",
-      "detail": "summary",
       "query": "extractLastPromptText"
     }
   ]
 }
 ```
 
-Bỏ `query` để xem tổng quan. `summary` chỉ chọn một số khai báo và bỏ qua phép gán. `query` tìm trên toàn chỉ mục. Lượt tiếp dùng cùng đường dẫn, gửi riêng `focus` theo tên hoặc dòng kèm `sha256` vừa nhận. Khi còn trang, giữ tham số và đặt `offset` bằng `next_offset`. Nếu mã băm lệch, đọc lại chỉ mục. Trong Desktop, trả cả batch JSON từ `chimera_xray_batch` để bộ đo xác minh được kết quả. Chỉ phần mã đủ dòng, đúng số byte, hoàn chỉnh từ offset 0 mới được tính cho `nano_projection`. Bản tóm tắt, kết quả tìm tên và trang bị cắt không được tính là đã đọc nguồn.
+Khi tên khớp duy nhất và phần khai báo dài tối đa 150 dòng, `nano_zoom` trả nguồn kèm SHA-256. Mỗi trang mặc định tối đa 4.800 byte, nên một hàm ngắn theo dòng vẫn có thể cần nhiều trang. Nhiều kết quả sẽ trả `candidates` để chọn bằng `focus` là số dòng. Truy vấn không khớp trả tóm tắt với `matched=0`. Có thể dùng ngay `nano_projection` với `detail=summary` khi chưa biết tên. Mục lục lấy mẫu nên thêm `query` nếu cần tìm trên toàn chỉ mục.
+
+Với hàm dài hơn 150 dòng, `nano_zoom` trả `focus_outline`. Thêm `where` lọc trên tên mốc cấu trúc. Ví dụ sau giúp định vị nhánh xử lý phản hồi mà không ghim số dòng vào hướng dẫn.
+
+```json
+{
+  "repo": "E:/DEV/Chung/.ch-relay",
+  "ops": [
+    {
+      "op": "nano_zoom",
+      "path": "local-relay/src/server.js",
+      "query": "processResponsesRequest",
+      "where": "readUpstreamText"
+    }
+  ]
+}
+```
+
+Chọn dòng bắt đầu từ kết quả. Ở thao tác tiếp theo, giữ `op`, `path`, `query`, bỏ `where`, đặt `section` bằng dòng đó và `sha256` bằng giá trị đã trả. Đoạn này có tối đa 60 dòng trong phạm vi hàm. Nếu `next_offset` khác null, tiếp tục với cùng tham số và `offset=next_offset` tính bằng byte UTF-8. Khi SHA thay đổi, lấy lại chỉ mục. Muốn đọc hết hàm từ đầu, dùng `nano_projection` với `focus` và SHA. Không dùng `complete` để kết luận trang cuối của một nội dung nhiều trang là toàn bộ nội dung.
+
+Trên Desktop, trả trọn đối tượng JSON kết quả của `chimera_xray_batch` trong lời gọi `exec` có tên công cụ rõ ràng. Bộ đo chỉ xét cặp yêu cầu và kết quả hoàn tất có thể đối chiếu. Bản tóm tắt, tìm tên và bản đồ nhánh là điều hướng. Các trang mã có biên nhận được tính byte đã nhận, chỉ các dòng nguyên vẹn mới đóng góp vào độ phủ. Một lời gọi chứa nhiều thao tác có thể vừa điều hướng vừa lấy nguồn.
+
+### Bật có giới hạn và quay lui
+
+Mặc định chỉ gợi ý. Cấu hình ở hồ sơ người dùng của daemon, bên ngoài kho. Ví dụ `%USERPROFILE%\.chimera\nano-intercept.json` trên máy Windows này.
+
+```json
+{
+  "roots": ["E:/DEV/chimera-tp", "E:/DEV/Chung/.ch-relay"],
+  "intercept": true,
+  "prewarm": true
+}
+```
+
+Hook chỉ xét lệnh đọc một tệp hỗ trợ lớn hơn 30 KiB, tối đa 2.500.000 byte, không giới hạn phạm vi, với phiên xác định và thư mục làm việc khớp đúng một gốc đã bật. Khi tóm tắt được tạo an toàn, lần đầu trả `deny` kèm tên và dòng. Lặp lại cùng lệnh trong 30 giây ở cùng phiên trên cùng tệp chưa thay đổi cho phép một lần đọc nguyên tệp. Đọc theo dòng không tiêu lượt này. Nếu thiếu chỉ mục hoặc thiếu định danh phiên, giữ nguyên các kiểm soát hiện hành. Cơ chế này phụ thuộc vào client gửi hook. Lệnh shell và yêu cầu MCP trực tiếp không tự chuyển hướng.
+
+Bộ nhớ đệm giữ tối đa 48 chỉ mục nén, tổng tối đa 2 MiB. Sau bản vá qua `chimera_atomic_patch` đã xác minh, có thể làm nóng một tệp đã từng được lập chỉ mục, lớn hơn 30 KiB và không quá 1 MiB. Tác vụ nền chỉ chạy khi có số đo RSS dương dưới 58 MiB và không có lượt làm nóng khác. Thay đổi tệp bằng công cụ khác sẽ lập lại chỉ mục khi đọc.
+
+Để quay lui từng tính năng, đặt `intercept` hoặc `prewarm` thành `false` trong tệp trên. Biến môi trường của daemon `CHIMERA_NANO_INTERCEPT` và `CHIMERA_NANO_PREWARM` có ưu tiên cao hơn cấu hình theo kho. Tránh đặt `1` trên toàn tiến trình nếu cần giới hạn gốc. `CHIMERA_NANO_HINTS=0` tắt cả gợi ý lẫn chuyển hướng.
+
+### Cài bộ phân tích và đo lại
+
+Từ gốc Chimera, sau khi đã đặt `$relay` và `$out` như phần đầu, dùng lệnh dưới cho bản cài mới. Trình phân tích TypeScript nằm riêng trong công cụ ngoại tuyến. Biến `CHIMERA_NANO_JS_ADAPTER` hoặc trường `adapter` trong `%USERPROFILE%\.chimera\nano-js.json` phải trỏ tới đường dẫn tuyệt đối của `scripts/nano-ast.mjs` trong relay. Bộ phân tích đọc `scripts/nano/project.mjs` đi kèm.
+
+```powershell
+npm.cmd ci --prefix "$relay\tools\nano-typescript" --ignore-scripts --no-audit --no-fund
+python -m scripts.verify_nano_zoom "$relay\src\optimizer.js" extractLastPromptText --port 9780 --output "$out\zoom-small.json"
+python -m scripts.verify_nano_zoom "$relay\src\server.js" processResponsesRequest --where readUpstreamText --port 9780 --output "$out\zoom-large.json"
+node "$relay\scripts\nano\oracle.mjs" src/admin-usage-routes.js requestWindow 48 "$out\requests.json" 2 --conditionals
+```
+
+`verify_nano_zoom` đối chiếu từng byte với nguồn đã chuẩn hóa xuống dòng và kiểm tra biên nhận từng trang. Cả hai đường đo dùng cùng daemon. Chỉ số `reference_rpc_to_target` cộng mục lục, tìm tên và số trang cần đọc tuần tự đến hết đoạn đã chọn. `zoom_rpc_to_target` cộng bản đồ nếu có và các trang của đoạn. Đơn vị là byte phần thân phản hồi JSON-RPC. Thử nghiệm này không đo hạn mức. Cờ `--conditionals` của Oracle mở rộng đột biến sang hai nhánh của biểu thức ba ngôi, giữ nguyên bộ biến thể mặc định khi không truyền cờ.
 
 ### Phạm vi các bài kiểm chứng
 
@@ -138,7 +188,7 @@ node "$relay\scripts\nano\rank.mjs" --from-git-churn 30 "$out\priority.json"
 node "$relay\scripts\nano\probe.mjs" "$out\loaded.json" test/clock-cache-contract.test.js test/fastsh-algorithms-inheritance-20261210.test.js test/nano-replay.test.js test/image-retry-regression.test.js
 ```
 
-Thay `--focus` bằng `--line N` để tìm khai báo ngắn nhất chứa dòng N. Đầu vào hỗ trợ Python, JS, MJS, CJS dạng UTF-8, tối đa 2.500.000 byte. Trình phân tích đọc văn bản, không chạy mã đích. Khi thiếu trình phân tích JS, Python vẫn hiện được khai báo Python và có cảnh báo nếu gặp script nhúng. Chỉ mục ghi nhận các khai báo và một số tuyến HTTP có tiền tố nhận biết được. Tên ghép động hoặc mã tạo lúc chạy có thể thiếu. Khi cần chỉnh sửa, đọc lại nội dung tại `focus` và đối chiếu SHA-256.
+Thay `--focus` bằng `--line N` để tìm khai báo ngắn nhất chứa dòng N. Đầu vào MCP hỗ trợ Python, JS, MJS, CJS, TS, TSX, MTS và CTS dạng UTF-8, tối đa 2.500.000 byte. Trình phân tích đọc văn bản, không chạy mã đích. Khi thiếu trình phân tích JS, Python vẫn hiện được khai báo Python và có cảnh báo nếu gặp script nhúng. Chỉ mục ghi nhận các khai báo và một số tuyến HTTP có tiền tố nhận biết được. Tên ghép động hoặc mã tạo lúc chạy có thể thiếu. Khi cần chỉnh sửa, đọc lại nội dung tại `focus` và đối chiếu SHA-256.
 
 Khi daemon đã nạp mã v4, gửi thao tác tường minh cho `chimera_xray_batch`. Các thao tác đọc cũ vẫn giữ giao diện cũ. Phiên vai trò bị giới hạn vẫn bị chặn.
 
