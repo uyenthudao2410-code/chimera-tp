@@ -145,6 +145,7 @@ class TestHookZeroScanAccel(unittest.TestCase):
 
     def test_03_post_read_big_file_injects_symbol_map_once_and_pins_coords_next_turn(self) -> None:
         import os
+        from collections import ChainMap
         from unittest import mock
 
         cid = "conv-ss-3"
@@ -206,7 +207,9 @@ class TestHookZeroScanAccel(unittest.TestCase):
 
         # Kill-switch CHIMERA_STRICT_PREINVOCATION_HYGIENE=0 restores legacy PreInvocation injection cleanly!
         cid_leg = "conv-ss-3-legacy"
-        with mock.patch.dict(os.environ, {"CHIMERA_STRICT_PREINVOCATION_HYGIENE": "0"}):
+        # Clearing and restoring the native environment loses empty Git values on Windows.
+        legacy_env = ChainMap({"CHIMERA_STRICT_PREINVOCATION_HYGIENE": "0"}, os.environ)
+        with mock.patch.object(os, "environ", legacy_env):
             self.rt.hooks.handle_event("session_start", {"conversationId": cid_leg, "cwd": str(self.repo)}, strict_wire=True)
             self.rt.hooks.handle_event(
                 "pre_invocation",

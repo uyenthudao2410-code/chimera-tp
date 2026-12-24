@@ -18,6 +18,7 @@ import os
 import sys
 import tempfile
 import unittest
+from collections import ChainMap
 from pathlib import Path
 from unittest import mock
 
@@ -26,7 +27,6 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from chimera_tp.omega_spine.hook_router import (  # noqa: E402
-    ANTIGRAVITY_PROTOJSON_FIELDS,
     OmegaSpineRuntime,
     compact_signal_preserving_output,
     is_birth_time_diet_enabled,
@@ -82,23 +82,20 @@ class TestWave3BHookHygieneAndOutputDiet(unittest.TestCase):
         )
         self.ops_dir = self.root / "ops"
         self.ops_dir.mkdir()
-        # Explicitly prove Tquota offline has zero impact on CHIMERA
-        self._env_patch = mock.patch.dict(
-            os.environ,
-            {
-                "CHIMERA_STRICT_PREINVOCATION_HYGIENE": "1",
-                "CHIMERA_BIRTH_TIME_DIET": "1",
-                "TQUOTA_ADMIN_URL": "http://127.0.0.1:1",
-            },
-        )
-        self._env_patch.start()
+        # Nested switch tests must never clear the native Windows environment.
+        offline_env = {
+            "CHIMERA_STRICT_PREINVOCATION_HYGIENE": "1",
+            "CHIMERA_BIRTH_TIME_DIET": "1",
+            "TQUOTA_ADMIN_URL": "http://127.0.0.1:1",
+        }
+        # Fall through to os.environ for case-insensitive ComSpec/SystemRoot lookups.
+        self.enterContext(mock.patch.object(os, "environ", ChainMap(offline_env, os.environ)))
         self.rt = OmegaSpineRuntime(ops_dir=self.ops_dir, ephemeral=True, enable_dotnet_build=False)
 
     def tearDown(self) -> None:
         try:
             self.rt.close()
         finally:
-            self._env_patch.stop()
             self._tmp.cleanup()
 
     def test_01_warm_turns_silent_preinvocation_and_tail_delivery_for_bigfile_and_pinned_coords(self) -> None:

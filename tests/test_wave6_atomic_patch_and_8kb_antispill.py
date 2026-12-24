@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from collections import ChainMap
 from pathlib import Path
 from unittest import mock
 
@@ -38,12 +39,12 @@ def _make_wave6_repo(root: Path) -> Path:
             "",
             f"def compute_{i}(x: int) -> int:",
             f"    base = x + {i}",
-            f"    return base * 2",
+            "    return base * 2",
             "",
             f"def helper_{i}(y: int) -> int:",
             f"    # anchor line for module {i}",
             f"    val = y + {i * 10}",
-            f"    return val",
+            "    return val",
         ]
         (repo / "src" / f"mod_{i}.py").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -110,18 +111,16 @@ def _make_wave6_repo(root: Path) -> Path:
 
 class TestWave6AtomicPatchAnd8kbAntiSpill(unittest.TestCase):
     def setUp(self) -> None:
-        self._env_patch = mock.patch.dict(
-            os.environ,
-            {
-                "TQUOTA_ADMIN_URL": "http://127.0.0.1:1",
-                "CHIMERA_ATOMIC_PATCH_DRAFT": "1",
-                "CHIMERA_XRAY_ANTISPILL": "1",
-                "CHIMERA_ANTI_SPILL": "1",
-                "CHIMERA_XRAY_MAX_BYTES": "",
-            },
-            clear=False,
-        )
-        self._env_patch.start()
+        # Keep the switch overrides local. Restoring the entire environment
+        # removes empty GIT_CONFIG_VALUE_* entries from Windows child processes.
+        switches = {
+            "TQUOTA_ADMIN_URL": "http://127.0.0.1:1",
+            "CHIMERA_ATOMIC_PATCH_DRAFT": "1",
+            "CHIMERA_XRAY_ANTISPILL": "1",
+            "CHIMERA_ANTI_SPILL": "1",
+            "CHIMERA_XRAY_MAX_BYTES": "",
+        }
+        self.enterContext(mock.patch.object(os, "environ", ChainMap(switches, os.environ)))
         self._td = tempfile.TemporaryDirectory()
         self.root = Path(self._td.name)
         self.repo = _make_wave6_repo(self.root)
@@ -130,7 +129,6 @@ class TestWave6AtomicPatchAnd8kbAntiSpill(unittest.TestCase):
     def tearDown(self) -> None:
         self.rt.close()
         self._td.cleanup()
-        self._env_patch.stop()
 
     def _mcp_tools_call_wire(self, tool_name: str, arguments: dict) -> tuple[dict, str, int]:
         body = json.dumps({
@@ -150,7 +148,7 @@ class TestWave6AtomicPatchAnd8kbAntiSpill(unittest.TestCase):
             for i in range(1, 8)
         }
         edits = [
-            {"path": f"src/mod_{i}.py", "old": f"return base * 2", "new": f"return base * 10"}
+            {"path": f"src/mod_{i}.py", "old": "return base * 2", "new": "return base * 10"}
             for i in range(1, 7)
         ] + [
             {"path": "src/mod_7.py", "old": "    return base * 999_WRONG", "new": "    return base * 10"}
