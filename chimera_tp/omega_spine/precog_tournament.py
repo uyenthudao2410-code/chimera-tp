@@ -205,36 +205,54 @@ def _decode_js_string_literal(raw_inner: str) -> str:
     return text
 
 
+def _js_literal_tokens(content: str):
+    # Python 3.11 possessive repetitions keep the lexer from saving a
+    # backtracking state per character of a large JS template. The escape
+    # branch starts with a backslash, which the other branch excludes. No
+    # following delimiter can require undoing a complete repetition.
+    lexer = re.compile(
+        r"(?P<trivia>\s+|//[^\r\n\u2028\u2029]*|/\*[\s\S]*?\*/)"
+        r"|(?P<string>'(?:\\(?:\r\n|[\s\S])|[^'\\]++)*+'|\"(?:\\(?:\r\n|[\s\S])|[^\"\\]++)*+\")"
+        r"|\x60(?:\\[\s\S]|[^\x60\\]++)*+\x60|[\w$]+|[\s\S]"
+    )
+    return lexer.finditer(content)
+
+
 def _extract_js_joined_code_arrays(content: str) -> list[dict[str, Any]]:
     """Recognize literal-only code builders, not arbitrary JS expressions or templates."""
     if ".join(" not in content:
         return []
-    lexer = re.compile(
-        r"(?P<trivia>\s+|//[^\r\n\u2028\u2029]*|/\*[\s\S]*?\*/)"
-        r"|(?P<string>'(?:\\(?:\r\n|[\s\S])|[^'\\])*'|\"(?:\\(?:\r\n|[\s\S])|[^\"\\])*\")"
-        r"|`(?:\\[\s\S]|[^`\\])*`|[\w$]+|[\s\S]"
-    )
-    newline = re.compile(r"\r\n|[\r\n\u2028\u2029]")
     blocks: list[dict[str, Any]] = []
     elements: list[tuple[int, str]] = []
     line = 1
+    counted = 0
     size = 0
     state = ""
     suffix = {"dot": (".", "join"), "join": ("join", "open"), "open": ("(", "newline")}
-    for match in lexer.finditer(content):
-        token = match[0]
-        outer_line = line
-        line += len(newline.findall(token))
-        if match.lastgroup == "trivia":
+    for match in _js_literal_tokens(content):
+        group = match.lastgroup
+        if group == "trivia":
             continue
+        token = match[0]
         if token == "[":
             state, size, elements = "item", 0, []
             continue
-        if state == "item" and match.lastgroup == "string":
+        if not state:
+            continue
+        if state == "item" and group == "string":
             decoded = _decode_js_string_literal(token[1:-1])
             size += len(decoded) + bool(elements)
             if size <= 131_072:
-                elements.append((outer_line, decoded))
+                # Only a candidate string needs a source location. Count
+                # disjoint spans with no list or iterator per JS token.
+                offset = match.start()
+                line += (content.count("\n", counted, offset)
+                         + content.count("\r", counted, offset)
+                         - content.count("\r\n", counted, offset)
+                         + content.count("\u2028", counted, offset)
+                         + content.count("\u2029", counted, offset))
+                counted = offset
+                elements.append((line, decoded))
                 state = "separator"
                 continue
         elif state == "separator" and token == ",":
@@ -246,7 +264,7 @@ def _extract_js_joined_code_arrays(content: str) -> list[dict[str, Any]]:
         elif state in suffix and token == suffix[state][0]:
             state = suffix[state][1]
             continue
-        elif state == "newline" and match.lastgroup == "string" and _decode_js_string_literal(token[1:-1]) == "\n":
+        elif state == "newline" and group == "string" and _decode_js_string_literal(token[1:-1]) == "\n":
             state = "close"
             continue
         elif state == "close" and token == ")":
@@ -381,22 +399,24 @@ def syntax_gate_content(
         node_bin = shutil.which("node")
         if node_bin:
             cage = iron_cage or get_iron_cage()
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                encoding="utf-8",
-                suffix=ext,
-                prefix="chimera_jsgate_",
-                delete=False,
-            ) as tf:
-                tf.write(content)
-                tmp_path = tf.name
+            # Preserve the exact UTF-8 source on Windows as well. Text-mode
+            # translation turns CRLF into CRCRLF, changes parser line numbers
+            # and allocates a second full-width string before encoding.
+            tmp_path = None
             try:
+                with tempfile.NamedTemporaryFile(
+                    mode="wb", suffix=ext, prefix="chimera_jsgate_", delete=False,
+                ) as tf:
+                    tmp_path = tf.name
+                    for offset in range(0, len(content), 65536):
+                        tf.write(content[offset:offset + 65536].encode("utf-8"))
                 out = cage.spawn_caged([node_bin, "--check", tmp_path], cwd=Path(tmp_path).parent, timeout_s=8.0)
             finally:
-                try:
-                    os.unlink(tmp_path)
-                except OSError:
-                    pass
+                if tmp_path is not None:
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
             if out["ok"]:
                 embedded = check_embedded()
                 return {"ok": not embedded, "diagnostics": embedded, "lang": "javascript"}

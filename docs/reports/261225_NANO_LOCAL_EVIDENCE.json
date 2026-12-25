@@ -1,0 +1,544 @@
+{
+  "schema": "nano.verified-local.changes.v1",
+  "measuredAt": "2026-12-25T03:32:02.195Z",
+  "note": "Trạng thái đúng tại thời điểm đo. Ảnh và nhật ký sử dụng chi tiết giữ ngoài Git.",
+  "commits": {
+    "chimera": "7efd47ae40a6cc3e16bffc45d0f978a36abb8dcf",
+    "tquota": "9fcf4afbc616478b858f51c0a6645e313492f9c3"
+  },
+  "initial": {
+    "epoch": "infra_r131_20261224_nano_5bbb560fb7",
+    "pid": 12764,
+    "relayPid": 6744,
+    "reads": true,
+    "relayFiles": 385
+  },
+  "release": {
+    "chimera": "infra_r137_20261225_nano_local_dc28c482ba",
+    "tree": "6c2cbd5f98acedaa99a38e068bb8408f7290bafbe092e4b93a4abc1b8565450e",
+    "manifest": "6d6d71b4e3e5671066945f576886d63aa91d4e40d9d464ee3e7d3faa156071b2",
+    "binaryUnchanged": true,
+    "rollback": "infra_r136_20261225_nano_local_584de0eff8",
+    "relayLoaded": 386,
+    "relayHash": "58708d87ad32bcd026ebabb27216d395523528d6a711289182ee7cd6da7986f2",
+    "oldRelayHash": "69d31455721a9d1c21a5536683237dc3cebeb6619bbe18827e473ad052c56782",
+    "backupSha256": "e0a40cea1d7d9ed7d2aaa9e79629f1c484eb87ed2b6ea059fbdd62e2d3d102a0",
+    "graceful": true,
+    "relayOperationMs": 11829,
+    "chimeraConvergenceMs": 9312
+  },
+  "files": {
+    "chimera": {
+      "sourcePatch": "candidate59-chimera-tp.patch",
+      "sha256": "fa053b19cbc77348694cbd0d5f26b42fbca5e6066b3609f8067ef26b043c7465",
+      "reverseExact": true,
+      "files": 24,
+      "newFiles": 15,
+      "sha256ByPath": {
+        "chimera_tp/omega_spine/contract_gate.py": "db1d79ec8ca3a69336b7fd12976bcdb3f7fb9e15ecdf5f26ebd73a1c097bd672",
+        "chimera_tp/omega_spine/mcp_catalog.py": "e0024f16febf5a12c6eb1f917dcab8198f391ba1ec92d3d68a09ed199a436b14",
+        "chimera_tp/omega_spine/nano_diff.py": "e3126a62910954bb5ddcc3a9f26744b733baa4ac43c6b0ec99c1cf1cac18f379",
+        "chimera_tp/omega_spine/nano_guard.py": "6eba8c38f4e5bc9f19d366f36e7d0e42416954ce946128d3f4da977058f00551",
+        "chimera_tp/omega_spine/nano_moves.py": "217a79544bb6fabeec878e90cc296d4a7c9aa41277e1179edef6d7aeca3b34a1",
+        "chimera_tp/omega_spine/nano_patch.py": "4a79c0791094e21b9c992aacb5e24a75506d6dc80cd80da8f515626a6f4acb45",
+        "chimera_tp/omega_spine/nano_projection.py": "23965fc2f5041418ff652d1aff89a82fae9fa4e04667f22d584d710b419f5b20",
+        "chimera_tp/omega_spine/nano_review.py": "dc28c482ba10bee26d6a5e36c2b9328ab61a4fdb0aa331bbb54d40777f9cbac0",
+        "chimera_tp/omega_spine/precog_tournament.py": "c267af5df836d466fd373de5cec5b39b65fc0a747ca5c5730aa650d236c7ce4c",
+        "chimera_tp/omega_spine/streamable_mcp.py": "41ec6c0456bf51aa0ba099548489833f6a7f91c46701c5cb02f998a729cde63f",
+        "chimera_tp/platform/syntax_worker.py": "8e8472a549593ee7d5def275e7cae5703c783402513d3ea64aaaabf6a150a2ea",
+        "scripts/nano_prefix_audit.py": "6f2ad649ea7d9688b38d7f3a0a90c91f1af172f2b37f882292cefd37cf0d45f3",
+        "scripts/verify_nano_http_budget.py": "ebc6f7e42a4f2653d9cce613fa62437d5b0260c5276fab7b866fbb326d2f0150",
+        "scripts/verify_nano_literals.py": "ebe8eee2f8f117e5a3721fb135a45fe7f01a3f2cc617a5c892d083f65adca197",
+        "scripts/verify_nano_pressure.py": "c28899773c5f5412f78e04232591cbf6edc261ad03289a86aa082ae00449c649",
+        "tests/test_chimera_pure_substrate_20261129.py": "e0301fe5f78e166ad0872ba8a622d4041e3b6a219841d6037a24991718ad6eb7",
+        "tests/test_mcp_catalog.py": "b133952cd1382c539b3cd1574d87a5f6092a85470938ebf30fcd840b98e7afe7",
+        "tests/test_nano_bom.py": "22351f88f2eef8870bf8e6994e3b956041eddb1b85669b81a03d9b4982df699f",
+        "tests/test_nano_literals.py": "a36792ca14dc3c82fed556b1f3c4b4eee1cd47bbcd2e914a1481220f37e9491f",
+        "tests/test_nano_patch.py": "29c67645431cc335eeab4a8ece8afa24843147bb00a32ddd2a7ef92335d8c5ff",
+        "tests/test_nano_patch_memory.py": "9f65c22bc3dd48774fc8240b9462c9ebcfef9b2bcedfb0c58a320adb5beb9c1c",
+        "tests/test_nano_prefix_audit.py": "5c7e7a6bfbc73a7968e5d47f3360190feb2393c1356ff0660dc3982ccdedc764",
+        "tests/test_nano_projection_memory.py": "2228724bc5644530154597fe2e464022715537698de6a37be9bdd4effa13f71c",
+        "tests/test_nano_review.py": "7d2149c9aaeea67c407eb729b21dbf3f6491020f33c33d93a5f62a3c038f82f4"
+      }
+    },
+    "tquota": {
+      "sourcePatch": "candidate55-relay.patch",
+      "sha256": "6b1990076094f4eb9a4896d0cf4a178cec4fad1440442648ca965e83329b293f",
+      "reverseExact": true,
+      "files": 16,
+      "newFiles": 10,
+      "sha256ByPath": {
+        "local-relay/scripts/nano/coverage.mjs": "3217d5f1d9c91eb6c190bb6db389c9411207715a5e7207a2b497b133992a7ee7",
+        "local-relay/scripts/nano/patch.mjs": "4223fa0146af82e82d1fc989751de3c5f2f49eaa4efe92efe52bc2e759f419d4",
+        "local-relay/scripts/nano/project.mjs": "1b29342e593289ffebc556f493b261bdc0059ac0626aa2484057bec8ff3a8ef0",
+        "local-relay/scripts/nano/review.mjs": "12b6afc46b192e1b6176c111e99bb79d2a0394dcf22aa51536d7a1ffeacd740e",
+        "local-relay/scripts/nano/seams.mjs": "73af916cdfd6e47327e6f761e9df9f321826829ee32861915163eb9a05ea15ef",
+        "local-relay/scripts/nano/tool-review.mjs": "76f807f13c79b533e0aa0c577908a1a054979b272d50fe65d29b4242443eedc8",
+        "local-relay/scripts/tool-log.mjs": "b942666340b9e6ae6491a5ff2c8645e2effce345737a6437da57b5ae6486fc6a",
+        "local-relay/src/admin-ui-nano.js": "40733419b6389364247a92a20b3b2a3d24aa27fb9c3482bab8447a51ac04a773",
+        "local-relay/src/nano-cohorts.js": "5402b66b1e0a90537c1515877df7095eeafcaf7e670ed1c7779e6af004ba82d2",
+        "local-relay/src/nano-usage.js": "6974acc786be56e63a36127834ad719930650d794285de70ec2a19f01e312381",
+        "local-relay/src/telemetry-analysis-worker.js": "22f9c5de4ec7da538c90e18cf1ddd8e44c2829e2c9e71ccf5689f7052a24505f",
+        "local-relay/test/nano-cohorts.test.js": "18fb35ab7478664e82f663b295dea6c3b9b12c467c13cd46580706b89ad500d3",
+        "local-relay/test/nano-seams.test.js": "78fd77cee60a9091e49daaabfbdb72aa948e0d72bc75a08b3080245f28902c27",
+        "local-relay/test/nano-tool-review.test.js": "ea49d93c5176c247eb0c242d98bb5ce7695a2a936c56abb2c75cb96ed29d514f",
+        "local-relay/test/nano-usage.test.js": "6a50655dc781180f211d7fab9edfa63c299e1e02cc655b670cdd71c12d562174",
+        "local-relay/test/session-metering.test.js": "a93de0e85b29b137ffbc92082c315479b58696731a128afd1fde601b64dda65c"
+      }
+    }
+  },
+  "tests": {
+    "python": {
+      "totalFiles": 54,
+      "passed": 811,
+      "skipped": 2,
+      "subtestsPassed": 7,
+      "exit": 0,
+      "stdoutSha256": "f089fa77536561b4a3bfd3e1e4874a320d6951b8a7439c5b1cbecbca08e68433"
+    },
+    "node": {
+      "passed": 4969,
+      "skipped": 9,
+      "failed": 0,
+      "exit": 0,
+      "stdoutSha256": "c7eab24837262a2090aa728e10ad00d52623dca3ec6ff5a1ea6162120b700f1d"
+    },
+    "nodeAdditional": {
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "exit": 0,
+      "originallySkipped": 4
+    },
+    "nodeWorkingTree": {
+      "passed": 157,
+      "failed": 0,
+      "skipped": 1,
+      "exit": 0,
+      "stdoutSha256": "d8c6f1300f0199e17e462e9bcd00da5c59ec7ea750bf142617fcf0fe7ffbda1a"
+    },
+    "notAdditive": true,
+    "mutationCodeAndOracleMatched": {
+      "nano-usage": true,
+      "nano-cohorts": true
+    },
+    "mutation": [
+      {
+        "file": "src/nano-cohorts.js",
+        "selected": 48,
+        "killed": 48,
+        "unrun": 0,
+        "status": "ready_for_review",
+        "rate": 1,
+        "stable": true,
+        "elapsedMs": 136615,
+        "hash": "5402b66b1e0a90537c1515877df7095eeafcaf7e670ed1c7779e6af004ba82d2"
+      },
+      {
+        "file": "src/nano-usage.js",
+        "selected": 48,
+        "killed": 48,
+        "unrun": 0,
+        "status": "ready_for_review",
+        "rate": 1,
+        "stable": true,
+        "elapsedMs": 182051,
+        "hash": "6974acc786be56e63a36127834ad719930650d794285de70ec2a19f01e312381"
+      }
+    ],
+    "clock": {
+      "seed": 48121,
+      "caps": [1,2,3,7,15],
+      "ops": 1000000,
+      "actions": {
+        "set": 399866,
+        "delete": 130126,
+        "has": 120277,
+        "peek": 100364,
+        "get": 248365,
+        "clear": 529,
+        "resetStats": 473
+      }
+    },
+    "localForge": {
+      "scope": "local_preflight",
+      "actualProviderRequests": 0,
+      "visible": 256,
+      "holdout": 64,
+      "edge": 16,
+      "reference": {
+        "count": 336,
+        "mismatches": 0
+      },
+      "killed": 29,
+      "total": 29,
+      "blocked": 12
+    },
+    "cliAfter": {
+      "match": true,
+      "modes": 3,
+      "files": 2,
+      "hunks": 9,
+      "moved": 5476,
+      "dropped": 5479,
+      "raw": 361101,
+      "receipt": 630,
+      "raw_ref": "b18137a088d63cff19fbc000f4461b1cece2f6d5b20a0047b316c5c329df59c7"
+    },
+    "live": {
+      "pid": 43624,
+      "epoch": "infra_r137_20261225_nano_local_dc28c482ba",
+      "port": 9780,
+      "tests": {
+        "verify_2": {
+          "exit_code": 1,
+          "rolled_back": true,
+          "exact_bytes": true
+        },
+        "verify_3": {
+          "exit_code": 0,
+          "rolled_back": false,
+          "exact_bytes": true
+        },
+        "stale_refused": true,
+        "js": {
+          "read": true,
+          "preview": true,
+          "lines": [1,3]
+        },
+        "ts": {
+          "read": true,
+          "preview": true,
+          "lines": [1,3]
+        },
+        "tsx": {
+          "read": true,
+          "preview": true,
+          "lines": [1,3]
+        },
+        "mts": {
+          "read": true,
+          "preview": true,
+          "lines": [1,3]
+        },
+        "cts": {
+          "read": true,
+          "preview": true,
+          "lines": [1,3]
+        },
+        "section": [170,171],
+        "nano_test_zoom": {
+          "raw": 9274,
+          "receipt": 360,
+          "digest": "1b87c70507355a49248448ba1f603e9d6892f85ca60d665d125825df3f87a322",
+          "checked_pages": 13,
+          "full_recall": true
+        },
+        "nano_diff_zoom": {
+          "raw": 361101,
+          "receipt": 585,
+          "digest": "b18137a088d63cff19fbc000f4461b1cece2f6d5b20a0047b316c5c329df59c7",
+          "checked_pages": 288,
+          "full_recall": true
+        },
+        "verify_log_1": {
+          "exit": 1,
+          "status": "failed",
+          "size": 271
+        },
+        "verify_log_0": {
+          "exit": 0,
+          "status": "passed",
+          "size": 237
+        }
+      },
+      "catalog": {
+        "tools": 6,
+        "bytes": 10744,
+        "checksum": "e53849b7acffb5af1c68260cc87b5d43c14e83e59799de7a4c391859e6c9107d"
+      },
+      "rss": 48050176,
+      "peak": 66195456
+    },
+    "syntheticEdits": {
+      "formats": ["js","mjs","cjs","ts","mts","cts","tsx"],
+      "sameBytesAll": true,
+      "executedByNode": ["js","mjs","cjs","ts","mts","cts"],
+      "diff": {
+        "pages": 288,
+        "largest": 1485,
+        "raw": 361101,
+        "identical": true,
+        "sha256": "b18137a088d63cff19fbc000f4461b1cece2f6d5b20a0047b316c5c329df59c7",
+        "changed_ref_blocked": true
+      }
+    }
+  },
+  "httpMemory": {
+    "unit": "bytes",
+    "budget": 83886080,
+    "isolatedPairedAfter": {
+      "r131": {
+        "scope": "isolated local HTTP daemon including client, excluding child workers",
+        "workers": 4,
+        "rounds": 4,
+        "review": false,
+        "busy_retries": 1,
+        "peak_bytes": 189759488,
+        "budget_bytes": 83886080,
+        "within_budget": false,
+        "samples": 21,
+        "largestWire": 10698,
+        "sha256": "4a66c3ff17ce28a73b98dea7692d773e8ee1872680ffd52d30bb60060d3e022c"
+      },
+      "r137": {
+        "scope": "isolated local HTTP daemon including client, excluding child workers",
+        "workers": 4,
+        "rounds": 4,
+        "review": false,
+        "busy_retries": 0,
+        "peak_bytes": 68161536,
+        "budget_bytes": 83886080,
+        "within_budget": true,
+        "samples": 21,
+        "largestWire": 10698,
+        "sha256": "88da820f65d691ffc44061b5d3b945a5679fde125e060e586c9dbf6bc5f92b80"
+      },
+      "r131Exit": 1,
+      "r137Exit": 0
+    },
+    "additional": {
+      "withReview": {
+        "scope": "isolated local HTTP daemon including client, excluding child workers",
+        "workers": 4,
+        "rounds": 4,
+        "review": true,
+        "busy_retries": 0,
+        "peak_bytes": 75116544,
+        "budget_bytes": 83886080,
+        "within_budget": true,
+        "samples": 25
+      }
+    },
+    "replay": {
+      "replay133change": {
+        "iterations": 3,
+        "roots": 4,
+        "thirdPeak": 88354816,
+        "peak": 88354816,
+        "passed": false,
+        "samples": 149
+      },
+      "replay136long": {
+        "iterations": 10,
+        "roots": 4,
+        "thirdPeak": 78946304,
+        "peak": 79765504,
+        "passed": true,
+        "samples": 492
+      },
+      "replay137long": {
+        "iterations": 10,
+        "roots": 4,
+        "thirdPeak": 80752640,
+        "peak": 82546688,
+        "passed": true,
+        "samples": 492
+      }
+    },
+    "liveObservedPeak": 66195456
+  },
+  "zoom": [
+    {
+      "file": "server.js",
+      "symbol": "processResponsesRequest",
+      "sha256": "854da5a4db1288ce42031bac8ed97abb93a774302bb34272d774d7ef2454c41f",
+      "start": 7125,
+      "end": 7184,
+      "baselinePages": 65,
+      "priorCalls": 58,
+      "priorRpc": 647531,
+      "selectedCalls": 2,
+      "selectedRpc": 10265,
+      "same": true
+    },
+    {
+      "file": "server.js",
+      "symbol": "main",
+      "sha256": "854da5a4db1288ce42031bac8ed97abb93a774302bb34272d774d7ef2454c41f",
+      "start": 14331,
+      "end": 14390,
+      "baselinePages": 15,
+      "priorCalls": 15,
+      "priorRpc": 157819,
+      "selectedCalls": 2,
+      "selectedRpc": 8841,
+      "same": true
+    },
+    {
+      "file": "optimizer.js",
+      "symbol": "extractLastPromptText",
+      "sha256": "6288424d9490a12d5af6100f0168edb545cc30c24e7b17afc3123496a3837947",
+      "start": 104,
+      "end": 127,
+      "baselinePages": 1,
+      "priorCalls": 3,
+      "priorRpc": 8774,
+      "selectedCalls": 1,
+      "selectedRpc": 3140,
+      "same": true
+    }
+  ],
+  "projection": {
+    "encoding": "o200k_base",
+    "samples": [
+      {
+        "file": "optimizer.js",
+        "bytes": 174670,
+        "sha256": "6288424d9490a12d5af6100f0168edb545cc30c24e7b17afc3123496a3837947",
+        "source": 43095,
+        "summary": 351,
+        "query": 12,
+        "focus": 105,
+        "firstRpc": 4059,
+        "match": true
+      },
+      {
+        "file": "server.js",
+        "bytes": 744332,
+        "sha256": "854da5a4db1288ce42031bac8ed97abb93a774302bb34272d774d7ef2454c41f",
+        "source": 173124,
+        "summary": 365,
+        "query": 7,
+        "focus": 102,
+        "firstRpc": 4062,
+        "match": true
+      },
+      {
+        "file": "admin-ui.js",
+        "bytes": 591310,
+        "sha256": "24b2b9e262e7a45b893a9f3b46d608fbad31d4887eefb4a4070014114149c77c",
+        "source": 159421,
+        "summary": 379,
+        "query": 9,
+        "focus": 142,
+        "firstRpc": 4081,
+        "match": true
+      },
+      {
+        "file": "dashboard.py",
+        "bytes": 334064,
+        "sha256": "d7e821025d530e19565c58d9c24f9e19f822ac1b4fa7e21eaf0522cd3a04bf70",
+        "source": 64873,
+        "summary": 403,
+        "query": 10,
+        "focus": 184,
+        "firstRpc": 4050,
+        "match": true
+      },
+      {
+        "file": "hook_router.py",
+        "bytes": 238267,
+        "sha256": "ba8f2b25042e90d99e7881393f4fcb0da0d8d5694961ce545db6973957e5d6a7",
+        "source": 54211,
+        "summary": 377,
+        "query": 12,
+        "focus": 104,
+        "firstRpc": 4083,
+        "match": true
+      },
+      {
+        "file": "remote_mobile_ui.py",
+        "bytes": 504390,
+        "sha256": "7bf0c76a16fd3e2077126ca7bce0113d3ac148f85dd6b16b3bf03e441275ad7d",
+        "source": 149533,
+        "summary": 396,
+        "query": 9,
+        "focus": 127,
+        "firstRpc": 4078,
+        "match": true
+      }
+    ]
+  },
+  "scan": {
+    "permutation": ["r131","r137_scanner","r137_scanner","r131"],
+    "files": 988,
+    "bytes": 18938633,
+    "blocks": 12,
+    "input": "e0d28cbd416c8dec4645f7a1eb7926b4d02a22f1a425e4552565eda421bb1892",
+    "output": "8690f74f4bc2a59b398ed3e20fd7da31341c031449cea52edcf8134074e8d91f",
+    "measuredMs": [
+      3780.36,
+      1818.14,
+      1640.53,
+      3783.48
+    ],
+    "same": true
+  },
+  "schemaSize": {
+    "encoding": "o200k_base",
+    "before": [10793,3138],
+    "after": [10744,3126],
+    "tools": 6
+  },
+  "invoiceVerified": false,
+  "estimatedQuotaReduction": null,
+  "cockpit": [
+    {
+      "width": 1440,
+      "height": 900,
+      "theme": "light",
+      "status": 200,
+      "no_overflow": true,
+      "page_errors": 0,
+      "buttons_reachable": true
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "theme": "dark",
+      "status": 200,
+      "no_overflow": true,
+      "page_errors": 0,
+      "buttons_reachable": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "status": 200,
+      "no_overflow": true,
+      "page_errors": 0,
+      "buttons_reachable": true
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "theme": "light",
+      "status": 200,
+      "no_overflow": true,
+      "page_errors": 0,
+      "buttons_reachable": true
+    }
+  ],
+  "hooksMilliseconds": {
+    "infra_r133_20261225_nano_scan_6c3c2e344a": {
+      "hits": 200,
+      "p50": 1.1675,
+      "p95": 1.673,
+      "p99": 2.097,
+      "maximum": 3.294,
+      "ge5": 0,
+      "gc_on_slow": 0
+    },
+    "infra_r137_20261225_nano_local_dc28c482ba": {
+      "hits": 200,
+      "p50": 1.1505,
+      "p95": 1.59,
+      "p99": 1.747,
+      "maximum": 2.224,
+      "ge5": 0,
+      "gc_on_slow": 0
+    }
+  }
+}

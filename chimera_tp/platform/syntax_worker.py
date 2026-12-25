@@ -13,7 +13,10 @@ import time
 
 def check_source(source: str, path: str) -> dict:
     try:
-        compile(source, path or "<memory>", "exec", dont_inherit=True)
+        # For a UTF-8 signature let CPython validate the encoding cookie and
+        # reject a second BOM. A decoded U+FEFF is otherwise illegal at column 1.
+        code = source.encode("utf-8") if source.startswith("\ufeff") else source
+        compile(code, path or "<memory>", "exec", dont_inherit=True)
         return {"ok": True, "diagnostics": [], "lang": "python"}
     except (SyntaxError, RecursionError, ValueError, OverflowError) as exc:
         diag = dict(file=path, line=getattr(exc, "lineno", None) or 1,

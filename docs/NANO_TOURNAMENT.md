@@ -2,6 +2,8 @@
 
 Chức năng chạy cục bộ trên mã và bộ thử do người vận hành tin cậy. Mọi kết quả là đề xuất. Lệnh không gọi nhà cung cấp mô hình, ghi đè mã nguồn, đăng ký bản vá để tự áp dụng hoặc khởi động lại daemon.
 
+Xem [vận hành Nano trên Windows](NANO_LOCAL_OPERATIONS.md) để đọc log và diff, sửa theo tên hàm, kiểm tra bản sửa và đọc số liệu phiên. [Kết quả kiểm chứng ngày 25/12/2026](reports/261225_NANO_LOCAL.md) ghi rõ phạm vi các phép đo, bản đang chạy tại thời điểm thử và cách quay lui.
+
 ## Vận hành Nano v5.1 trên máy Windows
 
 Dùng các lệnh sau từ gốc Chimera để xác nhận trạng thái hiện tại. Các lệnh kiểm chứng tạo báo cáo mới, không khởi động lại dịch vụ. Để lưu số liệu riêng trên máy, đặt tệp kết quả bên ngoài kho Git.

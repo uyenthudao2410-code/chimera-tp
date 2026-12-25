@@ -42,10 +42,23 @@ def test_catalog_schema_is_the_original_byte_contract():
     # Nano extends documentation only. Pin the complete new representation
     # and prove that stripping the exact addition restores the original contract.
     current = json.dumps(EAGER_SUPER_TOOLS, sort_keys=True, separators=(",", ":")).encode()
-    assert hashlib.sha256(current).hexdigest() == "00ca693b856528cd207cbb018fabe3b20c83a9d0abe7d561dc0481b23dd73ea8"
-    assert len(json.dumps(EAGER_SUPER_TOOLS).encode()) == 10793
+    assert hashlib.sha256(current).hexdigest() == "e53849b7acffb5af1c68260cc87b5d43c14e83e59799de7a4c391859e6c9107d"
+    assert len(json.dumps(EAGER_SUPER_TOOLS).encode()) == 10744
     previous = json.loads(current)
     field = previous[1]["inputSchema"]["properties"]["ops"]
+    review = "|nano_test_zoom(path)|nano_diff_zoom(path)"
+    assert field["description"].count(review) == 1
+    field["description"] = field["description"].replace(review, "")
+    props = previous[3]["inputSchema"]["properties"]
+    anchor = "{path,symbol,sha256,new,section?}|"
+    assert props["edits"]["description"].count(anchor) == 1
+    props["edits"]["description"] = props["edits"]["description"].replace(anchor, "")
+    for index in (2, 3, 4):
+        previous[index]["inputSchema"]["properties"]["repo"]["description"] = "Repo root."
+    props["resume_draft_id"]["description"] = "Draft ID to resume."
+    v51 = json.dumps(previous, sort_keys=True, separators=(",", ":")).encode()
+    assert hashlib.sha256(v51).hexdigest() == "00ca693b856528cd207cbb018fabe3b20c83a9d0abe7d561dc0481b23dd73ea8"
+    assert len(json.dumps(previous).encode()) == 10793
     zoom = "|nano_projection(detail:summary)|nano_zoom(query)"
     assert field["description"].count(zoom) == 1
     field["description"] = field["description"].replace(

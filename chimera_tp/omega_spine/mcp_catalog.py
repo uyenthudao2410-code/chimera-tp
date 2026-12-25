@@ -36,7 +36,8 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
                     "description": (
                         "{id?, op: outline|ui_map|list_files|regex_search|file_slice|slice_hits|related_tests|"
                         "outline_from|git_status|surgical_bundle|file_hash|win_probe|watch_until|remote_xray|"
-                        "raw_recall|doc_page|cas_query|nano_projection(detail:summary)|nano_zoom(query), from?, ...}."
+                        "raw_recall|doc_page|cas_query|nano_projection(detail:summary)|nano_zoom(query)|"
+                        "nano_test_zoom(path)|nano_diff_zoom(path), from?, ...}."
                     ),
                     "items": {"type": "object"},
                 },
@@ -57,7 +58,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "Repo root."},
+                "repo": {"type": "string"},
                 "symbol": {"type": "string", "description": "Type or function name."},
                 "hops": {"type": "integer", "default": 2},
                 "max_bytes": {"type": "integer", "default": 7600},
@@ -74,16 +75,16 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "Repo root."},
+                "repo": {"type": "string"},
                 "edits": {
                     "type": "array",
                     "description": (
                         "Edits: [{path,content}|{path,old,new,replace_all?}|{path,start_line,end_line?,new,anchor_first_line?}|"
-                        "{path,delete:true}|{path,regex_sub|line_ops|py_transform}]."
+                        "{path,symbol,sha256,new,section?}|{path,delete:true}|{path,regex_sub|line_ops|py_transform}]."
                     ),
                     "items": {"type": "object"},
                 },
-                "resume_draft_id": {"type": "string", "description": "Draft ID to resume."},
+                "resume_draft_id": {"type": "string"},
                 "override_edits": {"type": "array", "items": {"type": "object"}, "description": "Merge by path on resume."},
                 "agent_id": {"type": "string"},
                 "conversation_id": {"type": "string"},
@@ -112,7 +113,7 @@ EAGER_SUPER_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "Repo root."},
+                "repo": {"type": "string"},
                 "changed_files": {"type": "array", "items": {"type": "string"}},
                 "typecheck": {"type": "boolean"},
                 "cmd": {"type": "string"},

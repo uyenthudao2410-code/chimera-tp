@@ -77,19 +77,60 @@ def tool_denied(session_id, name, args, claimed_role=None, *, issued_session: st
         return True
 
 
-def _baseline(root: Path, rel: str):
+def _baseline(root: Path, rel: str, *, raw=False):
     try:
         target = (root / rel).resolve()
         if target.is_relative_to(root):
             with target.open("rb") as stream:
                 data = stream.read(_MAX_FILE + 1)
             if len(data) <= _MAX_FILE:
-                return data.decode("utf-8")
+                return data if raw else data.decode("utf-8")
     except FileNotFoundError:
-        return ""
+        return b"" if raw else ""
     except (OSError, UnicodeError, ValueError):
         pass
     return None
+
+
+def _adapter_payload(root: Path, staged: dict[str, str]) -> bytes:
+    """Encode the same JSON list, with only one file baseline open at a time."""
+    from io import BytesIO, TextIOWrapper
+
+    result = BytesIO()
+    result.write(b"[")
+
+    def fragment(text):
+        # Same JSON escaping as json.dumps(items). Each chunk ends at a
+        # Unicode character boundary, including when decoding from bytes.
+        result.write(json.dumps(text)[1:-1].encode("ascii"))
+
+    for index, (file, source) in enumerate(staged.items()):
+        if index:
+            result.write(b", ")
+        result.write(b'{"file": ' + json.dumps(file).encode("ascii") + b', "source": "')
+        for i in range(0, len(source), 65536):
+            fragment(source[i:i + 65536])
+        result.write(b'", "before": ')
+        data = _baseline(root, file, raw=True)
+        if data is None:
+            result.write(b"null")
+        else:
+            start = result.tell()
+            result.write(b'"')
+            try:
+                with TextIOWrapper(BytesIO(data), encoding="utf-8", newline="") as stream:
+                    while piece := stream.read(65536):
+                        fragment(piece)
+                result.write(b'"')
+            except UnicodeDecodeError:
+                # The old reader treated an invalid UTF-8 file as unavailable.
+                result.seek(start)
+                result.truncate()
+                result.write(b"null")
+        del data
+        result.write(b"}")
+    result.write(b"]")
+    return result.getvalue()
 
 
 def javascript_findings(repo, staged, *, strict=False):
@@ -116,18 +157,16 @@ def javascript_findings(repo, staged, *, strict=False):
         node = shutil.which("node")
         if not node:
             raise ValueError("missing Node")
-        items = []
         size = 0
         for file, source in staged.items():
             if len(source) > _MAX_FILE or (size := size + len(source)) > _MAX_BATCH:
                 return [{**finding, "file": file}]
-            items.append({"file": file, "source": source, "before": _baseline(root, file)})
         proc = subprocess.run(
             [node, "--permission", "--disable-warning=ExperimentalWarning", "--max-old-space-size=128",
              f"--allow-fs-read={adapter}", f"--allow-fs-read={base / 'src' / 'nano-islands.js'}",
              f"--allow-fs-read={base / 'node_modules' / 'acorn'}",
              f"--allow-fs-read={base / 'package.json'}", str(adapter)],
-            cwd=base, timeout=4, input=json.dumps(items).encode(), capture_output=True, check=True,
+            cwd=base, timeout=4, input=_adapter_payload(root, staged), capture_output=True, check=True,
             env={k: v for k, v in os.environ.items() if k.upper() in {"SYSTEMROOT", "WINDIR", "TMP", "TEMP"}},
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )

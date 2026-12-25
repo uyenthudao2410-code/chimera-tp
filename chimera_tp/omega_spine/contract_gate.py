@@ -154,6 +154,12 @@ def python_syntax(content: str, path: str, *, isolated: bool = False) -> dict[st
         return _failure(path, f"Python syntax worker failed ({type(exc).__name__})")
 
 
+def _parse_python(text: str, name: str) -> ast.Module:
+    # Match the compile gate and verify the encoding declaration when the file starts with a BOM.
+    source = text.encode("utf-8") if text.startswith("\ufeff") else text
+    return ast.parse(source, filename=name)
+
+
 def _parse_module_source(
     fp: Path,
     staged_text_by_abs: dict[Path, str],
@@ -170,7 +176,7 @@ def _parse_module_source(
                 return None
             src = res.read_text(encoding="utf-8", errors="replace")
         ast_cache.charge(len(src))
-        tree = ast.parse(src, filename=str(res))
+        tree = _parse_python(src, str(res))
     except _NeedsWorker:
         raise
     except (OSError, SyntaxError, RecursionError, ValueError):
@@ -487,7 +493,7 @@ def nano_write_hints(rel: str, source: str) -> list[dict[str, Any]]:
     if not rel.lower().endswith(".py") or len(source) > 96_000 or nano_mode() == "off":
         return []
     try:
-        return nano_diagnostics(ast.parse(source), rel)[:3]
+        return nano_diagnostics(_parse_python(source, rel), rel)[:3]
     except (SyntaxError, ValueError, RecursionError):
         return []  # the syntax gate owns parse failures
 

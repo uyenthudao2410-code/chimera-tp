@@ -1262,6 +1262,52 @@ def _sha256_file(path: Path) -> str:
             return ""
 
 
+def _matches_write(path: Path, expected: str | None) -> bool:
+    """A missing digest means we removed the file. Refuse redirected paths."""
+    if path.is_symlink() or path.resolve() != path:
+        return False
+    if expected is None:
+        return not path.exists()
+    return path.is_file() and _sha256_file(path) == expected
+
+
+def _verified_writes(result, snapshots, digests):
+    """A passing command cannot attest to files changed during verification."""
+    if not isinstance(result, dict) or type(result.get("ok")) is not bool:
+        return {"ok": False, "exit_code": -1, "error": "invalid verification result"}
+    if result["ok"]:
+        changed = []
+        for target, (rel, _) in snapshots.items():
+            try:
+                if _matches_write(target, digests.get(rel)):
+                    continue
+            except (OSError, RuntimeError):
+                pass
+            changed.append(rel)
+        if changed:
+            return {**result, "ok": False, "error": "source changed during verification",
+                    "changed_during_verify": changed}
+    return result
+
+
+def _restore_write(path: Path, original: bytes | None, expected: str | None) -> bool:
+    try:
+        if not _matches_write(path, expected):
+            return False
+        if original is not None:
+            _atomic_write_bytes(path, original)
+        elif expected is not None:
+            path.unlink()
+            try:
+                from .native_xray import bloom_invalidate
+                bloom_invalidate(path)
+            except Exception:
+                pass
+        return True
+    except (OSError, RuntimeError):
+        return False
+
+
 def _replace_stamp(path: Path):
     try:
         stat = path.lstat()
@@ -1280,6 +1326,8 @@ def _atomic_write_bytes(path: Path, data: bytes) -> None:
         # Never retry permanent errors or overwrite an intervening edit.
         for attempt in range(6):
             try:
+                if _replace_stamp(path) != original:
+                    raise OSError("Target changed before replacement")
                 os.replace(tmp, path)
                 break
             except OSError as exc:
@@ -2262,6 +2310,17 @@ def _reindent_line(line: str, old_indent: str, file_indent: str) -> str:
     return file_indent + line[len(cur_ind):]
 
 
+def _iter_patch_lines(data: bytes):
+    """Equivalent to UTF-8/ignore followed by splitlines(), without two file-sized strings."""
+    import io
+
+    # TextIOWrapper keeps split CRLF and UTF-8 sequences intact across reads.
+    # str.splitlines also knows NEL, Unicode separators and vertical whitespace.
+    with io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="ignore", newline="") as stream:
+        for line in stream:
+            yield from line.splitlines()
+
+
 def _match_and_replace_snippet(
     cur_txt: str,
     old: str,
@@ -2292,16 +2351,19 @@ def _match_and_replace_snippet(
 
     cur_lf = cur_txt.replace("\r\n", "\n")
     if old_lf in cur_lf:
-        lf_to_orig: list[int] = []
-        oi = 0
-        n_orig = len(cur_txt)
-        while oi < n_orig:
-            lf_to_orig.append(oi)
-            if cur_txt[oi] == "\r" and (oi + 1) < n_orig and cur_txt[oi + 1] == "\n":
-                oi += 2
-            else:
-                oi += 1
-        lf_to_orig.append(n_orig)
+        # Match boundaries are nondecreasing. Translate only those boundaries,
+        # skipping each CR in a CRLF pair once, even across adjacent matches.
+        # A dense table of Python integer offsets can exceed the daemon budget.
+        skipped_cr = 0
+        pair = cur_txt.find("\r\n")
+
+        def original_position(normalized: int) -> int:
+            nonlocal pair, skipped_cr
+            while 0 <= pair < normalized + skipped_cr:
+                skipped_cr += 1
+                pair = cur_txt.find("\r\n", pair + 2)
+            return normalized + skipped_cr
+
         out_chunks: list[str] = []
         prev_orig = 0
         search_pos = 0
@@ -2310,8 +2372,8 @@ def _match_and_replace_snippet(
             idx_lf = cur_lf.find(old_lf, search_pos)
             if idx_lf < 0:
                 break
-            s_orig = lf_to_orig[idx_lf]
-            e_orig = lf_to_orig[idx_lf + old_lf_len]
+            s_orig = original_position(idx_lf)
+            e_orig = original_position(idx_lf + old_lf_len)
             matched_slice = cur_txt[s_orig:e_orig]
             use_crlf = "\r\n" in matched_slice or (
                 "\n" not in matched_slice and "\r\n" in cur_txt
@@ -3772,7 +3834,7 @@ class StreamableMcpServer:
         # Source snapshots have explicit scope and lifetime. Never memoize the
         # operation (especially its token) in an outer request cache.
         if any(isinstance(op, dict) and str(op.get("op", "")).strip().lower() in
-               {"source_facts", "nano_projection", "nano_zoom"} for op in ops):
+               {"source_facts", "nano_projection", "nano_zoom", "nano_test_zoom", "nano_diff_zoom"} for op in ops):
             bypass = True
         # Resolve verified session binding for Wave 7A bidirectional Read-Dedup
         explicit_cid = str(args.get("conversation_id") or "").strip()
@@ -4069,6 +4131,15 @@ class StreamableMcpServer:
                 store = self._source_facts
             result = store.query(repo, spec, scope=dedup_cid or "")
             return {"index": idx, "op": op_name, **result}
+
+        if op_name in ("nano_test_zoom", "nano_diff_zoom"):
+            from .nano_review import review
+
+            target, _ = _confine_path(repo, str(spec.get("path") or ""))
+            if not target.is_file():
+                raise ValueError("expected a repository file")
+            return review(target, op_name, index=idx, exit_code=spec.get("exit_code"),
+                          offset=spec.get("offset"), raw_ref=spec.get("raw_ref"))
 
         if op_name in ("nano_projection", "nano_zoom"):
             from .nano_projection import project_file
@@ -4962,7 +5033,10 @@ class StreamableMcpServer:
             )
         return out
 
-    def _tool_atomic_patch(self, args: dict[str, Any]) -> dict[str, Any]:
+    def _tool_atomic_patch(
+        self, args: dict[str, Any], *,
+        snapshots: dict[Path, tuple[str, bytes | None]] | None = None,
+    ) -> dict[str, Any]:
         t0 = time.perf_counter()
         repo = self._resolve_repo_for_call(args)
         dry_run = bool(args.get("dry_run", False))
@@ -5099,6 +5173,8 @@ class StreamableMcpServer:
 
         # Pre-validate structure and confine EVERY path before reading/simulating
         anchored_targets: set[Path] = set()
+        nano_targets: dict[Path, list] = {}
+        nano_edits = []
         confined_edits: list[tuple[int, dict[str, Any], Path, str]] = []
         for idx, ed in enumerate(edits):
             if not isinstance(ed, dict):
@@ -5115,6 +5191,19 @@ class StreamableMcpServer:
                     "exists": orig_b is not None,
                     "sha256": hashlib.sha256(orig_b).hexdigest() if orig_b is not None else "",
                 }
+            if "symbol" in ed or "section" in ed:
+                from .nano_patch import anchor
+                import subprocess as _child
+
+                try:
+                    ed, receipt, shape = anchor(ed, orig_map[target], target, rel, _line_anchor)
+                except (ValueError, OSError, _child.SubprocessError) as exc:
+                    stale = str(exc) in ("anchor_stale", "source changed")
+                    return dict(ok=False, stage="anchor_stale" if stale else "nano_target",
+                                path=rel, index=idx, written=[], rolled_back=False,
+                                error="Refresh nano_zoom and use an exact declaration or complete landmark.")
+                nano_targets.setdefault(target, []).append((receipt, shape))
+                nano_edits.append(receipt)
             if "anchor_start" in ed or "anchor_end" in ed or "base_sha256" in ed:
                 first = str(ed.get("anchor_start", ""))
                 last = str(ed.get("anchor_end", first))
@@ -5156,14 +5245,19 @@ class StreamableMcpServer:
                 continue
 
             cur_bytes = staged[target] if target in staged else orig_map[target]
-            cur_txt = cur_bytes.decode("utf-8", errors="replace") if cur_bytes is not None else None
-
             if ed.get("delete"):
                 staged[target] = None
                 processed_indices.add(idx)
                 continue
 
-            if any(k in ed for k in ("regex_sub", "line_ops", "py_transform")):
+            program = any(k in ed for k in ("regex_sub", "line_ops", "py_transform"))
+            if not program and ed.get("content") is not None:
+                staged[target] = str(ed["content"]).encode("utf-8")
+                processed_indices.add(idx)
+                continue
+
+            cur_txt = cur_bytes.decode("utf-8", errors="replace") if cur_bytes is not None else None
+            if program:
                 updated, prog_err, spec_ch = _apply_program_patch(
                     ed,
                     cur_txt or "",
@@ -5186,11 +5280,7 @@ class StreamableMcpServer:
                 prog_edit_count += 1
                 prog_spec_chars += spec_ch
                 prog_materialized_chars += len(updated)
-                continue
-
-            if "content" in ed and ed["content"] is not None:
-                staged[target] = str(ed["content"]).encode("utf-8")
-                processed_indices.add(idx)
+                del updated, cur_txt
                 continue
 
             if _is_line_range_shorthand(ed):
@@ -5336,7 +5426,9 @@ class StreamableMcpServer:
                         if tail_eol and not norm_new.endswith(("\r\n", "\n", "\r")):
                             norm_new = norm_new + tail_eol
                         work_lines[s_ln - 1 : e_ln] = [norm_new]
+                del cur_txt, cur_lines
                 staged[target] = "".join(work_lines).encode("utf-8")
+                del work_lines
                 line_range_count += len(parsed_ranges)
                 edit_match_modes.append("line_range")
                 continue
@@ -5381,7 +5473,12 @@ class StreamableMcpServer:
                         fe_item["candidate_lines"] = cand_lines
                     failed_edits.append(fe_item)
                     continue
+                # A single supplementary character can widen the entire
+                # decoded source to four bytes per character. Keep the bytes
+                # for the checks and rollback, release the transient strings.
+                del cur_txt
                 staged[target] = updated.encode("utf-8")
+                del updated
                 if m_mode:
                     edit_match_modes.append(m_mode)
                 if m_mode == "normalized_unique":
@@ -5399,6 +5496,16 @@ class StreamableMcpServer:
                 continue
             rel = rel_map[target]
             new_txt = new_bytes.decode("utf-8", errors="replace")
+            if target in nano_targets:
+                from .nano_patch import validate_staged
+
+                try:
+                    validate_staged(target, new_bytes, nano_targets[target])
+                except (ValueError, OSError, _child.SubprocessError):
+                    return dict(ok=False, stage="nano_replacement", path=rel, written=[], rolled_back=False,
+                                error="Replacement must preserve a complete named declaration or statement.")
+                if target.suffix.lower() != ".py":
+                    new_txt = new_txt.removeprefix("\ufeff")
             gate = syntax_gate_content(new_txt, rel, iron_cage=self.iron_cage)
             if not gate["ok"]:
                 diags = list(gate.get("diagnostics") or [])
@@ -5421,6 +5528,7 @@ class StreamableMcpServer:
                         error_line=int(first_ln) if isinstance(first_ln, int) else None,
                     ),
                 })
+            del new_txt
 
         if failed_edits:
             staged_valid_files = sorted(rel_map[t] for t in staged if t not in failed_targets)
@@ -5503,6 +5611,7 @@ class StreamableMcpServer:
                         return {"ok": False, "stage": "contract_gate", "written": [],
                                 "error": f"Contract check unavailable ({type(exc).__name__})"}
                     contract_res = {"ok": False, "error": "contract_check_unavailable"}
+            del py_staged
 
             from .contract_gate import nano_mode
             from .nano_guard import JS_SUFFIXES, javascript_findings
@@ -5521,6 +5630,7 @@ class StreamableMcpServer:
                 if findings:
                     contract_res = dict(contract_res or {})
                     contract_res["diagnostics"] = contract_res.get("diagnostics", []) + findings
+            del js_staged
 
         # Phase 1c: Pre-Edit Pain-Reflex Veto (Constitutional Invariants + Kioxia Negative VSA Repellers)
         pain_advisory: dict[str, Any] | None = None
@@ -5533,12 +5643,15 @@ class StreamableMcpServer:
                     if new_bytes is None:
                         continue
                     old_b = orig_map.get(target)
-                    old_lines = set(old_b.decode("utf-8", errors="ignore").splitlines()) if old_b else set()
-                    for ln in new_bytes.decode("utf-8", errors="ignore").splitlines():
+                    if new_bytes == old_b:
+                        continue  # Unchanged bytes cannot add a line. Still run the veto below.
+                    old_lines = set(_iter_patch_lines(old_b)) if old_b else set()
+                    for ln in _iter_patch_lines(new_bytes):
                         if ln not in old_lines and ln.strip():
                             cand_parts.append(ln[:300])
                             if len(cand_parts) >= 24:
                                 break
+                    del old_lines
                 pain_res = get_shared_kioxia_organ().dispatch(
                     "pain_check",
                     candidate="\n".join(cand_parts)[:1600],
@@ -5576,6 +5689,8 @@ class StreamableMcpServer:
                 dry_out["match_mode"] = "normalized_unique"
             if line_range_count > 0:
                 dry_out["line_range_edits"] = line_range_count
+            if nano_edits:
+                dry_out["nano_edits"] = nano_edits
             return dry_out
 
         # A gate or an editor may have changed a source during validation.
@@ -5590,6 +5705,12 @@ class StreamableMcpServer:
         try:
             for target, new_bytes in staged.items():
                 rel = rel_map[target]
+                if target in anchored_targets or snapshots is not None:
+                    expected = orig_fingerprints[rel]["sha256"] if orig_map[target] is not None else None
+                    if not _matches_write(target, expected):
+                        raise OSError("Source changed during publication: " + rel)
+                if snapshots is not None:
+                    snapshots[target] = (rel, orig_map[target])
                 if new_bytes is None:
                     if target.exists():
                         target.unlink()
@@ -5604,22 +5725,19 @@ class StreamableMcpServer:
                     written.append(target)
                     sha_out[rel] = hashlib.sha256(new_bytes).hexdigest()
         except Exception as exc:
+            restored, conflicts = [], []
             for target in reversed(written):
-                orig = orig_map.get(target)
-                try:
-                    if orig is None:
-                        if target.exists():
-                            target.unlink()
-                    else:
-                        _atomic_write_bytes(target, orig)
-                except OSError:
-                    pass
+                rel = rel_map[target]
+                ok = _restore_write(target, orig_map.get(target), sha_out.get(rel))
+                (restored if ok else conflicts).append(rel)
             return {
                 "ok": False,
                 "stage": "write",
                 "error": str(exc),
                 "written": [],
-                "rolled_back": True,
+                "rolled_back": bool(restored) and not conflicts,
+                "rolled_back_files": restored,
+                "rollback_conflicts": conflicts,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
@@ -5709,6 +5827,8 @@ class StreamableMcpServer:
             "sha256": sha_out,
             "rolled_back": False,
         }
+        if nano_edits:
+            out_patch["nano_edits"] = nano_edits
         if resumed_draft is not None:
             out_patch["resumed_from_draft"] = resume_draft_id
         if normalized_count > 0:
@@ -5746,7 +5866,23 @@ class StreamableMcpServer:
             }
             if args.get("verify_cmd"):
                 verify_args["cmd"] = str(args["verify_cmd"])
-            verify_res = self._tool_commit_verify(verify_args)
+            if nano_edits:
+                # A symbolic replacement is always bound to a revision. A failed
+                # auto-verify must not leave its unverified changes on disk.
+                before = {path: (rel_map[path], orig_map[path]) for path in written}
+                try:
+                    verify_res = _verified_writes(self._tool_commit_verify(verify_args), before, sha_out)
+                except Exception as exc:
+                    verify_res = {"ok": False, "exit_code": -1, "error": f"commit_verify_exception:{exc}"}
+                if not verify_res["ok"]:
+                    restored, conflicts = [], []
+                    for path, (rel, original) in reversed(before.items()):
+                        ok = _restore_write(path, original, sha_out.get(rel))
+                        (restored if ok else conflicts).append(rel)
+                    out_patch.update(rolled_back=bool(restored) and not conflicts,
+                                     rolled_back_files=restored, rollback_conflicts=conflicts)
+            else:
+                verify_res = self._tool_commit_verify(verify_args)
             out_patch["auto_verified"] = True
             out_patch["patch_ok"] = True
             out_patch["verify_ok"] = bool(verify_res.get("ok"))
@@ -5925,7 +6061,7 @@ class StreamableMcpServer:
         disabled = ""
         if not args.get("use_cache", True) or args.get("cacheable") is False:
             disabled = "disabled"
-        elif args.get("_preserve_full_verify_output"):
+        elif args.get("_preserve_full_verify_output") or args.get("nano_test_zoom") is True:
             disabled = "full_output"
         elif mirror_dir or offload_mode == "svhome":
             disabled = "remote_inputs"
@@ -6274,6 +6410,14 @@ class StreamableMcpServer:
                     self._verify_cache.move_to_end(digest)
                     while len(self._verify_cache) > 64:
                         self._verify_cache.popitem(last=False)
+        if (args.get("nano_test_zoom") is True and not args.get("_preserve_full_verify_output")
+                and exec_cmd is not None and not syntax_errors and out.get("execution_node") == "local"):
+            try:
+                from .nano_review import summarize_verification
+                summarize_verification(out, raw_out, raw_err)
+            except (ValueError, TypeError, UnicodeError):
+                # A presentation error must not replace the underlying verdict.
+                pass
         if bool(args.get("_preserve_full_verify_output", False)) and exec_cmd is not None:
             if len(raw_out) > 4000:
                 out["_full_raw_stdout"] = raw_out[:262_144]
@@ -7955,28 +8099,19 @@ class StreamableMcpServer:
         capsule_res: dict[str, Any] | None = None
         rolled_back = False
         rolled_back_files: list[str] = []
+        rollback_conflicts: list[str] = []
 
         def _rollback_snapshots() -> None:
             nonlocal rolled_back
             if not pre_edit_snapshots:
                 return
+            digests = (patch_res or {}).get("sha256", {})
             for abs_p, (rel_p, orig_bytes) in pre_edit_snapshots.items():
-                try:
-                    if orig_bytes is None:
-                        if abs_p.exists():
-                            abs_p.unlink()
-                    else:
-                        _atomic_write_bytes(abs_p, orig_bytes)
-                    try:
-                        from .native_xray import bloom_invalidate
-                        bloom_invalidate(abs_p)
-                    except Exception:
-                        pass
-                    if rel_p not in rolled_back_files:
-                        rolled_back_files.append(rel_p)
-                except OSError:
-                    continue
-            rolled_back = True
+                if rel_p in written_files and _restore_write(abs_p, orig_bytes, digests.get(rel_p)):
+                    rolled_back_files.append(rel_p)
+                else:
+                    rollback_conflicts.append(rel_p)
+            rolled_back = bool(rolled_back_files) and not rollback_conflicts
 
         # Phase 1: Batched zero-spawn reads
         if reads:
@@ -8018,21 +8153,25 @@ class StreamableMcpServer:
                 })
                 symbols_res.append(sb)
 
-        # Capture pre-edit snapshots if rollback_on_verify_fail is requested
+        # Capture exactly the input used by the writer. A second pre-read
+        # would race an editor and might restore an obsolete revision.
         pre_edit_snapshots: dict[Path, tuple[str, bytes | None]] = {}
-        if edits and rollback_on_verify_fail and not dry_run:
-            for ed in edits:
-                if not isinstance(ed, dict):
-                    continue
-                raw_p = str(ed.get("path") or "").strip()
-                if not raw_p:
-                    continue
-                try:
-                    abs_p, rel_p = _confine_path(repo, raw_p)
-                    if abs_p not in pre_edit_snapshots:
-                        pre_edit_snapshots[abs_p] = (rel_p, abs_p.read_bytes() if abs_p.is_file() else None)
-                except Exception:
-                    continue
+        if isinstance(verify_spec, dict):
+            changed = verify_spec.get("changed_files")
+            command = verify_spec.get("cmd")
+            if (changed is not None and (not isinstance(changed, list)
+                    or any(not isinstance(path, str) or not path.strip() for path in changed))
+                    or command is not None and not isinstance(command, str)
+                    or isinstance(verify_spec.get("timeout_s"), bool)):
+                return dict(ok=False, error="invalid verification options", written=[], rolled_back=False)
+        if isinstance(verify_spec, dict) and verify_spec.get("timeout_s") is not None:
+            import math
+            try:
+                seconds = float(verify_spec["timeout_s"])
+            except (TypeError, ValueError, OverflowError):
+                seconds = -1
+            if not math.isfinite(seconds) or seconds <= 0:
+                return dict(ok=False, error="invalid verify timeout", written=[], rolled_back=False)
 
         # Phase 3: Transactional atomic multi-file patch (with in-RAM syntax gate)
         written_files: list[str] = []
@@ -8047,14 +8186,18 @@ class StreamableMcpServer:
                     "conversation_id": cid,
                     "dry_run": dry_run,
                     "auto_verify": False,
-                })
+                    "_skip_chrono_precog": bool(verify_spec),
+                }, snapshots=pre_edit_snapshots if rollback_on_verify_fail and not dry_run else None)
             except Exception as exc:
                 patch_res = {"ok": False, "error": f"atomic_patch_exception:{exc}"}
             if not patch_res.get("ok"):
                 edits_ok = False
                 overall_ok = False
-                if rollback_on_verify_fail and not dry_run:
-                    _rollback_snapshots()
+                # A rejected edit did not publish a write. The atomic writer
+                # owns recovery of any partial I/O, never undo an outside edit.
+                rolled_back = bool(patch_res.get("rolled_back"))
+                rolled_back_files.extend(patch_res.get("rolled_back_files", ()))
+                rollback_conflicts.extend(patch_res.get("rollback_conflicts", ()))
             else:
                 written_files = list(patch_res.get("written") or [])
 
@@ -8070,7 +8213,7 @@ class StreamableMcpServer:
                 if verify_spec.get("cmd"):
                     v_args["cmd"] = verify_spec["cmd"]
                 for key in ("_selected_tests", "_source_digest", "test_limit", "offload", "typecheck",
-                            "auto_harvest", "use_cache", "cacheable"):
+                            "auto_harvest", "use_cache", "cacheable", "nano_test_zoom"):
                     if key in verify_spec:
                         v_args[key] = verify_spec[key]
                 if verify_spec.get("changed_files"):
@@ -8089,6 +8232,9 @@ class StreamableMcpServer:
                 v_args["changed_files"] = written_files
             try:
                 verify_res = self._tool_commit_verify(v_args)
+                if pre_edit_snapshots:
+                    verify_res = _verified_writes(
+                        verify_res, pre_edit_snapshots, (patch_res or {}).get("sha256", {}))
             except Exception as exc:
                 verify_res = {"ok": False, "error": f"commit_verify_exception:{exc}", "exit_code": -1}
             if not verify_res.get("ok"):
@@ -8137,6 +8283,7 @@ class StreamableMcpServer:
             "dry_run": dry_run,
             "rolled_back": rolled_back,
             "rolled_back_files": rolled_back_files,
+            "rollback_conflicts": rollback_conflicts,
             "reads": reads_res,
             "symbols": symbols_res if symbols_res else None,
             "patch": patch_res,

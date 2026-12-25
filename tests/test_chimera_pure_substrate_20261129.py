@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -61,6 +62,15 @@ class PureChimeraSubstrateTests(unittest.TestCase):
         self.hs = HyperSynapseEngine(mcp_server=self.mcp)
 
     def tearDown(self) -> None:
+        # Speculative checks may still own demo_repo as their working
+        # directory. Windows cannot remove it until those children exit.
+        chrono = getattr(self.mcp, "_chrono_local", None)
+        if chrono is not None:
+            deadline = time.monotonic() + 15
+            while chrono.status()["inflight"]:
+                if time.monotonic() >= deadline:
+                    self.fail("speculative verification did not release demo_repo")
+                time.sleep(0.02)
         if self.sz._vsa and hasattr(self.sz._vsa, "close"):
             try:
                 self.sz._vsa.close()

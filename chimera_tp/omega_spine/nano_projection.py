@@ -125,7 +125,7 @@ def _worker(command, data, timeout):
 
 
 def _index(data, suffix, digest, timeout=8):
-    embedded = b"<script" in data.lower()
+    embedded = suffix == ".py" and b"<script" in data.lower()
     adapter = _adapter() if suffix in _JS or embedded else None
     node = shutil.which("node") if adapter else None
     stamp = hashlib.sha256(adapter.read_bytes()).digest() if adapter else None
@@ -218,7 +218,7 @@ def _prewarm(data, suffix):
         if not 0 < current_rss_mib() < 58:
             return
         digest = hashlib.sha256(data).hexdigest()
-        _index(_normalized(data).encode(), suffix, digest, timeout=3)
+        _index(_source_bytes(data), suffix, digest, timeout=3)
     except Exception:
         # The next explicit read still validates the current file and parser.
         pass
@@ -252,11 +252,44 @@ def warm_after_patch(workspace, staged, hot):
     return False
 
 
+def _source_bytes(data):
+    """Keep the original digest, but send LF and no leading BOM to both parsers."""
+    return data.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
 def _normalized(data):
-    return data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    return _source_bytes(data).decode("utf-8")
+
+
+def _check_utf8(data):
+    # Node would silently replace malformed bytes. Check all bytes before
+    # indexing, even those outside a requested slice. A cache hit has the
+    # same raw digest as a checked input and needs no full-source decoding.
+    import codecs
+
+    decode = codecs.getincrementaldecoder("utf-8")().decode
+    view = memoryview(data)
+    for i in range(0, len(view), 65536):
+        decode(view[i:i + 65536])
+    decode(b"", final=True)
+
+
+def _source_span(data, start, end):
+    """Slice inclusive one-based lines without allocating every other line."""
+    import io
+    from itertools import islice
+
+    with io.BytesIO(data) as stream:
+        for _ in islice(stream, start - 1):
+            pass
+        left = stream.tell()
+        last = next(islice(stream, end - start, None), b"")
+        right = stream.tell() - int(last.endswith(b"\n"))
+    return data[left:right]
 
 
 def _build(data, suffix, embedded, adapter, node, key, timeout):
+    _check_utf8(data)
     records, warnings, points = [], [], []
     if suffix == ".py":
         if getattr(sys, "frozen", False):
@@ -304,8 +337,7 @@ def _build(data, suffix, embedded, adapter, node, key, timeout):
     return index
 
 
-def _page(text, offset, cap, *, wire=True):
-    raw = text.encode()
+def _page(raw, offset, cap, *, wire=True):
     if type(offset) is not int or offset < 0 or offset > len(raw):
         raise ValueError("invalid projection offset")
     part = raw[offset:offset + cap]
@@ -430,12 +462,11 @@ def _structure(index, start, end, result, limit, where):
     return text
 
 
-def _page_span(result, text):
+def _page_span(result, raw):
     """Describe the delivered bytes, including partial lines at either end."""
     base = result["start_line"]
     offset = result["offset"]
     stop = result["next_offset"]
-    raw = text.encode()
     first = base + raw.count(b"\n", 0, offset)
     last = first + result["content"].count("\n")
     left = bool(offset and raw[offset - 1] != 10)
@@ -494,11 +525,13 @@ def project_file(target: Path, *, focus="", offset=0, limit=4800, expected="", f
         raise ValueError("source changed")
     if isinstance(focus, bool) or not isinstance(focus, (str, int)) or isinstance(focus, int) and focus < 1:
         raise ValueError("focus must be a symbol or positive source line")
-    source = _normalized(data)
-    index, hit = _index(source.encode(), suffix, digest, timeout)
+    size = len(data)
+    source = _source_bytes(data)
+    del data
+    index, hit = _index(source, suffix, digest, timeout)
     records = index["records"]
-    result = {"sha256": digest, "cache_hit": hit, "source_bytes": len(data),
-              "total_lines": source.count("\n") + int(not source.endswith("\n") and bool(source)),
+    result = {"sha256": digest, "cache_hit": hit, "source_bytes": size,
+              "total_lines": source.count(b"\n") + int(bool(source) and not source.endswith(b"\n")),
               "records": len(records), "warnings": index["warnings"][:5],
               "warning_count": len(index["warnings"]), "kind": "outline"}
     if needle and not zoom:
@@ -547,13 +580,16 @@ def project_file(target: Path, *, focus="", offset=0, limit=4800, expected="", f
                 text = _structure(index, start, end, result, limit, where.strip().casefold())
             else:
                 result["kind"] = "source_lines"
-                text = "\n".join(source.split("\n")[result["start_line"] - 1:result["end_line"]])
+                text = _source_span(source, result["start_line"], result["end_line"])
     else:
         text = "\n".join(f"{r[0]}-{r[1]} {r[3]}" for r in records)
-    result.update(_page(text, offset, len(text.encode()) + 1 if full else limit, wire=not full))
+    # Source is already validated UTF-8. A page must not decode a whole
+    # multi-megabyte declaration just to return its first few thousand bytes.
+    raw = text if isinstance(text, bytes) else text.encode()
+    result.update(_page(raw, offset, len(raw) + 1 if full else limit, wire=not full))
     result["truncated"] = not result["complete"]
     if result["kind"] == "source_lines" and result["truncated"]:
-        _page_span(result, text)
+        _page_span(result, raw)
     return result
 
 
