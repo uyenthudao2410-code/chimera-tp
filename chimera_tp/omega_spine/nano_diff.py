@@ -76,6 +76,7 @@ def summarize(raw, adapter=""):
     remaining = {"-": 0, "+": 0}
     hunk = binary = skipped = 0
     in_binary = False
+    section_seen = False
     budget = 1_000_000
     name = {}
     side, start = "", 0
@@ -121,13 +122,21 @@ def summarize(raw, adapter=""):
                 side = ""
             continue
         if line.startswith("diff --git "):
+            if paths and not section_seen:
+                raise ValueError("incomplete diff header")
+            section_seen = False
             name = {}
             in_binary = False
             paths.append(line[11:].split(" b/")[-1][:160])
+        elif line.startswith(("rename to ", "copy to ", "new mode ", "new file mode ", "deleted file mode ")):
+            section_seen = True
         elif line.startswith(("--- ", "+++ ")):
             key = line[0]
             path = line[4:].split("\t")[0].removeprefix("a/" if key == "-" else "b/")
             if key == "-" and (not paths or "+" in name):
+                if paths and not section_seen:
+                    raise ValueError("incomplete diff header")
+                section_seen = False
                 paths.append(path[:160])
                 name = {}
             name[key] = path[:256] if len(path) <= 256 and not path.startswith('"') else ""
@@ -137,15 +146,17 @@ def summarize(raw, adapter=""):
             match = _HUNK.match(line)
             if not match or set(name) != {"+", "-"}:
                 raise ValueError("expected unified diff")
+            section_seen = True
             hunk += 1
             starts["-"], starts["+"] = int(match[1]), int(match[3])
             remaining["-"], remaining["+"] = int(match[2] or 1), int(match[4] or 1)
         elif line.startswith(("Binary files ", "GIT binary patch")):
+            section_seen = True
             binary += 1
             in_binary = True
         elif line.startswith(("+", "-")) and not in_binary:
             raise ValueError("diff hunk overflow")
-    if any(remaining.values()) or not paths:
+    if any(remaining.values()) or not paths or not section_seen:
         raise ValueError("missing or incomplete unified diff")
     changes, unparsed = _analyze(blocks, adapter)
     exact = list(exact_runs(blocks)) if not skipped else []
@@ -165,4 +176,9 @@ def summarize(raw, adapter=""):
 
 
 if __name__ == "__main__":
-    print(json.dumps(summarize(sys.stdin.buffer.read(_LIMIT + 1), sys.argv[1])))
+    try:
+        receipt = summarize(sys.stdin.buffer.read(_LIMIT + 1), sys.argv[1])
+    except ValueError:
+        # Neither source text nor interpreter diagnostics cross the worker boundary.
+        receipt = {"error": "invalid_unified_diff"}
+    print(json.dumps(receipt))

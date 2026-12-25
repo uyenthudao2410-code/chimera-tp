@@ -110,6 +110,53 @@ def _test(stream, result, exit_code):
             result["omitted_lines"] -= 1
 
 
+def summarize_post_tool(text, raw_ref, exit_code, *, json_preview=None):
+    """Bound a PostToolUse receipt for a result the caller has already captured.
+
+    Do not spawn a syntax worker or retain another copy on the synchronous
+    hook path. Diff line counts are previews only, never move certificates.
+    """
+    if (not raw_ref or not isinstance(raw_ref, str) or len(raw_ref) > 120 or
+            not isinstance(text, str) or len(text) > 262144 or "\0" in text or
+            type(exit_code) is not int or not -(2**31) <= exit_code < 2**32):
+        return None
+    if not _SLOT.acquire(blocking=False):
+        return None
+    try:
+        size = len(text.encode("utf-8"))
+        if not 8192 < size <= 262144:
+            return None
+        packet = dict(raw_ref=raw_ref, raw_bytes=size, exit_code=exit_code)
+        head = text.lstrip()[:128]
+        if head.startswith(("diff --git ", "--- ")):
+            files = text.count("\ndiff --git ") + int(text.startswith("diff --git "))
+            hunks = sum(1 for _ in re.finditer(r"(?m)^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@", text))
+            if not hunks or exit_code not in (0, 1):
+                return None
+            packet.update(kind="diff", files=files or None, hunks=hunks, first=_clip(head.splitlines()[0], 180))
+        elif head.startswith(("{", "[")):
+            # Use the hook's existing JSON guard. Do not parse a huge array of
+            # tiny objects or fall back to a plaintext preview on refusal.
+            if not json_preview or size > 65536 or exit_code:
+                return None
+            view = json_preview(text)
+            if not view:
+                return None
+            packet.update(kind="json", preview=_clip(view, 1050))
+        else:
+            packet.update(kind="test")
+            _test(_log_lines(io.StringIO(text, newline=None)), packet, exit_code)
+            if not (packet["cases"] or packet["signals"] or packet["summary"]):
+                return None
+            if exit_code and not (packet["cases"] or packet["signals"]):
+                return None
+        return packet if _size(packet) <= _PACKET else None
+    except (ValueError, OverflowError, RecursionError):
+        return None
+    finally:
+        _SLOT.release()
+
+
 def summarize_verification(out, stdout, stderr):
     """Opt-in Iron Cage view. No new durable storage or replay capability."""
     if len(stdout) + len(stderr) > 1_048_576 or "\0" in stdout or "\0" in stderr:
@@ -194,6 +241,11 @@ def _diff(stream, result):
     module = Path(__file__).with_name("nano_diff.py")
     details = _worker([sys.executable, "-I", "-X", "utf8", str(module),
                        str(adapter or "")], stream.read(_MAX_BYTES + 1), 12)
+    if details.get("error") == "invalid_unified_diff":
+        raise ValueError(
+            "nano_diff_zoom requires a complete UTF-8 unified diff. "
+            "Save git diff --no-color --output=review.diff or use nano_zoom for source."
+        )
     result.update(details)
     for key in ("paths", "moves", "exact_runs"):
         while result[key] and _size(result) > _PACKET:
@@ -246,8 +298,11 @@ def main():
     cli.add_argument("--raw-ref")
     cli.add_argument("--offset", type=int)
     args = cli.parse_args()
-    result = review(args.file, "nano_" + args.kind + "_zoom", exit_code=args.exit_code,
-                    raw_ref=args.raw_ref, offset=args.offset)
+    try:
+        result = review(args.file, "nano_" + args.kind + "_zoom", exit_code=args.exit_code,
+                        raw_ref=args.raw_ref, offset=args.offset)
+    except ValueError as exc:
+        cli.error(str(exc))
     print(json.dumps(result))
 
 

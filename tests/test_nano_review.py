@@ -8,6 +8,59 @@ import pytest
 from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
 
 
+@pytest.mark.parametrize("kind", ["test", "diff", "json"])
+def test_post_tool_output_uses_existing_raw_capture(tmp_path, monkeypatch, kind):
+    from chimera_tp.omega_spine.hook_router import OmegaSpineRuntime
+
+    monkeypatch.setenv("CHIMERA_AKASHIC_DB", str(tmp_path / "isolated.db"))
+    monkeypatch.setenv("CHIMERA_BIRTH_TIME_DIET", "1")
+    monkeypatch.setenv("CHIMERA_NANO_OUTPUT", "1")
+    monkeypatch.setenv("CHIMERA_SSD_GUILLOTINE", "0")
+    text = {
+        "test": "ok 1 - bình thường\n" * 750 + "not ok 2 - oops\nexpected: 12\nactual: 1\n# fail 1",
+        "diff": "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1,2000 @@\n-one\n" + "+two\n" * 2000,
+        "json": json.dumps({"numbers": list(range(2200))}),
+    }[kind]
+    code = 1 if kind == "test" else 0
+    runtime = OmegaSpineRuntime(ops_dir=tmp_path / "ops", ephemeral=True, enable_dotnet_build=False)
+    try:
+        monkeypatch.setattr(runtime.hooks, "_get_mnemosyne", lambda: None)
+        event = {"conversationId": "test", "cwd": str(tmp_path), "stdout": text, "exitCode": code,
+                 "toolCall": {"name": "shell", "arguments": {"command": "local test"}}}
+        view = runtime.hooks.handle_event("post_tool_use", event, strict_wire=False)["output_diet"]
+        receipt = json.loads(view["digest"])
+        assert view["compacted_bytes"] == len(view["digest"].encode()) <= 1500
+        assert receipt["kind"] == kind and receipt["exit_code"] == code
+        assert receipt["raw_ref"] == view["raw_ref_id"]
+        assert runtime.hooks.get_ephemeral_raw_output(receipt["raw_ref"])["full_text"] == text
+        assert receipt["raw_bytes"] == view["raw_bytes"] == len(text.encode())
+        if kind == "test":
+            assert "oops" in receipt["cases"][0] and "12" in receipt["assertions"][0]
+        if kind == "diff":
+            assert receipt["hunks"] == receipt["files"] == 1
+        monkeypatch.setenv("CHIMERA_NANO_OUTPUT", "0")
+        fallback = runtime.hooks.handle_event("post_tool_use", event, strict_wire=False)["output_diet"]
+        assert fallback["digest"] != view["digest"]
+    finally:
+        runtime.close()
+
+
+def test_post_tool_no_truncated_recall_and_no_untrusted_verdict():
+    from chimera_tp.omega_spine.nano_review import summarize_post_tool
+    from chimera_tp.omega_spine.hook_router import _build_deterministic_json_digest
+
+    data = json.dumps({"access_token": "marked", "padding": "a" * 9000})
+    assert summarize_post_tool(data, "raw", 0, json_preview=_build_deterministic_json_digest) is None
+    for text, ref, code in [
+        ("# tests 10\n".ljust(8192), "ref", 0), ("# tests 10\n".ljust(8193), "", 0),
+        ("# tests 10\n".ljust(8193), "ref", None), ("x\n" * 10000, "ref", 1),
+        ("# tests 10\n".ljust(262145), "ref", 0), ("☀" * 100000, "ref", 0),
+        ("ok" * 5000 + "\x00", "ref", 1), ("# tests 10\n".ljust(8193), "ref", 1),
+    ]:
+        assert summarize_post_tool(text, ref, code) is None
+
+
+
 @pytest.fixture
 def probe(tmp_path, monkeypatch):
     monkeypatch.setenv("CHIMERA_AKASHIC_DB", str(tmp_path / "unit.sqlite"))
@@ -119,6 +172,31 @@ def test_ambiguous_partial_or_binary_diffs_are_never_promoted(tmp_path, probe):
         assert result["ok"] and result["moves"] == []
     path.write_text("unaudited text", encoding="utf8")
     assert not probe("nano_diff_zoom", path.name)["ok"]
+
+
+@pytest.mark.parametrize("content", [
+    "const PRIVATE_DATA = 23;",
+    "--- a/x\n+++ b/x\n",
+    "diff --git a/x b/x\n",
+    "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n",
+    "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/y b/y\n",
+])
+def test_diff_input_error_is_actionable_without_echoing_source(tmp_path, probe, content):
+    path = tmp_path / "source.js"
+    path.write_text(content, encoding="utf8")
+    reply = probe("nano_diff_zoom", path.name)
+    assert not reply["ok"]
+    assert "unified diff" in reply["error"] and "nano_zoom" in reply["error"]
+    assert "PRIVATE_DATA" not in json.dumps(reply)
+
+
+def test_git_metadata_only_and_extensionless_patch_are_valid(tmp_path, probe):
+    path = tmp_path / "stdout.log"
+    path.write_bytes(b"diff --git a/x b/y\nsimilarity index 100%\nrename from x\nrename to y\n"
+                     b"diff --git a/z b/z\nold mode 100644\nnew mode 100755\n"
+                     b"diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n")
+    reply = probe("nano_diff_zoom", path.name)
+    assert reply["ok"] and reply["files"] == 3 and reply["hunks"] == 1
 
 
 def test_pass_names_and_repeated_teardown_errors(tmp_path, probe):

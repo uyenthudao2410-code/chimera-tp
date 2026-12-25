@@ -14,6 +14,32 @@ from chimera_tp.omega_spine.hook_router import HookRouter
 from chimera_tp.omega_spine.streamable_mcp import StreamableMcpServer
 
 
+def test_custom_batch_hint_requires_five_confirmed_reads_of_one_session(tmp_path, monkeypatch):
+    engine = CodexOverdriveEngine(codex_sessions_dir=tmp_path, pareto_turn_limit=200)
+    monkeypatch.setenv("CHIMERA_NANO_OUTPUT", "1")
+
+    def read(sid="example", response=None, cmd="git status", tool="exec"):
+        result = engine.evaluate_post_tool({
+            "session_id": sid, "tool_name": tool, "cwd": str(tmp_path),
+            "tool_input": {"code": 'await tools.exec_command({ cmd: "' + cmd + '" })'},
+            "tool_response": {"exit_code": 0} if response is None else response,
+        })
+        return "chimera_xray_batch" in result["additionalContext"]
+
+    assert not any(read() for _ in range(4))
+    assert not read("other")
+    assert read(response="Process exited with code 0\nOutput:\nok")
+    assert not read()
+    for params in [{"cmd": "git status; git diff"}, {"cmd": "pytest"}, {"response": {"exit_code": 1}},
+                   {"response": {"session_id": 2, "exit_code": 0}}, {"tool": "shell"},
+                   {"response": "still pending"}]:
+        assert not read(**params)
+        assert not any(read() for _ in range(4))
+    assert not any(read("codex") for _ in range(7))
+    monkeypatch.setenv("CHIMERA_NANO_OUTPUT", "0")
+    assert not read()
+
+
 def test_ripgrep_live_in_path_and_v8_exec_parser() -> None:
     assert shutil.which("rg") is not None, "rg.exe must resolve directly in live PATH"
 

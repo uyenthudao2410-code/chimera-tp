@@ -49,6 +49,26 @@ _BUILD_OR_AUDIT_RE = re.compile(
 )
 
 
+_SINGLE_READ = re.compile(
+    r"(?:git\s+(?:diff|show|status|log|ls-files)|rg|cat|head|tail|ls|Get-(?:Content|ChildItem|Item)|"
+    r"Select-String)\b[^;&|><\r\n]*", re.I,
+)
+
+
+def _completed_exec_read(parsed, response):
+    # Only the custom V8 wrapper has no JSON command argument on the relay.
+    # Native shell calls are counted in the relay, never in both places.
+    commands = parsed["commands"]
+    if len(commands) != 1 or parsed["patched_files"] or not _SINGLE_READ.fullmatch(commands[0]):
+        return False
+    if isinstance(response, dict):
+        return (type(response.get("exit_code")) is int and response["exit_code"] == 0
+                and not response.get("session_id") and not response.get("error"))
+    if not isinstance(response, str):
+        return False
+    return bool(re.search(r"(?m)^(?:Exit code:|Process exited with code) 0[ \t]*\r?$", response[:512]))
+
+
 def parse_codex_v8_exec_payload(tool_name: str, tool_input: Any) -> dict[str, Any]:
     """Extract embedded shell commands, patched files, and slice reads from Codex `exec` or shell calls."""
     tname = str(tool_name or "").strip()
@@ -362,10 +382,19 @@ class CodexOverdriveEngine:
 
         notes: list[str] = []
         should_stage_phoenix = False
+        is_read = (sid != "codex" and tname == "exec" and os.environ.get("CHIMERA_NANO_OUTPUT") != "0"
+                   and _completed_exec_read(parsed, payload.get("tool_response")))
+        now = time.monotonic()
 
         with self._lock:
             sess = self._get_session(sid, cwd)
             sess["exec_turns"] += 1
+            previous = sess.get("last_read")
+            consecutive = sess.get("read_count", 0) if previous is not None and 0 <= now - previous < 120 else 0
+            sess["read_count"] = consecutive + 1 if is_read else 0
+            sess["last_read"] = now if is_read else None
+            if sess["read_count"] == 5:
+                notes.append("[Nano] For independent reads, batch paths with chimera_xray_batch.")
             if parsed["is_build_or_audit"]:
                 sess["build_audit_cycles"] += 1
             if parsed["patched_files"] and 0 < parsed["patch_changed_lines"] <= 35:

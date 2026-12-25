@@ -4866,12 +4866,32 @@ class HookRouter:
                             )
                     except Exception:
                         pass
-                diet = compact_signal_preserving_output(
-                    combined_out_txt,
-                    exit_code=exit_code,
-                    max_chars=slayer_max_chars,
-                    max_lines=slayer_max_lines,
-                )
+                receipt = None
+                if (tlow in _CMD_TOOLS | {"exec_command", "shell_command", "pwsh"}
+                        and captured_ref_id and type(raw_rc) is int and 8192 < raw_bytes_len <= 262144
+                        and os.environ.get("CHIMERA_NANO_OUTPUT") != "0"):
+                    from .nano_review import summarize_post_tool
+                    receipt = summarize_post_tool(combined_out_txt, captured_ref_id, exit_code,
+                                                  json_preview=_build_deterministic_json_digest)
+                if receipt:
+                    view = json.dumps(receipt, separators=(",", ":"))
+                    size = len(view.encode("utf-8"))
+                    lines_in = receipt.get("lines", combined_out_txt.count("\n") + 1)
+                    kept = lines_in - receipt.get("omitted_lines", lines_in)
+                    diet = dict(
+                        compacted=True, text=view, raw_bytes=raw_bytes_len, compacted_bytes=size,
+                        saved_bytes=raw_bytes_len - size,
+                        saved_pct=round(100 * (raw_bytes_len - size) / raw_bytes_len, 1),
+                        lines_in=lines_in, lines_kept=kept, lines_folded=lines_in - kept,
+                        signal_lines_preserved=kept,
+                    )
+                else:
+                    diet = compact_signal_preserving_output(
+                        combined_out_txt,
+                        exit_code=exit_code,
+                        max_chars=slayer_max_chars,
+                        max_lines=slayer_max_lines,
+                    )
                 if diet.get("compacted"):
                     with self._lock:
                         self._stats["birth_time_diets"] += 1
