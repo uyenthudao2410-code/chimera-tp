@@ -2,6 +2,36 @@
 
 **Bản r139 giữ một lượt suy luận khi phục vụ và cho phép so sánh cách đọc mã theo từng tác vụ.** Bốn đoạn đầu tệp chứa nhiều đường phụ thuộc đầy đủ hơn trong cả sáu nhóm đã thử. Chất lượng sửa lỗi và mức tiết kiệm token còn cần đo riêng. Đường tự động không cấp GPU và không tự chuyển tài khoản.
 
+## Hai nút đã chuyển phiên bản
+
+**Windows và svhome đang phục vụ 18.2.0 từ commit [0f7cf33](https://github.com/uyenthudao2410-code/chimera-tp/commit/0f7cf33672ad1b36b815ebc120a04b19bd9e72f8).** Kiểm tra ngày 27/12/2026 lúc 22 giờ 11 phút, UTC+7. [Biên bản sau chuyển phiên bản](CHIMERA_18_2_r139_live.json) ghi epoch, hash manifest, phiên bản dự phòng và các mẫu RSS. Đây là kết quả tại thời điểm kiểm tra, chưa có theo dõi đủ 24 giờ.
+
+* Windows chạy `ChimeraHyperDashboard` bằng Task Scheduler. Tác vụ ở trạng thái Running và được bật. Kiểm tra cuối ghi RSS 34,05 MiB. Một lần kiểm tra trước đó ghi 58,32 MiB.
+* `svhome` chạy `chimera-hyper-daemon.service` qua systemd ở trạng thái active, enabled, số lần tự khởi động lại bằng 0. Kiểm tra cuối ghi RSS 56,22 MiB. Bước chuẩn bị ban đầu từ thư mục làm việc có thêm `bin/chimera-hook.pdb`, bị từ chối với `source_changed`. Bản xuất sạch từ Git qua được kiểm tra. Giữ nguyên thư mục làm việc và các tệp riêng của máy chủ.
+* Cả hai nút đều có sáu công cụ MCP, watcher báo `clean=true` khi gọi `--audit-only`, không có phát hiện và không cần hoàn tác. Mỗi nút chạy ba cặp đọc trực tiếp qua HTTP trên repo tạm, từ 0 lên 1 đường đủ với bốn đoạn. Kiểm tra phiên bản, PID trước và sau, số công cụ, bộ nhớ, trạng thái Colab và giới hạn suy luận.
+* Trên Windows, một lượt `verify` sạch có biên nhận ổn định đã tạo bài học. Cùng đầu vào lấy từ cache không tạo bài học. Đổi đầu vào trong cùng cuộc trò chuyện đã đưa cách chọn đường đầy đủ lên trước. Cuộc trò chuyện khác không nhận gợi ý. Kiểm thử cố ý làm sai trả mã 1 và không tạo bài học.
+
+Ở lần kiểm tra đầu, cả hai header NIXL đều đúng định dạng và vùng 32 byte dành cho ENDO còn trống. Đọc `GET /v1/bios/hormones` trên từng daemon khởi tạo vùng đó bằng cơ chế sẵn có. Không đặt mức hormone thủ công. CRC đã hợp lệ, chính sách chuyển từ HTTP 400 với `invalid_magic` và phương án dự phòng một lượt sang HTTP 200 với `baseline`. Trạng thái này phản ánh giá trị khởi tạo của BIOS. Nó không chứng minh một cảm biến luôn cập nhật. Nếu vùng tín hiệu mất sau khởi động lại, phải phân biệt vùng trống với dữ liệu đang có nhưng CRC sai trước khi khởi tạo.
+
+### Kiểm tra lại sau khi khởi động
+
+Chạy trong checkout cùng phiên bản trên mỗi máy. Có thể thay `python` bằng `python3` trên Linux. Lệnh đầu chỉ đọc trạng thái và thử đọc mã trong repo tạm. Phải xem cả `policy_http` và `signal_error`. Giá trị 400 kèm `unavailable` cho biết đang dùng phương án dự phòng, dù phép kiểm giới hạn một lượt vẫn đạt.
+
+```shell
+python -B scripts/check_ouroboros_live.py --epoch infra_r139_20261227_ouro_9328d70d73e3
+python -B scripts/chimera_release_watcher.py --audit-only
+```
+
+Nếu phải quay lại, dùng `ReleaseConductor.verify_standby` trên epoch dự phòng của đúng máy rồi `write_desired_manifest` với `verify_first=True`. Trên Linux, systemd theo dõi tệp đích. Trên Windows, chạy `python -B scripts/chimera_release_watcher.py --converge`. Xác minh lại beacon và biên nhận. Hai bản dự phòng 18.0.0 đều đã qua kiểm tra trước khi nâng cấp.
+
+## Kết quả kiểm thử và giới hạn
+
+* Bản cài Windows cuối dùng `python -I -m pytest --import-mode=importlib`, đạt **88 kiểm thử và 2 kiểm thử con**, mã 0. Kiểm tra sau triển khai chạy trên daemon thật. Có kiểm tra mã băm sai, khóa xác minh sai và dữ liệu đã thay đổi.
+* Lượt rộng trên bản ứng viên gồm 27 tệp trả mã 1 với **487 đạt, 2 lỗi, 5 bỏ qua, 45 kiểm thử con đạt**. Ca khôi phục Spore mất 3.399,35 ms khi máy có tải, vượt giới hạn 3.000 ms. Ca này đạt khi chạy lại riêng, thời gian phần gọi 0,51 giây. Nhóm 103 kiểm thử có ca này cũng đạt. Không tăng giới hạn. Hiệu năng khi máy bận còn biến động.
+* Lỗi còn lại ở phép kiểm wheel khi thiếu thư viện native. Trong chế độ kiểm tra đầy đủ, mã cũ đọc kết quả của một phép thử chưa chạy. Đã thống nhất phép kiểm cho cả hai loại wheel, bao gồm PPM. Nhóm đóng gói và phát hành chạy lại đạt **152 kiểm thử, 1 bỏ qua** cần symlink Linux, mã 0. Các nhóm có giao nhau, không cộng số lượng. Chưa chạy lại liền một lượt cả 27 tệp sau sửa cuối và chưa kiểm toàn bộ repo.
+* `svhome` dùng Python 3.14.4 với `peer_guard` và giới hạn bộ nhớ 512 MiB cho tiến trình thử. 20 kiểm thử unittest đạt. Lần đầu thiếu `scripts/verify_release_store.py` trong gói tạm, năm ca không nhập được mô-đun. Bổ sung đúng bản từ Git rồi chạy lại đủ **140/140** bằng pytest 9.2.0. Hai ca riêng về phân biệt chữ hoa thường và symlink đều đạt. Cùng với ba ca Linux trong nhóm 20, đã kiểm các trường hợp Windows bỏ qua.
+* Môi trường LastKV dùng mã upstream đã ghim, đạt **16/16** ở lần đối chiếu. Bộ cài và mã chạy Colab được xác minh riêng. Thư viện số và công cụ Colab giữ ngoài đường khởi động daemon. Không gửi tệp mã nguồn riêng tư hoặc nhật ký đăng nhập lên GitHub.
+
 [Hướng dẫn CLI và MCP](../OUROBOROS.md) · [Kết quả trên bảy nhánh](CHIMERA_18_2_r139_lab.json) · [Đối chiếu gói cài](CHIMERA_18_2_r139_verified.json) · [Bối cảnh của bảy thí nghiệm](CHIMERA_OUROBOROS_2026-12-27.md)
 
 ## Phạm vi phát hành

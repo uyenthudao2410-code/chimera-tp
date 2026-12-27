@@ -47,5 +47,9 @@ tasks/*.xml
 *.prev
 verify_fast_chimera_report.json
 
+# Raw Colab receipts contain session and account-level metering data.
+# Publish only the independently checked, redacted build summary.
+docs/reports/CHIMERA_OUROBOROS_*_colab_*.json
+docs/reports/CHIMERA_OUROBOROS_18_1.md
 
 *.obj

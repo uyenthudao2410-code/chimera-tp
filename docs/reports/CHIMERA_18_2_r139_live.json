@@ -1,0 +1,82 @@
+{
+  "schema": "chimera.ouroboros.deployment.v1",
+  "package_version": "18.2.0",
+  "observed_at": "2026-12-27T22:11:17+07:00",
+  "source_commit": "0f7cf33672ad1b36b815ebc120a04b19bd9e72f8",
+  "epoch": "infra_r139_20261227_ouro_9328d70d73e3",
+  "python_tree_sha256": "9328d70d73e35fbb755429533fcf1eaeadddbb8f2f60f8eadca3507cdf179941",
+  "python_files": 420,
+  "wheel_sha256": "4bdf41dbf0fe7f820b95b10cc6b08471828c14ac2eaf845877f2fcb41ff55067",
+  "duration": "point_in_time",
+  "soak_24h": false,
+  "nodes": {
+    "win-desktop": {
+      "service_manager": "Task Scheduler",
+      "enabled": true,
+      "rollback_epoch": "infra_r138_20261225_nano_c378510b86",
+      "rolled_back": false,
+      "manifest_sha256": "f7b7b6f005175f84cb3a0c0a0714e8c141a32560339ba127cf70e5e881c5377f",
+      "native_and_entrypoint_receipts": 8,
+      "audit_clean": true,
+      "receipt": "current",
+      "sampled_rss_mib": [
+        32.84,
+        33.02,
+        32.98,
+        33,
+        33,
+        33.09
+      ],
+      "audit_rss_mib": 34.05,
+      "loopback_checks": 3,
+      "tools": 6,
+      "policy_http": 200,
+      "endo": "baseline",
+      "reads": 4,
+      "complete_paths": [
+        0,
+        1
+      ]
+    },
+    "svhome": {
+      "service_manager": "systemd --user",
+      "enabled": true,
+      "rollback_epoch": "infra_r138_20261225_nano_2f0386f666",
+      "rolled_back": false,
+      "manifest_sha256": "a4bdb546f7460424b0855a2dc6cdf1655b20f6196d1fd2338803a9903bbd818c",
+      "native_and_entrypoint_receipts": 10,
+      "audit_clean": true,
+      "receipt": "current",
+      "sampled_rss_mib": [
+        55.95,
+        56.03,
+        56.03,
+        56.03,
+        56.04,
+        56.04
+      ],
+      "audit_rss_mib": 56.22,
+      "loopback_checks": 3,
+      "tools": 6,
+      "policy_http": 200,
+      "endo": "baseline",
+      "reads": 4,
+      "complete_paths": [
+        0,
+        1
+      ]
+    }
+  },
+  "verify_cycle_windows": {
+    "runner": "pytest",
+    "fresh_pass_learned": true,
+    "cached_pass_learned": false,
+    "new_input_same_session_hint": true,
+    "other_session_hint": false,
+    "deliberate_failure_exit": 1,
+    "deliberate_failure_learned": false
+  },
+  "public_inference_max_passes": 1,
+  "automatic_gpu_allocation": false,
+  "account_rotation": false
+}
