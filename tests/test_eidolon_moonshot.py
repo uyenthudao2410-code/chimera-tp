@@ -118,9 +118,11 @@ class TestEidolonImmortalAndMoonshot(unittest.TestCase):
             busy = lock.check(service="tquota", override_active_streams=2)
             self.assertFalse(busy["force_kill_allowed"])
             self.assertEqual(busy["recommended_strategy"], "use_blue_green_hotswap")
-            # Idle -> safe
+            # An idle override is a simulation. Only a sealed daemon can
+            # acknowledge that all its producers and writers have stopped.
             idle = lock.check(service="tquota", override_active_streams=0)
-            self.assertTrue(idle["force_kill_allowed"])
+            self.assertFalse(idle["force_kill_allowed"])
+            self.assertEqual(idle["probe"]["state"], "simulation")
 
             # CrossThreadPanopticon against realistic temp SQLite WAL DBs
             with tempfile.TemporaryDirectory(prefix="panopticon_") as td:
