@@ -62,6 +62,20 @@ Toàn bộ kho mã `chimera_tp` được quy hoạch về **5 Cơ Quan Liên Th�
 | **4** | **`Entropy Annihilator`** *(Hệ Miễn Dịch & Chưng Cất)* | Xóa rác tài nguyên, phân tầng lưu trữ, giữ hiển thị Zero-Copy & tự hoàn tác | `phantom_silicon` (NVMe Mirage + Topology-Aware GPU-Fence), `hyper_desk` (chế độ `aether`), `workspace_capsule`, `midbrain_dopamine`, `medic`, `sentinel` | Xóa sạch mọi nhánh bóp CPU/suspend mặc định; `midbrain_dopamine` chỉ chấm thưởng trên chỉ số thật (`Queue`, `P99`, `Temp`, `Commit`). |
 | **5** | **`Sovereign Skin`** *(Bề Mặt Không Trọng Lượng)* | 1 giao diện 2D Zero-WebGL, 1 CLI thống nhất & 1 hạt giống tái sinh | `universe_ui` (v26 Zero-WebGL 2D), `aether_cli`, `cli`, `discovery`, `dashboard`, `substrate` | Giữ `0` vòng lặp WebGL/RAF nền; gộp dần nhóm lệnh phân tán về mặt tiền thống nhất. |
 
+### Cơ quan 3 · Cải tiến cách làm qua hai vòng phản hồi
+
+*Bổ sung ngày 27/12/2026 cho Luật 1, 4, 6 và 7. Thử nghiệm hiện ở Lab.*
+
+**Một tác vụ có thể giúp agent chọn cách làm tốt hơn cho tác vụ sau.** Kinh nghiệm chỉ thay đổi thứ tự thử. Mỗi tác vụ vẫn bắt đầu từ phương án chuẩn, với cùng đầu vào, quyền truy cập, ngân sách và nghĩa vụ kiểm thử. Nguyên tắc này vận dụng hai vòng phản hồi của [Harness², Xu và cộng sự, bản v1](https://arxiv.org/html/2610.14224v1#S2).
+
+**Vòng trong một tác vụ.** Xác định điều đang thiếu, đề xuất thay đổi nhỏ, so sánh trên cùng dữ liệu rồi ghép phần có ích vào phương án chuẩn. Đo lại phương án đã ghép. Khi không có lợi ích rõ ràng hoặc mất bằng chứng đã có, giữ nguyên phương án chuẩn. Dừng khi hết ngân sách hoặc đã đủ thông tin. Nếu có thể so sánh trên cùng một đồ thị trong RAM thì chỉ đọc tệp và chạy kiểm thử cho lượt thực sự cần thiết.
+
+**Vòng giữa các tác vụ.** Chỉ ghi nhận cách làm khi có chênh lệch đo được, đã giao đúng kết quả và có biên nhận kiểm thử mới, ổn định. Lưu điều kiện áp dụng, cách đã thử, số đo đối chứng và dấu vân tay bằng chứng. Gặp đầu vào khác trong cùng phạm vi, thử lại gợi ý trên dữ liệu mới. Không sao chép mã nguồn, lệnh, lời nhắc hoặc kết luận đạt từ tác vụ trước vào bài học. Bỏ qua kinh nghiệm hết hạn hoặc sai phạm vi.
+
+**Ranh giới quyền hạn.** Agent có thể đổi thứ tự lấy ngữ cảnh trong giới hạn người gọi cho phép. Danh sách test, lỗi còn tồn, điều kiện xác minh, quyền ghi, `peer_guard` và ngân sách tài nguyên vẫn do các cơ chế hiện có quyết định. Chỉ số thay thế như số chuỗi phụ thuộc có đủ đầu tệp chỉ mô tả ngữ cảnh. Muốn đổi mặc định vẫn phải qua thử nghiệm A/B có chữ ký trên công việc đại diện, kiểm tra chất lượng tác vụ, độ trễ và bộ nhớ, rồi áp dụng cơ chế hoàn tác của Luật 6.
+
+**Áp dụng đầu tiên.** [agent_cycle](../chimera_tp/omega_spine/agent_cycle.py) nhận `intent="refine_context"` khi gọi `inspect` hoặc `verify`. [Bộ chọn](../chimera_tp/omega_spine/context_harness.py) thử tối đa hai cách phân bổ bốn đoạn đầu tệp. Khi đồ thị bị cắt do giới hạn quét, `inspect` có thể dùng những chuỗi đã thấy đủ và báo `partial=true`. Lượt này không dùng hay tạo bài học. Để trở về hành vi cũ, bỏ tham số `intent`. [Nguồn nghiên cứu, cách chạy và kết quả kiểm chứng](reports/CHIMERA_HARNESS_2026-12-27.md).
+
 ### Đường đi của một job build hoặc Exile
 
 | Cơ quan | Trách nhiệm trong đường chạy thật |

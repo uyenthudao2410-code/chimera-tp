@@ -748,7 +748,13 @@ class SubconsciousSideQueryEngine:
         combined_head = f"{system_instruction}\n{raw_text[:1200]}"
         combined_tail = raw_text[-1200:] if len(raw_text) > 1200 else ""
         est_tok = int(estimated_google_tokens) if estimated_google_tokens is not None else max(1, (len(raw_text) + len(system_instruction)) // 4)
-        key = _sha256_short(f"{category}|{int(json_requested)}|{mime_low}|{max_words}|{raw_text[:600]}|{raw_text[-600:]}", 20)
+        # Admission, accounting and generated terms depend on the full request.
+        # Identical head/tail windows can belong to different chunks or budgets.
+        key = _sha256_short(json.dumps(
+            [category, json_requested, mime_low, max_words, est_tok,
+             _sha256_short(system_instruction, 64), _sha256_short(raw_text, 64)],
+            separators=(",", ":"),
+        ), 32)
         now = _now_ts()
 
         with self._lock:

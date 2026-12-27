@@ -227,6 +227,63 @@ def _guarded_imports(tree: ast.AST) -> set[ast.AST]:
     return guarded
 
 
+# Workers that run as isolated scripts use a local import root. Resolve those
+# edges explicitly so a missing sibling still fails the clean-build audit.
+_WORKER_IMPORTS = {
+    "omega_spine/contract_gate.py": {"process_memory": "platform.process_memory"},
+    "omega_spine/nano_diff.py": {"nano_moves": "omega_spine.nano_moves"},
+    "omega_spine/nano_review.py": {"nano_projection": "omega_spine.nano_projection"},
+    "platform/syntax_worker.py": {"process_memory": "platform.process_memory"},
+    "platform/zygote_worker.py": {"process_memory": "platform.process_memory"},
+    "platform/frontier/ouroboros/streamed.py": {"cloud_trial": "platform.frontier.ouroboros.cloud_trial"},
+    "platform/frontier/ouroboros/cloud_trial.py": {
+        "recurrence": "platform.frontier.ouroboros.recurrence",
+        "streamed": "platform.frontier.ouroboros.streamed",
+    },
+}
+_IMPORT_NAMES = {"pillow": "PIL", "pynacl": "nacl", "opencv-python-headless": "cv2"}
+
+
+def _feature_imports(packaging: dict) -> dict[str, set[str]]:
+    extras = packaging.get("project", {}).get("optional-dependencies", {})
+    result = {}
+    for feature, requirements in extras.items():
+        names = {re.split(r"[<=>!~;\[\s]", item, maxsplit=1)[0].lower() for item in requirements}
+        result[feature] = {_IMPORT_NAMES.get(name, name.replace("-", "_")) for name in names}
+    return result
+
+
+def _feature_dependency(path: str, name: str, features: dict, deferred: bool) -> bool:
+    """Keep the core and public entry points free of eager optional imports."""
+    if path.startswith("platform/genesis/"):
+        genesis = features.get("genesis", set())
+        return name in genesis or ("nacl" in genesis and name == "_cffi_backend")
+    if path.startswith("platform/frontier/ouroboros/"):
+        module = path.rsplit("/", 1)[-1]
+        if module in {"attention.py", "crystal.py", "lab.py", "spectral.py", "sync.py", "upstream.py"}:
+            if name == "numpy" and name in features.get("ouroboros", ()):
+                return True
+        if not deferred:
+            return False
+        if module == "spore.py":
+            return name in features.get("ouroboros-qr", ())
+        if module == "shadow.py":
+            return name == "nacl" and name in features.get("ouroboros", ())
+        if module in {"cloud_trial.py", "streamed.py", "upstream.py", "recurrence.py"}:
+            # lastkv is the separately pinned source checkout used by the GPU worker.
+            return name == "lastkv" or name in features.get("ouroboros-model", ())
+    if not deferred:
+        return False
+    if path in {"omega_spine/nano_tournament.py", "omega_spine/py_nano_mutations.py"}:
+        return name in features.get("nano-eval", ())
+    if path == "platform/linux_remote_worker.py" and name == "gi":
+        return True  # PyGObject is supplied by the Linux desktop, not the daemon.
+    if path in {"platform/remote_control.py", "platform/linux_remote_worker.py",
+                "platform/dxgi_stream.py", "platform/remote_tiles.py"}:
+        return name == "PIL" and name in features.get("aether", ())
+    return False
+
+
 def audit_git_candidate(repo_root: Path) -> dict[str, Any]:
     """Scan git ls-files, git status, and Python AST imports across chimera_tp/ and tests/."""
     git_info = _git_status_and_ls(repo_root)
@@ -261,10 +318,7 @@ def audit_git_candidate(repo_root: Path) -> dict[str, Any]:
                     target = local_mods.get("chimera_tp.legacy." + name)
                     if target:
                         local_mods["chimera_tp." + name] = target
-    genesis_extra = {re.split(r"[<=>!~;\[]", spec, maxsplit=1)[0].strip().lower().replace("-", "_")
-                     for spec in packaging.get("project", {}).get("optional-dependencies", {}).get("genesis", [])}
-    if "pynacl" in genesis_extra:
-        genesis_extra.update({"nacl", "_cffi_backend"})  # PyNaCl uses CFFI for its native bindings.
+    features = _feature_imports(packaging)
 
     missing_local_imports: list[dict[str, str]] = []
     core_external: dict[str, set[str]] = {}
@@ -291,14 +345,30 @@ def audit_git_candidate(repo_root: Path) -> dict[str, Any]:
             ext_bucket = runtime_external_imports if is_runtime_pkg else test_external_imports
             ignored_local_tops = ("benchmarks", "tests") if is_runtime_pkg else ("benchmarks", "tests", "scripts")
             guarded = _guarded_imports(tree) if is_runtime_pkg else set()
+            module_path = rel_posix.removeprefix("chimera_tp/")
+            worker_imports = _WORKER_IMPORTS.get(module_path, {})
+            deferred = set()
+            if is_runtime_pkg and (module_path.startswith("platform/frontier/ouroboros/")
+                                   or module_path.startswith("platform/remote")
+                                   or module_path in {"platform/linux_remote_worker.py", "platform/dxgi_stream.py",
+                                                      "omega_spine/nano_tournament.py", "omega_spine/py_nano_mutations.py"}):
+                deferred = {node for fn in ast.walk(tree) if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+                            for node in ast.walk(fn) if isinstance(node, (ast.Import, ast.ImportFrom))}
 
             def record_external(name: str, item: ast.AST) -> None:
+                if name in worker_imports:
+                    local = "chimera_tp." + worker_imports[name]
+                    if local not in local_mods:
+                        missing_local_imports.append({"file": rel_posix, "import": local})
+                    else:
+                        edges.add(local_mods[local].relative_to(repo_root).as_posix())
+                    return
                 if name in root_modules:
                     edges.add(name + ".py")
                     return
                 ext_bucket.setdefault(name, set()).add(rel_posix)
                 if is_runtime_pkg:
-                    extra = rel_posix.startswith("chimera_tp/platform/genesis/") and name in genesis_extra
+                    extra = _feature_dependency(module_path, name, features, item in deferred)
                     bucket = optional_external if extra or item in guarded else core_external
                     bucket.setdefault(name, set()).add(rel_posix)
 
@@ -500,74 +570,64 @@ def _verify_wheel_in_venv(
         env=_clean_subprocess_env(),
     )
 
-    if check_all_v21_v23:
-        probe_code = """
+    # Coverage of feature imports and availability of a binary are independent.
+    # Even an all-features checkout can produce a pure Python wheel.
+    probe_code = """
 import json
-from pathlib import Path
-import chimera_tp
-from chimera_tp.native import cpu_caps, has_native
-from chimera_tp.platform.substrate import PlatformSubstrate
-from chimera_tp.platform import cosmos_entity, hyper_desk, omega_entity, phantom_silicon, workspace_undo
-from chimera_tp.platform.cosmos_entity import CosmosEntityEngine
-from chimera_tp.platform.hyper_desk import HyperDeskEngine
-from chimera_tp.platform.omega_entity import OmegaEntityEngine
-from chimera_tp.platform.phantom_silicon import AgentExileEngine
-from chimera_tp.platform.workspace_undo import WorkspaceUndo
-
-print(json.dumps({
-    "package_file": str(Path(chimera_tp.__file__).resolve()),
-    "version": chimera_tp.__version__,
-    "has_native": bool(has_native()),
-    "cpu_caps": cpu_caps(),
-    "imports": [
-        PlatformSubstrate.__name__,
-        CosmosEntityEngine.__name__,
-        HyperDeskEngine.__name__,
-        OmegaEntityEngine.__name__,
-        AgentExileEngine.__name__,
-        WorkspaceUndo.__name__,
-        cosmos_entity.__name__,
-        hyper_desk.__name__,
-        omega_entity.__name__,
-        phantom_silicon.__name__,
-        workspace_undo.__name__,
-    ],
-}))
-"""
-    else:
-        probe_code = """
-import json
+import sys
 from pathlib import Path
 import chimera_tp
 from chimera_tp import cli
 from chimera_tp.native import chacha20_xor, cpu_caps, fastcdc_split, gf256_scale, has_native
+from chimera_tp.native import ppm_compress, ppm_decompress
 from chimera_tp.platform.substrate import PlatformSubstrate
 from chimera_tp.platform import workspace_undo
 from chimera_tp.platform.workspace_undo import WorkspaceUndo
 
-scaled = gf256_scale(b"chimera-pure-fallback", 3)
+imports = [PlatformSubstrate, WorkspaceUndo, cli, workspace_undo]
+if sys.argv[1] == "full":
+    from chimera_tp.platform import cosmos_entity, hyper_desk, omega_entity, phantom_silicon
+    from chimera_tp.platform.cosmos_entity import CosmosEntityEngine
+    from chimera_tp.platform.hyper_desk import HyperDeskEngine
+    from chimera_tp.platform.omega_entity import OmegaEntityEngine
+    from chimera_tp.platform.phantom_silicon import AgentExileEngine
+    imports.extend([CosmosEntityEngine, HyperDeskEngine, OmegaEntityEngine, AgentExileEngine,
+                    cosmos_entity, hyper_desk, omega_entity, phantom_silicon])
+
+sample = b"chimera-pure-fallback"
+scaled = gf256_scale(sample, 3)
 enc = chacha20_xor(b"hello-world-pure", b"k" * 32, b"n" * 12)
 dec = chacha20_xor(enc, b"k" * 32, b"n" * 12)
 spans = fastcdc_split(b"abcd" * 2048)
-
+frame = ppm_compress(b"CHIMERA-TP")
+operations_ok = (
+    len(scaled) == len(sample) and dec == b"hello-world-pure" and len(spans) >= 1
+    and frame.hex() == "0a00000000bcb78566fb0cda5dcb921f95a0"
+    and ppm_decompress(frame) == b"CHIMERA-TP"
+)
 print(json.dumps({
     "package_file": str(Path(chimera_tp.__file__).resolve()),
     "version": chimera_tp.__version__,
     "has_native": bool(has_native()),
     "cpu_caps": cpu_caps(),
-    "imports": [PlatformSubstrate.__name__, WorkspaceUndo.__name__, cli.__name__, workspace_undo.__name__],
-    "pure_fallback_ops_ok": (len(scaled) == 21 and dec == b"hello-world-pure" and len(spans) >= 1),
+    "imports": [item.__name__ for item in imports],
+    "pure_fallback_ops_ok": operations_ok if not has_native() else None,
+    "ops_ok": operations_ok,
 }))
 """
-    proc = _run([str(v_py), "-c", probe_code], cwd=empty_cwd, env=_clean_subprocess_env())
+    mode = "full" if check_all_v21_v23 else "basic"
+    proc = _run([str(v_py), "-c", probe_code, mode], cwd=empty_cwd, env=_clean_subprocess_env())
     info = json.loads(proc.stdout.strip())
+    if not info["ops_ok"]:
+        raise AssertionError("Installed wheel operations failed")
 
     pkg_path = Path(info["package_file"]).resolve()
     venv_resolved = venv_dir.resolve()
     if not pkg_path.is_relative_to(venv_resolved):
         raise AssertionError(f"Imported chimera_tp from {pkg_path}, outside isolated venv {venv_resolved}")
-    if info["version"] != "18.0.0":
-        raise AssertionError(f"Expected version 18.0.0, got {info['version']!r}")
+    expected = wheel_path.name.split("-")[1]
+    if info["version"] != expected:
+        raise AssertionError(f"Expected wheel version {expected}, got {info['version']!r}")
     if expect_native:
         if os.name == "nt":
             if info["has_native"] is not True or info["cpu_caps"].get("native") is not True:

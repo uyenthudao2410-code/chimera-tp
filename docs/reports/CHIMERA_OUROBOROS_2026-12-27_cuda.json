@@ -1,0 +1,69 @@
+{
+  "ok": true,
+  "stage": "lab",
+  "revision": "cbc0bf67448540050bbf48fada0d87b25bc0ad9c",
+  "alpha": 0.2,
+  "atol": 1e-05,
+  "max_passes": 10,
+  "policy": null,
+  "budget_ms_per_sample": null,
+  "torch": "2.7.1+cu126",
+  "transformers": "4.57.6",
+  "device": "NVIDIA GeForce GTX 1650",
+  "trained_checkpoint": false,
+  "backbone_parameters": 905120,
+  "input_tokens": 32,
+  "layers": 24,
+  "baseline": {
+    "stop": "single",
+    "residuals": [],
+    "passes": 1,
+    "layer_calls": 24,
+    "output_tokens": 0,
+    "retained_bytes": 8192,
+    "ms": [
+      103.15900000568945,
+      67.28750000183936,
+      64.7943999938434,
+      70.2577000047313,
+      61.44320000021253
+    ],
+    "median_ms": 67.28750000183936,
+    "peak_torch_allocated_bytes": 12508160
+  },
+  "replay": {
+    "stop": "limit",
+    "residuals": [
+      10.454402923583984,
+      1.7902076244354248,
+      0.24293307960033417,
+      0.03367429971694946,
+      0.002556928899139166,
+      0.0007112407474778593,
+      5.882202094653621e-05,
+      1.4727733287145384e-05,
+      1.0117270903720055e-05
+    ],
+    "passes": 10,
+    "layer_calls": 240,
+    "output_tokens": 0,
+    "retained_bytes": 8192,
+    "ms": [
+      898.1569000025047,
+      809.8233999917284,
+      704.258400000981,
+      646.4208000106737,
+      568.0787000019336
+    ],
+    "median_ms": 704.258400000981,
+    "peak_torch_allocated_bytes": 12516864
+  },
+  "orthogonal": {
+    "keys": 131072,
+    "queries": 4,
+    "width": 32,
+    "blocks": 32,
+    "elapsed_ms": 152.65229999204166,
+    "max_abs_error": 1.30368519174473e-08
+  }
+}

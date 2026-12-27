@@ -149,6 +149,10 @@ def main(argv: list[str] | None = None) -> int:
         # The service runs for days. Keep unrelated CLI parsers and build workers out of its interpreter.
         _add_daemon_parser(sub)
         return _run_daemon(parser.parse_args(arguments))
+    if arguments and arguments[0] == "ouroboros":
+        from .platform.frontier.ouroboros.cli import main as ouroboros_main
+
+        return ouroboros_main(arguments[1:])
     if arguments and arguments[0] == "tray":
         _add_tray_parser(sub)
         return _run_tray(parser.parse_args(arguments))
@@ -167,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     from .telepathy import TelepathicStore, benchmark_compression, train_domain_dictionary
     from .warp import WarpClient, WarpServer
     from .platform import aether_cli, build_placement, guarded_build, swarm_symbols
+    sub.add_parser("ouroboros", help="Opt-in LastKV experiments and local worker handoffs")
     aether_cli.configure(sub.add_parser("aether", help="Opt-in workstation, revision and peer utilities"))
     guarded_build.configure(sub.add_parser("swarm", help="Run a verified build on the workstation or an admitted SSH peer"))
     build_placement.configure(sub.add_parser("swarm-placement", help="Measure and select a site for a repeatable build"))

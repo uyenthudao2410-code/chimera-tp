@@ -33,6 +33,16 @@ PART_34_ACTIONS = (
 )
 
 
+PART_39_ACTIONS = ("ouroboros_status", "ouroboros_policy")
+
+
+def _lab_extensions():
+    return {
+        "XXXVIII": {"subsystems": 7, "promotion": "shadow_ready", "actions": list(PART_38_ACTIONS)},
+        "XXXIX": {"subsystems": 7, "promotion": "lab", "actions": list(PART_39_ACTIONS)},
+    }
+
+
 PART_38_ACTIONS = (
     "tala_spine", "tala_object", "tala_facts", "tala_exchange", "tala_search", "tala_scores",
     "tala_cache_budget", "tala_infer", "tala_ab",
@@ -649,8 +659,9 @@ class ChimeraFrontierEngine:
                 "XXXVI_CHIMERA_HYPERSTRUCTURES",
                 "XXXVII_CHIMERA_AXIOM_ZERO",
                 "XXXVIII_CHIMERA_TALA",
+                "XXXIX_CHIMERA_OUROBOROS",
             ],
-            "lab_extensions": {"XXXVIII": {"subsystems": 7, "promotion": "shadow_ready", "actions": list(PART_38_ACTIONS)}},
+            "lab_extensions": _lab_extensions(),
             "subsystems_total": 42,
             "modules_total": sum(1 for f in Path(__file__).parent.glob("*.py") if f.name != "__init__.py"),
             "loaded_components": loaded,
@@ -680,8 +691,8 @@ class ChimeraFrontierEngine:
         return {
             "ok": True,
             "schema": "chimera.frontier.abi.v1",
-            "parts": ["XXXII", "XXXIII", "XXXIV", "XXXV", "XXXVI", "XXXVII", "XXXVIII"],
-            "lab_extensions": {"XXXVIII": {"subsystems": 7, "promotion": "shadow_ready", "actions": list(PART_38_ACTIONS)}},
+            "parts": ["XXXII", "XXXIII", "XXXIV", "XXXV", "XXXVI", "XXXVII", "XXXVIII", "XXXIX"],
+            "lab_extensions": _lab_extensions(),
             "subsystems_count": 42,
             "subsystems_total": 42,
             "boot_rss_bytes": None,
@@ -744,6 +755,7 @@ class ChimeraFrontierEngine:
                 *PART_34_ACTIONS,
                 *PART_37_ACTIONS,
                 *PART_38_ACTIONS,
+                *PART_39_ACTIONS,
                 "evaluate_all",
             ],
         }
@@ -754,7 +766,6 @@ class ChimeraFrontierEngine:
         started_tm = not tracemalloc.is_tracing()
         if started_tm:
             tracemalloc.start()
-        snap_before = tracemalloc.get_traced_memory()
 
         from .causal_koopman import benchmark_causal_koopman_suite
         from .coprime_kv_swarm import benchmark_coprime_kv_suite
@@ -819,6 +830,13 @@ class ChimeraFrontierEngine:
 
     def dispatch(self, action: str, **kwargs: Any) -> dict[str, Any]:
         act = str(action or "status").strip().lower()
+        if act == "ouroboros_status":
+            from .ouroboros import status
+            return status()
+        if act == "ouroboros_policy":
+            # The public dispatcher never accepts caller-specified paths or starts a model.
+            from .ouroboros.policy import read_policy
+            return read_policy()
         if act in PART_38_ACTIONS:
             from .tala_lab import dispatch
             return dispatch(act, kwargs, repo_root=self._repo_root)

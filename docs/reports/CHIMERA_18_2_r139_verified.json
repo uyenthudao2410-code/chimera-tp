@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "package_version": "18.2.0",
+  "wheel": {
+    "file": "chimera_tp-18.2.0-py3-none-win_amd64.whl",
+    "sha256": "4bdf41dbf0fe7f820b95b10cc6b08471828c14ac2eaf845877f2fcb41ff55067",
+    "bytes": 8405176,
+    "package_files_checked": 426,
+    "ouroboros_sources_checked": 18,
+    "integration_sources_checked": 9
+  },
+  "shadow": {
+    "ok": true,
+    "stage": "shadow",
+    "auto_activated": false,
+    "sha256": "d1f61f48623b4d376dcebe091e1ef0a24e00ff07b391e29a81c3f5041d41df85",
+    "verify_key": "b0658dc59ad4020af36f960672dcb196e9bdeb57f8b431ee8ba94df3a2451bd1"
+  },
+  "lab_sha256": "5a2bc9c5e1b716feda64af5efd078763468d83621d500e633bd9f816656f689e",
+  "lab_count": 7,
+  "colab": [
+    {
+      "sha256": "684e5ea308e15455d4286630158c5615abd3acc49cdff0b7ebe1342c69732aa7",
+      "kind": "quality",
+      "gpu": "Tesla T4",
+      "job_sha256": "330826dd0893fe8cc7a58c50886c6bebd307edfe388c0197ef535b9aedc466ff",
+      "job_matches_build": true,
+      "meter_delta_cu": 0.21,
+      "released": true
+    }
+  ],
+  "auto_activated": false,
+  "heavy_imports": []
+}

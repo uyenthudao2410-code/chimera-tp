@@ -35,6 +35,13 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
+ouroboros = ["numpy>=1.24,<3", "PyNaCl>=1.5,<2"]
+ouroboros-qr = ["numpy>=1.24,<3", "qrcode[pil]>=8,<9", "opencv-python-headless>=4.11,<5"]
+ouroboros-model = [
+  "numpy>=1.24,<3", "torch>=2.7", "transformers==4.57.6", "tokenizers==0.22.2",
+  "safetensors==0.7.0", "requests>=2.32",
+]
+nano-eval = ["pytest>=8", "tiktoken>=0.9"]
 aether = ["cryptography", "imageio-ffmpeg", "openpyxl", "Pillow"]
 genesis = ["PyNaCl>=1.5,<2", "wasmtime>=51,<52", "psutil>=5.9,<8", "httptools>=0.7,<0.8", "embit==0.8.0"]
 

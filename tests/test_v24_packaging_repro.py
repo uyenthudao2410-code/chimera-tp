@@ -6,7 +6,6 @@ import json
 import os
 import py_compile
 import shutil
-import subprocess
 import sys
 import tempfile
 import tomllib
@@ -21,11 +20,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.verify_clean_build import (
+# The checkout must precede any installed distribution when run as a script.
+from chimera_tp import __version__  # noqa: E402
+from scripts.verify_clean_build import (  # noqa: E402
     _build_wheel,
-    _clean_subprocess_env,
     _prepare_builder_python,
-    _run,
     _verify_wheel_in_venv,
     audit_git_candidate,
 )
@@ -112,6 +111,31 @@ class TestV24PackagingRepro(unittest.TestCase):
         self.assertEqual(set(findings["required_third_party_imports"]), {"audit_required", "audit_reraised"})
         self.assertEqual(set(findings["optional_third_party_imports"]), {"audit_optional"})
 
+    def test_feature_audit_rejects_eager_dependencies_and_missing_workers(self):
+        with tempfile.TemporaryDirectory(prefix="feature-audit-") as tmp:
+            root = Path(tmp)
+            module = root / "chimera_tp/platform/frontier/ouroboros"
+            module.mkdir(parents=True)
+            (root / "pyproject.toml").write_text(
+                "[project.optional-dependencies]\nouroboros = ['PyNaCl>=1.5']\n",
+                encoding="utf-8",
+            )
+            shadow = module / "shadow.py"
+            shadow.write_text("import nacl\n", encoding="utf-8")
+            (module / "streamed.py").write_text("from cloud_trial import FILES\n", encoding="utf-8")
+            bad = audit_git_candidate(root)
+            self.assertEqual(set(bad["required_third_party_imports"]), {"nacl"})
+            self.assertEqual(bad["missing_local_imports"][0]["import"],
+                             "chimera_tp.platform.frontier.ouroboros.cloud_trial")
+            shadow.write_text("def sign():\n    import nacl\n", encoding="utf-8")
+            (module / "cloud_trial.py").write_text("FILES = {}\n", encoding="utf-8")
+            ok = audit_git_candidate(root)
+            self.assertEqual(ok["required_third_party_imports"], {})
+            self.assertEqual(set(ok["optional_third_party_imports"]), {"nacl"})
+            self.assertEqual(ok["missing_local_imports"], [])
+            (root / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+            self.assertIn("nacl", audit_git_candidate(root)["required_third_party_imports"])
+
     def test_03_clean_isolated_native_and_pure_wheel_reproducibility(self) -> None:
         tmp_root = Path(tempfile.mkdtemp(prefix="chimera-pkg-test-"))
         try:
@@ -163,7 +187,7 @@ class TestV24PackagingRepro(unittest.TestCase):
                 check_all_v21_v23=True,
             )
             self.assertTrue(res_native["ok"])
-            self.assertEqual(res_native["version"], "18.0.0")
+            self.assertEqual(res_native["version"], __version__)
             self.assertEqual(res_native["cli_help_exit_code"], 0)
             if os.name == "nt" and has_dll:
                 self.assertTrue(res_native["has_native"])

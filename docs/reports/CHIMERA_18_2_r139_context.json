@@ -1,0 +1,579 @@
+{
+  "ok": true,
+  "payload": {
+    "chimera_tp": "18.2.0",
+    "stage": "shadow",
+    "pairs": [
+      {
+        "changed": [
+          "chimera_tp/omega_spine/agent_cycle.py",
+          "chimera_tp/omega_spine/python_impact.py",
+          "chimera_tp/omega_spine/agent_trials.py",
+          "chimera_tp/omega_spine/polyglot_impact.py"
+        ],
+        "snapshot": "360e3c9178f55801ed8444eea2af1ddc7fb4b01cf5696192ebd3a6a1ae41316d",
+        "warnings": [
+          "graph_limit",
+          "test_limit",
+          "unparsed_imports"
+        ],
+        "tests": 24,
+        "matched": 168,
+        "baseline": [
+          "chimera_tp/omega_spine/agent_cycle.py",
+          "chimera_tp/omega_spine/python_impact.py",
+          "chimera_tp/omega_spine/agent_trials.py",
+          "chimera_tp/omega_spine/polyglot_impact.py"
+        ],
+        "refined": [
+          "chimera_tp/omega_spine/agent_cycle.py",
+          "tests/test_context_harness.py",
+          "tests/test_polyglot_cycle.py",
+          "chimera_tp/omega_spine/python_impact.py"
+        ],
+        "covered": [
+          0,
+          2
+        ],
+        "decision": {
+          "stage": "lab",
+          "promoted": false,
+          "metric": "complete_paths",
+          "selected": "pairs",
+          "baseline": 0,
+          "probes": {
+            "pairs": 2,
+            "paths": 2
+          },
+          "composed": 2,
+          "suggested_by": null,
+          "partial": true,
+          "input_sha256": "bdba68569b23ac3bb36bf2f75b784aeb1465d079d6a10b6f04012b668ab149b7",
+          "routing": "unavailable",
+          "search_states": 218,
+          "reason": "more_complete_paths",
+          "learned": false,
+          "delivered": true
+        },
+        "first": "AB",
+        "timing": {
+          "samples_ns": [
+            [
+              1061374200,
+              926690500
+            ],
+            [
+              1260658200,
+              1013152000
+            ],
+            [
+              1028301200,
+              956528000
+            ],
+            [
+              980806400,
+              933751000
+            ],
+            [
+              1088689500,
+              1081556900
+            ],
+            [
+              949598800,
+              1028059000
+            ],
+            [
+              909879200,
+              995270900
+            ]
+          ],
+          "median_ms": [
+            1028.3012,
+            995.2709
+          ],
+          "p95_ms": [
+            1260.6582,
+            1081.5569
+          ],
+          "paired_ratio": 0.9520237633033389,
+          "b_faster": 5
+        }
+      },
+      {
+        "changed": [
+          "chimera_tp/omega_spine/context_harness.py",
+          "chimera_tp/omega_spine/agent_cycle.py",
+          "chimera_tp/omega_spine/mcp_catalog.py",
+          "chimera_tp/omega_spine/nano_tournament.py"
+        ],
+        "snapshot": "d600ac67622c5ae138419a51528c05cf02c8a5a23a8e66358b8ba1670fe17cf1",
+        "warnings": [
+          "graph_limit",
+          "test_limit",
+          "unparsed_imports"
+        ],
+        "tests": 24,
+        "matched": 135,
+        "baseline": [
+          "chimera_tp/omega_spine/context_harness.py",
+          "chimera_tp/omega_spine/agent_cycle.py",
+          "chimera_tp/omega_spine/mcp_catalog.py",
+          "chimera_tp/omega_spine/nano_tournament.py"
+        ],
+        "refined": [
+          "chimera_tp/omega_spine/context_harness.py",
+          "chimera_tp/omega_spine/agent_cycle.py",
+          "tests/test_context_harness.py",
+          "tests/test_polyglot_cycle.py"
+        ],
+        "covered": [
+          0,
+          2
+        ],
+        "decision": {
+          "stage": "lab",
+          "promoted": false,
+          "metric": "complete_paths",
+          "selected": "paths",
+          "baseline": 0,
+          "probes": {
+            "pairs": 1,
+            "paths": 2
+          },
+          "composed": 2,
+          "suggested_by": null,
+          "partial": true,
+          "input_sha256": "3eae631a59020550c8e3f9ab30dd43ef1971314257ebdf775de50061d50c3228",
+          "routing": "unavailable",
+          "search_states": 24,
+          "reason": "more_complete_paths",
+          "learned": false,
+          "delivered": true
+        },
+        "first": "BA",
+        "timing": {
+          "samples_ns": [
+            [
+              944602900,
+              1087286800
+            ],
+            [
+              990912000,
+              1321803400
+            ],
+            [
+              1016154500,
+              1310010800
+            ],
+            [
+              1163928800,
+              1148797500
+            ],
+            [
+              818958600,
+              980307200
+            ],
+            [
+              740227400,
+              753454300
+            ],
+            [
+              872262200,
+              834693300
+            ]
+          ],
+          "median_ms": [
+            944.6029,
+            1087.2868
+          ],
+          "p95_ms": [
+            1163.9288,
+            1321.8034
+          ],
+          "paired_ratio": 1.1510517276624919,
+          "b_faster": 2
+        }
+      },
+      {
+        "changed": [
+          "chimera_tp/omega_spine/context_harness.py",
+          "chimera_tp/omega_spine/nano_guard.py",
+          "chimera_tp/omega_spine/agent_trials.py",
+          "chimera_tp/omega_spine/source_revisions.py"
+        ],
+        "snapshot": "22ee808f98e8c3ab3a5d94f0a2ccb1082e8e9f8145b114c74f719c18587f603b",
+        "warnings": [
+          "graph_limit",
+          "test_limit",
+          "unparsed_imports"
+        ],
+        "tests": 24,
+        "matched": 168,
+        "baseline": [
+          "chimera_tp/omega_spine/context_harness.py",
+          "chimera_tp/omega_spine/nano_guard.py",
+          "chimera_tp/omega_spine/agent_trials.py",
+          "chimera_tp/omega_spine/source_revisions.py"
+        ],
+        "refined": [
+          "chimera_tp/omega_spine/context_harness.py",
+          "tests/test_context_harness.py",
+          "chimera_tp/omega_spine/agent_trials.py",
+          "tests/test_agent_cycle.py"
+        ],
+        "covered": [
+          0,
+          2
+        ],
+        "decision": {
+          "stage": "lab",
+          "promoted": false,
+          "metric": "complete_paths",
+          "selected": "pairs",
+          "baseline": 0,
+          "probes": {
+            "pairs": 2,
+            "paths": 2
+          },
+          "composed": 2,
+          "suggested_by": null,
+          "partial": true,
+          "input_sha256": "d2da30b5f4731cce9058e0b942e83eeaaec3b5a293e195d4fe38f66636a509f9",
+          "routing": "unavailable",
+          "search_states": 41,
+          "reason": "more_complete_paths",
+          "learned": false,
+          "delivered": true
+        },
+        "first": "AB",
+        "timing": {
+          "samples_ns": [
+            [
+              1570412500,
+              1148499200
+            ],
+            [
+              1099541600,
+              1187329300
+            ],
+            [
+              1084395600,
+              1006944400
+            ],
+            [
+              1993049200,
+              1557072900
+            ],
+            [
+              1279993400,
+              1267123500
+            ],
+            [
+              2167716600,
+              1097498900
+            ],
+            [
+              1362153300,
+              1342138700
+            ]
+          ],
+          "median_ms": [
+            1362.1533,
+            1187.3293
+          ],
+          "p95_ms": [
+            2167.7166,
+            1557.0729
+          ],
+          "paired_ratio": 0.9285766190862449,
+          "b_faster": 6
+        }
+      },
+      {
+        "changed": [
+          "chimera_tp/omega_spine/context_harness.py"
+        ],
+        "snapshot": "8a2bf047fb06fce8dd7e8ece09bc127a8c1ea90fbdb191369c077b585c1ca62c",
+        "warnings": [
+          "graph_limit",
+          "test_limit",
+          "unparsed_imports"
+        ],
+        "tests": 24,
+        "matched": 133,
+        "baseline": [
+          "chimera_tp/omega_spine/context_harness.py",
+          "tests/test_context_harness.py",
+          "tests/test_polyglot_cycle.py",
+          "tests/test_agy_hub_phantom_phoenix.py"
+        ],
+        "refined": [
+          "chimera_tp/omega_spine/context_harness.py",
+          "tests/test_context_harness.py",
+          "chimera_tp/omega_spine/agent_cycle.py",
+          "tests/test_polyglot_cycle.py"
+        ],
+        "covered": [
+          1,
+          2
+        ],
+        "decision": {
+          "stage": "lab",
+          "promoted": false,
+          "metric": "complete_paths",
+          "selected": "paths",
+          "baseline": 1,
+          "probes": {
+            "pairs": 1,
+            "paths": 2
+          },
+          "composed": 2,
+          "suggested_by": null,
+          "partial": true,
+          "input_sha256": "505df026490e903df90ace8296a2ea926ae30f0d686acc9fd1fe821a5eea241f",
+          "routing": "unavailable",
+          "search_states": 1,
+          "reason": "more_complete_paths",
+          "learned": false,
+          "delivered": true
+        },
+        "first": "BA",
+        "timing": {
+          "samples_ns": [
+            [
+              1472481400,
+              1201115500
+            ],
+            [
+              1408615800,
+              1436394800
+            ],
+            [
+              1738919700,
+              1560626500
+            ],
+            [
+              1775707300,
+              1558477800
+            ],
+            [
+              1253437100,
+              1435582800
+            ],
+            [
+              1196832400,
+              1436270100
+            ],
+            [
+              1266467900,
+              1274797500
+            ]
+          ],
+          "median_ms": [
+            1408.6158,
+            1436.2701
+          ],
+          "p95_ms": [
+            1775.7073,
+            1560.6265
+          ],
+          "paired_ratio": 1.0065770320747964,
+          "b_faster": 3
+        }
+      },
+      {
+        "changed": [
+          "chimera_tp/platform/frontier/ouroboros/policy.py",
+          "chimera_tp/platform/frontier/ouroboros/fleet.py",
+          "chimera_tp/platform/frontier/ouroboros/shadow.py",
+          "chimera_tp/platform/frontier/ouroboros/lastpage.py"
+        ],
+        "snapshot": "28c0d995f5930d2dbbb31fe2e68109cc179c9d7d02193b627141b5e1a845b251",
+        "warnings": [
+          "graph_limit",
+          "test_limit",
+          "unparsed_imports"
+        ],
+        "tests": 24,
+        "matched": 167,
+        "baseline": [
+          "chimera_tp/platform/frontier/ouroboros/policy.py",
+          "chimera_tp/platform/frontier/ouroboros/fleet.py",
+          "chimera_tp/platform/frontier/ouroboros/shadow.py",
+          "chimera_tp/platform/frontier/ouroboros/lastpage.py"
+        ],
+        "refined": [
+          "chimera_tp/platform/frontier/ouroboros/policy.py",
+          "tests/test_ouroboros_numeric.py",
+          "tests/test_ouroboros_upstream.py",
+          "chimera_tp/platform/frontier/ouroboros/fleet.py"
+        ],
+        "covered": [
+          0,
+          2
+        ],
+        "decision": {
+          "stage": "lab",
+          "promoted": false,
+          "metric": "complete_paths",
+          "selected": "pairs",
+          "baseline": 0,
+          "probes": {
+            "pairs": 2,
+            "paths": 2
+          },
+          "composed": 2,
+          "suggested_by": null,
+          "partial": true,
+          "input_sha256": "bc4845f89dddd051dbfa2bf95148bed89109b80f5f3c3dc3df89934e1ca7df55",
+          "routing": "unavailable",
+          "search_states": 50,
+          "reason": "more_complete_paths",
+          "learned": false,
+          "delivered": true
+        },
+        "first": "AB",
+        "timing": {
+          "samples_ns": [
+            [
+              1390389700,
+              1340084600
+            ],
+            [
+              1233161300,
+              1109029700
+            ],
+            [
+              1211401300,
+              1151825100
+            ],
+            [
+              1418247900,
+              1230912300
+            ],
+            [
+              971341800,
+              1087564100
+            ],
+            [
+              1708472600,
+              1593297300
+            ],
+            [
+              1192132300,
+              1129328800
+            ]
+          ],
+          "median_ms": [
+            1233.1613,
+            1151.8251
+          ],
+          "p95_ms": [
+            1708.4726,
+            1593.2973
+          ],
+          "paired_ratio": 0.947318347133116,
+          "b_faster": 6
+        }
+      },
+      {
+        "changed": [
+          "chimera_tp/platform/frontier/ouroboros/colab.py",
+          "chimera_tp/platform/frontier/ouroboros/cloud_trial.py",
+          "chimera_tp/platform/frontier/ouroboros/colab_job.py",
+          "chimera_tp/platform/frontier/ouroboros/streamed.py"
+        ],
+        "snapshot": "cc30c9170132ffb20d7b7b9ece3ec4a6982acbbf35b0dde3a8c7b5c1080f002f",
+        "warnings": [
+          "graph_limit",
+          "unparsed_imports"
+        ],
+        "tests": 9,
+        "matched": 9,
+        "baseline": [
+          "chimera_tp/platform/frontier/ouroboros/colab.py",
+          "chimera_tp/platform/frontier/ouroboros/cloud_trial.py",
+          "chimera_tp/platform/frontier/ouroboros/colab_job.py",
+          "chimera_tp/platform/frontier/ouroboros/streamed.py"
+        ],
+        "refined": [
+          "chimera_tp/platform/frontier/ouroboros/colab.py",
+          "chimera_tp/platform/frontier/ouroboros/cli.py",
+          "tests/test_ouroboros_platform.py",
+          "tests/test_ouroboros_shadow.py"
+        ],
+        "covered": [
+          0,
+          2
+        ],
+        "decision": {
+          "stage": "lab",
+          "promoted": false,
+          "metric": "complete_paths",
+          "selected": "paths",
+          "baseline": 0,
+          "probes": {
+            "pairs": 0,
+            "paths": 2
+          },
+          "composed": 2,
+          "suggested_by": null,
+          "partial": true,
+          "input_sha256": "b334cc3d3e7b35f5eb7d3a2800b419ebcb151ee0a2cdeed3c2978268a5296fcd",
+          "routing": "unavailable",
+          "search_states": 8,
+          "reason": "more_complete_paths",
+          "learned": false,
+          "delivered": true
+        },
+        "first": "BA",
+        "timing": {
+          "samples_ns": [
+            [
+              1008896700,
+              1211968000
+            ],
+            [
+              1113709700,
+              1177101700
+            ],
+            [
+              1187201800,
+              1235958800
+            ],
+            [
+              1162619300,
+              1213169200
+            ],
+            [
+              1039349000,
+              1173589900
+            ],
+            [
+              1128530700,
+              1179536600
+            ],
+            [
+              1809007100,
+              1604921800
+            ]
+          ],
+          "median_ms": [
+            1128.5307,
+            1211.968
+          ],
+          "p95_ms": [
+            1809.0071,
+            1604.9218
+          ],
+          "paired_ratio": 1.0451967323529612,
+          "b_faster": 1
+        }
+      }
+    ],
+    "schema": "chimera.context.shadow.v1",
+    "auto_activated": false
+  },
+  "verify_key": "9a207849a596876e31b75f06a46ff3edcba548f60897ec598b875d1a2e33511a",
+  "signature": "d76f9207bd844a89c560501dedbaf73ced50094fabe4c1b204ddd68a1bd7acd6bff6090ed36000b1fea492f92472e6649700d0ca0a4aad19024e90ab73e79b04"
+}

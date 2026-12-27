@@ -1,0 +1,308 @@
+{
+  "stage": "lab",
+  "auto_activated": false,
+  "seed": 39,
+  "ok": true,
+  "repeats": 7,
+  "chimera_tp": "18.2.0",
+  "python": "3.11.7",
+  "system": "Windows-10-10.0.29683-SP0",
+  "numpy": "1.26.4",
+  "results": {
+    "crystal": {
+      "ok": true,
+      "single": {
+        "layers": 24,
+        "chunks": 3,
+        "passes": 3,
+        "layer_calls": 72,
+        "output_tokens": 0,
+        "stops": [
+          "single",
+          "single",
+          "single"
+        ],
+        "residuals": [
+          [],
+          [],
+          []
+        ],
+        "retained_kv_bytes": 106496,
+        "standard_kv_bytes": 294912,
+        "median_ms": 33.122,
+        "ms": [
+          30.6769,
+          75.2656,
+          33.122,
+          31.2468,
+          42.8811,
+          57.9882,
+          32.6333
+        ]
+      },
+      "replay": {
+        "layers": 24,
+        "chunks": 3,
+        "passes": 14,
+        "layer_calls": 336,
+        "output_tokens": 0,
+        "stops": [
+          "converged",
+          "converged",
+          "converged"
+        ],
+        "residuals": [
+          [
+            0.8553795027826663,
+            0.024766514752953307,
+            0.0006124075419214661,
+            1.5850073735738478e-05,
+            6.2713529621343784e-06
+          ],
+          [
+            0.20243576998050325,
+            0.0008402742894225912,
+            7.3233231708564424e-06
+          ],
+          [
+            0.1853250669157379,
+            0.0005098627157418751,
+            5.99554883566981e-06
+          ]
+        ],
+        "retained_kv_bytes": 106496,
+        "standard_kv_bytes": 294912,
+        "median_ms": 415.2298,
+        "ms": [
+          506.9817,
+          248.9885,
+          415.2298,
+          800.4581,
+          662.2021,
+          259.0575,
+          227.4834
+        ]
+      },
+      "atol": 1e-05
+    },
+    "orthogonal": {
+      "ok": true,
+      "direct": {
+        "median_ms": 0.0409,
+        "ms": [
+          0.0471,
+          0.0451,
+          0.0396,
+          0.0397,
+          0.0393,
+          0.0409,
+          0.0443
+        ]
+      },
+      "rotated": {
+        "median_ms": 0.9951,
+        "ms": [
+          1.0851,
+          1.0372,
+          1.8365,
+          0.9951,
+          0.9518,
+          0.8939,
+          0.9253
+        ]
+      },
+      "max_abs_error": 1.6334573992721202e-07,
+      "shard_pairs_verified": 3,
+      "confidentiality_guarantee": false
+    },
+    "merge_sync": {
+      "ok": true,
+      "weights": [
+        0.5,
+        0.35000000000000003,
+        0.15
+      ],
+      "test_counts": [
+        [
+          9,
+          0
+        ],
+        [
+          6,
+          3
+        ],
+        [
+          2,
+          7
+        ]
+      ],
+      "full_bytes": 12301,
+      "packet_bytes": 1149,
+      "byte_exact": true,
+      "dense_refused": true,
+      "encode": {
+        "median_ms": 0.0505,
+        "ms": [
+          0.063,
+          0.0488,
+          0.0505,
+          0.0481,
+          0.0481,
+          0.0511,
+          0.0563
+        ]
+      },
+      "decode": {
+        "median_ms": 0.7656,
+        "ms": [
+          0.7157,
+          2.3719,
+          0.8855,
+          0.7614,
+          0.7986,
+          0.7025,
+          0.7656
+        ]
+      }
+    },
+    "fleet": {
+      "ok": true,
+      "id": "bb8028539163ea69a41395756a57ab6dd84fa67cbd4991371b7fa24b966a7c05",
+      "record_bytes": 1465,
+      "vsa_bits": 10016,
+      "local_readers": 5,
+      "read_all": {
+        "median_ms": 6.3819,
+        "ms": [
+          7.2171,
+          7.4719,
+          6.0115,
+          5.5868,
+          5.554,
+          8.3178,
+          6.3819
+        ]
+      },
+      "correction_bytes": 44,
+      "duplicate_inserts": 0,
+      "hint_bytes": 93
+    },
+    "endocrine": {
+      "ok": true,
+      "plan": {
+        "mode": "surprise",
+        "alpha": 0.2,
+        "chunk_tokens": 4096,
+        "passes": 15,
+        "consolidate": false
+      },
+      "mmap_and_policy": {
+        "median_ms": 0.354,
+        "ms": [
+          1.8142,
+          0.4417,
+          0.354,
+          0.3737,
+          0.3195,
+          0.3095,
+          0.3262
+        ]
+      },
+      "policy_only": {
+        "median_ms": 0.0057,
+        "ms": [
+          0.0068,
+          0.006,
+          0.0058,
+          0.0054,
+          0.0055,
+          0.0055,
+          0.0057
+        ]
+      }
+    },
+    "lastpage": {
+      "ok": true,
+      "zones": [
+        {
+          "name": "c.py",
+          "zone": "active",
+          "raw_bytes": 512,
+          "resident_payload_bytes": 512,
+          "artifacts": {
+            "c.py": {
+              "sha256": "e6e078fb302d8de29eb51c169257004d6a8b337d04508dc15e7a4ad88c20a2aa",
+              "codec": "raw"
+            }
+          }
+        },
+        {
+          "name": "b.py",
+          "zone": "transition",
+          "raw_bytes": 49920,
+          "resident_payload_bytes": 843,
+          "artifacts": {
+            "test.py": {
+              "sha256": "7b06606a40c8c70c153b75fcdd692d4c792bc703d56f96a92e0422e23edb8cec",
+              "codec": "raw"
+            },
+            "index": {
+              "sha256": "2110ba9d0f4f98dc9e66d2474e3c49e2376d30b67187032275340cae89577d5e",
+              "codec": "zlib"
+            }
+          }
+        },
+        {
+          "name": "a.py",
+          "zone": "cold",
+          "raw_bytes": 65856,
+          "resident_payload_bytes": 0,
+          "artifacts": {
+            "test.py": {
+              "sha256": "b6c3167077fdf5136c0b2228bcda209a2a0a2afe8db0a7458866363e1450b8a6",
+              "codec": "capsule"
+            },
+            "index": {
+              "sha256": "24a5631ea5d3ffb36cecaa2ead4050e31918921d111ff010a498a2a35367812e",
+              "codec": "capsule"
+            }
+          }
+        }
+      ],
+      "backing_bytes": 116288,
+      "resident_payload_bytes": 1355,
+      "restored_exact": true
+    },
+    "spore": {
+      "ok": true,
+      "smooth": {
+        "rows": 131072,
+        "pooled": 1024,
+        "stride": 128,
+        "rank": 8,
+        "raw_bytes": 16777216,
+        "seed_bytes": 5939,
+        "codec": "ppm2",
+        "retained_svd_energy_on_bins": 1.0,
+        "quantization_loss_before": 4668.793691419371,
+        "quantization_loss_after": 4555.939356027036,
+        "sha256": "ae7e90f2560e2a66e31bb41c58ec92f256d048d8c431d2b9cc59399bbbd87094",
+        "relative_l2": 0.5268646492845321,
+        "soul_entry": "9d03a9343fb7013d861a68ae19a498dc54cd57fecde78ea5459ed53e6c434d53",
+        "notice": {
+          "ok": true,
+          "seq": 2,
+          "bytes": 93,
+          "us": 51.6
+        }
+      },
+      "noise_relative_l2": 0.9991592287309974,
+      "total_frames": 72,
+      "received_frames": 48,
+      "fountain_bytes": 13752,
+      "ideal_pcm_seconds": 91.68,
+      "qr_text_exact": true,
+      "pcm_exact": true
+    }
+  }
+}

@@ -484,6 +484,24 @@ class AkashicRawStore:
             "summary": summary,
         }
 
+    def thread_tail(self, *, source_kind: str, thread_id: str, limit: int = 8) -> list[dict[str, Any]]:
+        """Read a bounded chronological suffix without fuzzy retrieval or cross-thread expansion."""
+        if not source_kind or not thread_id or type(limit) is not int or not 1 <= limit <= 32:
+            raise ValueError("expected source, thread and a limit in 1..32")
+        with self._lock:
+            rows = self._conn.execute(
+                """SELECT source_locator, text, sha256, meta_json FROM raw_chunks
+                   WHERE source_kind = ? AND thread_id = ?
+                   ORDER BY rowid DESC LIMIT ?""",
+                (source_kind, thread_id, limit),
+            ).fetchall()
+        result = []
+        for locator, text, digest, meta in reversed(rows):
+            if hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest() != digest:
+                raise ValueError("stored thread entry has changed")
+            result.append({"locator": locator, "text": text, "meta": json.loads(meta)})
+        return result
+
     def get_raw_slice(self, raw_ref_id: str, *, start_line: int = 1, max_lines: int = 120) -> dict[str, Any]:
         with self._lock:
             row = self._conn.execute(

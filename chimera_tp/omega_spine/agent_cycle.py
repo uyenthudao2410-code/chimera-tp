@@ -11,6 +11,8 @@ from pathlib import Path
 
 from ..platform.verification_inputs import environment_id
 
+_CONTEXT_TTL = 1800
+
 
 def _memory():
     from ..platform.process_memory import memory_sample
@@ -77,9 +79,18 @@ def _previous(server, repo, cid, token):
     with server._lock:
         previous = server._cycle_contexts.get(token, {})
     if (previous.get("repo") == repo and previous.get("cid") == cid
-            and time.monotonic() - previous["at"] <= 1800):
+            and time.monotonic() - previous["at"] <= _CONTEXT_TTL):
         return previous
     return {}
+
+
+def _lessons(server, repo, cid, env):
+    """Reuse only context selection evidence, never another task's seen files."""
+    with server._lock:
+        cutoff = time.monotonic() - _CONTEXT_TTL
+        return [state["lesson"] for state in reversed(server._cycle_contexts.values())
+                if state.get("lesson") and state["at"] >= cutoff and state["repo"] == repo
+                and state["cid"] == cid and state["env"] == env]
 
 
 def _remember(server, state):
@@ -170,7 +181,12 @@ def run_cycle(server, repo: Path, args: dict):
     if goal == "trial":
         from .agent_trials import trial
         return trial(server.tournament, repo, changed, args)
-    cid = str(args.get("conversation_id") or "agent-cycle")
+    refine = args.get("intent") == "refine_context"
+    budget = args.get("rounds", 2)
+    if refine and (type(budget) is not int or budget not in (1, 2)):
+        return {"ok": False, "error": "expected_1_or_2_context_probes"}
+    conversation = args.get("conversation_id")
+    cid = str(conversation or "agent-cycle")
     if len(cid) > 128:
         return {"ok": False, "error": "invalid_conversation_id"}
     token = str(args.get("previous") or "")
@@ -216,6 +232,14 @@ def run_cycle(server, repo: Path, args: dict):
     seen = {p for p in prior.get("seen", ()) if p in hashes and p not in invalidated}
     ordered = list(dict.fromkeys(changed + plan["tests"] + list(hashes)))
     todo = [p for p in ordered if hashes.get(p) and p not in seen][:4]
+    selection = None
+    scoped = isinstance(conversation, str) and bool(conversation.strip())
+    if refine:
+        from .context_harness import select
+        lessons = _lessons(server, repo, cid, current_env) if scoped else ()
+        selection = select(plan, changed, hashes, seen, todo, budget=budget,
+                           lessons=lessons, lost_scope=lost_scope, inspect=goal == "inspect")
+        todo = selection.files
     reads = [dict(op="file_slice", path=p, start_line=1, end_line=12) for p in todo]
     outstanding = set((previous_failure or {}).get("tests", ())).difference(plan["tests"])
     complete = plan.get("complete", "test_limit" not in plan["warnings"])
@@ -292,8 +316,17 @@ def run_cycle(server, repo: Path, args: dict):
                     verified_after_change=repaired)
     if previous_failure and prior.get("hypothesis"):
         evidence["prior_hypothesis"] = prior["hypothesis"]
+    lesson = None
+    if selection is not None:
+        fresh_pass = (scoped and passed and verification.get("cache_hit") is False
+                      and verification.get("exit_code") == 0 and receipt.get("reusable") is True
+                      and receipt.get("reason") == "stable")
+        evidence["context_harness"], lesson = selection.observe(
+            snippets, stable=stable and current_env == environment_id(),
+            proof_sha256=receipt.get("sha256") if fresh_pass else None,
+        )
     token = _remember(server, dict(repo=repo, cid=cid, changed=changed, pending=pending, lost_scope=lost_scope,
-                                   hashes=hashes, env=current_env,
+                                   hashes=hashes, env=current_env, lesson=lesson,
                                    failure_hashes=failure_hashes, failure_env=failure_env,
                                    pending_typecheck=bool(pending and check_types),
                                    seen=seen if stable else set(), at=time.monotonic(),

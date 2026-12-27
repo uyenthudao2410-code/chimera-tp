@@ -112,15 +112,13 @@ class TestChimeraNoosphereOrganism(unittest.TestCase):
 
     def test_04_subconscious_side_query_engine_zero_google_tokens_under_5ms(self) -> None:
         sub = SubconsciousSideQueryEngine()
-        r1 = sub.respond(
-            prompt="Generate a short 5-word title for this conversation about CHIMERA-NOOSPHERE living organism and gemini-prism.js dedupe cache optimization.",
-            category="title",
-            estimated_google_tokens=3200,
-        )
+        prompt = ("Generate a short 5-word title for this conversation about CHIMERA-NOOSPHERE "
+                  "living organism and gemini-prism.js dedupe cache optimization.")
+        r1 = sub.respond(prompt=prompt, category="title", estimated_google_tokens=1800)
         self.assertTrue(r1["ok"])
         self.assertTrue(r1["safe_for_local_offload"])
         self.assertEqual(r1["google_tokens_used"], 0)
-        self.assertEqual(r1["google_tokens_saved"], 3200)
+        self.assertEqual(r1["google_tokens_saved"], 1800)
         self.assertEqual(r1["intent"], "title")
         self.assertLess(r1["elapsed_ms"], 50.0)
         self.assertIn("CHIMERA-NOOSPHERE", r1["text"])
@@ -130,7 +128,7 @@ class TestChimeraNoosphereOrganism(unittest.TestCase):
         r_complex = sub.respond(
             prompt="Explain why the stack trace fails and write code to fix bug in gemini-prism.js",
             category="title",
-            estimated_google_tokens=4000,
+            estimated_google_tokens=800,
         )
         self.assertTrue(r_complex["ok"])
         self.assertFalse(r_complex["safe_for_local_offload"])
@@ -138,14 +136,31 @@ class TestChimeraNoosphereOrganism(unittest.TestCase):
         self.assertEqual(r_complex["offload_recommendation"], "upstream_or_idle_codex")
 
         # Second identical call hits local RAM cache
-        r2 = sub.respond(
-            prompt="Generate a short 5-word title for this conversation about CHIMERA-NOOSPHERE living organism and gemini-prism.js dedupe cache optimization.",
-            category="title",
-            estimated_google_tokens=3200,
-        )
+        r2 = sub.respond(prompt=prompt, category="title", estimated_google_tokens=1800)
         self.assertTrue(r2["cache_hit"])
-        self.assertEqual(sub.stats()["google_tokens_saved_total"], 6400)
+        self.assertEqual(sub.stats()["google_tokens_saved_total"], 3600)
         self.assertEqual(sub.stats()["escalated_upstream_total"], 1)
+
+        # Same title, new estimate. The 1,800-token limit also applies on cache hits.
+        for estimate in (1801, 3200):
+            over = sub.respond(prompt=prompt, category="title", estimated_google_tokens=estimate)
+            self.assertFalse(over["safe_for_local_offload"])
+            self.assertEqual(over["google_tokens_saved"], 0)
+        self.assertEqual(sub.stats()["google_tokens_saved_total"], 3600)
+
+    def test_side_query_cache_separates_context_and_budget_in_both_directions(self):
+        sub = SubconsciousSideQueryEngine()
+        title = {"prompt": "Title the session", "category": "title"}
+        self.assertFalse(sub.respond(**title, estimated_google_tokens=3200)["safe_for_local_offload"])
+        self.assertTrue(sub.respond(**title, estimated_google_tokens=1200)["safe_for_local_offload"])
+        self.assertFalse(sub.respond(**title, estimated_google_tokens=1200,
+                                     system_instruction="Return valid JSON")["safe_for_local_offload"])
+        same_ends = "a " * 310
+        sub.respond(category="title", prompt=same_ends + "simple" + same_ends, estimated_google_tokens=500)
+        other = sub.respond(category="title", prompt=same_ends + "write code" + same_ends,
+                            estimated_google_tokens=500)
+        self.assertFalse(other["cache_hit"])
+        self.assertFalse(other["safe_for_local_offload"])
 
     def test_05_source_side_zero_echo_guard_eliminates_duplicate_file_bloat(self) -> None:
         bus = AgentHyperBus(ephemeral=True)

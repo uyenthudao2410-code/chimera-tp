@@ -891,7 +891,9 @@ def _ppm_shift_py(st: list[Any], out: bytearray) -> None:
                 break
         cache = (low >> 24) & 0xFF
     cache_size += 1
-    low = (low & 0xFFFFFFFF) << 8
+    # Match the uint32 shift in both native encoders. The emitted byte
+    # must not reappear as a carry on the next normalization.
+    low = (low << 8) & 0xFFFFFFFF
     st[0], st[2], st[3] = low, cache, cache_size
 
 

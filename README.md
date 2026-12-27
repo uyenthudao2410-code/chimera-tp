@@ -1,6 +1,6 @@
 # CHIMERA-TP (`CHIMERA-ONE` + `CHIMERA-BIOS`) — Living Sovereign Infrastructure Organism & Open Ecosystem Soul
 
-> **1-Line Summary:** **CHIMERA-TP** (`chimera_tp` `v18.0.0` · live release `bios_13f684d79832`) unifies a **Windows Workstation** (`Rust GFNI/AVX-512F`, `GTX 1650` zero-dependency `nvcuda` PTX JIT, `UHD 730` QuickSync), a **24/7 Linux Home Server (`svhome`)** (`C11 AVX2`, `FUSE3`, `systemd`), and **Elastic Google Colab Pro CUDA Workers** over a **`~5.3 ms` authenticated P2P UDP tunnel (`PHANTOM-5MS`)** — exposing an **NVIDIA/CUDA-style Open Ecosystem Soul (`CHIMERA-CONNECT` + 17 Hot-Loadable Cartridges + 10 Living `CHIMERA-BIOS` Physiology Organs + Streamable HTTP MCP `Omega-Spine`)** while strictly obeying the **7 Invariant Laws** and **Zero-Weight `< 80 MiB` RAM ceiling** (`43.01 MiB` live Win / `59.48 MiB` live Linux `svhome`, `0 B` BIOS boot RSS).
+> **1-Line Summary:** **CHIMERA-TP** (`chimera_tp` `v18.2.0` · discover the running release from the node beacon) unifies a **Windows Workstation** (`Rust GFNI/AVX-512F`, `GTX 1650` zero-dependency `nvcuda` PTX JIT, `UHD 730` QuickSync), a **24/7 Linux Home Server (`svhome`)** (`C11 AVX2`, `FUSE3`, `systemd`), and **Elastic Google Colab Pro CUDA Workers** over a **`~5.3 ms` authenticated P2P UDP tunnel (`PHANTOM-5MS`)** — exposing an **NVIDIA/CUDA-style Open Ecosystem Soul (`CHIMERA-CONNECT` + 17 Hot-Loadable Cartridges + 10 Living `CHIMERA-BIOS` Physiology Organs + Streamable HTTP MCP `Omega-Spine`)** while strictly obeying the **7 Invariant Laws** and **Zero-Weight `< 80 MiB` RAM ceiling** (`43.01 MiB` live Win / `59.48 MiB` live Linux `svhome`, `0 B` BIOS boot RSS).
 
 ---
 
@@ -199,7 +199,8 @@ python scripts/bench_chimera_bios.py
   * [docs/CHIMERA_BIOS_OPEN_ABI.md](docs/CHIMERA_BIOS_OPEN_ABI.md) — `CHIMERA-BIOS` Open Ecosystem ABI Specification (NIXL 64B layout, HTTP/SSE/SDK/MCP/CLI)
   * [docs/reports/CHIMERA_BIOS_EVALUATION_2026-11-27.md](docs/reports/CHIMERA_BIOS_EVALUATION_2026-11-27.md) — `CHIMERA-BIOS` BEFORE vs AFTER + Live Dual-Host 2-Way Sync Evaluation Report
   * [docs/reports/TRINITY_V22_OMEGA_SPINE_REPORT.md](docs/reports/TRINITY_V22_OMEGA_SPINE_REPORT.md) — `OMEGA-SPINE` Dual-Node Deployment & Benchmark Report
-  * [docs/MOONSHOT_VAULT.md](docs/MOONSHOT_VAULT.md) — Full 27-Part Architecture & Evolution Vault (Parts I–XXVII)
+  * [Ouroboros and context selection in 18.2.0](docs/OUROBOROS.md) connect local worker handoffs, signed A/B measurements and optional LastKV trials. Request `intent="refine_context"` on an MCP `agent_cycle` to compare context plans within four file heads. Use `python -m chimera_tp ouroboros status` to check capabilities. With an authenticated Google Colab CLI, `python -m chimera_tp ouroboros colab status` checks the meter without allocating a runtime. [Release checks](docs/reports/CHIMERA_18_2.md) · [Seven offline experiments](docs/reports/CHIMERA_OUROBOROS_2026-12-27.md)
+  * [docs/MOONSHOT_VAULT.md](docs/MOONSHOT_VAULT.md) — Architecture and evolution vault (Parts I–XXXIX)
   * [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) • [docs/EVALUATION.md](docs/EVALUATION.md) • [docs/ROADMAP.md](docs/ROADMAP.md)
 
 ---
