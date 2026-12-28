@@ -174,7 +174,7 @@ const SENTINEL = "__CHIMERA_WARM_RES__";
 const ORIG_CWD = process.cwd();
 const REAL_STDOUT_WRITE = process.stdout.write.bind(process.stdout);
 const REAL_STDERR_WRITE = process.stderr.write.bind(process.stderr);
-const REAL_EXIT = process.exit.bind(process);
+const REAL_EXIT = process.exit;
 
 class WarmExit extends Error {
   constructor(code) { super("WarmExit"); this.code = Number.isInteger(code) ? code : (code ? 1 : 0); }
@@ -193,6 +193,10 @@ rl.on("line", (line) => {
   const envOv = (req.env && typeof req.env === "object") ? req.env : {};
 
   const prevCwd = process.cwd();
+  // Node uses exitCode on normal return and on process.exit() without
+  // an argument. Scope both behaviors to this evaluation only.
+  const previousExitCode = process.exitCode;
+  process.exitCode = undefined;
   const savedEnv = {};
   const addedEnv = [];
   let outStr = "";
@@ -211,7 +215,10 @@ rl.on("line", (line) => {
     else if (typeof cb === "function") cb();
     return true;
   };
-  process.exit = (codeArg = 0) => { throw new WarmExit(codeArg); };
+  process.exit = (codeArg) => {
+    if (codeArg !== undefined) process.exitCode = codeArg;
+    throw new WarmExit(process.exitCode ?? 0);
+  };
 
   try {
     for (const [k, v] of Object.entries(envOv)) {
@@ -224,6 +231,7 @@ rl.on("line", (line) => {
     const localRequire = Module.createRequire(localFilename);
     const fn = new Function("require", "__filename", "__dirname", code);
     fn(localRequire, localFilename, process.cwd());
+    rc = process.exitCode ?? 0;
   } catch (err) {
     if (err instanceof WarmExit) {
       rc = err.code;
@@ -235,6 +243,7 @@ rl.on("line", (line) => {
     process.stdout.write = REAL_STDOUT_WRITE;
     process.stderr.write = REAL_STDERR_WRITE;
     process.exit = REAL_EXIT;
+    process.exitCode = previousExitCode;
     try { process.chdir(prevCwd); } catch { try { process.chdir(ORIG_CWD); } catch {} }
     for (const k of addedEnv) delete process.env[k];
     for (const [k, v] of Object.entries(savedEnv)) process.env[k] = v;
