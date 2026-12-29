@@ -14,6 +14,7 @@ from typing import BinaryIO, NamedTuple
 
 
 BLOCK_BYTES = 64 * 1024
+_WRITE_BATCH = 4 * BLOCK_BYTES
 _WORD = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
 _SPACE = b" \t\n\r\v\f"
 
@@ -123,6 +124,16 @@ class SourceBlocks:
         self._close = weakref.finalize(self, self._file.close)
         self._extents: dict[bytes, Extent] = {}
         self._read_lock = threading.Lock()
+        # Only the single constructing writer uses this buffer. Keep the
+        # normal read buffer small for the lifetime of each retained pool.
+        self._pending = bytearray()
+        self._offset = 0
+
+    def _flush_batch(self) -> None:
+        if self._pending:
+            if self._file.write(self._pending) != len(self._pending):
+                raise OSError("short write while capturing source")
+            self._pending.clear()
 
     def capture(self, stream: BinaryIO, *, content_hash=None) -> BlockSource:
         """Runs only while constructing the snapshot, before concurrent readers see it."""
@@ -134,15 +145,19 @@ class SourceBlocks:
             digest = sha256(chunk).digest()
             extent = self._extents.get(digest)
             if extent is None:
-                extent = Extent(self._file.tell(), len(chunk))
-                if self._file.write(chunk) != len(chunk):
-                    raise OSError("short write while capturing source")
+                if len(self._pending) + len(chunk) > _WRITE_BATCH:
+                    self._flush_batch()
+                extent = Extent(self._offset, len(chunk))
+                self._pending.extend(chunk)
+                self._offset += len(chunk)
                 self._extents[digest] = extent
             blocks.append(extent)
             size += len(chunk)
         return BlockSource(size, tuple(blocks), self)
 
     def finish(self) -> None:
+        # The snapshot can only be published after both flushes succeed.
+        self._flush_batch()
         self._file.flush()
         self._extents.clear()
 
