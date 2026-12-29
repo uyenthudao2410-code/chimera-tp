@@ -434,7 +434,7 @@ _CS_CALL_RE = re.compile(r"(?:\.|(?<![A-Za-z0-9_]))([A-Za-z_]\w*)\s*(?:<[^;{}()=
 _PASCAL_TYPE_RE = re.compile(r"\b([A-Z][A-Za-z0-9_]{2,})\b")
 
 # JS/TS lexer & structural regexes
-_JS_LEX_RE = re.compile(r"//[^\n]*|/\*|\"|'|`")
+_JS_LEX_RE = re.compile(r"//[^\n]*|/\*|/|\"|'|`")
 _JS_STRUCT_RE = re.compile(r"\{|\}|;|\(|\)|\[|\]")
 
 
@@ -1583,7 +1583,120 @@ def _outline_python_content(content: str) -> tuple[list[dict[str, Any]], int, st
     return symbols, total_lines, masked, nl_offsets
 
 
+_JS_PREFIX_KEYWORD = re.compile(
+    r"(?<![\w$.])(?:return|throw|case|yield|await|typeof|void|delete|instanceof|in|of|default)\Z"
+)
+
+
+def _js_pattern_allowed(code: str, previous: bool) -> bool:
+    """A slash can begin a literal in expression position, not after a value."""
+    tail = code.rstrip()
+    if not tail:
+        return previous
+    if tail.endswith(("++", "--")):
+        return False
+    return tail[-1] in "([{,:;=!?&|+-*%^~<>" or bool(_JS_PREFIX_KEYWORD.search(tail))
+
+
+def _js_pattern_end(content: str, pos: int) -> int | None:
+    """Scan one JS literal. Escapes and slashes inside character classes are data."""
+    start = pos
+    in_class = False
+    while pos < len(content):
+        char = content[pos]
+        if char in "\r\n\u2028\u2029":
+            return None
+        if char == "\\":
+            pos += 1
+            if pos == len(content) or content[pos] in "\r\n\u2028\u2029":
+                return None
+        elif char == "[":
+            in_class = True
+        elif char == "]":
+            in_class = False
+        elif char == "/" and not in_class:
+            if pos == start:
+                return None
+            pos += 1
+            while pos < len(content) and content[pos] in "dgimsuvy":
+                pos += 1
+            return pos
+        pos += 1
+    return None
+
+
+def _js_quote_end(content: str, pos: int, quote: str) -> int:
+    while pos < len(content):
+        char = content[pos]
+        if char == quote:
+            return pos + 1
+        if char in "\r\n":
+            return pos
+        pos += 2 if char == "\\" else 1
+    return len(content)
+
+
+_JS_TEMPLATE_TEXT = re.compile(r"\\[\s\S]?|`|\$\{")
+_JS_TEMPLATE_CODE = re.compile(_JS_LEX_RE.pattern + r"|[{}]")
+_JS_LINE_END = re.compile(r"[\r\n\u2028\u2029]")
+
+
+def _js_template_end(content: str, pos: int) -> int:
+    """Follow nested template interpolations without recursion or evaluating code."""
+    depth = [0]  # Zero denotes template text, positive depths are interpolation braces.
+    can_start_pattern = True
+    retry_after = 0
+    n = len(content)
+    while pos < n:
+        if depth[-1] == 0:
+            match = _JS_TEMPLATE_TEXT.search(content, pos)
+            if not match:
+                break
+            pos = match.end()
+            if match[0] == "`":
+                depth.pop()
+                if not depth:
+                    return pos
+                can_start_pattern = False
+            elif match[0] == "${":
+                depth[-1] = 1
+                can_start_pattern = True
+            continue
+
+        match = _JS_TEMPLATE_CODE.search(content, pos)
+        if not match:
+            break
+        can_start_pattern = _js_pattern_allowed(content[pos:match.start()], can_start_pattern)
+        token = match[0]
+        pos = match.end()
+        if token == "`":
+            depth.append(0)
+        elif token in ("'", '"'):
+            pos = _js_quote_end(content, pos, token)
+            can_start_pattern = False
+        elif token in ("{", "}"):
+            depth[-1] += 1 if token == "{" else -1
+            can_start_pattern = token == "{"
+        elif token == "/*":
+            close = content.find("*/", pos)
+            pos = n if close < 0 else close + 2
+        elif token == "/":
+            stop = None
+            if can_start_pattern and match.start() >= retry_after:
+                stop = _js_pattern_end(content, pos)
+                if stop is None:
+                    boundary = _JS_LINE_END.search(content, pos)
+                    retry_after = boundary.end() if boundary else n
+            pos = stop or pos
+            can_start_pattern = stop is None
+    return n
+
+
 def _mask_js_ts(content: str) -> str:
+    # The current native string/comment scanner has no regex token. Only use
+    # its fast path when there is no possible non-comment opening slash.
+    if "${" in content or re.search(r"(?<!/)/(?![/*])", content):
+        return _mask_js_ts_python(content)
     try:
         from .native_xray import mask_js_ts_fast
         return mask_js_ts_fast(content, _mask_js_ts_python)
@@ -1595,6 +1708,8 @@ def _mask_js_ts_python(content: str) -> str:
     n = len(content)
     out: list[str] = []
     pos = 0
+    can_start_pattern = True
+    retry_after = 0
     while pos < n:
         m = _JS_LEX_RE.search(content, pos)
         if not m:
@@ -1602,7 +1717,9 @@ def _mask_js_ts_python(content: str) -> str:
             break
         start, end = m.start(), m.end()
         if start > pos:
-            out.append(content[pos:start])
+            code = content[pos:start]
+            out.append(code)
+            can_start_pattern = _js_pattern_allowed(code, can_start_pattern)
         tok = m.group(0)
         if tok.startswith("//"):
             out.append(" " * (end - start))
@@ -1612,25 +1729,28 @@ def _mask_js_ts_python(content: str) -> str:
             stop = n if close == -1 else close + 2
             out.append(_blank_preserving_newlines(content[start:stop]))
             pos = stop
-        elif tok in ('"', "'", "`"):
-            q = tok
-            p = end
-            while p < n:
-                ch = content[p]
-                if ch == "\\":
-                    p += 2
-                    continue
-                if ch == q:
-                    p += 1
-                    break
-                if q != "`" and ch in ("\n", "\r"):
-                    break
-                p += 1
+        elif tok == "/":
+            stop = None
+            if can_start_pattern and start >= retry_after:
+                stop = _js_pattern_end(content, end)
+                if stop is None:
+                    # An unfinished character class can contain many slashes.
+                    # Avoid scanning the same malformed line once per slash.
+                    boundary = _JS_LINE_END.search(content, end)
+                    retry_after = boundary.end() if boundary else n
+            if stop is None:
+                out.append("/")
+                pos = end
+                can_start_pattern = True
+            else:
+                out.append(" " * (stop - start))
+                pos = stop
+                can_start_pattern = False
+        else:
+            can_start_pattern = False
+            p = _js_template_end(content, end) if tok == "`" else _js_quote_end(content, end, tok)
             out.append(_blank_preserving_newlines(content[start:p]))
             pos = p
-        else:
-            out.append(" " * (end - start))
-            pos = end
     return "".join(out)
 
 
