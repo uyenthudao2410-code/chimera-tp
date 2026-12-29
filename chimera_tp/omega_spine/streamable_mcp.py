@@ -3722,6 +3722,12 @@ class StreamableMcpServer:
                 if budget < 0:
                     break
                 hashes[clean] = hashlib.sha256(data).hexdigest()
+                # The first paths normally cover the entire preview. If some
+                # were stale, keep looking and let the final query rank all hits.
+                if len(hashes) == limit and limit < 12:
+                    verified = self.cortex.recall_for_files(key, hashes, limit=limit)
+                    if len(verified) >= limit:
+                        return verified
                 if len(hashes) >= 12:
                     break
             except (OSError, ValueError, RuntimeError):
@@ -3729,7 +3735,15 @@ class StreamableMcpServer:
         return self.cortex.recall_for_files(key, hashes, limit=limit) if hashes else []
 
     def _tool_bootstrap(self, args: dict[str, Any]) -> dict[str, Any]:
-        t0 = time.perf_counter()
+        t0 = last = time.perf_counter()
+        timings: dict[str, float] = {}
+
+        def mark(stage: str) -> None:
+            nonlocal last
+            now = time.perf_counter()
+            timings[stage] = round((now - last) * 1000.0, 3)
+            last = now
+
         repo = self._resolve_repo_for_call(args)
         nrepo = str(repo).replace("\\", "/")
         cid = str(args.get("conversation_id") or "").strip()
@@ -3744,8 +3758,11 @@ class StreamableMcpServer:
                         git=git, quick=True, deferred=["git_status", "memory", "leases", "primer", "quota"],
                         elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 2))
 
+        mark("resolve_tree")
         git_info = _cached_git_summary(repo, self.iron_cage)
+        mark("git")
         leases = self.hive.list_leases(repo=repo)
+        mark("leases")
 
         # Hash modified + touched files for instant fresh capsule recall
         candidate_files = list(git_info.get("modified") or [])[:8]
@@ -3761,27 +3778,39 @@ class StreamableMcpServer:
                 if sha:
                     file_hashes[rel] = sha
 
+        mark("hash_files")
         capsules = self.cortex.recall_for_files(nrepo, file_hashes, limit=6) if file_hashes else []
         if not capsules:
             capsules = self._recent_capsules(repo, 3)
+        mark("capsules")
         antibodies = self._repo_repairs(nrepo, 3)
+        mark("repairs")
         blocking = self.precog.get_blocking_errors(cid, repo) if cid else []
+        mark("precog")
 
         primer: dict[str, Any] = {}
         try:
             from ..platform.mnemosyne import get_mnemosyne_core
             mn = get_mnemosyne_core()
-            pr = mn.primer.prime(repo, cid=cid or "mcp-boot", include_raw_recall=True)
+            mark("memory_init")
+            # A repo basename is a poor global FTS query. Use the bounded
+            # per-repo index at startup. Explicit raw_recall still ranks all hits.
+            pr = mn.primer.prime(repo, cid=cid or "mcp-boot", include_raw_recall=False)
+            mark("primer")
             primer = {
                 "env": pr.get("env"),
                 "docs": pr.get("docs") or [],
                 "swarm_bulletin": pr.get("swarm_bulletin") or [],
-                "raw_recall": pr.get("raw_recall") or [],
+                "raw_recall": [],
+                "recall_mode": "recent_repo_tools",
                 "active_workers": pr.get("active_workers") or 1,
                 "pacing_warning": pr.get("pacing_warning") or "",
             }
+            primer["raw_recall"] = mn.raw.recent_tool_previews(nrepo)
+            mark("previews")
         except Exception:
-            primer = {}
+            # A failed preview must not discard the environment and documents.
+            mark("memory_error")
 
         quota_summary: dict[str, Any] = {}
         try:
@@ -3798,6 +3827,8 @@ class StreamableMcpServer:
             }
         except Exception:
             quota_summary = {}
+        mark("quota")
+        elapsed_ms = (last - t0) * 1000.0
 
         return {
             "ok": True,
@@ -3811,7 +3842,9 @@ class StreamableMcpServer:
             "precog_blocking": blocking,
             "primer": primer,
             "quota_radar": quota_summary,
-            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "elapsed_ms": round(elapsed_ms, 2),
+            # Expose timings only over the startup target. No query or path values.
+            **({"phase_ms": timings} if elapsed_ms >= 25 else {}),
         }
 
     def _note_csharp_activity(self, repo, paths):

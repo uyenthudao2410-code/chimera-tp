@@ -99,6 +99,20 @@ def _read_only_hint(hint: str) -> bool:
     return bool(re.search(r"\bvia (?:read_file|view_file|chimera_xray_batch|list_dir)\b", hint, re.I))
 
 
+def _actionable_repair(signature: str, hint: str) -> bool:
+    """A successful edit retry alone does not explain how to fix a stale patch."""
+    if not _has_signal(signature) or _read_only_hint(hint):
+        return False
+    if "target content not found in the file" not in signature.casefold():
+        return True
+    detail = hint.strip()
+    return bool(detail) and not re.fullmatch(
+        r"(?:fixed via (?:edit_file|apply_patch|chimera_atomic_patch)(?: on .+)?"
+        r"|resolved '.+'(?: in .+)? via (?:edit_file|apply_patch|chimera_atomic_patch))",
+        detail, re.I,
+    )
+
+
 def _has_signal(signature: str) -> bool:
     sig = signature.strip()
     if not sig or _PYTEST_PROGRESS_RE.fullmatch(sig):
@@ -501,16 +515,32 @@ class AkashicCortex:
             "updated_at": now,
         }
 
+    def _capsule_scope(self, key: str) -> tuple[str, list[str]]:
+        """Resolve legacy Windows/UNC spellings under the existing lock."""
+        if not _WIN_REPO_RE.match(key):
+            return "repo = ?", [key]
+        # Normalize distinct spellings once per query, not every capsule.
+        aliases = [raw for (raw,) in self._conn.execute("SELECT DISTINCT repo FROM symbol_capsules")
+                   if _norm_repo(raw) == key]
+        if len(aliases) > 128:
+            return "akashic_repo_key(repo) = ?", [key]
+        if not aliases:
+            return "repo = ?", [key]
+        return "repo IN (" + ",".join("?" for _ in aliases) + ")", aliases
+
     def recent_capsule_paths(self, repo: str, limit: int = 24) -> list[str]:
         """Return candidates only. The caller must confine paths and prove current bytes."""
         key = _norm_repo(repo)
         if not key:
             return []
         with self._lock:
+            scope, aliases = self._capsule_scope(key)
+            # Fresh-looking candidates first. The caller still verifies bytes,
+            # including restored files previously marked stale.
             rows = self._conn.execute(
-                """SELECT rel_path FROM symbol_capsules WHERE akashic_repo_key(repo) = ?
-                   GROUP BY rel_path ORDER BY max(updated_at) DESC, rel_path LIMIT ?""",
-                (key, min(64, max(1, limit))),
+                f"""SELECT rel_path FROM symbol_capsules WHERE {scope}
+                    GROUP BY rel_path ORDER BY min(stale), max(updated_at) DESC, rel_path LIMIT ?""",
+                (*aliases, min(64, max(1, limit))),
             )
             return [row[0] for row in rows]
 
@@ -529,7 +559,7 @@ class AkashicCortex:
                 (time.time(), key),
             )
             for row in rows:
-                if _has_signal(row["error_sig"]) and not _read_only_hint(row["fix_hint"]):
+                if _actionable_repair(row["error_sig"], row["fix_hint"]):
                     result.append(dict(row, repo=key))
                     if len(result) >= min(12, max(1, limit)):
                         break
@@ -553,20 +583,17 @@ class AkashicCortex:
         seen: set[tuple[str, str]] = set()
         stale_ids: list[int] = []
         refresh_ids: list[int] = []
-        # Historical Windows rows may contain an old drive/UNC spelling. Keep the
-        # common indexed path for POSIX, whose case is significant.
-        repo_expr = "akashic_repo_key(repo)" if _WIN_REPO_RE.match(n_repo) else "repo"
-
         with self._lock:
+            scope, aliases = self._capsule_scope(n_repo)
             rows = self._conn.execute(
                 f"""
                 SELECT id, repo, rel_path, symbol, file_sha256, summary, invariants_json,
                        line_range, author, stale, byte_size, updated_at
                 FROM symbol_capsules
-                WHERE rel_path IN ({placeholders}) AND {repo_expr} = ?
+                WHERE rel_path IN ({placeholders}) AND {scope}
                 ORDER BY updated_at DESC, id DESC
                 """,
-                [*paths, n_repo],
+                [*paths, *aliases],
             ).fetchall()
 
             for row in rows:
@@ -679,6 +706,8 @@ class AkashicCortex:
                 t_name or fail_rec["tool_name"],
             )
             fix_hint = _synthesize_fix_hint(fail_rec, t_name, safe_args, cmd_str, file_target, diff_hint)
+            if not _actionable_repair(error_sig, fix_hint):
+                return None
             tool_family = cmd_fam or fail_rec["cmd_family"] or t_name
             ttl = _DEFAULT_ANTIBODY_TTL_S
             expires_at = now + ttl
@@ -764,7 +793,7 @@ class AkashicCortex:
                 score = 0.0
                 fp = str(row["file_pattern"] or "").replace("\\", "/").lower()
                 sig = str(row["error_sig"] or "")
-                if not _has_signal(sig) or _read_only_hint(row["fix_hint"]):
+                if not _actionable_repair(sig, row["fix_hint"]):
                     continue
                 esig = " ".join(sig.replace("\\", "/").lower().split())
                 fhint = str(row["fix_hint"] or "").lower()

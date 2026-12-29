@@ -502,6 +502,36 @@ class AkashicRawStore:
             result.append({"locator": locator, "text": text, "meta": json.loads(meta)})
         return result
 
+    def recent_tool_previews(self, repo: str) -> list[dict[str, Any]]:
+        """Bound automatic previews to this checkout. Explicit recall still uses FTS."""
+        key = str(repo or "").replace("\\", "/")
+        if not key or not self._lock.acquire(blocking=False):
+            return []
+        try:
+            # idx_rto_repo_ts orders timestamps. Break clock ties by insertion.
+            # No prompt, command, full output or cross-project fallback.
+            rows = self._conn.execute(
+                """SELECT raw_ref_id, exit_code
+                   FROM raw_tool_outputs WHERE repo = ? ORDER BY ts DESC, rowid DESC LIMIT 2""",
+                (key,),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            return []
+        finally:
+            self._lock.release()
+        hits = []
+        for ref, code in reversed(rows):
+            if not isinstance(code, int) or not isinstance(ref, str):
+                continue
+            if not re.fullmatch(r"raw_[0-9a-f]{14}_[0-9]{1,5}", ref):
+                continue
+            # Historical output is untrusted. Do not stat paths copied from it.
+            hits.append({
+                "src": "tool_output", "stamp": "UNGROUNDED", "raw_ref_id": ref,
+                "exit_code": code, "excerpt": f"exit={code} ref={ref}",
+            })
+        return hits
+
     def get_raw_slice(self, raw_ref_id: str, *, start_line: int = 1, max_lines: int = 120) -> dict[str, Any]:
         with self._lock:
             row = self._conn.execute(
@@ -1357,8 +1387,16 @@ class BirthPrimerEngine:
             if self._env_cache is not None and (now - self._env_ts) < 120.0:
                 return dict(self._env_cache)
         tools: dict[str, str] = {"python": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"}
+        # We only report presence. Probe .EXE first on Windows to avoid
+        # testing every PATHEXT suffix in every directory for each tool.
+        # Fall back to normal resolution for shims and custom extensions.
+        exe = ""
+        if sys.platform == "win32":
+            exe = next((ext for ext in os.getenv("PATHEXT", "").split(";") if ext.lower() == ".exe"), "")
         for bin_name in ("node", "pytest", "git", "dotnet", "rg"):
-            tools[bin_name] = "ok" if shutil.which(bin_name) else "absent"
+            native = shutil.which(bin_name + exe) if exe else None
+            found = (native and native.lower().endswith(".exe")) or shutil.which(bin_name)
+            tools[bin_name] = "ok" if found else "absent"
         # Session start only inventories packages. The feature using a package imports it.
         for pkg in ("pypdf", "sqlite3", "playwright"):
             try:
@@ -1378,7 +1416,7 @@ class BirthPrimerEngine:
         return dict(fp)
 
     def _repo_tree_and_docs(self, repo_p: Path) -> tuple[list[str], list[str]]:
-        key = str(repo_p).lower()
+        key = str(repo_p)
         now = time.monotonic()
         with self._lock:
             hit = self._tree_cache.get(key)
@@ -1386,26 +1424,37 @@ class BirthPrimerEngine:
                 return list(hit[1]), list(hit[2])
         tree: list[str] = []
         docs: list[str] = []
+
+        def children(folder: Path) -> list[tuple[bool, str]]:
+            # DirEntry uses the enumeration metadata. Calling Path.is_dir()
+            # for each comparison can otherwise stat thousands of children.
+            with os.scandir(folder) as entries:
+                rows = [
+                    (entry.is_dir(follow_symlinks=False), entry.name)
+                    for entry in entries
+                    if entry.name not in _SKIP_DIRS and not entry.name.startswith(".")
+                ]
+            rows.sort(key=lambda row: (not row[0], row[1].lower()))
+            return rows
+
         try:
-            for item in sorted(repo_p.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())):
-                if item.name in _SKIP_DIRS or item.name.startswith("."):
-                    continue
+            for is_dir, name in children(repo_p):
                 if len(tree) < 36:
-                    tree.append(item.name + ("/" if item.is_dir() else ""))
-                if item.is_file() and item.suffix.lower() in (".pdf", ".docx"):
-                    docs.append(item.name)
-                elif item.is_dir():
-                    try:
-                        for sub in sorted(item.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))[:10]:
-                            if sub.name in _SKIP_DIRS:
-                                continue
-                            rel = f"{item.name}/{sub.name}"
-                            if len(tree) < 36:
-                                tree.append(rel + ("/" if sub.is_dir() else ""))
-                            if sub.is_file() and sub.suffix.lower() in (".pdf", ".docx"):
-                                docs.append(rel)
-                    except OSError:
-                        pass
+                    tree.append(name + ("/" if is_dir else ""))
+                item = repo_p / name
+                if not is_dir:
+                    if item.suffix.lower() in (".pdf", ".docx") and item.is_file():
+                        docs.append(name)
+                    continue
+                try:
+                    for sub_dir, child in children(item)[:10]:
+                        rel = f"{name}/{child}"
+                        if len(tree) < 36:
+                            tree.append(rel + ("/" if sub_dir else ""))
+                        if not sub_dir and child.lower().endswith((".pdf", ".docx")) and (item / child).is_file():
+                            docs.append(rel)
+                except OSError:
+                    pass
         except OSError:
             pass
         with self._lock:

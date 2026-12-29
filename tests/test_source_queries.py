@@ -108,6 +108,10 @@ def test_typed_git_limits_records_and_handles_spaces(tmp_path):
     log, staged, unstaged = _batch(tmp_path)(
         dict(op="git_log", limit=1), dict(op="git_diff_stat", staged=True), dict(op="git_diff_stat")
     )["results"]
+    for label, result in (("log", log), ("staged", staged), ("unstaged", unstaged)):
+        assert result.get("ok") and "rows" in result, (
+            label, result.get("error"), result.get("exit_code")
+        )
     assert log["rows"][0]["subject"] == "first" and not log["truncated"]
     assert staged["rows"] == [dict(path=target.name, added=1, deleted=0)]
     assert unstaged["rows"] == [dict(path=target.name, added=1, deleted=2)]

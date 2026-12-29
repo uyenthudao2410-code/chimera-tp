@@ -318,6 +318,9 @@ class TestOmegaSpineMcpHooks(unittest.TestCase):
             cfg = OpsConfig(
                 role="server",
                 node_name="omega-spine-test",
+                # The 15 s scheduler tick must not start a daily maintenance
+                # cycle in the temporary HTTP fixture. Match test_resident_limits.
+                daily_time="99:99",
                 dashboard_bind="127.0.0.1:0",
                 beam_port=0,
                 rpc_v4_port=0,
@@ -723,6 +726,13 @@ class TestOmegaSpineMcpHooks(unittest.TestCase):
                 )
                 self.assertEqual(sc_del, 200)
                 self.assertTrue(del_res["closed"])
+            except TimeoutError:
+                # A timed-out client does not cancel the server-side verifier.
+                # Let its existing 60 s budget expire before Windows removes
+                # the checkout. Preserve the original 10 s request failure.
+                daemon._httpd.begin_drain()
+                daemon._httpd.wait_drain(timeout_s=60.0)
+                raise
             finally:
                 daemon.close()
 
