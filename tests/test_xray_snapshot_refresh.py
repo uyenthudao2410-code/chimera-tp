@@ -31,6 +31,52 @@ class SnapshotRefreshTests(unittest.TestCase):
     def bundle(self):
         return xray.surgical_bundle(self.root, "my_leaf")
 
+    def test_slow_capture_gets_a_full_idle_window_and_refresh_still_proves_bytes(self):
+        # A large snapshot can take longer to read than the cache idle TTL.
+        # Simulate that delay without relying on host load or sleeping.
+        now = [10.0]
+        ttl = xray._REPO_CACHE_TTL_S
+        capture = xray._read_repo_snapshot
+
+        def slow_capture(*args):
+            result = capture(*args)
+            now[0] += ttl + 1
+            return result
+
+        with patch.object(xray.time, "monotonic", side_effect=lambda: now[0]), \
+                patch.object(xray, "_read_repo_snapshot", side_effect=slow_capture):
+            first = xray._get_repo_snapshot(self.root)
+            stamp = first["ts"]
+            now[0] += ttl / 2
+            second = xray._get_repo_snapshot(self.root)
+            self.assertIs(second["revision"], first["revision"])
+            self.assertIs(second["raw"], first["raw"])
+            self.assertEqual(first["ts"], stamp, "existing readers must keep their snapshot")
+            now[0] += ttl / 2
+            third = xray._get_repo_snapshot(self.root)
+            self.assertIs(third["revision"], first["revision"])
+            self.edit(2)
+            updated = xray._get_repo_snapshot(self.root)
+            self.assertIsNot(updated["revision"], third["revision"])
+            self.assertIn(b"return 2", updated["raw"][self.target])
+            self.assertIn(b"return 1", first["raw"][self.target])
+            now[0] += ttl + 1
+            xray.trim_xray_caches()
+            self.assertNotIn(str(self.root), xray._REPO_CACHE)
+            self.assertIn(b"return 2", updated["raw"][self.target])
+
+    def test_failed_revalidation_does_not_refresh_the_idle_window(self):
+        now = [0.0]
+        with patch.object(xray.time, "monotonic", side_effect=lambda: now[0]):
+            first = xray._get_repo_snapshot(self.root)
+            now[0] += xray._REPO_CACHE_TTL_S * 0.8
+            with patch.object(xray, "_code_versions", side_effect=OSError("probe failed")):
+                with self.assertRaisesRegex(OSError, "probe failed"):
+                    xray._get_repo_snapshot(self.root)
+            now[0] += xray._REPO_CACHE_TTL_S * 0.3
+            current = xray._get_repo_snapshot(self.root)
+            self.assertIsNot(first["revision"], current["revision"])
+
     def test_old_snapshot_cannot_publish_outline_under_new_file_version(self):
         old = xray._get_repo_snapshot(self.root)
         self.edit(2222)

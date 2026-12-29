@@ -2086,6 +2086,10 @@ def _get_repo_snapshot(repo_path: Path) -> dict[str, Any]:
         with _REPO_CACHE_LOCK:
             _REPO_CACHE.pop(key, None)
             if len(snap["files"]) >= _REPO_CACHE_MIN_FILES:
+                # The idle window starts only after the read or content proof
+                # succeeds. A cold scan can itself take longer than the TTL.
+                # Copy metadata so existing readers keep their original stamp.
+                snap = {**snap, "ts": time.monotonic()}
                 _REPO_CACHE[key] = snap
                 while len(_REPO_CACHE) > _REPO_CACHE_MAX:
                     _REPO_CACHE.popitem(last=False)
